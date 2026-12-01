@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-24 06:10-0400\n"
+"POT-Creation-Date: 2026-11-30 23:26-0500\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: German <https://translate.cacti.net/projects/cacti/hmib/de/>\n"
@@ -138,7 +138,7 @@ msgstr "Gerät bearbeiten"
 msgid "No Process History Found"
 msgstr "Keine Prozesshistorie gefunden"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Running Processes"
 msgstr "Laufende Prozesse"
 
@@ -275,6 +275,16 @@ msgid "Actions"
 msgstr "Aktionen"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Location"
+msgid "Collection"
+msgstr "Standort"
+
+#: hmib.php
+msgid "Whether the Host MIB collectors got data from this Device on their last run. Open the Device Dashboard for the details."
+msgstr ""
+
+#: hmib.php
 msgid "Uptime(d:h:m)"
 msgstr "Betriebszeit (d:h:m)"
 
@@ -343,6 +353,17 @@ msgid "No Devices Found"
 msgstr "Keine Geräte gefunden"
 
 #: hmib.php
+#, php-format
+msgid "No data from: %s"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No system information has been collected for this device yet."
+msgid "Nothing has been collected from this Device yet."
+msgstr "Für dieses Gerät wurden noch keine Systeminformationen erfasst."
+
+#: hmib.php
 msgid "Software Inventory"
 msgstr "Software-Inventarisierung"
 
@@ -370,11 +391,11 @@ msgstr "Flotten-Dashboard"
 msgid "Summary"
 msgstr "Zusammenfassung"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Storage"
 msgstr "Speicherung"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Hardware"
 msgstr "Hardware"
 
@@ -535,6 +556,10 @@ msgid "System Information"
 msgstr "Systeminformationen"
 
 #: hmib.php
+msgid "Collection Health"
+msgstr ""
+
+#: hmib.php
 msgid "CPU Utilization"
 msgstr "CPU-Auslastung"
 
@@ -570,7 +595,7 @@ msgstr "Prozessnutzungsverlauf"
 msgid "Hardware Devices"
 msgstr "Hardware-Geräte"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "Installierte Software"
 
@@ -718,6 +743,55 @@ msgid "No process use history recorded."
 msgstr "Kein Prozessnutzungsverlauf erfasst."
 
 #: hmib.php
+#, php-format
+msgid "No data was collected for: %s. Those cards show what was last collected, or nothing. See the Collection Health card for why."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "OK"
+msgstr ""
+
+#: hmib.php
+msgid "No Data"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr ""
+
+#: hmib.php
+msgid "Collection health is recorded from the next Host MIB poller run."
+msgstr ""
+
+#: hmib.php
+msgid "Collector"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Run"
+msgstr "Zuletzt gesehen"
+
+#: hmib.php
+msgid "Rows"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Success"
+msgstr "Zuletzt gesehen"
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr ""
+
+#: hmib.php setup.php
+msgid "Never"
+msgstr "Niemals"
+
+#: hmib.php
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
@@ -756,6 +830,30 @@ msgstr "Kein Gerät ausgewählt."
 #: hmib.php
 msgid "Unknown card."
 msgstr "Unbekannte Karte."
+
+#: hmib.php
+msgid "You are not allowed to poll Devices. This needs the Host MIB Admin permission."
+msgstr ""
+
+#: hmib.php
+msgid "Host MIB polling is disabled in Settings > Host MIB."
+msgstr ""
+
+#: hmib.php
+msgid "This Device is already being polled. Try again when it finishes."
+msgstr ""
+
+#: hmib.php
+msgid "This poll is no longer known. Reload the page to see the latest data."
+msgstr ""
+
+#: hmib.php
+msgid "The collection stopped before it finished. See the Cacti log for why."
+msgstr ""
+
+#: hmib.php
+msgid "The collection did not start. Check the PHP binary path in Settings > Paths and the Cacti log."
+msgstr ""
 
 #: hmib.php
 msgid "Host MIB Dashboard"
@@ -797,6 +895,34 @@ msgstr "Karte hinzufügen"
 #: hmib.php
 msgid "Add a card…"
 msgstr "Karte hinzufügen…"
+
+#: hmib.php
+msgid "Collect every Host MIB table from this Device now, whatever its collection frequency."
+msgstr ""
+
+#: hmib.php
+msgid "Poll Now"
+msgstr ""
+
+#: hmib.php
+msgid "Starting poll…"
+msgstr ""
+
+#: hmib.php
+msgid "Polling… {seconds}s"
+msgstr ""
+
+#: hmib.php
+msgid "Poll complete. Reloading the Dashboard…"
+msgstr ""
+
+#: hmib.php
+msgid "The poll is taking longer than 10 minutes. Check the Cacti log."
+msgstr ""
+
+#: hmib.php
+msgid "The poll could not be started. Check the Cacti log."
+msgstr ""
 
 #: hmib.php
 msgid "Fleet Overview"
@@ -1093,6 +1219,65 @@ msgstr "Exportieren"
 msgid "Export Host Types to Share with Others"
 msgstr "Exportieren Sie Hosttypen, um sie mit anderen zu teilen"
 
+#: includes/health.php
+#, fuzzy
+#| msgid "System Name"
+msgid "System"
+msgstr "Systemname"
+
+#: includes/health.php
+#, fuzzy
+#| msgid "Top Processes by Memory"
+msgid "Process CPU and Memory"
+msgstr "Top-Prozesse nach Arbeitsspeicher"
+
+#: includes/health.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Processors"
+msgstr "Prozesse"
+
+#: includes/health.php
+msgid "Incomplete"
+msgstr ""
+
+#: includes/health.php
+msgid "Failing"
+msgstr ""
+
+#: includes/health.php
+msgid "Not collected yet. Each collector runs at its own frequency (Settings > Host MIB); use Poll Now on the Device Dashboard to collect everything now."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The agent answers SNMP but returns nothing under %s, so the other collectors are skipped. It may not support the Host Resources MIB, or its SNMP view may hide it."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The agent answered but returned no rows for %s. Its SNMP view most likely does not include the Host Resources MIB; see examples/snmpd.conf.example."
+msgstr ""
+
+#: includes/health.php
+msgid "no answer"
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The agent did not answer for %s (%s), so the other collectors are skipped. Check the Device's SNMP settings and that it is reachable."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "Part of the system information walk failed (%s), so some system fields may be out of date. The other collectors still ran."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "Plugin -> Host MIB Betrachter"
@@ -1226,10 +1411,6 @@ msgstr "Neue Diagramme automatisch hinzufügen"
 #: setup.php
 msgid "How often do you want to check for new objects to graph?"
 msgstr "Wie oft soll nach neuen Objekten für Diagramme gesucht werden?"
-
-#: setup.php
-msgid "Never"
-msgstr "Niemals"
 
 #: setup.php
 #, php-format
