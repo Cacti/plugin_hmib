@@ -58,7 +58,10 @@ const HMIB_TEST_STORAGE_TREE = array(
 );
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/health.php';
+
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_request_failed');
+	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
 	hmib_test_define_function('poller_hmib.php', 'hmib_splitBaseIndex');
 	hmib_test_define_function('poller_hmib.php', 'collectHostIndexedOid');
 });
@@ -80,6 +83,12 @@ function hmib_test_storage_host() {
 	return array('id' => 7, 'description' => 'seven', 'hostname' => 'h7', 'snmp_community' => 'public', 'snmp_version' => 2,
 		'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '', 'snmp_priv_passphrase' => '',
 		'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161, 'snmp_timeout' => 500, 'max_oids' => 10);
+}
+
+function hmib_test_status_writes() {
+	return array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'plugin_hmib_collector_status') !== false;
+	}));
 }
 
 function hmib_test_table_writes() {
@@ -161,4 +170,57 @@ it('asks once per device whether it runs Linux, not once per processor row', fun
 	collectHostIndexedOid($host, array('baseOID' => '.1.3.6.1.2.1.25.3.3.1', 'load' => '.1.3.6.1.2.1.25.3.3.1.2'), 'plugin_hmib_hrProcessor', 'hrProcessor');
 
 	expect($GLOBALS['__linux_checks'])->toBe(1);
+});
+
+it('records a failed collection with the SNMP error when a walk fails', function () {
+	$host = hmib_test_storage_host();
+
+	$GLOBALS['__walk_error'] = 'Timeout: No Response from h7';
+
+	collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage');
+
+	$writes = hmib_test_status_writes();
+
+	expect($writes)->toHaveCount(1);
+	expect(array_slice($writes[0]['params'], 0, 5))->toBe(array(7, 'hrStorage', 'failed', 0, 'Timeout: No Response from h7'));
+});
+
+it('records an empty collection when the agent answers but the table has no rows', function () {
+	$host = hmib_test_storage_host();
+
+	$GLOBALS['__gets']['.1.3.6.1.2.1.1.3.0'] = '4210614';
+
+	collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage');
+
+	$writes = hmib_test_status_writes();
+
+	expect($writes)->toHaveCount(1);
+	expect(array_slice($writes[0]['params'], 0, 4))->toBe(array(7, 'hrStorage', 'empty', 0));
+});
+
+it('records a successful collection with the number of rows', function () {
+	$host = hmib_test_storage_host();
+
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.2.3.1.3'] = array(
+		array('oid' => '.1.3.6.1.2.1.25.2.3.1.3.1', 'value' => '/'),
+		array('oid' => '.1.3.6.1.2.1.25.2.3.1.3.2', 'value' => '/home'),
+	);
+
+	collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage');
+
+	$writes = hmib_test_status_writes();
+
+	expect($writes)->toHaveCount(1);
+	expect(array_slice($writes[0]['params'], 0, 4))->toBe(array(7, 'hrStorage', 'ok', 2));
+});
+
+it('gives the SNMP error, a timeout a GET returned, or no answer as the reason a request failed', function () {
+	$GLOBALS['snmp_error'] = ' Timeout: No Response from host ';
+
+	expect(hmib_snmp_error_text(array()))->toBe('Timeout: No Response from host');
+
+	$GLOBALS['snmp_error'] = '';
+
+	expect(hmib_snmp_error_text('Timeout: No Response from host'))->toBe('Timeout');
+	expect(hmib_snmp_error_text(false))->toBe('No answer');
 });

@@ -209,6 +209,16 @@ if (!function_exists('db_execute_prepared')) {
 	}
 }
 
+if (!function_exists('db_qstr')) {
+	function db_qstr($value) {
+		if (isset($GLOBALS['__test_pdo'])) {
+			return $GLOBALS['__test_pdo']->quote((string) $value);
+		}
+
+		return "'" . addslashes((string) $value) . "'";
+	}
+}
+
 if (!function_exists('db_fetch_assoc')) {
 	function db_fetch_assoc($sql) {
 		return hmib_test_db_result('db_fetch_assoc', $sql, array(), array());
@@ -394,8 +404,9 @@ if (!function_exists('get_request_var')) {
 }
 
 if (!function_exists('get_nfilter_request_var')) {
+	// A test sets $GLOBALS['__test_request'] to give a request variable a value.
 	function get_nfilter_request_var($name) {
-		return '';
+		return $GLOBALS['__test_request'][$name] ?? '';
 	}
 }
 
@@ -472,14 +483,16 @@ if (!function_exists('plugin_test_read_source')) {
  * here, so the test runs the production code rather than a copy of it. The
  * text is written to a private temporary file, required, and deleted.
  *
- * @param string $file Plugin-relative source file.
- * @param string $name Function to define.
+ * @param string      $file  Plugin-relative source file.
+ * @param string      $name  Function to define.
+ * @param string|null $alias Name to define it under instead, for a function
+ *                           that another test file replaces with a stub.
  *
  * @return void
  */
 if (!function_exists('hmib_test_define_function')) {
-	function hmib_test_define_function($file, $name) {
-		if (function_exists($name)) {
+	function hmib_test_define_function($file, $name, $alias = null) {
+		if (function_exists($alias ?? $name)) {
 			return;
 		}
 
@@ -491,6 +504,10 @@ if (!function_exists('hmib_test_define_function')) {
 
 		$start = 1 + substr_count(substr($source, 0, $match[0][1]), "\n");
 		$match = array($match[0][0]);
+
+		if ($alias !== null) {
+			$match[0] = 'function ' . $alias . substr($match[0], strlen('function ' . $name));
+		}
 
 		// tempnam() creates the file exclusively with mode 0600; the path is
 		// built from nothing a request or the source file can influence.

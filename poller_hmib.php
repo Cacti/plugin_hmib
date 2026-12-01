@@ -32,6 +32,8 @@ include_once('./lib/poller.php');
 include_once('./lib/snmp.php');
 include_once('./lib/ping.php');
 
+require_once(__DIR__ . '/includes/health.php');
+
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
 const HMIB_MAX_RUNTIME = 600;
@@ -44,6 +46,8 @@ global $debug, $start, $seed, $forcerun;
 
 $debug          = false;
 $forcerun       = false;
+$manual         = false;
+$poll_token     = '';
 $forcediscovery = false;
 $mainrun        = false;
 $host_id        = '';
@@ -81,6 +85,14 @@ if (cacti_sizeof($parms)) {
 			case '-f':
 			case '--force':
 				$forcerun = true;
+
+				break;
+			case '--manual':
+				$manual = true;
+
+				break;
+			case '--poll-token':
+				$poll_token = $value;
 
 				break;
 			case '-fd':
@@ -150,7 +162,34 @@ if ($start == '') {
 if ($mainrun) {
 	process_hosts();
 } else {
+	// A Poll Now from the Dashboard and a scheduled run can ask for the same
+	// Device at once; only one of them collects it.
+	if (!hmib_host_lock((int) $host_id)) {
+		print "WARNING: Device[$host_id] is already being collected!  Exiting\n";
+
+		hmib_poll_run_mark((int) $host_id, $poll_token, 'busy');
+
+		// The main run waits for its launch placeholder; do not leave it behind.
+		if ($key != '') {
+			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
+		}
+
+		exit(0);
+	}
+
+	hmib_poll_run_mark((int) $host_id, $poll_token, 'running');
+
 	checkHost((int) $host_id);
+
+	// The main run updates these for every Device; a manual poll does it for
+	// its own Device so the Dashboard shows the new totals straight away.
+	if ($manual) {
+		hmib_update_summaries((int) $host_id);
+	}
+
+	// Only now is a Poll Now finished: the Dashboard waits for this, not for
+	// the lock to be free, which a worker that died part way also leaves.
+	hmib_poll_run_mark((int) $host_id, $poll_token, 'done');
 }
 
 exit(0);
@@ -247,6 +286,33 @@ function hmib_snmp_request_failed($result): bool {
 	}
 
 	return false;
+}
+
+/**
+ * A short reason for a failed SNMP request, for the collector status: the
+ * SNMP error core recorded, the timeout text a GET returned, or a generic
+ * 'no answer'.
+ *
+ * @param mixed $result The value returned by cacti_snmp_get() or
+ *                      cacti_snmp_walk().
+ *
+ * @return string
+ *
+ * @global string $snmp_error The last SNMP error message set by Cacti
+ *                            core's SNMP library.
+ */
+function hmib_snmp_error_text($result): string {
+	global $snmp_error;
+
+	if (!empty($snmp_error)) {
+		return trim((string) $snmp_error);
+	}
+
+	if (is_string($result) && stripos($result, 'Timeout') !== false) {
+		return 'Timeout';
+	}
+
+	return 'No answer';
 }
 
 /**
@@ -374,6 +440,11 @@ function process_hosts(): void {
 	register_shutdown_function(function () {
 		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
 	});
+
+	// A source update that keeps the version number skips the upgrade code.
+	hmib_collector_status_setup();
+
+	hmib_poll_runs_prune();
 
 	/* All time/dates will be stored in timestamps
 	 * Get Autodiscovery Lastrun Information
@@ -567,7 +638,7 @@ function process_hosts(): void {
 			}
 
 			// one statement per table covers every removed device
-			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_hrSystem'] as $table) {
+			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSystem'] as $table) {
 				db_execute("DELETE hr FROM $table AS hr
 					LEFT JOIN host
 					ON host.id=hr.host_id
@@ -585,86 +656,7 @@ function process_hosts(): void {
 
 	print "NOTE: Updating Summary Statistics for Each Host\n";
 
-	// update some statistics in hrSystem
-	$stats = db_fetch_assoc('SELECT
-		host.id AS host_id,
-		host.status AS host_status,
-		AVG(`load`) AS cpuPercent,
-		COUNT(`load`) AS numCpus
-		FROM host
-		INNER JOIN plugin_hmib_hrSystem AS hrs
-		ON host.id=hrs.host_id
-		LEFT JOIN plugin_hmib_hrProcessor AS hrp
-		ON hrp.host_id=hrs.host_id
-		GROUP BY host.id, host.status');
-
-	if (cacti_sizeof($stats)) {
-		$sql_insert = '';
-
-		$sql_prefix = 'INSERT INTO plugin_hmib_hrSystem
-			(host_id, host_status, cpuPercent, numCpus) VALUES ';
-
-		$sql_suffix = ' ON DUPLICATE KEY UPDATE
-			host_status=VALUES(host_status),
-			cpuPercent=VALUES(cpuPercent),
-			numCpus=VALUES(numCpus)';
-
-		$j = 0;
-
-		foreach ($stats as $s) {
-			$sql_insert .= (strlen($sql_insert) ? ', ' : '') . '(' .
-				(int) $s['host_id'] . ', ' .
-				(int) $s['host_status'] . ', ' .
-				(float) $s['cpuPercent'] . ', ' .
-				(int) $s['numCpus'] . ')';
-
-			$j++;
-
-			if (($j % 200) == 0) {
-				db_execute($sql_prefix . $sql_insert . $sql_suffix);
-				$sql_insert = '';
-			}
-		}
-
-		if (strlen($sql_insert)) {
-			db_execute($sql_prefix . $sql_insert . $sql_suffix);
-		}
-	}
-
-	// update the memory information
-	db_execute('INSERT INTO plugin_hmib_hrSystem
-		(host_id, memSize, memUsed, swapSize, swapUsed)
-		SELECT host_id,
-		SUM(CASE WHEN type=12 THEN size * allocationUnits ELSE 0 END) AS memSize,
-		SUM(CASE WHEN type=12 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS memUsed,
-		SUM(CASE WHEN type=13 THEN size * allocationUnits ELSE 0 END) AS swapSize,
-		SUM(CASE WHEN type=13 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS swapUsed
-		FROM plugin_hmib_hrStorage
-		WHERE type IN(12,13)
-		GROUP BY host_id
-		ON DUPLICATE KEY UPDATE
-			memSize=VALUES(memSize),
-			memUsed=VALUES(memUsed),
-			swapSize=VALUES(swapSize),
-			swapUsed=VALUES(swapUsed)');
-
-	print "NOTE: Detecting Host Types Based Upon Host Types Table\n";
-
-	$types = db_fetch_assoc('SELECT * FROM plugin_hmib_hrSystemTypes');
-
-	if (cacti_sizeof($types)) {
-		foreach ($types as $t) {
-			db_execute_prepared('UPDATE plugin_hmib_hrSystem AS hrs SET host_type = ?
-				WHERE hrs.sysDescr LIKE ?
-				AND hrs.sysObjectID LIKE ?',
-				[$t['id'], '%' . $t['sysDescrMatch'] . '%', $t['sysObjectID'] . '%']);
-		}
-	}
-
-	// for hosts that are down, clear information
-	db_execute('UPDATE plugin_hmib_hrSystem
-		SET users=0, cpuPercent=0, processes=0, memUsed=0, swapUsed=0, uptime=0, sysUptime=0
-		WHERE host_status IN (0,1)');
+	hmib_update_summaries();
 
 	// take time and log performance data
 	$end = microtime(true);
@@ -752,6 +744,116 @@ function process_graphs(): void {
 }
 
 /**
+ * Takes the per-Device collection lock for the rest of this process. The
+ * server frees it when the connection ends, so a collector that dies cannot
+ * leave it behind; hmib.php asks whether it is held to show a running poll.
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return bool True when this process now holds the lock.
+ */
+function hmib_host_lock(int $host_id): bool {
+	return db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?), 0)", [$host_id]) == 1;
+}
+
+/**
+ * Updates the figures of plugin_hmib_hrSystem that are derived from the
+ * collected tables: CPU load and count from hrProcessor, memory and swap from
+ * hrStorage, the OS type from the OS Types table, and the cleared usage of
+ * Devices that are down. Called at the end of every main run for all Devices,
+ * and by a manual poll for its own Device.
+ *
+ * @param int $host_id The Device to update, or 0 for every Device.
+ *
+ * @return void
+ */
+function hmib_update_summaries(int $host_id = 0): void {
+	$host_where = $host_id > 0 ? ' AND hrs.host_id = ' . $host_id : '';
+
+	// update some statistics in hrSystem
+	$stats = db_fetch_assoc('SELECT
+		host.id AS host_id,
+		host.status AS host_status,
+		AVG(`load`) AS cpuPercent,
+		COUNT(`load`) AS numCpus
+		FROM host
+		INNER JOIN plugin_hmib_hrSystem AS hrs
+		ON host.id=hrs.host_id
+		LEFT JOIN plugin_hmib_hrProcessor AS hrp
+		ON hrp.host_id=hrs.host_id
+		WHERE 1=1' . $host_where . '
+		GROUP BY host.id, host.status');
+
+	if (cacti_sizeof($stats)) {
+		$sql_insert = '';
+
+		$sql_prefix = 'INSERT INTO plugin_hmib_hrSystem
+			(host_id, host_status, cpuPercent, numCpus) VALUES ';
+
+		$sql_suffix = ' ON DUPLICATE KEY UPDATE
+			host_status=VALUES(host_status),
+			cpuPercent=VALUES(cpuPercent),
+			numCpus=VALUES(numCpus)';
+
+		$j = 0;
+
+		foreach ($stats as $s) {
+			$sql_insert .= (strlen($sql_insert) ? ', ' : '') . '(' .
+				(int) $s['host_id'] . ', ' .
+				(int) $s['host_status'] . ', ' .
+				(float) $s['cpuPercent'] . ', ' .
+				(int) $s['numCpus'] . ')';
+
+			$j++;
+
+			if (($j % 200) == 0) {
+				db_execute($sql_prefix . $sql_insert . $sql_suffix);
+				$sql_insert = '';
+			}
+		}
+
+		if (strlen($sql_insert)) {
+			db_execute($sql_prefix . $sql_insert . $sql_suffix);
+		}
+	}
+
+	// update the memory information
+	db_execute('INSERT INTO plugin_hmib_hrSystem
+		(host_id, memSize, memUsed, swapSize, swapUsed)
+		SELECT host_id,
+		SUM(CASE WHEN type=12 THEN size * allocationUnits ELSE 0 END) AS memSize,
+		SUM(CASE WHEN type=12 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS memUsed,
+		SUM(CASE WHEN type=13 THEN size * allocationUnits ELSE 0 END) AS swapSize,
+		SUM(CASE WHEN type=13 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS swapUsed
+		FROM plugin_hmib_hrStorage
+		WHERE type IN(12,13)' . ($host_id > 0 ? ' AND host_id = ' . $host_id : '') . '
+		GROUP BY host_id
+		ON DUPLICATE KEY UPDATE
+			memSize=VALUES(memSize),
+			memUsed=VALUES(memUsed),
+			swapSize=VALUES(swapSize),
+			swapUsed=VALUES(swapUsed)');
+
+	print "NOTE: Detecting Host Types Based Upon Host Types Table\n";
+
+	$types = db_fetch_assoc('SELECT * FROM plugin_hmib_hrSystemTypes');
+
+	if (cacti_sizeof($types)) {
+		foreach ($types as $t) {
+			db_execute_prepared('UPDATE plugin_hmib_hrSystem AS hrs SET host_type = ?
+				WHERE hrs.sysDescr LIKE ?
+				AND hrs.sysObjectID LIKE ?' . $host_where,
+				[$t['id'], '%' . $t['sysDescrMatch'] . '%', $t['sysObjectID'] . '%']);
+		}
+	}
+
+	// for hosts that are down, clear information
+	db_execute('UPDATE plugin_hmib_hrSystem AS hrs
+		SET users=0, cpuPercent=0, processes=0, memUsed=0, swapUsed=0, uptime=0, sysUptime=0
+		WHERE host_status IN (0,1)' . $host_where);
+}
+
+/**
  * Runs the full set of per-host Host MIB collectors for a single device
  * (system info, devices, running processes and their performance,
  * installed software, storage, processor), each only when its own
@@ -775,9 +877,11 @@ function process_graphs(): void {
  * @global int   $snmp_errors Reset and accumulated here to track SNMP
  *                            query failures during this host's
  *                            collection.
+ * @global bool  $manual      Whether this is a Poll Now ('--manual'), which
+ *                            refreshes Use History without adding use time.
  */
 function checkHost(int $host_id): void {
-	global $config, $start, $seed, $key, $snmp_errors;
+	global $config, $start, $seed, $key, $snmp_errors, $manual;
 
 	$snmp_errors = 0;
 
@@ -840,7 +944,10 @@ function checkHost(int $host_id): void {
 			cacti_log(sprintf('Running Running Process Performance Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWRunPerf($host);
 
-			$perf_seconds = (int) $hrSWRunPerf_freq;
+			// Each scheduled collection stands for one collection interval of
+			// use. A Poll Now is extra, so it only refreshes last_seen: counting
+			// the interval again would add use time for every click.
+			$perf_seconds = empty($manual) ? (int) $hrSWRunPerf_freq : 0;
 		}
 
 		if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
@@ -921,7 +1028,10 @@ function collect_hrSystem(array &$host): bool {
 			$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
 			read_config_option('snmp_retries'), $host['max_oids']);
 
-		if (hmib_snmp_request_failed($hostMib)) {
+		$system_failed = hmib_snmp_request_failed($hostMib);
+		$error         = $system_failed ? hmib_snmp_error_text($hostMib) : '';
+
+		if ($system_failed) {
 			$snmp_errors++;
 		}
 
@@ -933,6 +1043,8 @@ function collect_hrSystem(array &$host): bool {
 		// Without the hrSystem base every other Host Resources walk would only
 		// time out or come back empty.
 		if (!cacti_sizeof($hostMib)) {
+			hmib_record_collector_status((int) $host['id'], 'hrSystem', $system_failed ? 'failed' : 'empty', 0, $error);
+
 			return false;
 		}
 
@@ -942,7 +1054,9 @@ function collect_hrSystem(array &$host): bool {
 			$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
 			read_config_option('snmp_retries'), $host['max_oids']);
 
-		if (hmib_snmp_request_failed($systemMib)) {
+		$mib2_error = hmib_snmp_request_failed($systemMib) ? hmib_snmp_error_text($systemMib) : '';
+
+		if ($mib2_error !== '') {
 			$snmp_errors++;
 		}
 
@@ -950,7 +1064,20 @@ function collect_hrSystem(array &$host): bool {
 			$systemMib = array();
 		}
 
+		// An agent can answer the MIB-II system walk with nothing and no
+		// error; its fields then keep their old values, so that is no success.
+		if ($mib2_error === '' && !cacti_sizeof($systemMib)) {
+			$mib2_error = 'MIB-II system group returned no rows';
+		}
+
 		$hostMib = array_merge($hostMib, $systemMib);
+
+		// Only a collection where both walks answered in full counts as a
+		// success; a partial one keeps the last success time where it was.
+		// The other collectors still run, as the Host Resources MIB answered.
+		$error = $error !== '' ? $error : $mib2_error;
+
+		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error);
 
 		$set_string = '';
 
@@ -1083,6 +1210,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		debug("Polling $name from '" . $host['description'] . '[' . $host['hostname'] . "]'");
 		$hostMib     = [];
 		$walk_failed = false;
+		$walk_error  = '';
 
 		foreach ($tree as $mname => $oid) {
 			// baseOID is a container node, not a pollable branch.
@@ -1099,6 +1227,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			if (hmib_snmp_request_failed($walk)) {
 				$snmp_errors++;
 				$walk_failed = true;
+				$walk_error  = $walk_error !== '' ? $walk_error : hmib_snmp_error_text($walk);
 			}
 
 			// A failed walk can return false/null; keep the merge operand an array.
@@ -1122,11 +1251,14 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			if (hmib_snmp_request_failed($uptime)) {
 				$snmp_errors++;
 				$walk_failed = true;
+				$walk_error  = hmib_snmp_error_text($uptime);
 			}
 		}
 
 		if ($walk_failed) {
 			debug("No $name data from '" . $host['description'] . "', keeping the stored rows");
+
+			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $walk_error);
 
 			return;
 		}
@@ -1378,6 +1510,8 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		// remove old records
 		db_execute_prepared("DELETE FROM $table WHERE present = 0 AND host_id = ?", [$host['id']]);
+
+		hmib_record_collector_status((int) $host['id'], $name, cacti_sizeof($new_array) ? 'ok' : 'empty', cacti_sizeof($new_array));
 	}
 }
 
@@ -1411,7 +1545,7 @@ function collect_hrSWRun(array &$host): void {
  */
 function collect_hrSWRunPerf(array &$host): void {
 	global $hrSWRunPerf;
-	collectHostIndexedOid($host, $hrSWRunPerf, 'plugin_hmib_hrSWRun', 'hrSWRunPref');
+	collectHostIndexedOid($host, $hrSWRunPerf, 'plugin_hmib_hrSWRun', 'hrSWRunPerf');
 }
 
 /**
@@ -1514,5 +1648,7 @@ function display_help(): void {
 	print "\nThe main Host MIB poller process script for Cacti.\n\n";
 	print "usage: \n";
 	print "master process: poller_hmib.php [-M] [-f] [-fd] [-d]\n";
-	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [-d]\n\n";
+	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [-d]\n\n";
+	print "--manual  also update the Device's CPU, memory and OS type figures, as Poll Now does\n";
+	print "--poll-token  the Poll Now run to report the progress of (set by the Dashboard)\n\n";
 }

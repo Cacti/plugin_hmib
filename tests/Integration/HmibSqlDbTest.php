@@ -23,8 +23,27 @@
 
 require_once __DIR__ . '/../support/db.php';
 
+if (!function_exists('debug')) {
+	function debug($message) {
+	}
+}
+
+// Same parameters as Cacti core's lib/snmp.php. The walks answer from
+// $GLOBALS['__walks'], keyed by OID, as in tests/Unit/PollerHmibIndexedOidTest.php.
+if (!function_exists('cacti_snmp_walk')) {
+	function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
+		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
+		$port = 161, $timeout_ms = 500, $retries = 0, $bulk_walk_size = 10, $environ = 'SNMP',
+		$engineid = '', $value_output_format = 1) {
+		$GLOBALS['snmp_error'] = $GLOBALS['__walk_error'] ?? '';
+
+		return $GLOBALS['__walks'][$oid] ?? array();
+	}
+}
+
 const HMIB_SQL_TEST_TABLES = array(
 	'graph_local',
+	'plugin_hmib_collector_status',
 	'plugin_hmib_hrSystem',
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_hrSWRun',
@@ -49,6 +68,12 @@ beforeAll(function () {
 	hmib_test_define_function('hmib_types.php', 'rescan_types');
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
+	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_request_failed');
+	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
+	hmib_test_define_function('poller_hmib.php', 'hmib_dateParse');
+
+	// tests/Unit/PollerHmibCheckHostTest.php replaces collect_hrSystem() with a recorder.
+	hmib_test_define_function('poller_hmib.php', 'collect_hrSystem', 'hmib_test_collect_hrSystem');
 });
 
 beforeEach(function () {
@@ -204,4 +229,71 @@ it('adds the performance interval to the stored time seen only when it was colle
 	checkHost(5);
 
 	expect((int) $total())->toBe(600);
+})->with('sql modes');
+
+it('keeps the last success of the system collection when the MIB-II system group comes back empty', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSystem (host_id, sysName, sysDescr) VALUES (6, 'old-name', 'old descr')");
+
+	// The part of the map hmib_config_arrays() sets; calling it would run the upgrade check.
+	$GLOBALS['hrSystem'] = array(
+		'processes' => '.1.3.6.1.2.1.25.1.6.0',
+		'sysName'   => '.1.3.6.1.2.1.1.5.0',
+	);
+
+	$host = array('id' => 6, 'description' => 'host six', 'hostname' => 'h6', 'snmp_community' => 'public', 'snmp_version' => 2,
+		'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '', 'snmp_priv_passphrase' => '',
+		'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161, 'snmp_timeout' => 500, 'max_oids' => 10);
+
+	$status = function () {
+		return hmib_test_sql("SELECT status, row_count, message, last_success FROM plugin_hmib_collector_status WHERE host_id = 6 AND collector = 'hrSystem'")->fetch(PDO::FETCH_ASSOC);
+	};
+
+	$system = function () {
+		$row = hmib_test_sql('SELECT sysName, processes FROM plugin_hmib_hrSystem WHERE host_id = 6')->fetch(PDO::FETCH_ASSOC);
+
+		return array($row['sysName'], (int) $row['processes']);
+	};
+
+	$GLOBALS['__walk_error'] = '';
+	$GLOBALS['snmp_errors']  = 0;
+	$GLOBALS['__walks']      = array(
+		'.1.3.6.1.2.1.25.1' => array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '120')),
+		'.1.3.6.1.2.1.1'    => array(array('oid' => '.1.3.6.1.2.1.1.5.0', 'value' => 'new-name')),
+	);
+
+	expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+
+	$first = $status();
+
+	expect($first['status'])->toBe('ok');
+	expect((int) $first['row_count'])->toBe(2);
+	expect($first['last_success'])->not->toBeNull();
+	expect($system())->toBe(array('new-name', 120));
+
+	// Move the recorded success into the past, so a new one would show.
+	hmib_test_sql("UPDATE plugin_hmib_collector_status SET last_success = '2026-01-01 00:00:00' WHERE host_id = 6");
+
+	// The Host Resources group answers, the MIB-II system group answers with nothing.
+	$GLOBALS['__walks'] = array(
+		'.1.3.6.1.2.1.25.1' => array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '130')),
+	);
+
+	// The other collectors still run.
+	expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+
+	$second = $status();
+
+	expect($second['status'])->toBe('failed');
+	expect((int) $second['row_count'])->toBe(1);
+	expect($second['message'])->toBe('MIB-II system group returned no rows');
+	expect($second['last_success'])->toBe('2026-01-01 00:00:00');
+	expect($system())->toBe(array('new-name', 130));
+	expect($GLOBALS['snmp_errors'])->toBe(0);
+
+	$statuses = array('hrSystem' => $second + array('last_attempt' => null));
+
+	expect(hmib_collection_summary($statuses))->toBe('partial');
+	expect(hmib_collector_status_explanation('hrSystem', $second))->toContain('The other collectors still ran.');
 })->with('sql modes');

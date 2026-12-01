@@ -737,3 +737,61 @@
 	border-radius: 5px;
 	background: color-mix(in srgb, currentColor 45%, transparent);
 }
+
+/*
+ * Collection health: the notice above the Device Dashboard cards when a
+ * collector got no data, the explanation rows of the Collection Health card,
+ * and the pill link in the Devices tab. Colours come from the shared severity
+ * tokens, mixed with currentColor so they read on light and dark themes.
+ */
+.hmibCollectionBanner {
+	margin: 6px 0;
+	padding: 8px 12px;
+	border-left: 4px solid var(--hmib-banner, var(--cc-sev-warn, #d9830f));
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--hmib-banner, var(--cc-sev-warn, #d9830f)) 14%, transparent);
+	line-height: 1.4;
+}
+
+.hmibCollectionBanner--down {
+	--hmib-banner: var(--cc-sev-down, #cc0000);
+}
+
+.hmibCollectionBanner--warn {
+	--hmib-banner: var(--cc-sev-warn, #d9830f);
+}
+
+.hmibCollectionBanner .fa-exclamation-triangle {
+	color: var(--hmib-banner);
+	margin-right: 4px;
+}
+
+.hmibCollectionNote td {
+	padding-top: 0;
+	font-size: 0.92em;
+	white-space: normal;
+	opacity: 0.85;
+}
+
+a.hmibCollection,
+a.hmibCollection:hover {
+	text-decoration: none;
+}
+
+/* Poll Now button and its progress text in the Device Dashboard toolbar. */
+.hmibPollNow {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-right: 12px;
+}
+
+.hmibPollStatus {
+	font-size: 0.92em;
+	opacity: 0.85;
+}
+
+.hmibPollStatus.hmibPollStatusError {
+	color: var(--cc-sev-down, #cc0000);
+	opacity: 1;
+}

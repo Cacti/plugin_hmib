@@ -422,8 +422,72 @@ function hmibDashInit(opts) {
 	});
 }
 
+/* Poll Now: start a forced collection of the Dashboard's Device, follow its
+ * run through dashboard_poll_status, then reload the Dashboard so the cards
+ * and the collection notice above them both show the new data. The button is
+ * only rendered for users who may poll. */
+function hmibDashBindPollNow() {
+	var button = document.getElementById('hmib_dashboard_poll');
+	var status = document.getElementById('hmib_dashboard_poll_status');
+
+	if (!button || !status) {
+		return;
+	}
+
+	var host     = button.dataset.host;
+	var interval = 3000;
+	var limit    = 600000;
+
+	function finish(text, isError) {
+		button.disabled = false;
+		button.querySelector('.fas').classList.remove('fa-spin');
+		status.textContent = text;
+		status.classList.toggle('hmibPollStatusError', !!isError);
+	}
+
+	function check(token, started) {
+		$.getJSON('hmib.php', {action: 'dashboard_poll_status', device: host, token: token}).done(function(data) {
+			if (data && data.error) {
+				finish(data.error, true);
+			} else if (data && data.done) {
+				finish(hmibPollText.done, false);
+				window.location.href = 'hmib.php?action=dashboard&device=' + encodeURIComponent(host);
+			} else if (Date.now() - started > limit) {
+				finish(hmibPollText.timeout, true);
+			} else {
+				status.textContent = hmibPollText.running.replace('{seconds}', Math.round((Date.now() - started) / 1000));
+				setTimeout(function() {
+					check(token, started);
+				}, interval);
+			}
+		}).fail(function() {
+			finish(hmibPollText.failed, true);
+		});
+	}
+
+	$(button).off('click.hmibPoll').on('click.hmibPoll', function() {
+		button.disabled = true;
+		button.querySelector('.fas').classList.add('fa-spin');
+		status.classList.remove('hmibPollStatusError');
+		status.textContent = hmibPollText.starting;
+
+		$.post('hmib.php', {action: 'dashboard_poll', device: host, __csrf_magic: csrfMagicToken}, null, 'json').done(function(data) {
+			if (!data || data.error) {
+				finish(data && data.error ? data.error : hmibPollText.failed, true);
+				return;
+			}
+
+			check(data.token, Date.now());
+		}).fail(function() {
+			finish(hmibPollText.failed, true);
+		});
+	});
+}
+
 /* Per-device Host Dashboard. */
 function initHmibDashboard() {
+	hmibDashBindPollNow();
+
 	hmibDashInit({
 		gridId:        'hmib_dashboard',
 		addId:         'hmib_dashboard_add',

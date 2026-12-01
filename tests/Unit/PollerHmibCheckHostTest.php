@@ -86,13 +86,14 @@ beforeEach(function () {
 	$GLOBALS['start']           = 1000000.0;
 	$GLOBALS['seed']            = 77;
 	$GLOBALS['key']             = '';
+	$GLOBALS['manual']          = false;
 
 	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', array('id' => '5', 'description' => 'host five', 'hostname' => 'h5'));
 });
 
 afterEach(function () {
 	$GLOBALS['__test_config'] = array();
-	unset($GLOBALS['__has_hr_mib']);
+	unset($GLOBALS['__has_hr_mib'], $GLOBALS['manual']);
 });
 
 function hmib_test_last_seen_call() {
@@ -123,6 +124,28 @@ it('adds the performance interval to the time seen total when the performance co
 
 	expect($GLOBALS['__collected'])->toContain('hrSWRunPerf');
 	expect(hmib_test_last_seen_call()['params'])->toBe(array(300, '5'));
+});
+
+it('refreshes the time seen of every process on a Poll Now without adding use time, poll after poll', function () {
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300', 'hmib_hrSWRunPerf_lastrun' => '999900'));
+	$GLOBALS['forcerun']      = true;
+	$GLOBALS['manual']        = true;
+
+	// Two Poll Now clicks a second apart: the performance collector runs both
+	// times, as the run is forced, but neither adds the scheduled interval.
+	foreach (array(1000000.0, 1000001.0) as $start) {
+		$GLOBALS['start']           = $start;
+		$GLOBALS['__collected']     = array();
+		$GLOBALS['__test_db_calls'] = array();
+
+		checkHost(5);
+
+		$call = hmib_test_last_seen_call();
+
+		expect($GLOBALS['__collected'])->toContain('hrSWRunPerf');
+		expect($call['params'])->toBe(array(0, '5'));
+		expect($call['sql'])->toContain('last_seen=NOW()');
+	}
 });
 
 it('adds nothing to the time seen total when the performance collector was not due', function () {

@@ -23,6 +23,7 @@
 */
 
 require_once(__DIR__ . '/includes/database.php');
+require_once(__DIR__ . '/includes/health.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -83,6 +84,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrStorage`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_ignore`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_collector_status`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
@@ -197,6 +199,8 @@ function hmib_check_upgrade(): void {
 		}
 
 		db_execute('DELETE FROM plugin_hooks WHERE name="hmib" AND hook="config_form"');
+
+		hmib_collector_status_setup();
 	}
 }
 
