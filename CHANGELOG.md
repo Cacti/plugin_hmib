@@ -4,6 +4,8 @@ Documentation update (unreleased): Refresh README release/source compatibility,
 installation guidance and source-checked behavior.
 
 --- develop ---
+* issue: Fix the SQL syntax errors on the Graphs tab when no Device has Host MIB data: the Device and Graph Template filters no longer build an empty IN () list, and an empty list is no longer kept in the session until the next login
+* dev: Add examples/snmpd.conf.example and a README section on configuring the SNMP agent; the stock Debian/Ubuntu 'systemonly' view hides every Host Resources table but hrSystem, so Devices show no processes, storage or processors
 * dev: Adopt the shared Cacti dashboarding Card API across both dashboards: the per-device Host Dashboard and the Fleet (Summary) Dashboard now drive their card grids through the shared `js/cards.js` (`CactiCards`) controller plus a thin shared `js/hmib_dashboard.js` adapter, the card markup uses the shared `.cc*` chrome contract, and the card-body charts (gauge, usage/distribution bars, min/avg/max bullet, stacked bar, stat tiles) use the shared `.cc*` chart-widget primitives. On Cacti 1.2.32+ the chrome and widgets come from core (`include/js/cards.js`, `include/css/cards.css`, `include/css/card-widgets.css`); on older cores hmib bundles its own byte-identical copies, gated by `file_exists`. Card header severity now uses the shared `data-severity` wash. No functional change to the dashboards
 * dev: Restore missing characters in the unmatched device-type regression test so PHP syntax checks and the test can run
 * dev: Run the CI poller with the shared runner group so RRD files and structured directories pass permission verification
