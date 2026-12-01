@@ -213,3 +213,14 @@ it('records a successful collection with the number of rows', function () {
 	expect($writes)->toHaveCount(1);
 	expect(array_slice($writes[0]['params'], 0, 4))->toBe(array(7, 'hrStorage', 'ok', 2));
 });
+
+it('gives the SNMP error, a timeout a GET returned, or no answer as the reason a request failed', function () {
+	$GLOBALS['snmp_error'] = ' Timeout: No Response from host ';
+
+	expect(hmib_snmp_error_text(array()))->toBe('Timeout: No Response from host');
+
+	$GLOBALS['snmp_error'] = '';
+
+	expect(hmib_snmp_error_text('Timeout: No Response from host'))->toBe('Timeout');
+	expect(hmib_snmp_error_text(false))->toBe('No answer');
+});

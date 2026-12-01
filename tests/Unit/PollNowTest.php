@@ -251,6 +251,28 @@ it('limits every summary update to the Device after a manual poll', function () 
 	}
 });
 
+it('writes the CPU figures of many Devices in batches of 200', function () {
+	$stats = array();
+
+	for ($id = 1; $id <= 201; $id++) {
+		$stats[] = array('host_id' => $id, 'host_status' => 3, 'cpuPercent' => 10, 'numCpus' => 2);
+	}
+
+	hmib_test_mock_db('db_fetch_assoc', 'plugin_hmib_hrProcessor', $stats);
+
+	ob_start();
+	hmib_update_summaries();
+	ob_end_clean();
+
+	$inserts = array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), function ($sql) {
+		return strpos($sql, 'INSERT INTO plugin_hmib_hrSystem') !== false && strpos($sql, 'numCpus=VALUES(numCpus)') !== false;
+	}));
+
+	expect($inserts)->toHaveCount(2);
+	expect(substr_count($inserts[0], '), ('))->toBe(199);
+	expect($inserts[1])->toContain('(201, 3, 10, 2)');
+});
+
 it('updates the summaries of every Device on a main run', function () {
 	ob_start();
 	hmib_update_summaries();

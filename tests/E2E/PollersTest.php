@@ -213,6 +213,14 @@ it('prints its version and usage', function (string $flag, string $text) {
 	expect($run['out'])->toContain($text);
 })->with(array('version' => array('--version', 'Host MIB Graph Automator, Version'), 'help' => array('--help', 'usage: poller_graphs.php')));
 
+it('describes its options, Poll Now ones included', function () {
+	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('--help'));
+
+	expect($run['out'])->toContain('usage:');
+	expect($run['out'])->toContain('--manual');
+	expect($run['out'])->toContain('--poll-token');
+});
+
 /*
  * The per-device worker. The fixture host name does not resolve, so no
  * collector finds data; what is checked is how the worker treats the process

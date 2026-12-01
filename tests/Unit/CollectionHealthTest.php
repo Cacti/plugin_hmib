@@ -196,3 +196,16 @@ it('removes only the Poll Now rows older than a day', function () {
 	expect($call['params'][0])->toBeGreaterThanOrEqual(time() - HMIB_POLL_RUN_RETENTION - 1);
 	expect($call['params'][0])->toBeLessThanOrEqual(time() - HMIB_POLL_RUN_RETENTION);
 });
+
+it('labels each summary for its pill', function (string $summary, string $label, string $class) {
+	expect(hmib_collection_summary_display($summary))->toBe(array('label' => $label, 'class' => $class));
+})->with(array(
+	'ok'      => array('ok', 'OK', 'ccPill--up'),
+	'partial' => array('partial', 'Incomplete', 'ccPill--warn'),
+	'failing' => array('failing', 'Failing', 'ccPill--down'),
+	'pending' => array('pending', 'Pending', 'ccPill--none'),
+));
+
+it('explains a collector that has not run yet and points at Poll Now', function () {
+	expect(hmib_collector_status_explanation('hrStorage', null))->toContain('use Poll Now');
+});
