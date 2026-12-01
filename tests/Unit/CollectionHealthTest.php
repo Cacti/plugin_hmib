@@ -107,3 +107,92 @@ it('keeps the last success time unless the run succeeded, and trims the message 
 	expect(strlen($call['params'][4]))->toBe(255);
 	expect($call['params'][5])->toBe('failed');
 });
+
+it('reports a Device whose system walk returned rows but failed part way as partial, not failing', function () {
+	$statuses = array(
+		'hrSystem' => hmib_test_status_row('failed', 9, 'Timeout'),
+		'hrSWRun'  => hmib_test_status_row('ok', 40),
+	);
+
+	expect(hmib_system_unavailable($statuses['hrSystem']))->toBeFalse();
+	expect(hmib_collection_summary($statuses))->toBe('partial');
+
+	$text = hmib_collector_status_explanation('hrSystem', $statuses['hrSystem']);
+
+	expect($text)->toContain('Part of the system information walk failed');
+	expect($text)->toContain('other collectors still ran');
+});
+
+it('takes only a system walk with no rows as the Host Resources MIB being unavailable', function () {
+	expect(hmib_system_unavailable(null))->toBeFalse();
+	expect(hmib_system_unavailable(hmib_test_status_row('ok', 9)))->toBeFalse();
+	expect(hmib_system_unavailable(hmib_test_status_row('empty')))->toBeTrue();
+	expect(hmib_system_unavailable(hmib_test_status_row('failed', 0, 'Timeout')))->toBeTrue();
+	expect(hmib_system_unavailable(array('status' => 'failed')))->toBeTrue();
+	expect(hmib_collector_status_explanation('hrSystem', hmib_test_status_row('failed', 0, 'Timeout')))->toContain('other collectors are skipped');
+});
+
+it('keeps the rows the summaries read, so a tooltip of the same page asks for nothing more', function () {
+	hmib_test_mock_db('db_table_exists', 'plugin_hmib_collector_status', true);
+	hmib_test_mock_db('db_fetch_assoc', 'FROM plugin_hmib_collector_status', array(
+		array('host_id' => '61', 'collector' => 'hrSystem') + hmib_test_status_row('ok', 12),
+		array('host_id' => '61', 'collector' => 'hrStorage') + hmib_test_status_row('failed', 0, 'Timeout'),
+		array('host_id' => '62', 'collector' => 'hrSystem') + hmib_test_status_row('ok', 12),
+	));
+
+	expect(hmib_get_collection_summaries())->toBe(array(61 => 'partial', 62 => 'ok'));
+
+	$status = hmib_get_collector_status(61);
+
+	expect(array_keys($status))->toBe(array('hrSystem', 'hrStorage'));
+	expect($status['hrStorage']['message'])->toBe('Timeout');
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->not->toContain('db_fetch_assoc_prepared');
+});
+
+it('names a Poll Now run after its Device and a token of 16 hexadecimal digits', function () {
+	expect(hmib_poll_token_valid('0123456789abcdef'))->toBeTrue();
+	expect(hmib_poll_token_valid('0123456789ABCDEF'))->toBeTrue();
+	expect(hmib_poll_token_valid('0123456789abcde'))->toBeFalse();
+	expect(hmib_poll_token_valid('0123456789abcdeg'))->toBeFalse();
+	expect(hmib_poll_token_valid(''))->toBeFalse();
+	expect(hmib_poll_run_name(49, '0123456789abcdef'))->toBe('hmib_poll_run_49_0123456789abcdef');
+});
+
+it('moves a Poll Now run to a new state, and leaves a scheduled run without a token alone', function () {
+	hmib_poll_run_mark(49, '', 'running');
+	hmib_poll_run_mark(49, 'not-a-token', 'running');
+
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+
+	hmib_poll_run_mark(49, '0123456789abcdef', 'done');
+
+	$call = end($GLOBALS['__test_db_calls']);
+
+	expect($call['sql'])->toBe('UPDATE settings SET value = ? WHERE name = ?');
+	expect($call['params'][0])->toStartWith('done:');
+	expect($call['params'][1])->toBe('hmib_poll_run_49_0123456789abcdef');
+});
+
+it('reads the state and time of a Poll Now run, or nothing for an unknown one', function () {
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM settings', 'running:1796092800');
+
+	expect(hmib_poll_run_state(49, '0123456789abcdef'))->toBe(array('state' => 'running', 'time' => 1796092800));
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM settings', false);
+
+	expect(hmib_poll_run_state(49, '0123456789abcdef'))->toBeNull();
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM settings', 'garbage');
+
+	expect(hmib_poll_run_state(49, '0123456789abcdef'))->toBeNull();
+});
+
+it('removes only the Poll Now rows older than a day', function () {
+	hmib_poll_runs_prune();
+
+	$call = end($GLOBALS['__test_db_calls']);
+
+	expect($call['sql'])->toContain("name LIKE 'hmib\\_poll\\_run\\_%'");
+	expect($call['params'][0])->toBeGreaterThanOrEqual(time() - HMIB_POLL_RUN_RETENTION - 1);
+	expect($call['params'][0])->toBeLessThanOrEqual(time() - HMIB_POLL_RUN_RETENTION);
+});

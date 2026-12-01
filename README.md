@@ -300,11 +300,14 @@ collector shows how old its data is.
 
 * Poll Now, on the Device Dashboard toolbar, collects every table of the Device
   straight away, whatever the collection frequencies, then updates its CPU,
-  memory and OS type figures and refreshes the cards.  It needs the Host MIB
-  Admin realm, does not change when the scheduled collectors next run, and is
+  memory and OS type figures and reloads the Dashboard.  It needs the Host MIB
+  Admin realm, does not change when the scheduled collectors next run, does
+  not add use time to the Use History of the running processes, and is
   refused while the Device is being collected.  It runs
-  `poller_hmib.php --host-id=N --force --manual` in the background as the web
-  server user, and logs who started it.
+  `poller_hmib.php --host-id=N --force --manual --poll-token=T` in the
+  background as the web server user, and logs who started it.  The token names
+  the run, so the Dashboard waits for that worker to finish rather than for any
+  collection of the Device, and says so if the worker stops part way.
 
 No Data on a Device that certainly has processes or storage nearly always means
 the agent's SNMP view hides that part of the Host Resources MIB; see
@@ -402,8 +405,9 @@ stop 10 minutes after the master started.  A child is started with
 `--host-id`; it holds a lock for its Device, so a second child for the same
 Device, from the master or from Poll Now, exits.  `-f` or `--force` runs every
 collector whatever its frequency, `--manual` then updates the Device's CPU,
-memory and OS type figures as the master does for all Devices, and `-d` or
-`--debug` prints more.  `--key` and `--start` are
+memory and OS type figures as the master does for all Devices and adds no use
+time to the processes' Use History, `--poll-token` names the Poll Now run the
+child reports its progress to, and `-d` or `--debug` prints more.  `--key` and `--start` are
 passed from the master to the child, and `-fd` or `--force-discovery` is
 accepted and has no effect.
 

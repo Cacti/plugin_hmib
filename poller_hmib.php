@@ -47,6 +47,7 @@ global $debug, $start, $seed, $forcerun;
 $debug          = false;
 $forcerun       = false;
 $manual         = false;
+$poll_token     = '';
 $forcediscovery = false;
 $mainrun        = false;
 $host_id        = '';
@@ -88,6 +89,10 @@ if (cacti_sizeof($parms)) {
 				break;
 			case '--manual':
 				$manual = true;
+
+				break;
+			case '--poll-token':
+				$poll_token = $value;
 
 				break;
 			case '-fd':
@@ -162,6 +167,8 @@ if ($mainrun) {
 	if (!hmib_host_lock((int) $host_id)) {
 		print "WARNING: Device[$host_id] is already being collected!  Exiting\n";
 
+		hmib_poll_run_mark((int) $host_id, $poll_token, 'busy');
+
 		// The main run waits for its launch placeholder; do not leave it behind.
 		if ($key != '') {
 			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
@@ -170,6 +177,8 @@ if ($mainrun) {
 		exit(0);
 	}
 
+	hmib_poll_run_mark((int) $host_id, $poll_token, 'running');
+
 	checkHost((int) $host_id);
 
 	// The main run updates these for every Device; a manual poll does it for
@@ -177,6 +186,10 @@ if ($mainrun) {
 	if ($manual) {
 		hmib_update_summaries((int) $host_id);
 	}
+
+	// Only now is a Poll Now finished: the Dashboard waits for this, not for
+	// the lock to be free, which a worker that died part way also leaves.
+	hmib_poll_run_mark((int) $host_id, $poll_token, 'done');
 }
 
 exit(0);
@@ -430,6 +443,8 @@ function process_hosts(): void {
 
 	// A source update that keeps the version number skips the upgrade code.
 	hmib_collector_status_setup();
+
+	hmib_poll_runs_prune();
 
 	/* All time/dates will be stored in timestamps
 	 * Get Autodiscovery Lastrun Information
@@ -862,9 +877,11 @@ function hmib_update_summaries(int $host_id = 0): void {
  * @global int   $snmp_errors Reset and accumulated here to track SNMP
  *                            query failures during this host's
  *                            collection.
+ * @global bool  $manual      Whether this is a Poll Now ('--manual'), which
+ *                            refreshes Use History without adding use time.
  */
 function checkHost(int $host_id): void {
-	global $config, $start, $seed, $key, $snmp_errors;
+	global $config, $start, $seed, $key, $snmp_errors, $manual;
 
 	$snmp_errors = 0;
 
@@ -927,7 +944,10 @@ function checkHost(int $host_id): void {
 			cacti_log(sprintf('Running Running Process Performance Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWRunPerf($host);
 
-			$perf_seconds = (int) $hrSWRunPerf_freq;
+			// Each scheduled collection stands for one collection interval of
+			// use. A Poll Now is extra, so it only refreshes last_seen: counting
+			// the interval again would add use time for every click.
+			$perf_seconds = empty($manual) ? (int) $hrSWRunPerf_freq : 0;
 		}
 
 		if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
@@ -1009,6 +1029,7 @@ function collect_hrSystem(array &$host): bool {
 			read_config_option('snmp_retries'), $host['max_oids']);
 
 		$system_failed = hmib_snmp_request_failed($hostMib);
+		$error         = $system_failed ? hmib_snmp_error_text($hostMib) : '';
 
 		if ($system_failed) {
 			$snmp_errors++;
@@ -1022,12 +1043,10 @@ function collect_hrSystem(array &$host): bool {
 		// Without the hrSystem base every other Host Resources walk would only
 		// time out or come back empty.
 		if (!cacti_sizeof($hostMib)) {
-			hmib_record_collector_status((int) $host['id'], 'hrSystem', $system_failed ? 'failed' : 'empty', 0, $system_failed ? hmib_snmp_error_text($hostMib) : '');
+			hmib_record_collector_status((int) $host['id'], 'hrSystem', $system_failed ? 'failed' : 'empty', 0, $error);
 
 			return false;
 		}
-
-		hmib_record_collector_status((int) $host['id'], 'hrSystem', 'ok', cacti_sizeof($hostMib));
 
 		$systemMib = cacti_snmp_walk($host['hostname'], $host['snmp_community'], '.1.3.6.1.2.1.1', $host['snmp_version'],
 			$host['snmp_username'], $host['snmp_password'],
@@ -1035,7 +1054,9 @@ function collect_hrSystem(array &$host): bool {
 			$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
 			read_config_option('snmp_retries'), $host['max_oids']);
 
-		if (hmib_snmp_request_failed($systemMib)) {
+		$mib2_error = hmib_snmp_request_failed($systemMib) ? hmib_snmp_error_text($systemMib) : '';
+
+		if ($mib2_error !== '') {
 			$snmp_errors++;
 		}
 
@@ -1044,6 +1065,13 @@ function collect_hrSystem(array &$host): bool {
 		}
 
 		$hostMib = array_merge($hostMib, $systemMib);
+
+		// Only a collection where both walks answered in full counts as a
+		// success; a partial one keeps the last success time where it was.
+		// The other collectors still run, as the Host Resources MIB answered.
+		$error = $error !== '' ? $error : $mib2_error;
+
+		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error);
 
 		$set_string = '';
 
@@ -1614,6 +1642,7 @@ function display_help(): void {
 	print "\nThe main Host MIB poller process script for Cacti.\n\n";
 	print "usage: \n";
 	print "master process: poller_hmib.php [-M] [-f] [-fd] [-d]\n";
-	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual] [-d]\n\n";
-	print "--manual  also update the Device's CPU, memory and OS type figures, as Poll Now does\n\n";
+	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [-d]\n\n";
+	print "--manual  also update the Device's CPU, memory and OS type figures, as Poll Now does\n";
+	print "--poll-token  the Poll Now run to report the progress of (set by the Dashboard)\n\n";
 }

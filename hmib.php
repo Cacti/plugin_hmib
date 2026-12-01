@@ -4737,8 +4737,8 @@ function hmib_host_poll_running(int $host_id): bool {
  * collection schedule is left alone. Accepts only a CSRF-checked POST from a
  * user with the Host MIB Admin realm, for a Device hmib knows.
  *
- * @return string A JSON document: 'since' (database time the poll was asked
- *                for) to pass to the status check, or 'error'.
+ * @return string A JSON document: 'token' (the run, see
+ *                hmib_poll_run_start()) to pass to the status check, or 'error'.
  */
 function hmib_dashboard_poll_start(): string {
 	global $config;
@@ -4765,48 +4765,70 @@ function hmib_dashboard_poll_start(): string {
 		return (string) json_encode(['error' => __('This Device is already being polled. Try again when it finishes.', 'hmib')]);
 	}
 
-	$since = (int) db_fetch_cell('SELECT UNIX_TIMESTAMP()');
+	$token = hmib_poll_run_start($host_id);
 
 	include_once($config['library_path'] . '/poller.php');
 
 	exec_background(read_config_option('path_php_binary'), ' -q ' .
 		$config['base_path'] . '/plugins/hmib/poller_hmib.php' .
 		' --host-id=' . $host_id .
-		' --force --manual');
+		' --force --manual --poll-token=' . $token);
 
 	cacti_log(sprintf('Poll Now of Device[%d] started by user %s', $host_id, get_username($_SESSION['sess_user_id'] ?? 0)), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 
-	return (string) json_encode(['ok' => true, 'since' => $since]);
+	return (string) json_encode(['ok' => true, 'token' => $token]);
 }
 
 /**
- * Reports on a Poll Now started at 'since': running while the collector holds
- * the Device's lock, done once the lock is free and the Device's system group
- * has been collected since then.
+ * Reports on the Poll Now run named by 'token' (see hmib_poll_run_start()). It
+ * is done only once that worker has marked it so after collecting and updating
+ * the summaries; a scheduled collection, or a worker that died part way, does
+ * not count. A reported outcome forgets the run.
  *
  * @return string A JSON document with 'running' and 'done', or 'error'.
  */
 function hmib_dashboard_poll_status(): string {
 	$host_id = (int) get_nfilter_request_var('device');
-	$since   = (int) get_nfilter_request_var('since');
+	$token   = (string) get_nfilter_request_var('token');
 
-	if (!hmib_dashboard_host_exists($host_id) || $since <= 0) {
+	if (!hmib_dashboard_host_exists($host_id) || !hmib_poll_token_valid($token)) {
 		return (string) json_encode(['error' => __('Invalid request. Please try again.', 'hmib')]);
 	}
 
-	$running = hmib_host_poll_running($host_id);
-	$done    = false;
+	$run     = hmib_poll_run_state($host_id, $token);
+	$stopped = false;
 
-	if (!$running && hmib_collector_status_available()) {
-		$done = db_fetch_cell_prepared("SELECT COUNT(*)
-			FROM plugin_hmib_collector_status
-			WHERE host_id = ?
-			AND collector = 'hrSystem'
-			AND UNIX_TIMESTAMP(last_attempt) >= ?",
-			[$host_id, $since]) > 0;
+	// A worker marks its run before it gives up the Device's lock, so a run
+	// still marked running once the lock is free is read again: either it
+	// has just finished, or its worker died.
+	if ($run !== null && $run['state'] === 'running' && !hmib_host_poll_running($host_id)) {
+		$run     = hmib_poll_run_state($host_id, $token);
+		$stopped = true;
 	}
 
-	return (string) json_encode(['running' => $running, 'done' => $done]);
+	$error = '';
+
+	if ($run === null) {
+		$error = __('This poll is no longer known. Reload the page to see the latest data.', 'hmib');
+	} elseif ($run['state'] === 'done') {
+		hmib_poll_run_clear($host_id, $token);
+
+		return (string) json_encode(['running' => false, 'done' => true]);
+	} elseif ($run['state'] === 'busy') {
+		$error = __('This Device is already being polled. Try again when it finishes.', 'hmib');
+	} elseif ($run['state'] === 'running' && $stopped) {
+		$error = __('The collection stopped before it finished. See the Cacti log for why.', 'hmib');
+	} elseif ($run['state'] === 'queued' && time() - $run['time'] > HMIB_POLL_START_TIMEOUT) {
+		$error = __('The collection did not start. Check the PHP binary path in Settings > Paths and the Cacti log.', 'hmib');
+	}
+
+	if ($error !== '') {
+		hmib_poll_run_clear($host_id, $token);
+
+		return (string) json_encode(['error' => $error]);
+	}
+
+	return (string) json_encode(['running' => true, 'done' => false]);
 }
 
 /**
@@ -4963,7 +4985,7 @@ function hmib_dashboard(): void {
 	$poll_text = [
 		'starting' => __('Starting poll…', 'hmib'),
 		'running'  => __('Polling… {seconds}s', 'hmib'),
-		'done'     => __('Poll complete. Cards refreshed.', 'hmib'),
+		'done'     => __('Poll complete. Reloading the Dashboard…', 'hmib'),
 		'timeout'  => __('The poll is taking longer than 10 minutes. Check the Cacti log.', 'hmib'),
 		'failed'   => __('The poll could not be started. Check the Cacti log.', 'hmib'),
 	];

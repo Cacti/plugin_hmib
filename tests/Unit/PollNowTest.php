@@ -75,8 +75,24 @@ beforeEach(function () {
 
 	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_hmib_hrSystem', '1');
 	hmib_test_mock_db('db_fetch_cell_prepared', 'IS_USED_LOCK', null);
-	hmib_test_mock_db('db_fetch_cell', 'UNIX_TIMESTAMP()', '1796092800');
 });
+
+/** Make the settings row of the run the status check asks about hold $values in turn. */
+function hmib_test_poll_run(...$values) {
+	$GLOBALS['__test_request']['token'] = '0123456789abcdef';
+	$GLOBALS['__poll_run_values']       = $values;
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM settings', function () {
+		return count($GLOBALS['__poll_run_values']) > 1 ? array_shift($GLOBALS['__poll_run_values']) : $GLOBALS['__poll_run_values'][0];
+	});
+}
+
+/** The statements that removed the run's settings row. */
+function hmib_test_poll_run_cleared() {
+	return array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return $call['sql'] === 'DELETE FROM settings WHERE name = ?' && $call['params'] === array('hmib_poll_run_49_0123456789abcdef');
+	}));
+}
 
 afterEach(function () {
 	$GLOBALS['__test_request'] = array();
@@ -84,12 +100,26 @@ afterEach(function () {
 	unset($_SERVER['REQUEST_METHOD']);
 });
 
-it('starts a forced manual collection of the Device in the background', function () {
+it('starts a forced manual collection of the Device in the background, tracked by a new run', function () {
 	$result = json_decode(hmib_dashboard_poll_start(), true);
 
-	expect($result)->toBe(array('ok' => true, 'since' => 1796092800));
+	expect($result['ok'])->toBeTrue();
+	expect(hmib_poll_token_valid($result['token']))->toBeTrue();
 	expect($GLOBALS['__exec_background'])->toHaveCount(1);
-	expect($GLOBALS['__exec_background'][0])->toContain('/plugins/hmib/poller_hmib.php --host-id=49 --force --manual');
+	expect($GLOBALS['__exec_background'][0])->toContain('/plugins/hmib/poller_hmib.php --host-id=49 --force --manual --poll-token=' . $result['token']);
+
+	$queued = $GLOBALS['__test_db_calls'][0];
+
+	expect($queued['sql'])->toBe('REPLACE INTO settings (name, value) VALUES (?, ?)');
+	expect($queued['params'][0])->toBe('hmib_poll_run_49_' . $result['token']);
+	expect($queued['params'][1])->toStartWith('queued:');
+});
+
+it('gives every poll its own run', function () {
+	$first  = json_decode(hmib_dashboard_poll_start(), true)['token'];
+	$second = json_decode(hmib_dashboard_poll_start(), true)['token'];
+
+	expect($first)->not->toBe($second);
 });
 
 it('starts nothing for a request that is not a CSRF-checked POST', function () {
@@ -130,29 +160,62 @@ it('starts nothing while the Device is already being collected or polling is off
 	expect($GLOBALS['__exec_background'])->toBe(array());
 });
 
-it('reports a poll as running while the Device lock is held', function () {
-	$GLOBALS['__test_request']['since'] = '1796092800';
+it('refuses a status check without a valid run', function (string $token) {
+	$GLOBALS['__test_request']['token'] = $token;
+
+	expect(json_decode(hmib_dashboard_poll_status(), true))->toHaveKey('error');
+})->with(array('missing' => array(''), 'not hexadecimal' => array('0123456789abcdeg'), 'too short' => array('0123abcd')));
+
+it('reports a run that is no longer recorded', function () {
+	hmib_test_poll_run(false);
+
+	expect(json_decode(hmib_dashboard_poll_status(), true)['error'])->toContain('no longer known');
+});
+
+it('reports a queued run as running until it has waited too long to start', function () {
+	hmib_test_poll_run('queued:' . time());
+
+	expect(json_decode(hmib_dashboard_poll_status(), true))->toBe(array('running' => true, 'done' => false));
+	expect(hmib_test_poll_run_cleared())->toBe(array());
+
+	hmib_test_poll_run('queued:' . (time() - HMIB_POLL_START_TIMEOUT - 1));
+
+	expect(json_decode(hmib_dashboard_poll_status(), true)['error'])->toContain('did not start');
+	expect(hmib_test_poll_run_cleared())->toHaveCount(1);
+});
+
+it('reports a run as running while its worker holds the Device lock', function () {
+	hmib_test_poll_run('running:' . time());
 	hmib_test_mock_db('db_fetch_cell_prepared', 'IS_USED_LOCK', '1234');
 
 	expect(json_decode(hmib_dashboard_poll_status(), true))->toBe(array('running' => true, 'done' => false));
 });
 
-it('reports a poll as done once the lock is free and the system group was collected since it started', function () {
-	$GLOBALS['__test_request']['since'] = '1796092800';
-	$GLOBALS['__status_params']         = null;
-	hmib_test_mock_db('db_table_exists', 'plugin_hmib_collector_status', true);
-	hmib_test_mock_db('db_fetch_cell_prepared', function ($sql, $params) {
-		if (strpos($sql, 'FROM plugin_hmib_collector_status') === false) {
-			return false;
-		}
-
-		$GLOBALS['__status_params'] = $params;
-
-		return true;
-	}, '1');
+it('reports a run as done only once its worker has marked it so, and forgets it', function () {
+	hmib_test_poll_run('done:' . time());
 
 	expect(json_decode(hmib_dashboard_poll_status(), true))->toBe(array('running' => false, 'done' => true));
-	expect($GLOBALS['__status_params'])->toBe(array(49, 1796092800));
+	expect(hmib_test_poll_run_cleared())->toHaveCount(1);
+});
+
+it('reports a run that finished between reading its state and checking the lock as done', function () {
+	hmib_test_poll_run('running:' . time(), 'done:' . time());
+
+	expect(json_decode(hmib_dashboard_poll_status(), true))->toBe(array('running' => false, 'done' => true));
+});
+
+it('reports a run whose worker died before finishing as failed, not done', function () {
+	hmib_test_poll_run('running:' . time());
+
+	expect(json_decode(hmib_dashboard_poll_status(), true)['error'])->toContain('stopped before it finished');
+	expect(hmib_test_poll_run_cleared())->toHaveCount(1);
+});
+
+it('reports a run that found the Device already being collected', function () {
+	hmib_test_poll_run('busy:' . time());
+
+	expect(json_decode(hmib_dashboard_poll_status(), true)['error'])->toContain('already being polled');
+	expect(hmib_test_poll_run_cleared())->toHaveCount(1);
 });
 
 it('limits every summary update to the Device after a manual poll', function () {

@@ -422,9 +422,10 @@ function hmibDashInit(opts) {
 	});
 }
 
-/* Poll Now: start a forced collection of the Dashboard's Device, follow it
- * through dashboard_poll_status, then refresh every card. The button is only
- * rendered for users who may poll. */
+/* Poll Now: start a forced collection of the Dashboard's Device, follow its
+ * run through dashboard_poll_status, then reload the Dashboard so the cards
+ * and the collection notice above them both show the new data. The button is
+ * only rendered for users who may poll. */
 function hmibDashBindPollNow() {
 	var button = document.getElementById('hmib_dashboard_poll');
 	var status = document.getElementById('hmib_dashboard_poll_status');
@@ -444,19 +445,19 @@ function hmibDashBindPollNow() {
 		status.classList.toggle('hmibPollStatusError', !!isError);
 	}
 
-	function check(since, started) {
-		$.getJSON('hmib.php', {action: 'dashboard_poll_status', device: host, since: since}).done(function(data) {
+	function check(token, started) {
+		$.getJSON('hmib.php', {action: 'dashboard_poll_status', device: host, token: token}).done(function(data) {
 			if (data && data.error) {
 				finish(data.error, true);
 			} else if (data && data.done) {
 				finish(hmibPollText.done, false);
-				$('#hmib_dashboard_refresh_now').trigger('click');
+				window.location.href = 'hmib.php?action=dashboard&device=' + encodeURIComponent(host);
 			} else if (Date.now() - started > limit) {
 				finish(hmibPollText.timeout, true);
 			} else {
 				status.textContent = hmibPollText.running.replace('{seconds}', Math.round((Date.now() - started) / 1000));
 				setTimeout(function() {
-					check(since, started);
+					check(token, started);
 				}, interval);
 			}
 		}).fail(function() {
@@ -476,7 +477,7 @@ function hmibDashBindPollNow() {
 				return;
 			}
 
-			check(data.since, Date.now());
+			check(data.token, Date.now());
 		}).fail(function() {
 			finish(hmibPollText.failed, true);
 		});

@@ -341,10 +341,53 @@ it('does nothing for a device that is not in Cacti', function () {
 	expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSWRun_last_seen')->fetchColumn())->toBe(0);
 });
 
+/** The value of the settings row of a Poll Now run of device 9001. */
+function hmib_e2e_poll_run($token = '0123456789abcdef') {
+	return hmib_test_sql('SELECT value FROM settings WHERE name = ?', array('hmib_poll_run_9001_' . $token))->fetchColumn();
+}
+
+it('marks a Poll Now run done once the worker has collected the device and updated its summaries', function () {
+	hmib_e2e_worker_fixture();
+	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_poll_run_9001_0123456789abcdef', 'queued:' . time()));
+
+	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('--host-id=9001', '--force', '--manual', '--poll-token=0123456789abcdef'));
+
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->not->toContain('Fatal error');
+	expect(hmib_e2e_poll_run())->toStartWith('done:');
+});
+
+it('marks a Poll Now run busy, and removes the launch placeholder, while another collection holds the device', function () {
+	hmib_e2e_worker_fixture();
+	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_poll_run_9001_0123456789abcdef', 'queued:' . time()));
+	hmib_test_sql('INSERT INTO plugin_hmib_processes (pid, taskid, started) VALUES (4243, 1, NOW())');
+
+	$pdo = hmib_test_connect();
+
+	expect((int) $pdo->query("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_9001'), 0)")->fetchColumn())->toBe(1);
+
+	try {
+		$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('--host-id=9001', '--key=4243', '--force', '--manual', '--poll-token=0123456789abcdef'), 60);
+	} finally {
+		$pdo->query("SELECT RELEASE_LOCK(CONCAT('hmib_host_', DATABASE(), '_9001'))");
+	}
+
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->toContain('Device[9001] is already being collected');
+	expect(hmib_e2e_poll_run())->toStartWith('busy:');
+	expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_processes WHERE pid = 4243')->fetchColumn())->toBe(0);
+});
+
 it('runs the main collection over the discovered devices and then the graph automation', function () {
 	hmib_e2e_worker_fixture();
 	hmib_fx_templates();
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?)', array('hmib_autodiscovery', 'on', 'hmib_concurrent_processes', '2'));
+
+	// A Poll Now whose Dashboard was closed a day ago, and one still being followed.
+	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?)', array(
+		'hmib_poll_run_9001_00000000000000aa', 'done:' . (time() - 90000),
+		'hmib_poll_run_9001_00000000000000bb', 'running:' . time(),
+	));
 
 	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--force'));
 
@@ -352,6 +395,8 @@ it('runs the main collection over the discovered devices and then the graph auto
 	expect($run['out'])->toContain("Launching Host Collector For: 'alpha");
 	expect($run['out'])->toContain('Host Mib Polling Completed');
 	expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_processes')->fetchColumn())->toBe(0);
+	expect(hmib_e2e_poll_run('00000000000000aa'))->toBeFalse();
+	expect(hmib_e2e_poll_run('00000000000000bb'))->toStartWith('running:');
 });
 
 it('refuses a main run while another run holds the run lock, even after its collector rows look stale', function () {

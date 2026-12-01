@@ -120,6 +120,19 @@ function hmib_collector_status_available(): bool {
 }
 
 /**
+ * The per-request cache of collector rows, host id => rows keyed by collector.
+ * hmib_get_collector_status() fills it one Device at a time, and
+ * hmib_get_collection_summaries() for every Device at once.
+ *
+ * @return array<int, array<string, array<string, mixed>>>
+ */
+function &hmib_collector_status_cache(): array {
+	static $cache = [];
+
+	return $cache;
+}
+
+/**
  * The recorded collector rows of a Device, keyed by collector.
  *
  * @param int $host_id The Cacti host id.
@@ -127,7 +140,7 @@ function hmib_collector_status_available(): bool {
  * @return array<string, array<string, mixed>>
  */
 function hmib_get_collector_status(int $host_id): array {
-	static $cache = [];
+	$cache = &hmib_collector_status_cache();
 
 	if (!hmib_collector_status_available()) {
 		return [];
@@ -151,7 +164,9 @@ function hmib_get_collector_status(int $host_id): array {
 
 /**
  * The collection summary of every Device that has status rows, for list pages
- * that would otherwise ask once per Device.
+ * that would otherwise ask once per Device. The rows read are kept for
+ * hmib_get_collector_status(), so the tooltips of those pages need no further
+ * query.
  *
  * @return array<int, string> host id => summary (see hmib_collection_summary()).
  */
@@ -160,16 +175,18 @@ function hmib_get_collection_summaries(): array {
 		return [];
 	}
 
-	$rows    = db_fetch_assoc('SELECT host_id, collector, status FROM plugin_hmib_collector_status');
+	$rows    = db_fetch_assoc('SELECT host_id, collector, status, row_count, message, last_attempt, last_success FROM plugin_hmib_collector_status');
 	$by_host = [];
 
 	foreach ((array) $rows as $row) {
 		$by_host[(int) $row['host_id']][$row['collector']] = $row;
 	}
 
+	$cache     = &hmib_collector_status_cache();
 	$summaries = [];
 
 	foreach ($by_host as $host_id => $statuses) {
+		$cache[$host_id]     = $statuses;
 		$summaries[$host_id] = hmib_collection_summary($statuses);
 	}
 
@@ -177,9 +194,23 @@ function hmib_get_collection_summaries(): array {
 }
 
 /**
+ * Whether a Device's hrSystem row means the agent gave no Host Resources data
+ * at all, so the poller skipped every other collector. A system walk that
+ * returned rows but failed part way, for example on the MIB-II system group,
+ * does not: the other collectors still ran.
+ *
+ * @param array|null $row The hrSystem status row, or null when it has not run.
+ *
+ * @return bool
+ */
+function hmib_system_unavailable(?array $row): bool {
+	return $row !== null && $row['status'] !== 'ok' && (int) ($row['row_count'] ?? 0) === 0;
+}
+
+/**
  * Reduces a Device's collector rows to one word:
- *   failing  the agent does not answer the Host Resources system group, so
- *            nothing else is collected
+ *   failing  the agent gives no Host Resources system data, so nothing else
+ *            is collected
  *   partial  at least one collector failed or came back empty
  *   ok       every collector that has run returned data
  *   pending  nothing has been collected yet
@@ -193,7 +224,7 @@ function hmib_collection_summary(array $statuses): string {
 		return 'pending';
 	}
 
-	if (isset($statuses['hrSystem']) && $statuses['hrSystem']['status'] !== 'ok') {
+	if (hmib_system_unavailable($statuses['hrSystem'] ?? null)) {
 		return 'failing';
 	}
 
@@ -253,8 +284,12 @@ function hmib_collector_status_explanation(string $collector, ?array $row): stri
 		case 'failed':
 			$reason = $row['message'] !== '' ? $row['message'] : __('no answer', 'hmib');
 
-			if ($collector === 'hrSystem') {
+			if ($collector === 'hrSystem' && hmib_system_unavailable($row)) {
 				return __('The agent did not answer for %s (%s), so the other collectors are skipped. Check the Device\'s SNMP settings and that it is reachable.', $oid, $reason, 'hmib');
+			}
+
+			if ($collector === 'hrSystem') {
+				return __('Part of the system information walk failed (%s), so some system fields may be out of date. The other collectors still ran.', $reason, 'hmib');
 			}
 
 			return __('The walk of %s failed (%s). The rows from the last successful collection are shown.', $oid, $reason, 'hmib');
@@ -280,8 +315,8 @@ function hmib_collection_empty_reason(int $host_id, array $collectors): string {
 
 	$statuses = hmib_get_collector_status($host_id);
 
-	// When the system group fails nothing else runs, so explain that first.
-	if (isset($statuses['hrSystem']) && $statuses['hrSystem']['status'] !== 'ok') {
+	// When the system group gives nothing, nothing else runs, so explain that first.
+	if (hmib_system_unavailable($statuses['hrSystem'] ?? null)) {
 		return hmib_collector_status_explanation('hrSystem', $statuses['hrSystem']);
 	}
 
@@ -294,4 +329,128 @@ function hmib_collection_empty_reason(int $host_id, array $collectors): string {
 	}
 
 	return '';
+}
+
+/*
+ * Poll Now run tracking. Each Poll Now gets a random token, and its state is
+ * kept in a settings row named after the Device and the token, as
+ * '<state>:<unix time>':
+ *   queued   the Dashboard started the worker, which has not taken the
+ *            Device's collection lock yet
+ *   running  the worker holds the lock and is collecting
+ *   done     the worker finished collecting and updating the summaries
+ *   busy     another collection of the Device held the lock, so the worker
+ *            did nothing
+ * The Dashboard's status check removes the row once it has reported the
+ * outcome; the main poller run removes rows a closed Dashboard left behind.
+ */
+
+/** How long a Poll Now may stay queued before it is taken not to have started. */
+const HMIB_POLL_START_TIMEOUT = 60;
+
+/** How long a finished or abandoned Poll Now row is kept, in seconds. */
+const HMIB_POLL_RUN_RETENTION = 86400;
+
+/**
+ * Whether a string is a Poll Now token: 16 hexadecimal digits.
+ *
+ * @param string $token The token.
+ *
+ * @return bool
+ */
+function hmib_poll_token_valid(string $token): bool {
+	return strlen($token) === 16 && ctype_xdigit($token);
+}
+
+/**
+ * The settings row name of a Poll Now run.
+ *
+ * @param int    $host_id The Device.
+ * @param string $token   The run's token.
+ *
+ * @return string
+ */
+function hmib_poll_run_name(int $host_id, string $token): string {
+	return 'hmib_poll_run_' . $host_id . '_' . $token;
+}
+
+/**
+ * Registers a new Poll Now run of a Device as queued.
+ *
+ * @param int $host_id The Device.
+ *
+ * @return string The run's token, to pass to the worker and the status check.
+ */
+function hmib_poll_run_start(int $host_id): string {
+	$token = bin2hex(random_bytes(8));
+
+	db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?)',
+		[hmib_poll_run_name($host_id, $token), 'queued:' . time()]);
+
+	return $token;
+}
+
+/**
+ * Moves a Poll Now run to a new state. Does nothing for a scheduled run, which
+ * has no token, or for a run whose row is gone.
+ *
+ * @param int    $host_id The Device.
+ * @param string $token   The run's token, or '' for a scheduled run.
+ * @param string $state   'running', 'done' or 'busy'.
+ *
+ * @return void
+ */
+function hmib_poll_run_mark(int $host_id, string $token, string $state): void {
+	if (!hmib_poll_token_valid($token)) {
+		return;
+	}
+
+	db_execute_prepared('UPDATE settings SET value = ? WHERE name = ?',
+		[$state . ':' . time(), hmib_poll_run_name($host_id, $token)]);
+}
+
+/**
+ * The state of a Poll Now run.
+ *
+ * @param int    $host_id The Device.
+ * @param string $token   The run's token.
+ *
+ * @return array{state: string, time: int}|null Null when the run is unknown.
+ */
+function hmib_poll_run_state(int $host_id, string $token): ?array {
+	$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?',
+		[hmib_poll_run_name($host_id, $token)]);
+
+	if (!is_string($value) || strpos($value, ':') === false) {
+		return null;
+	}
+
+	[$state, $time] = explode(':', $value, 2);
+
+	return ['state' => $state, 'time' => (int) $time];
+}
+
+/**
+ * Forgets a Poll Now run once its outcome has been reported.
+ *
+ * @param int    $host_id The Device.
+ * @param string $token   The run's token.
+ *
+ * @return void
+ */
+function hmib_poll_run_clear(int $host_id, string $token): void {
+	db_execute_prepared('DELETE FROM settings WHERE name = ?', [hmib_poll_run_name($host_id, $token)]);
+}
+
+/**
+ * Removes the Poll Now rows whose Dashboard was closed before it reported on
+ * them. Called by the main poller run.
+ *
+ * @return void
+ */
+function hmib_poll_runs_prune(): void {
+	db_execute_prepared("DELETE FROM settings
+		WHERE name LIKE 'hmib\\_poll\\_run\\_%'
+		AND CAST(SUBSTRING_INDEX(value, ':', -1) AS UNSIGNED) < ?",
+		[time() - HMIB_POLL_RUN_RETENTION]);
 }
