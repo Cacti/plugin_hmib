@@ -122,7 +122,7 @@ function hmib_collector_status_available(): bool {
 /**
  * The per-request cache of collector rows, host id => rows keyed by collector.
  * hmib_get_collector_status() fills it one Device at a time, and
- * hmib_get_collection_summaries() for every Device at once.
+ * hmib_get_collection_summaries() for a page of Devices at once.
  *
  * @return array<int, array<string, array<string, mixed>>>
  */
@@ -163,20 +163,30 @@ function hmib_get_collector_status(int $host_id): array {
 }
 
 /**
- * The collection summary of every Device that has status rows, for list pages
- * that would otherwise ask once per Device. The rows read are kept for
- * hmib_get_collector_status(), so the tooltips of those pages need no further
- * query.
+ * The collection summaries of the given Devices, for list pages. Reads the
+ * status rows of only those Devices, in one query, and keeps them for
+ * hmib_get_collector_status(), so the tooltips of the page need no further
+ * query. A Device without rows is remembered as having none.
+ *
+ * @param array<int|string> $host_ids The Cacti host ids shown on the page.
  *
  * @return array<int, string> host id => summary (see hmib_collection_summary()).
  */
-function hmib_get_collection_summaries(): array {
-	if (!hmib_collector_status_available()) {
+function hmib_get_collection_summaries(array $host_ids): array {
+	$host_ids = array_values(array_unique(array_filter(array_map('intval', $host_ids), function ($id) {
+		return $id > 0;
+	})));
+
+	if (!cacti_sizeof($host_ids) || !hmib_collector_status_available()) {
 		return [];
 	}
 
-	$rows    = db_fetch_assoc('SELECT host_id, collector, status, row_count, message, last_attempt, last_success FROM plugin_hmib_collector_status');
-	$by_host = [];
+	$rows = db_fetch_assoc_prepared('SELECT host_id, collector, status, row_count, message, last_attempt, last_success
+		FROM plugin_hmib_collector_status
+		WHERE host_id IN (' . implode(', ', array_fill(0, count($host_ids), '?')) . ')',
+		$host_ids);
+
+	$by_host = array_fill_keys($host_ids, []);
 
 	foreach ((array) $rows as $row) {
 		$by_host[(int) $row['host_id']][$row['collector']] = $row;
@@ -186,8 +196,11 @@ function hmib_get_collection_summaries(): array {
 	$summaries = [];
 
 	foreach ($by_host as $host_id => $statuses) {
-		$cache[$host_id]     = $statuses;
-		$summaries[$host_id] = hmib_collection_summary($statuses);
+		$cache[$host_id] = $statuses;
+
+		if (cacti_sizeof($statuses)) {
+			$summaries[$host_id] = hmib_collection_summary($statuses);
+		}
 	}
 
 	return $summaries;

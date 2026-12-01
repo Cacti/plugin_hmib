@@ -1064,6 +1064,12 @@ function collect_hrSystem(array &$host): bool {
 			$systemMib = array();
 		}
 
+		// An agent can answer the MIB-II system walk with nothing and no
+		// error; its fields then keep their old values, so that is no success.
+		if ($mib2_error === '' && !cacti_sizeof($systemMib)) {
+			$mib2_error = 'MIB-II system group returned no rows';
+		}
+
 		$hostMib = array_merge($hostMib, $systemMib);
 
 		// Only a collection where both walks answered in full counts as a

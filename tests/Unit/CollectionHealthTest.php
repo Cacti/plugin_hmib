@@ -20,10 +20,31 @@ beforeAll(function () {
 beforeEach(function () {
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_db_calls'] = array();
+
+	$cache = &hmib_collector_status_cache();
+	$cache = array();
 });
 
 function hmib_test_status_row($status, $rows = 0, $message = '') {
 	return array('status' => $status, 'row_count' => $rows, 'message' => $message, 'last_attempt' => '2026-12-01 02:00:00', 'last_success' => null);
+}
+
+/** The reads of the collector status table so far. */
+function hmib_test_status_reads() {
+	return $GLOBALS['__status_reads'] ?? array();
+}
+
+/** Answer reads of the collector status table with $rows, and record each one. */
+function hmib_test_mock_status_rows(array $rows) {
+	$GLOBALS['__status_reads'] = array();
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_collector_status', function ($sql, $params) use ($rows) {
+		$GLOBALS['__status_reads'][] = array('sql' => $sql, 'params' => $params);
+
+		return array_values(array_filter($rows, function ($row) use ($params) {
+			return in_array((int) $row['host_id'], array_map('intval', $params), true);
+		}));
+	});
 }
 
 it('reports nothing collected yet as pending', function () {
@@ -132,21 +153,43 @@ it('takes only a system walk with no rows as the Host Resources MIB being unavai
 	expect(hmib_collector_status_explanation('hrSystem', hmib_test_status_row('failed', 0, 'Timeout')))->toContain('other collectors are skipped');
 });
 
-it('keeps the rows the summaries read, so a tooltip of the same page asks for nothing more', function () {
+it('reads the status rows of only the Devices on the page and keeps them for the tooltips', function () {
 	hmib_test_mock_db('db_table_exists', 'plugin_hmib_collector_status', true);
-	hmib_test_mock_db('db_fetch_assoc', 'FROM plugin_hmib_collector_status', array(
+	hmib_test_mock_status_rows(array(
 		array('host_id' => '61', 'collector' => 'hrSystem') + hmib_test_status_row('ok', 12),
 		array('host_id' => '61', 'collector' => 'hrStorage') + hmib_test_status_row('failed', 0, 'Timeout'),
 		array('host_id' => '62', 'collector' => 'hrSystem') + hmib_test_status_row('ok', 12),
+		array('host_id' => '64', 'collector' => 'hrSystem') + hmib_test_status_row('ok', 12),
 	));
 
-	expect(hmib_get_collection_summaries())->toBe(array(61 => 'partial', 62 => 'ok'));
+	// 63 is on the page but has never been collected; 64 is a Device on another page.
+	expect(hmib_get_collection_summaries(array('61', '62', 62, '63', 0)))->toBe(array(61 => 'partial', 62 => 'ok'));
+
+	$reads = hmib_test_status_reads();
+
+	expect($reads)->toHaveCount(1);
+	expect($reads[0]['sql'])->toContain('WHERE host_id IN (?, ?, ?)');
+	expect($reads[0]['params'])->toBe(array(61, 62, 63));
 
 	$status = hmib_get_collector_status(61);
 
 	expect(array_keys($status))->toBe(array('hrSystem', 'hrStorage'));
 	expect($status['hrStorage']['message'])->toBe('Timeout');
-	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->not->toContain('db_fetch_assoc_prepared');
+	expect(hmib_get_collector_status(63))->toBe(array());
+	expect(hmib_test_status_reads())->toHaveCount(1);
+
+	// A Device the page did not show was not read, but still is on its own when asked for.
+	expect(array_keys(hmib_get_collector_status(64)))->toBe(array('hrSystem'));
+	expect(array_column(hmib_test_status_reads(), 'params'))->toBe(array(array(61, 62, 63), array(64)));
+});
+
+it('reads nothing for an empty page', function () {
+	hmib_test_mock_db('db_table_exists', 'plugin_hmib_collector_status', true);
+	hmib_test_mock_status_rows(array());
+
+	expect(hmib_get_collection_summaries(array()))->toBe(array());
+	expect(hmib_get_collection_summaries(array('0', '')))->toBe(array());
+	expect(hmib_test_status_reads())->toBe(array());
 });
 
 it('names a Poll Now run after its Device and a token of 16 hexadecimal digits', function () {

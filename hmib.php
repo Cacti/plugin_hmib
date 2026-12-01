@@ -2204,7 +2204,7 @@ function hmib_devices(): void {
 		FROM graph_templates
 		WHERE hash='62205afbd4066e5c4700338841e3901e'");
 
-	$collection = hmib_get_collection_summaries();
+	$collection = hmib_get_collection_summaries(array_column((array) $rows, 'host_id'));
 
 	if (cacti_sizeof($rows)) {
 		$id = 0;
