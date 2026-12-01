@@ -1,0 +1,75 @@
+###########################################################################
+# Example Net-SNMP agent (snmpd) configuration for the Cacti hmib plugin
+#
+# hmib walks the whole Host Resources MIB (HOST-RESOURCES-MIB,
+# .1.3.6.1.2.1.25) plus the MIB-II system group (.1.3.6.1.2.1.1).
+#
+# Many distributions (Debian, Ubuntu and others) ship an snmpd.conf that
+# only exposes a 'systemonly' view:
+#
+#   view   systemonly  included   .1.3.6.1.2.1.1
+#   view   systemonly  included   .1.3.6.1.2.1.25.1
+#   rocommunity  public default -V systemonly
+#
+# With that view the Device is discovered and its OS type is detected,
+# but every other HOST-RESOURCES table is hidden: snmpwalk answers
+# "No more variables left in this MIB View", and hmib shows no running
+# processes, storage, processors, devices or installed software, and
+# 0 CPUs and 0 memory for the Device.
+#
+# Choose ONE of the options below, then restart the agent:
+#
+#   systemctl restart snmpd
+#
+# and check from the Cacti server (use your own community and address):
+#
+#   snmpwalk -v2c -c <community> <device> .1.3.6.1.2.1.25.4.2.1.2
+#
+# The walk should list the names of the running processes.
+#
+# Each hmib collector then picks up its table at its own frequency
+# (Console > Configuration > Settings > Host MIB).  By default running
+# programs are collected every 5 minutes, processors every 5 minutes,
+# storage and hardware every hour, and installed software once a day, so
+# those tabs can stay empty for up to that long.  To collect everything
+# for one Device right away, run as the user Cacti runs as:
+#
+#   php plugins/hmib/poller_hmib.php --host-id=<device id> --force
+###########################################################################
+
+
+###########################################################################
+# Option 1: keep the distribution's config and widen its view
+#
+# Add this line next to the existing 'view systemonly' lines.  It exposes
+# all of HOST-RESOURCES-MIB to whatever the 'systemonly' view is already
+# granted to.
+###########################################################################
+
+view   systemonly  included   .1.3.6.1.2.1.25
+
+
+###########################################################################
+# Option 2: a dedicated view for Cacti (replace the example values)
+#
+# Grants read-only access to only what hmib needs, and only to the
+# Cacti poller's address.  Remove Option 1 above if you use this.
+###########################################################################
+
+# Listen on all IPv4 addresses (the Debian/Ubuntu default listens on
+# 127.0.0.1 only, which is enough when Cacti polls the local machine).
+#agentaddress  udp:161
+
+# The objects hmib reads
+#view   hmib   included   .1.3.6.1.2.1.1     # MIB-II system group
+#view   hmib   included   .1.3.6.1.2.1.25    # HOST-RESOURCES-MIB
+
+# SNMPv2c: community 'cactiRO', allowed from the Cacti poller only
+#rocommunity   cactiRO   192.0.2.10   -V hmib
+#rocommunity6  cactiRO   2001:db8::10 -V hmib
+
+# SNMPv3 (preferred): create the user while snmpd is stopped, e.g.
+#   net-snmp-create-v3-user -ro -a SHA -A '<auth pass>' -x AES -X '<priv pass>' cactiuser
+# then limit it to the hmib view:
+#rouser   cactiuser   authpriv   -V hmib
+

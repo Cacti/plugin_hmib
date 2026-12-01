@@ -74,7 +74,9 @@ See [CHANGELOG.md](https://github.com/Cacti/plugin_hmib/blob/develop/CHANGELOG.m
   SNMP agent implements the Host Resources MIB groups listed under 'SNMP data'.
   The plugin polls with the Device's own SNMP settings: version, community or
   SNMPv3 credentials, port, timeout and maximum OIDs per request.  The number of
-  retries is Cacti's global 'SNMP Retries' setting.
+  retries is Cacti's global 'SNMP Retries' setting.  The agent has to expose
+  all of the Host Resources MIB, not only its system group; see 'Configuring
+  the SNMP agent'.
 
 * The Cacti poller.  The plugin starts its own poller at the end of every Cacti
   polling cycle, so Cacti's regular polling has to be running.
@@ -290,6 +292,49 @@ sysContact, sysName, sysLocation):
 
 Memory and swap use are computed from the hrStorage rows of type RAM and
 virtual memory.
+
+### Configuring the SNMP agent
+
+The agent has to expose the whole Host Resources MIB (.1.3.6.1.2.1.25) and the
+MIB-II system group (.1.3.6.1.2.1.1) to the community or SNMPv3 user that Cacti
+polls with.
+
+The Net-SNMP `snmpd.conf` that Debian, Ubuntu and some other distributions ship
+only exposes a `systemonly` view:
+
+```
+view   systemonly  included   .1.3.6.1.2.1.1
+view   systemonly  included   .1.3.6.1.2.1.25.1
+rocommunity  public default -V systemonly
+```
+
+With that view hmib discovers the Device and detects its OS type, but every
+other Host Resources table is hidden.  The Device then shows no running
+processes, storage, processors, devices or installed software, and 0 CPUs and 0
+memory.  A walk of the running programs table from the Cacti server shows the
+problem:
+
+```
+$ snmpwalk -v2c -c public 127.0.0.1 .1.3.6.1.2.1.25.4.2.1.2
+iso.3.6.1.2.1.25.4.2.1.2 = No more variables left in this MIB View (It is past the end of the MIB tree)
+```
+
+The simplest fix is to add the whole Host Resources MIB to that view in
+`/etc/snmp/snmpd.conf` and restart snmpd:
+
+```
+view   systemonly  included   .1.3.6.1.2.1.25
+```
+
+[examples/snmpd.conf.example](examples/snmpd.conf.example) shows this and a
+dedicated read-only view limited to the Cacti poller, for SNMPv2c and SNMPv3.
+After the change the walk above lists the names of the running processes.  Each
+collector then picks up its table at its own frequency (see 'Settings'): with
+the defaults, the Storage and Hardware tabs can stay empty for up to an hour and
+installed software for up to a day.  To collect everything for one Device right
+away, run `php plugins/hmib/poller_hmib.php --host-id=N --force` as the user
+Cacti runs as (see 'Command line').  The Device's CPU and memory totals are
+updated on the next regular polling cycle after that.
 
 ### Database tables
 
