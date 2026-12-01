@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-24 06:10-0400\n"
+"POT-Creation-Date: 2026-11-30 23:26-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/hmib/ko/>\n"
@@ -138,7 +138,7 @@ msgstr "장치 편집"
 msgid "No Process History Found"
 msgstr "프로세스 기록 없음"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Running Processes"
 msgstr "프로세스 실행"
 
@@ -275,6 +275,16 @@ msgid "Actions"
 msgstr "작업"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Location"
+msgid "Collection"
+msgstr "위치"
+
+#: hmib.php
+msgid "Whether the Host MIB collectors got data from this Device on their last run. Open the Device Dashboard for the details."
+msgstr ""
+
+#: hmib.php
 msgid "Uptime(d:h:m)"
 msgstr "가동 시간(d:h:m)"
 
@@ -343,6 +353,17 @@ msgid "No Devices Found"
 msgstr "장치를 찾을 수 없음"
 
 #: hmib.php
+#, php-format
+msgid "No data from: %s"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No system information has been collected for this device yet."
+msgid "Nothing has been collected from this Device yet."
+msgstr "이 장치에 대해 아직 수집된 시스템 정보가 없습니다."
+
+#: hmib.php
 msgid "Software Inventory"
 msgstr "소프트웨어 인벤토리"
 
@@ -370,11 +391,11 @@ msgstr "전체 장치 대시보드"
 msgid "Summary"
 msgstr "요약"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Storage"
 msgstr "저장고"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Hardware"
 msgstr "하드웨어"
 
@@ -535,6 +556,10 @@ msgid "System Information"
 msgstr "시스템 정보"
 
 #: hmib.php
+msgid "Collection Health"
+msgstr ""
+
+#: hmib.php
 msgid "CPU Utilization"
 msgstr "CPU 사용률"
 
@@ -570,7 +595,7 @@ msgstr "프로세스 사용 기록"
 msgid "Hardware Devices"
 msgstr "하드웨어 장치"
 
-#: hmib.php
+#: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "설치된 소프트웨어"
 
@@ -718,6 +743,55 @@ msgid "No process use history recorded."
 msgstr "기록된 프로세스 사용 내역이 없습니다."
 
 #: hmib.php
+#, php-format
+msgid "No data was collected for: %s. Those cards show what was last collected, or nothing. See the Collection Health card for why."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "OK"
+msgstr ""
+
+#: hmib.php
+msgid "No Data"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr ""
+
+#: hmib.php
+msgid "Collection health is recorded from the next Host MIB poller run."
+msgstr ""
+
+#: hmib.php
+msgid "Collector"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Run"
+msgstr "최근 확인"
+
+#: hmib.php
+msgid "Rows"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Success"
+msgstr "최근 확인"
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr ""
+
+#: hmib.php setup.php
+msgid "Never"
+msgstr "안함"
+
+#: hmib.php
 msgid "Show more"
 msgstr "더 보기"
 
@@ -756,6 +830,30 @@ msgstr "선택된 장치가 없습니다."
 #: hmib.php
 msgid "Unknown card."
 msgstr "알 수 없는 카드입니다."
+
+#: hmib.php
+msgid "You are not allowed to poll Devices. This needs the Host MIB Admin permission."
+msgstr ""
+
+#: hmib.php
+msgid "Host MIB polling is disabled in Settings > Host MIB."
+msgstr ""
+
+#: hmib.php
+msgid "This Device is already being polled. Try again when it finishes."
+msgstr ""
+
+#: hmib.php
+msgid "This poll is no longer known. Reload the page to see the latest data."
+msgstr ""
+
+#: hmib.php
+msgid "The collection stopped before it finished. See the Cacti log for why."
+msgstr ""
+
+#: hmib.php
+msgid "The collection did not start. Check the PHP binary path in Settings > Paths and the Cacti log."
+msgstr ""
 
 #: hmib.php
 msgid "Host MIB Dashboard"
@@ -797,6 +895,34 @@ msgstr "카드 추가"
 #: hmib.php
 msgid "Add a card…"
 msgstr "카드 추가…"
+
+#: hmib.php
+msgid "Collect every Host MIB table from this Device now, whatever its collection frequency."
+msgstr ""
+
+#: hmib.php
+msgid "Poll Now"
+msgstr ""
+
+#: hmib.php
+msgid "Starting poll…"
+msgstr ""
+
+#: hmib.php
+msgid "Polling… {seconds}s"
+msgstr ""
+
+#: hmib.php
+msgid "Poll complete. Reloading the Dashboard…"
+msgstr ""
+
+#: hmib.php
+msgid "The poll is taking longer than 10 minutes. Check the Cacti log."
+msgstr ""
+
+#: hmib.php
+msgid "The poll could not be started. Check the Cacti log."
+msgstr ""
 
 #: hmib.php
 msgid "Fleet Overview"
@@ -1093,6 +1219,65 @@ msgstr "내보내기"
 msgid "Export Host Types to Share with Others"
 msgstr "다른 사람과 공유 할 호스트 유형 내보내기"
 
+#: includes/health.php
+#, fuzzy
+#| msgid "System Name"
+msgid "System"
+msgstr "시스템 이름"
+
+#: includes/health.php
+#, fuzzy
+#| msgid "Top Processes by Memory"
+msgid "Process CPU and Memory"
+msgstr "메모리 기준 상위 프로세스"
+
+#: includes/health.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Processors"
+msgstr "프로세스"
+
+#: includes/health.php
+msgid "Incomplete"
+msgstr ""
+
+#: includes/health.php
+msgid "Failing"
+msgstr ""
+
+#: includes/health.php
+msgid "Not collected yet. Each collector runs at its own frequency (Settings > Host MIB); use Poll Now on the Device Dashboard to collect everything now."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The agent answers SNMP but returns nothing under %s, so the other collectors are skipped. It may not support the Host Resources MIB, or its SNMP view may hide it."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The agent answered but returned no rows for %s. Its SNMP view most likely does not include the Host Resources MIB; see examples/snmpd.conf.example."
+msgstr ""
+
+#: includes/health.php
+msgid "no answer"
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The agent did not answer for %s (%s), so the other collectors are skipped. Check the Device's SNMP settings and that it is reachable."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "Part of the system information walk failed (%s), so some system fields may be out of date. The other collectors still ran."
+msgstr ""
+
+#: includes/health.php
+#, php-format
+msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "플러그인 -> 호스트 MIB 뷰어"
@@ -1226,10 +1411,6 @@ msgstr "새 그래프 자동 추가"
 #: setup.php
 msgid "How often do you want to check for new objects to graph?"
 msgstr "그래프를 생성할 새 개체를 얼마나 자주 확인하시겠습니까?"
-
-#: setup.php
-msgid "Never"
-msgstr "안함"
 
 #: setup.php
 #, php-format
