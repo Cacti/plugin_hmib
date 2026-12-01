@@ -197,7 +197,8 @@ The Host MIB tab has these pages:
 
 * Summary: statistics by OS Type, and by process name.
 
-* Devices: one row per Device, with links to its other pages.
+* Devices: one row per Device, with links to its other pages.  The Collection
+  column shows whether its collectors got data; see 'Collection health'.
 
 * Dashboard: cards for one Device.  The tab appears after you open it from a
   Device row.
@@ -274,6 +275,41 @@ when it does not, the other walks are skipped.  When the walk of a table fails
 or times out, the stored rows of that table are kept.  An empty answer clears
 them only when the Device still answers a sysUpTime request.
 
+### Collection health
+
+After every run of a collector the poller records its outcome for the Device in
+plugin_hmib_collector_status: OK (the walk returned rows, and how many), No
+Data (the agent answered but the table was empty) or Failed (the walk failed or
+timed out, with the SNMP error).  The last successful run is kept, so a failing
+collector shows how old its data is.
+
+* The Devices tab has a Collection column: OK, Incomplete (a collector failed or
+  returned no data), Failing (the Device no longer answers for the Host MIB
+  system group, so nothing else is collected) or Pending (nothing collected
+  yet).  Its tooltip names the collectors with a problem, and it links to the
+  Device's Dashboard.
+
+* The Device Dashboard shows a notice above the cards when collection is
+  Incomplete or Failing, and a Collection Health card with each collector's
+  last outcome, row count, last success and, when it got no data, why.  Users
+  whose card layout was saved before this card existed get it added once at the
+  end; removing it keeps it removed.
+
+* The Processes, Storage, Hardware and Inventory lists, when filtered to one
+  Device and empty, say why when that Device's collector got no data.
+
+* Poll Now, on the Device Dashboard toolbar, collects every table of the Device
+  straight away, whatever the collection frequencies, then updates its CPU,
+  memory and OS type figures and refreshes the cards.  It needs the Host MIB
+  Admin realm, does not change when the scheduled collectors next run, and is
+  refused while the Device is being collected.  It runs
+  `poller_hmib.php --host-id=N --force --manual` in the background as the web
+  server user, and logs who started it.
+
+No Data on a Device that certainly has processes or storage nearly always means
+the agent's SNMP view hides that part of the Host Resources MIB; see
+'Configuring the SNMP agent'.
+
 ### SNMP data
 
 The collectors walk these parts of the Host Resources MIB, each at its own
@@ -332,18 +368,20 @@ After the change the walk above lists the names of the running processes.  Each
 collector then picks up its table at its own frequency (see 'Settings'): with
 the defaults, the Storage and Hardware tabs can stay empty for up to an hour and
 installed software for up to a day.  To collect everything for one Device right
-away, run `php plugins/hmib/poller_hmib.php --host-id=N --force` as the user
-Cacti runs as (see 'Command line').  The Device's CPU and memory totals are
-updated on the next regular polling cycle after that.
+away, use Poll Now on its Dashboard (see 'Collection health'), or run
+`php plugins/hmib/poller_hmib.php --host-id=N --force --manual` as the user
+Cacti runs as (see 'Command line').
 
 ### Database tables
 
 Created on install, dropped on uninstall: plugin_hmib_hrDevices,
 plugin_hmib_hrProcessor, plugin_hmib_hrSWInstalled, plugin_hmib_hrSWRun,
 plugin_hmib_hrSWRun_ignore, plugin_hmib_hrSWRun_last_seen,
-plugin_hmib_hrStorage, plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes and
-plugin_hmib_types are MyISAM tables; plugin_hmib_processes, which locks the
-collector processes, is a MEMORY table.
+plugin_hmib_hrStorage, plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes,
+plugin_hmib_types and plugin_hmib_collector_status are MyISAM tables;
+plugin_hmib_processes, which locks the collector processes, is a MEMORY table.
+plugin_hmib_collector_status is also created by the first main poller run
+after an update, and its rows are purged with the Device's other rows.
 
 ### Command line
 
@@ -352,7 +390,7 @@ directory, as the user Cacti runs as.  All of them print their version with
 `--version`, and their usage with `--help`.
 
     php plugins/hmib/poller_hmib.php [-M] [-f] [-fd] [-d]
-    php plugins/hmib/poller_hmib.php --host-id=N [--seed=N] [-f] [-d]
+    php plugins/hmib/poller_hmib.php --host-id=N [--seed=N] [-f] [--manual] [-d]
 
 poller_hmib.php is started by Cacti at the end of every polling cycle with -M,
 the master process.  It runs the auto discovery and the collectors that are due,
@@ -361,8 +399,11 @@ waits for them, assigns the OS Types, and then starts poller_graphs.php.  It
 holds a database lock for the whole run, so a master started while another is
 running exits.  Auto discovery, launching children and waiting for them all
 stop 10 minutes after the master started.  A child is started with
-`--host-id`.  `-f` or `--force` runs every collector
-whatever its frequency, `-d` or `--debug` prints more.  `--key` and `--start` are
+`--host-id`; it holds a lock for its Device, so a second child for the same
+Device, from the master or from Poll Now, exits.  `-f` or `--force` runs every
+collector whatever its frequency, `--manual` then updates the Device's CPU,
+memory and OS type figures as the master does for all Devices, and `-d` or
+`--debug` prints more.  `--key` and `--start` are
 passed from the master to the child, and `-fd` or `--force-discovery` is
 accepted and has no effect.
 

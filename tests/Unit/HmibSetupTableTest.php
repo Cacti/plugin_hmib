@@ -48,6 +48,7 @@ it('creates every table the plugin owns', function () {
 		'plugin_hmib_types',
 		'plugin_hmib_hrSystemTypes',
 		'plugin_hmib_hrSWRun_ignore',
+		'plugin_hmib_collector_status',
 	) as $table) {
 		expect($sql)->toContain($table);
 	}

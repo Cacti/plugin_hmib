@@ -89,6 +89,18 @@ if (get_request_var('action') == 'dashboard_refresh') {
 	exit;
 }
 
+if (get_request_var('action') == 'dashboard_poll') {
+	header('Content-Type: application/json; charset=UTF-8');
+	print hmib_dashboard_poll_start();
+	exit;
+}
+
+if (get_request_var('action') == 'dashboard_poll_status') {
+	header('Content-Type: application/json; charset=UTF-8');
+	print hmib_dashboard_poll_status();
+	exit;
+}
+
 if (get_request_var('action') == 'summary_card') {
 	header('Content-Type: application/json; charset=UTF-8');
 	print hmib_summary_card_ajax();
@@ -973,7 +985,7 @@ function hmib_running(): void {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td colspan="8"><em>' . __('No Running Software Found', 'hmib') . '</em></td></tr>';
+		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), 8, ['hrSWRun']);
 	}
 
 	html_end_box(false);
@@ -1360,7 +1372,7 @@ function hmib_hardware(): void {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td><em>' . __('No Hardware Found', 'hmib') . '</em></td></tr>';
+		print hmib_empty_list_row(__('No Hardware Found', 'hmib'), 1, ['hrDevices']);
 	}
 
 	html_end_box(false);
@@ -1793,7 +1805,7 @@ function hmib_storage(): void {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td colspan="8"><em>' . __('No Storage Devices Found', 'hmib') . '</em></td></tr>';
+		print hmib_empty_list_row(__('No Storage Devices Found', 'hmib'), 8, ['hrStorage']);
 	}
 
 	html_end_box(false);
@@ -2105,6 +2117,11 @@ function hmib_devices(): void {
 			'sort'    => 'DESC',
 			'align'   => 'center'
 		],
+		'nosort_collection' => [
+			'display' => __('Collection', 'hmib'),
+			'tip'     => __('Whether the Host MIB collectors got data from this Device on their last run. Open the Device Dashboard for the details.', 'hmib'),
+			'align'   => 'center'
+		],
 		'uptime' => [
 			'display' => __('Uptime(d:h:m)', 'hmib'),
 			'sort'    => 'DESC',
@@ -2187,6 +2204,8 @@ function hmib_devices(): void {
 		FROM graph_templates
 		WHERE hash='62205afbd4066e5c4700338841e3901e'");
 
+	$collection = hmib_get_collection_summaries();
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -2253,6 +2272,7 @@ function hmib_devices(): void {
 			}
 
 			form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['host_status']), $id, '', 'center');
+			form_selectable_cell(hmib_collection_pill((int) $row['host_id'], $collection[(int) $row['host_id']] ?? 'pending'), $id, '', 'center');
 			form_selectable_cell(hmib_format_uptime($days, $hours, $minutes), $id, '', 'right');
 			form_selectable_cell($graph_users, $id, '', 'right');
 			form_selectable_cell(($row['host_status'] < 2 ? 'N/A' : $graph_cpup), $id, '', 'right');
@@ -2268,7 +2288,7 @@ function hmib_devices(): void {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td colspan="12"><em>' . __('No Devices Found', 'hmib') . '</em></td></tr>';
+		print '<tr><td colspan="13"><em>' . __('No Devices Found', 'hmib') . '</em></td></tr>';
 	}
 
 	html_end_box(false);
@@ -2291,6 +2311,64 @@ function hmib_devices(): void {
  */
 function hmib_format_uptime(int $d, int $h, int $m): string {
 	return hmib_right('000' . $d, 3) . ':' . hmib_right('000' . $h, 2) . ':' . hmib_right('000' . $m, 2);
+}
+
+/**
+ * The row a Host MIB list prints when it has no rows. When the list is filtered
+ * to one Device whose collector for it got no data, the reason follows, so an
+ * agent that hides the table is not mistaken for a Device with nothing in it.
+ *
+ * @param string   $message    The list's own empty message.
+ * @param int      $colspan    The number of columns of the list.
+ * @param string[] $collectors The collectors that feed the list.
+ *
+ * @return string The row HTML.
+ */
+function hmib_empty_list_row(string $message, int $colspan, array $collectors): string {
+	$device = (int) get_request_var('device');
+	$reason = $device > 0 ? hmib_collection_empty_reason($device, $collectors) : '';
+
+	return '<tr><td' . ($colspan > 1 ? ' colspan="' . $colspan . '"' : '') . '><em>' . html_escape($message) . '</em>'
+		. ($reason !== '' ? '<br><span class="hmibCollectionReason"><i class="fas fa-info-circle" aria-hidden="true"></i> ' . html_escape($reason) . '</span>' : '')
+		. '</td></tr>';
+}
+
+/**
+ * The collection summary of a Device as a pill linking to its Dashboard, with
+ * the collectors that have a problem in the tooltip.
+ *
+ * @param int    $host_id The Cacti host id.
+ * @param string $summary See hmib_collection_summary().
+ *
+ * @return string The pill HTML.
+ */
+function hmib_collection_pill(int $host_id, string $summary): string {
+	global $config;
+
+	$display = hmib_collection_summary_display($summary);
+	$title   = $display['label'];
+
+	if ($summary === 'partial' || $summary === 'failing') {
+		$problems   = [];
+		$collectors = hmib_collectors();
+
+		foreach (hmib_get_collector_status($host_id) as $collector => $row) {
+			if ($row['status'] !== 'ok' && isset($collectors[$collector])) {
+				$problems[] = $collectors[$collector]['label'];
+			}
+		}
+
+		if (cacti_sizeof($problems)) {
+			$title = __('No data from: %s', implode(', ', $problems), 'hmib');
+		}
+	} elseif ($summary === 'pending') {
+		$title = __('Nothing has been collected from this Device yet.', 'hmib');
+	}
+
+	$url = $config['url_path'] . 'plugins/hmib/hmib.php?action=dashboard&reset=1&device=' . $host_id;
+
+	return '<a class="hmibCollection" href="' . html_escape($url) . '" title="' . html_escape($title) . '">'
+		. '<span class="ccPill ' . $display['class'] . '">' . html_escape($display['label']) . '</span></a>';
 }
 
 /**
@@ -2643,7 +2721,7 @@ function hmib_software(): void {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td colspan="4"><em>' . __('No Software Packages Found', 'hmib') . '</em></td></tr>';
+		print hmib_empty_list_row(__('No Software Packages Found', 'hmib'), 4, ['hrSWInstalled']);
 	}
 
 	html_end_box(false);
@@ -3856,6 +3934,7 @@ function hmib_dashboard_system(int $host_id): array {
 function hmib_dashboard_card_meta(): array {
 	return [
 		'system'     => ['title' => __('System Information', 'hmib'),  'span' => 4, 'expandable' => false],
+		'collection' => ['title' => __('Collection Health', 'hmib'),   'span' => 4, 'expandable' => false],
 		'cpu'        => ['title' => __('CPU Utilization', 'hmib'),     'span' => 2, 'expandable' => false],
 		'memory'     => ['title' => __('Memory Utilization', 'hmib'),  'span' => 2, 'expandable' => false],
 		'swap'       => ['title' => __('Swap Utilization', 'hmib'),    'span' => 2, 'expandable' => false],
@@ -3937,6 +4016,17 @@ function hmib_dashboard_severity_class(string $token): string {
  * @return string One of 'up', 'recovering', 'down' or '' (neutral).
  */
 function hmib_dashboard_card_state(string $key, int $host_id): string {
+	if ($key === 'collection') {
+		switch (hmib_collection_summary(hmib_get_collector_status($host_id))) {
+			case 'failing':
+				return 'down';
+			case 'partial':
+				return 'recovering';
+		}
+
+		return '';
+	}
+
 	$system = hmib_dashboard_system($host_id);
 
 	if (!cacti_sizeof($system) || (int) $system['host_status'] < 2) {
@@ -4034,6 +4124,10 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 	ob_start();
 
 	switch ($key) {
+		case 'collection':
+			hmib_dashboard_collection_body($host_id);
+
+			break;
 		case 'system':
 			if (!cacti_sizeof($system)) {
 				print '<p class="ccEmpty">' . __esc('No system information has been collected for this device yet.', 'hmib') . '</p>';
@@ -4308,6 +4402,100 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 }
 
 /**
+ * A notice above the Dashboard cards when collection from the device has a
+ * problem, so empty cards are not taken for a device with nothing to report.
+ * Shown whatever the card layout, as the Collection Health card can be removed.
+ *
+ * @param int $host_id The device the Dashboard shows.
+ *
+ * @return string The notice HTML, or '' when collection is fine or pending.
+ */
+function hmib_dashboard_collection_banner(int $host_id): string {
+	$statuses = hmib_get_collector_status($host_id);
+	$summary  = hmib_collection_summary($statuses);
+
+	if ($summary !== 'partial' && $summary !== 'failing') {
+		return '';
+	}
+
+	if ($summary === 'failing') {
+		$text = hmib_collector_status_explanation('hrSystem', $statuses['hrSystem']);
+	} else {
+		$problems = [];
+
+		foreach (hmib_collectors() as $collector => $info) {
+			if (isset($statuses[$collector]) && $statuses[$collector]['status'] !== 'ok') {
+				$problems[] = $info['label'];
+			}
+		}
+
+		$text = __('No data was collected for: %s. Those cards show what was last collected, or nothing. See the Collection Health card for why.', implode(', ', $problems), 'hmib');
+	}
+
+	return '<div class="hmibCollectionBanner hmibCollectionBanner--' . ($summary === 'failing' ? 'down' : 'warn') . '" role="status">'
+		. '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> '
+		. html_escape($text)
+		. '</div>';
+}
+
+/**
+ * Print the body of the Collection Health card: one row per collector with its
+ * last outcome, row count and last success, and the explanation under every
+ * collector that got no data.
+ *
+ * @param int $host_id The device to render for.
+ *
+ * @return void
+ */
+function hmib_dashboard_collection_body(int $host_id): void {
+	$statuses = hmib_get_collector_status($host_id);
+	$labels   = [
+		'ok'     => [__('OK', 'hmib'), 'ccPill--up'],
+		'empty'  => [__('No Data', 'hmib'), 'ccPill--warn'],
+		'failed' => [__('Failed', 'hmib'), 'ccPill--down'],
+	];
+
+	if (!hmib_collector_status_available()) {
+		print '<p class="ccEmpty">' . __esc('Collection health is recorded from the next Host MIB poller run.', 'hmib') . '</p>';
+
+		return;
+	}
+
+	print '<table class="hmibDashTable"><thead><tr>'
+		. '<th>' . __esc('Collector', 'hmib') . '</th>'
+		. '<th>' . __esc('Last Run', 'hmib') . '</th>'
+		. '<th class="hmibDashNum">' . __esc('Rows', 'hmib') . '</th>'
+		. '<th>' . __esc('Last Success', 'hmib') . '</th>'
+		. '</tr></thead><tbody>';
+
+	foreach (hmib_collectors() as $collector => $info) {
+		$row = $statuses[$collector] ?? null;
+
+		if ($row === null) {
+			$pill = '<span class="ccPill ccPill--none">' . __esc('Pending', 'hmib') . '</span>';
+		} else {
+			[$label, $class] = $labels[$row['status']] ?? [__('Unknown', 'hmib'), 'ccPill--none'];
+			$pill = '<span class="ccPill ' . $class . '" title="' . html_escape((string) $row['last_attempt']) . '">' . html_escape($label) . '</span>';
+		}
+
+		print '<tr>'
+			. '<td>' . html_escape($info['label']) . '</td>'
+			. '<td>' . $pill . '</td>'
+			. '<td class="hmibDashNum">' . ($row !== null ? number_format_i18n((int) $row['row_count'], 0) : '-') . '</td>'
+			. '<td>' . ($row !== null && !empty($row['last_success']) ? html_escape((string) $row['last_success']) : __esc('Never', 'hmib')) . '</td>'
+			. '</tr>';
+
+		$explanation = $row !== null ? hmib_collector_status_explanation($collector, $row) : '';
+
+		if ($explanation !== '') {
+			print '<tr class="hmibCollectionNote"><td colspan="4">' . html_escape($explanation) . '</td></tr>';
+		}
+	}
+
+	print '</tbody></table>';
+}
+
+/**
  * Render a complete Dashboard card (section, header toolbar and body) for a
  * device.
  *
@@ -4387,6 +4575,18 @@ function hmib_dashboard_layout(int $host_id): array {
 		}
 	}
 
+	// A card missing from the saved order was either removed by the user or
+	// added in a later release. Layouts saved before 'seen' was stored knew the
+	// original cards only, so a newer card is appended once; removing it then
+	// records it as seen and keeps it removed.
+	$seen = isset($saved['seen']) && is_array($saved['seen']) ? $saved['seen'] : hmib_dashboard_legacy_cards();
+
+	foreach ($available as $key) {
+		if (!in_array($key, $seen, true) && !in_array($key, $order, true)) {
+			$order[] = $key;
+		}
+	}
+
 	$expanded = [];
 
 	if (isset($saved['expanded']) && is_array($saved['expanded'])) {
@@ -4398,6 +4598,16 @@ function hmib_dashboard_layout(int $host_id): array {
 	}
 
 	return ['order' => $order, 'expanded' => $expanded];
+}
+
+/**
+ * The Dashboard cards that existed before saved layouts recorded which cards
+ * the user had seen.
+ *
+ * @return string[]
+ */
+function hmib_dashboard_legacy_cards(): array {
+	return ['system', 'cpu', 'memory', 'swap', 'logins', 'processors', 'storage', 'processes', 'use_history', 'hardware', 'software'];
 }
 
 /**
@@ -4435,7 +4645,7 @@ function hmib_dashboard_layout_save(): string {
 		}
 	}
 
-	set_user_setting('hmib_dashboard_layout', json_encode(['order' => $order, 'expanded' => $expanded]));
+	set_user_setting('hmib_dashboard_layout', json_encode(['order' => $order, 'expanded' => $expanded, 'seen' => $available]));
 
 	return (string) json_encode(['ok' => true]);
 }
@@ -4496,6 +4706,107 @@ function hmib_dashboard_card_ajax(): string {
 	$expanded = isset_request_var('expanded') && get_nfilter_request_var('expanded') === '1';
 
 	return (string) json_encode(['card' => $key, 'html' => hmib_dashboard_render_card($key, $host_id, $expanded)]);
+}
+
+/**
+ * Whether the current user may start a Poll Now: it walks a Device's whole
+ * Host Resources MIB, so it needs the Host MIB Admin realm.
+ *
+ * @return bool
+ */
+function hmib_can_poll_now(): bool {
+	return api_plugin_user_realm_auth('hmib_types.php');
+}
+
+/**
+ * Whether a collector process currently holds the collection lock of a Device
+ * (see hmib_host_lock() in poller_hmib.php).
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return bool
+ */
+function hmib_host_poll_running(int $host_id): bool {
+	return db_fetch_cell_prepared("SELECT IS_USED_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?))", [$host_id]) > 0;
+}
+
+/**
+ * Starts a Poll Now for the Dashboard's Device: poller_hmib.php in the
+ * background with --force, so every collector runs whatever its frequency, and
+ * --manual, so the Device's CPU, memory and OS type figures follow. The
+ * collection schedule is left alone. Accepts only a CSRF-checked POST from a
+ * user with the Host MIB Admin realm, for a Device hmib knows.
+ *
+ * @return string A JSON document: 'since' (database time the poll was asked
+ *                for) to pass to the status check, or 'error'.
+ */
+function hmib_dashboard_poll_start(): string {
+	global $config;
+
+	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !function_exists('csrf_check') || !csrf_check(false)) {
+		return (string) json_encode(['error' => __('Invalid request. Please try again.', 'hmib')]);
+	}
+
+	if (!hmib_can_poll_now()) {
+		return (string) json_encode(['error' => __('You are not allowed to poll Devices. This needs the Host MIB Admin permission.', 'hmib')]);
+	}
+
+	$host_id = (int) get_nfilter_request_var('device');
+
+	if (!hmib_dashboard_host_exists($host_id)) {
+		return (string) json_encode(['error' => __('No device selected.', 'hmib')]);
+	}
+
+	if (read_config_option('hmib_enabled') == '') {
+		return (string) json_encode(['error' => __('Host MIB polling is disabled in Settings > Host MIB.', 'hmib')]);
+	}
+
+	if (hmib_host_poll_running($host_id)) {
+		return (string) json_encode(['error' => __('This Device is already being polled. Try again when it finishes.', 'hmib')]);
+	}
+
+	$since = (int) db_fetch_cell('SELECT UNIX_TIMESTAMP()');
+
+	include_once($config['library_path'] . '/poller.php');
+
+	exec_background(read_config_option('path_php_binary'), ' -q ' .
+		$config['base_path'] . '/plugins/hmib/poller_hmib.php' .
+		' --host-id=' . $host_id .
+		' --force --manual');
+
+	cacti_log(sprintf('Poll Now of Device[%d] started by user %s', $host_id, get_username($_SESSION['sess_user_id'] ?? 0)), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+	return (string) json_encode(['ok' => true, 'since' => $since]);
+}
+
+/**
+ * Reports on a Poll Now started at 'since': running while the collector holds
+ * the Device's lock, done once the lock is free and the Device's system group
+ * has been collected since then.
+ *
+ * @return string A JSON document with 'running' and 'done', or 'error'.
+ */
+function hmib_dashboard_poll_status(): string {
+	$host_id = (int) get_nfilter_request_var('device');
+	$since   = (int) get_nfilter_request_var('since');
+
+	if (!hmib_dashboard_host_exists($host_id) || $since <= 0) {
+		return (string) json_encode(['error' => __('Invalid request. Please try again.', 'hmib')]);
+	}
+
+	$running = hmib_host_poll_running($host_id);
+	$done    = false;
+
+	if (!$running && hmib_collector_status_available()) {
+		$done = db_fetch_cell_prepared("SELECT COUNT(*)
+			FROM plugin_hmib_collector_status
+			WHERE host_id = ?
+			AND collector = 'hrSystem'
+			AND UNIX_TIMESTAMP(last_attempt) >= ?",
+			[$host_id, $since]) > 0;
+	}
+
+	return (string) json_encode(['running' => $running, 'done' => $done]);
 }
 
 /**
@@ -4580,7 +4891,8 @@ function hmib_dashboard(): void {
 				'on_change'     => 'hmibDashboardNavigate()',
 				'friendly_name' => __('Device', 'hmib'),
 				'description'   => __('Search Host MIB devices as you type to open that device\'s dashboard.', 'hmib'),
-				'value'         => $host_id,
+				// drop_callback shows 'value' as the selected option's text; 'id' is its value.
+				'value'         => $name,
 				'size'          => 40,
 				'max_length'    => 64
 			]
@@ -4602,6 +4914,15 @@ function hmib_dashboard(): void {
 
 	print '</select>';
 
+	if (hmib_can_poll_now()) {
+		print '<div class="hmibPollNow">';
+		print '<button type="button" id="hmib_dashboard_poll" class="ui-button ui-corner-all ui-widget" data-host="' . $host_id . '"'
+			. ' title="' . __esc('Collect every Host MIB table from this Device now, whatever its collection frequency.', 'hmib') . '">'
+			. '<i class="fas fa-satellite-dish" aria-hidden="true"></i> ' . __esc('Poll Now', 'hmib') . '</button>';
+		print '<span id="hmib_dashboard_poll_status" class="hmibPollStatus" role="status" aria-live="polite"></span>';
+		print '</div>';
+	}
+
 	print '<div class="ccRefresh">';
 	print '<label class="ccToolbarLabel" for="hmib_dashboard_refresh">' . __esc('Refresh', 'hmib') . '</label>';
 	print '<select id="hmib_dashboard_refresh" class="ccRefreshInterval">';
@@ -4620,6 +4941,8 @@ function hmib_dashboard(): void {
 	print '</div>';
 	print '</div>';
 
+	print hmib_dashboard_collection_banner($host_id);
+
 	print '<div id="hmib_dashboard" class="ccGrid" data-host="' . $host_id . '">';
 
 	foreach ($layout['order'] as $key) {
@@ -4637,7 +4960,15 @@ function hmib_dashboard(): void {
 	}
 
 	// JSON_HEX_* prevents a card title from breaking out of the inline <script>.
-	print '<script type="text/javascript" ' . plugin_hmib_csp_nonce() . '>var hmibDashCatalog = ' . json_encode($catalog, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '; initHmibDashboard();</script>';
+	$poll_text = [
+		'starting' => __('Starting poll…', 'hmib'),
+		'running'  => __('Polling… {seconds}s', 'hmib'),
+		'done'     => __('Poll complete. Cards refreshed.', 'hmib'),
+		'timeout'  => __('The poll is taking longer than 10 minutes. Check the Cacti log.', 'hmib'),
+		'failed'   => __('The poll could not be started. Check the Cacti log.', 'hmib'),
+	];
+
+	print '<script type="text/javascript" ' . plugin_hmib_csp_nonce() . '>var hmibDashCatalog = ' . json_encode($catalog, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '; var hmibPollText = ' . json_encode($poll_text, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '; initHmibDashboard();</script>';
 }
 
 /**

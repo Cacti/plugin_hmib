@@ -149,6 +149,8 @@ function hmib_setup_table(): void {
 		ENGINE=MyISAM
 		COMMENT='Contains all Hosts that support hostMib';");
 
+	hmib_collector_status_setup();
+
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_processes` (
 		`pid` int(10) unsigned NOT NULL,
 		`taskid` int(10) unsigned NOT NULL,

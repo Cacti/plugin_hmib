@@ -394,8 +394,9 @@ if (!function_exists('get_request_var')) {
 }
 
 if (!function_exists('get_nfilter_request_var')) {
+	// A test sets $GLOBALS['__test_request'] to give a request variable a value.
 	function get_nfilter_request_var($name) {
-		return '';
+		return $GLOBALS['__test_request'][$name] ?? '';
 	}
 }
 
