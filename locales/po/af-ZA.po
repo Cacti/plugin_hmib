@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Geen gasheertipes gevind nie"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Kies 'n aksie:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Herskandeer"
 
@@ -1547,3 +1543,6 @@ msgstr "Gasheer-MIB-OS-tipes"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Wysig)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Kies 'n aksie:"
