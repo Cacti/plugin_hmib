@@ -185,13 +185,14 @@ function hmib_check_upgrade(): void {
 		// Remove files tombstoned in manifest.json plus the dev-only tests/ tree.
 		hmib_prune_files();
 
-		db_execute("UPDATE plugin_config SET version='$current' WHERE directory='hmib'");
-		db_execute("UPDATE plugin_config SET
-			version='" . $info['version'] . "',
-			name='" . $info['longname'] . "',
-			author='" . $info['author'] . "',
-			webpage='" . $info['homepage'] . "'
-			WHERE directory='" . $info['name'] . "' ");
+		db_execute_prepared("UPDATE plugin_config SET version = ? WHERE directory='hmib'", [$current]);
+		db_execute_prepared('UPDATE plugin_config SET
+			version = ?,
+			name = ?,
+			author = ?,
+			webpage = ?
+			WHERE directory = ?',
+			[$info['version'], $info['longname'], $info['author'], $info['homepage'], $info['name']]);
 
 		if (!db_column_exists('plugin_hmib_hrSWRun_last_seen', 'total_time')) {
 			db_execute("ALTER TABLE plugin_hmib_hrSWRun_last_seen
@@ -638,16 +639,23 @@ function hmib_get_cpu(array $host_index): array|string {
 		return $host_index;
 	} else {
 		if ($index != 4000) {
-			$value = db_fetch_cell("SELECT `load`
+			// A LIMIT offset cannot be bound; anything but a plain number was an SQL error before
+			if (!ctype_digit((string) $index)) {
+				return '0';
+			}
+
+			$value = db_fetch_cell_prepared('SELECT `load`
 				FROM plugin_hmib_hrProcessor
-				WHERE host_id=$host_id
+				WHERE host_id = ?
 				ORDER BY `index`
-				LIMIT $index,1");
+				LIMIT ' . (int) $index . ',1',
+				[$host_id]);
 		} else {
-			$value = db_fetch_cell("SELECT AVG(`load`)
+			$value = db_fetch_cell_prepared('SELECT AVG(`load`)
 				FROM plugin_hmib_hrProcessor
-				WHERE host_id=$host_id
-				ORDER BY `index`");
+				WHERE host_id = ?
+				ORDER BY `index`',
+				[$host_id]);
 		}
 
 		if (empty($value)) {
@@ -687,10 +695,11 @@ function hmib_get_cpu_indexes(array $host_index) {
 	$host_id = $host_index['host_id'];
 	$rarray  = [];
 
-	$indexes = db_fetch_assoc("SELECT `index`
+	$indexes = db_fetch_assoc_prepared('SELECT `index`
 		FROM plugin_hmib_hrProcessor
-		WHERE host_id=$host_id
-		ORDER BY `index`");
+		WHERE host_id = ?
+		ORDER BY `index`',
+		[$host_id]);
 
 	if (cacti_sizeof($indexes)) {
 		$i = 0;
@@ -741,15 +750,17 @@ function hmib_get_disk(array $host_index): array|string {
 		return $host_index;
 	} else {
 		if ($arg == 'total') {
-			$value = db_fetch_cell("SELECT IF(size >= 0, allocationUnits*size, allocationUnits*(ABS(size)+2147483647)) AS size
+			$value = db_fetch_cell_prepared('SELECT IF(size >= 0, allocationUnits*size, allocationUnits*(ABS(size)+2147483647)) AS size
 				FROM plugin_hmib_hrStorage
-				WHERE host_id=$host_id
-				AND `index`=$index");
+				WHERE host_id = ?
+				AND `index` = ?',
+				[$host_id, $index]);
 		} else {
-			$value = db_fetch_cell("SELECT IF(used >= 0, allocationUnits*used, allocationUnits*(ABS(used)+2147483647)) AS used
+			$value = db_fetch_cell_prepared('SELECT IF(used >= 0, allocationUnits*used, allocationUnits*(ABS(used)+2147483647)) AS used
 				FROM plugin_hmib_hrStorage
-				WHERE host_id=$host_id
-				AND `index`=$index");
+				WHERE host_id = ?
+				AND `index` = ?',
+				[$host_id, $index]);
 		}
 
 		if (empty($value)) {

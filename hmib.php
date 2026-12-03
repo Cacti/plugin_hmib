@@ -2216,7 +2216,7 @@ function hmib_devices(): void {
 			$remainder = $remainder % (60 * 60 * 100);
 			$minutes   = intval($remainder / (60 * 100));
 
-			$found = db_fetch_cell('SELECT COUNT(*) FROM graph_local WHERE host_id=' . $row['host_id']);
+			$found = db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_local WHERE host_id = ?', [$row['host_id']]);
 
 			form_alternate_row();
 
