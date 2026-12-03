@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Azikho Izinhlobo Zomsingathi Ezitholakele"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Khetha isenzo:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Skena Kabusha"
 
@@ -1547,3 +1543,6 @@ msgstr "Izinhlobo ze-OS ze-Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Hlela)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Khetha isenzo:"
