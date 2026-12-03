@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Типів хостів не знайдено"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Виберіть дію:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Повторне сканування"
 
@@ -1547,3 +1543,6 @@ msgstr "Типи ОС Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Редагувати)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Виберіть дію:"
