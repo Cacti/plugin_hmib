@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "לא נמצאו סוגי מארחים"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "נא לבחור פעולה:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "סרוק מחדש"
 
@@ -1548,6 +1544,9 @@ msgstr "מארח MIB OS סוגי"
 #: setup.php
 msgid "(Edit)"
 msgstr "(עריכה)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "נא לבחור פעולה:"
 
 #~ msgid "Top"
 #~ msgstr "עליון"
