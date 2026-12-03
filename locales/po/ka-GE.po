@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "ჰოსტის ტიპები ვერ მოიძებნა"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "აირჩიეთ მოქმედება:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "თავიდან სკანირება"
 
@@ -1548,6 +1544,9 @@ msgstr "Host MIB OS ტიპები"
 #: setup.php
 msgid "(Edit)"
 msgstr "(ჩასწორება)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "აირჩიეთ მოქმედება:"
 
 #~ msgid "Top"
 #~ msgstr "ზემო"
