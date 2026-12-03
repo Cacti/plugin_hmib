@@ -4,6 +4,7 @@ Documentation update (unreleased): Refresh README release/source compatibility,
 installation guidance and source-checked behavior.
 
 --- develop ---
+* dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9088, Cacti/cacti#9095): add the card_sparkline() trend line styles
 * issue: Show the Device's name instead of its id in the Device picker of the Device Dashboard
 * feature: Add Poll Now to the Device Dashboard: users with the Host MIB Admin realm can collect every table of the Device at once, whatever the collection frequencies. Each Poll Now is followed as its own run, and the Dashboard reloads only once that run has finished collecting; a worker that stops part way is reported as such. The Device's CPU, memory and OS type figures are updated by the same run, the collection schedule is left alone, a Poll Now refreshes the Use History of running processes without adding use time, and a per-Device lock stops a manual and a scheduled collection of the same Device from running together
 * feature: Record the outcome of every Host MIB collector for every Device (OK with a row count, No Data, or Failed with the SNMP error, plus the last success) and show it: a Collection column on the Devices tab, a notice and a Collection Health card on the Device Dashboard, and the reason on the Processes, Storage, Hardware and Inventory lists when they are filtered to one Device and empty. An SNMP view that hides part of the Host Resources MIB no longer looks like a Device with nothing to report
