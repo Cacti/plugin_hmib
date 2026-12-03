@@ -156,7 +156,7 @@ msgstr "CPU（小時）"
 
 #: hmib.php
 msgid "Memory (MB)"
-msgstr "記憶（MB）"
+msgstr "記憶體（MB）"
 
 #: hmib.php
 msgid "Type"
@@ -467,7 +467,7 @@ msgstr "最大CPU"
 
 #: hmib.php
 msgid "Avg Mem"
-msgstr "平均記憶"
+msgstr "平均記憶體"
 
 #: hmib.php
 msgid "Max Mem"
@@ -519,11 +519,11 @@ msgstr "主機"
 
 #: hmib.php
 msgid "Avg Memory"
-msgstr "平均記憶"
+msgstr "平均記憶體"
 
 #: hmib.php
 msgid "Max Memory"
-msgstr "最大記憶"
+msgstr "最大記憶體"
 
 #: hmib.php
 msgid "Summary Stats"
