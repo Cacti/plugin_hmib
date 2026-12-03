@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "Ana Bilgisayar Türü Bulunamadı"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Eylem Seçiniz:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Yeniden Tara"
 
@@ -1548,6 +1544,9 @@ msgstr "Ana Bilgisayar MIB İşletim Sistemi Türleri"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Düzenle)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Eylem Seçiniz:"
 
 #~ msgid "Top"
 #~ msgstr "Üst"
