@@ -1147,49 +1147,6 @@ function hmib_host_type(): void {
 }
 
 /**
- * Renders the bulk-actions dropdown (with a 'Go' submit button) that
- * allows the user to select an action to perform on one or more
- * selected data elements, at the bottom of the host type list form.
- * Called from hmib_host_type() after rendering the list table.
- *
- * @param array $actions_array    An array of possible actions,
- *                                compatible with form_dropdown().
- * @param bool  $include_form_end Whether to close the enclosing
- *                                &lt;form&gt; tag after this dropdown;
- *                                pass false when the caller will
- *                                close it itself.
- *
- * @return void
- *
- * @global array $config Cacti global configuration array; used to
- *                       build the arrow icon's image path.
- */
-function hmib_draw_actions_dropdown(array $actions_array, bool $include_form_end = true): void {
-	global $config;
-	?>
-	<table align='center' width='100%'>
-		<tr>
-			<td width='1' valign='top'>
-				<img src='<?php print $config['url_path']; ?>images/arrow.gif' alt='' align='middle'>&nbsp;
-			</td>
-			<td align='right'>
-				<?php print __('Choose an action:', 'hmib'); ?>
-				<?php form_dropdown('drp_action',$actions_array,'','','1','',''); ?>
-			</td>
-			<td width='1' align='right'>
-				<button type='submit' name='go' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-			</td>
-		</tr>
-	</table>
-
-	<input type='hidden' name='action' value='actions'>
-	<?php
-	if ($include_form_end) {
-		print '</form>';
-	}
-}
-
-/**
  * Renders the Host Type list's filter box (row-count selector and text
  * filter input) along with its supporting client-side JS handlers for
  * applying/clearing the filter, rescanning types, and

@@ -1183,10 +1183,6 @@ msgid "No Host Types Found"
 msgstr ""
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr ""
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr ""
 
