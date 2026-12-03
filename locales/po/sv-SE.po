@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "Inga värdtyper hittades"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Välj en åtgärd:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Skanna igen"
 
@@ -1548,6 +1544,9 @@ msgstr "Värd MIB OS-typer"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Redigera)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Välj en åtgärd:"
 
 #~ msgid "Top"
 #~ msgstr "Topp"
