@@ -399,7 +399,7 @@ function autoDiscoverHosts(): bool {
 
 	// remove the process lock
 	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [getmypid()]);
-	db_execute_prepared("REPLACE INTO settings (name,value) VALUES ('hmib_autodiscovery_lastrun', ?)", [time()]);
+	set_config_option('hmib_autodiscovery_lastrun', time());
 
 	return true;
 }
@@ -601,27 +601,27 @@ function process_hosts(): void {
 
 	// set the collector statistics
 	if (runCollector($start, $hrDevices_lastrun, $hrDevices_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrDevices_lastrun', '$start')");
+		set_config_option('hmib_hrDevices_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrSWRun_lastrun, $hrSWRun_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrSWRun_lastrun', '$start')");
+		set_config_option('hmib_hrSWRun_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrSWRunPerf_lastrun', '$start')");
+		set_config_option('hmib_hrSWRunPerf_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrSWInstalled_lastrun', '$start')");
+		set_config_option('hmib_hrSWInstalled_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrStorage_lastrun, $hrStorage_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrStorage_lastrun', '$start')");
+		set_config_option('hmib_hrStorage_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrProcessor_lastrun, $hrProcessor_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrProcessor_lastrun', '$start')");
+		set_config_option('hmib_hrProcessor_lastrun', $start);
 	}
 
 	if (read_config_option('hmib_autopurge') == 'on') {
@@ -670,7 +670,7 @@ function process_hosts(): void {
 		sizeof($hosts));
 
 	// log to the database
-	db_execute("REPLACE INTO settings (name,value) VALUES ('stats_hmib', '" . $cacti_stats . "')");
+	set_config_option('stats_hmib', $cacti_stats);
 
 	// log to the logfile
 	cacti_log('HMIB STATS: ' . $cacti_stats , true, 'SYSTEM');

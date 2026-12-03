@@ -106,7 +106,7 @@ if ($frequency == 0 && !$forcerun) {
 	print "NOTE:  Graph Automation is Disabled\n";
 } elseif (($frequency > 0 && ($start - $last_run) > $frequency) || $forcerun) {
 	print "NOTE:  Starting Automation Process\n";
-	db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_automation_lastrun', '$start')");
+	set_config_option('hmib_automation_lastrun', $start);
 	add_graphs();
 } else {
 	print "NOTE:  Its Not Time to Run Automation\n";
