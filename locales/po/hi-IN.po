@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "कोई होस्ट प्रकार नहीं मिला"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "एक क्रिया चुनें:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "री- स्कैन"
 
@@ -1548,6 +1544,9 @@ msgstr "होस्ट MIB OS प्रकार"
 #: setup.php
 msgid "(Edit)"
 msgstr "(संपादित करें)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "एक क्रिया चुनें:"
 
 #~ msgid "Top"
 #~ msgstr "चोटी"
