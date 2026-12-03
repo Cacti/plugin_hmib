@@ -106,7 +106,7 @@ if ($frequency == 0 && !$forcerun) {
 	print "NOTE:  Graph Automation is Disabled\n";
 } elseif (($frequency > 0 && ($start - $last_run) > $frequency) || $forcerun) {
 	print "NOTE:  Starting Automation Process\n";
-	db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_automation_lastrun', '$start')");
+	set_config_option('hmib_automation_lastrun', $start);
 	add_graphs();
 } else {
 	print "NOTE:  Its Not Time to Run Automation\n";
@@ -146,15 +146,15 @@ function add_graphs(): void {
 		// check to see if the template exists
 		debug('Host Template Set');
 
-		if (db_fetch_cell("SELECT count(*) FROM host_template WHERE id=$host_template")) {
+		if (db_fetch_cell_prepared('SELECT count(*) FROM host_template WHERE id = ?', [$host_template])) {
 			debug('Host Template Exists');
 
-			$host_id = db_fetch_cell("SELECT id FROM host WHERE host_template_id=$host_template");
+			$host_id = db_fetch_cell_prepared('SELECT id FROM host WHERE host_template_id = ?', [$host_template]);
 
 			if (empty($host_id)) {
 				debug('Host MIB Summary Device Not Found, Adding');
 			} else {
-				debug("Host Exists Hostname is '" . db_fetch_cell("SELECT description FROM host WHERE id=$host_id") . "'");
+				debug("Host Exists Hostname is '" . db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', [$host_id]) . "'");
 			}
 
 			add_summary_graphs($host_id, $host_template);
@@ -358,9 +358,9 @@ function hmib_gt_graph(int $host_id, int $graph_template_id): void {
 		print "NOTE: Adding Graph: '$name' for Host: " . $host_id;
 
 		$command = "$php_bin -q $base/cli/add_graphs.php" .
-			' --graph-template-id=' . $graph_template_id .
+			' --graph-template-id=' . cacti_escapeshellarg($graph_template_id) .
 			' --graph-type=cg' .
-			' --host-id=' . $host_id;
+			' --host-id=' . cacti_escapeshellarg($host_id);
 
 		$return_code = 0;
 		$output      = [];
@@ -409,7 +409,7 @@ function add_summary_graphs(int $host_id, int $host_template): void {
 	if (empty($host_id)) {
 		// add the host
 		debug('Adding Host');
-		$result = exec("$php_bin -q $base/cli/add_device.php --description='Summary Device' --ip=summary --template=$host_template --version=0 --avail=none", $return_code);
+		$result = exec("$php_bin -q $base/cli/add_device.php --description=" . cacti_escapeshellarg('Summary Device') . ' --ip=summary --template=' . cacti_escapeshellarg($host_template) . ' --version=0 --avail=none', $return_code);
 
 		$host_id = (int) db_fetch_cell_prepared('SELECT id
 			FROM host
@@ -417,7 +417,7 @@ function add_summary_graphs(int $host_id, int $host_template): void {
 			[$host_template]);
 	} else {
 		debug('Reindexing Host');
-		$result = exec("$php_bin -q $base/cli/poller_reindex_hosts.php -id=$host_id -qid=All", $return_code);
+		$result = exec("$php_bin -q $base/cli/poller_reindex_hosts.php -id=" . cacti_escapeshellarg($host_id) . ' -qid=All', $return_code);
 	}
 
 	// data query graphs first
@@ -469,9 +469,9 @@ function add_summary_graphs(int $host_id, int $host_template): void {
 				print "NOTE: Adding item: '" . $gt['graph_template_id'] . "' for Host: " . $host_id;
 
 				$command = "$php_bin -q $base/cli/add_graphs.php" .
-					' --graph-template-id=' . $gt['graph_template_id'] .
+					' --graph-template-id=' . cacti_escapeshellarg($gt['graph_template_id']) .
 					' --graph-type=cg' .
-					' --host-id=' . $host_id;
+					' --host-id=' . cacti_escapeshellarg($host_id);
 
 				$output      = [];
 				$return_code = 0;
@@ -589,11 +589,11 @@ function hmib_dq_graphs(int $host_id, int $query_id, int $graph_template_id, int
 				}
 
 				$command = "$php_bin -q $base/cli/add_graphs.php" .
-					' --graph-template-id=' . $graph_template_id .
+					' --graph-template-id=' . cacti_escapeshellarg($graph_template_id) .
 					' --graph-type=ds' .
-					' --snmp-query-type-id=' . $query_type_id .
-					' --host-id=' . $host_id .
-					' --snmp-query-id=' . $query_id .
+					' --snmp-query-type-id=' . cacti_escapeshellarg($query_type_id) .
+					' --host-id=' . cacti_escapeshellarg($host_id) .
+					' --snmp-query-id=' . cacti_escapeshellarg($query_id) .
 					' --snmp-field=' . cacti_escapeshellarg($field) .
 					' --snmp-value=' . cacti_escapeshellarg($field_value);
 

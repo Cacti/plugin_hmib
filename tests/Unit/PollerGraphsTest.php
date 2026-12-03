@@ -32,14 +32,15 @@ if (!function_exists('cacti_escapeshellcmd')) {
 }
 
 if (!function_exists('cacti_escapeshellarg')) {
-	function cacti_escapeshellarg($string) {
+	function cacti_escapeshellarg($string, $quote = true) {
 		return escapeshellarg($string);
 	}
 }
 
 if (!function_exists('exec_with_timeout')) {
-	function exec_with_timeout($command, &$output, &$return_code, $timeout) {
+	function exec_with_timeout($cmd, &$output, &$return_code, $timeout = 5) {
 		$GLOBALS['__exec_count']++;
+		$GLOBALS['__exec_commands'][] = $cmd;
 		$output      = array('Graph Added');
 		$return_code = 0;
 	}
@@ -74,6 +75,8 @@ beforeEach(function () {
 	$GLOBALS['__debug_out']   = array();
 	$GLOBALS['__tds_return']  = true;
 	$GLOBALS['__exec_count']  = 0;
+
+	$GLOBALS['__exec_commands'] = array();
 
 	// The summary device code starts a PHP binary; `true` accepts the arguments and does nothing.
 	$GLOBALS['__test_config'] = array('path_php_binary' => 'true');
@@ -203,6 +206,67 @@ it('keeps the existing summary device when there is one', function () {
 	add_summary_graphs(7, 5);
 
 	expect($queries[0][1])->toBe(array(7));
+});
+
+it('quotes every id it passes to add_graphs.php for a device graph template', function () {
+	hmib_gt_graph(9, 11);
+
+	expect($GLOBALS['__exec_commands'])->toHaveCount(1);
+	expect($GLOBALS['__exec_commands'][0])->toEndWith("/cli/add_graphs.php --graph-template-id='11' --graph-type=cg --host-id='9'");
+});
+
+it('quotes every id it passes to add_graphs.php for a summary template graph', function () {
+	hmib_test_mock_db('db_fetch_assoc_prepared', function ($sql, $params) {
+		return strpos($sql, 'FROM host_graph') !== false;
+	}, array(
+		array('graph_template_id' => '11'),
+	));
+
+	ob_start();
+	add_summary_graphs(42, 5);
+	ob_end_clean();
+
+	expect($GLOBALS['__exec_commands'])->toHaveCount(1);
+	expect($GLOBALS['__exec_commands'][0])->toEndWith("/cli/add_graphs.php --graph-template-id='11' --graph-type=cg --host-id='42'");
+});
+
+it('passes a data query value with shell characters to add_graphs.php as one argument', function () {
+	// A stand-in PHP binary that writes out the arguments the shell gave it.
+	$dir    = sys_get_temp_dir() . '/hmib-args-' . bin2hex(random_bytes(6));
+	$script = $dir . '/php';
+	$value  = "disk 'one'; touch " . $dir . '/ran; echo $(id) `id`';
+
+	mkdir($dir, 0700);
+	file_put_contents($script, "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg($dir . '/args') . "\nprintf 'Graph Added'\n");
+	chmod($script, 0700);
+
+	$GLOBALS['__test_config']['path_php_binary'] = $script;
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'host_snmp_cache', array(
+		array('field_value' => $value, 'snmp_index' => '7'),
+	));
+
+	try {
+		ob_start();
+		hmib_dq_graphs(9, 3, 11, 5, 'hrStorageDescr');
+		$out = ob_get_clean();
+
+		$args = file($dir . '/args', FILE_IGNORE_NEW_LINES);
+		$ran  = file_exists($dir . '/ran');
+	} finally {
+		foreach (array('args', 'ran', 'php') as $file) {
+			if (is_file($dir . '/' . $file)) {
+				unlink($dir . '/' . $file);
+			}
+		}
+
+		rmdir($dir);
+	}
+
+	expect($args)->toBe(array('-q', $GLOBALS['config']['base_path'] . '/cli/add_graphs.php', '--graph-template-id=11', '--graph-type=ds',
+		'--snmp-query-type-id=5', '--host-id=9', '--snmp-query-id=3', '--snmp-field=hrStorageDescr', '--snmp-value=' . $value));
+	expect($ran)->toBeFalse();
+	expect($out)->toContain('NOTE: Adding item');
 });
 
 afterEach(function () {

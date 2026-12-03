@@ -224,12 +224,12 @@ it('limits every summary update to the Device after a manual poll', function () 
 	hmib_test_mock_db('db_fetch_assoc', 'plugin_hmib_hrSystemTypes', array(
 		array('id' => 18, 'sysDescrMatch' => 'Linux', 'sysObjectID' => '.1.3.6.1.4.1.8072'),
 	));
-	hmib_test_mock_db('db_fetch_assoc', function ($sql, $params) {
+	hmib_test_mock_db('db_fetch_assoc_prepared', function ($sql, $params) {
 		if (strpos($sql, 'plugin_hmib_hrProcessor') === false) {
 			return false;
 		}
 
-		$GLOBALS['__stats_sql'] = $sql;
+		$GLOBALS['__stats_sql'] = array($sql, $params);
 
 		return true;
 	}, array());
@@ -239,15 +239,19 @@ it('limits every summary update to the Device after a manual poll', function () 
 	ob_end_clean();
 
 	// CPU figures are read for the Device only; the memory, OS type and
-	// down-Device writes are limited to it too.
-	expect($GLOBALS['__stats_sql'])->toMatch('/host_id = 49/');
+	// down-Device writes are limited to it too, with the id bound.
+	expect($GLOBALS['__stats_sql'][0])->toMatch('/host_id = \?/');
+	expect($GLOBALS['__stats_sql'][1])->toBe(array(49));
 
-	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+	$calls = $GLOBALS['__test_db_calls'];
 
-	expect($sql)->toHaveCount(3);
+	expect($calls)->toHaveCount(3);
 
-	foreach ($sql as $statement) {
-		expect($statement)->toMatch('/host_id = 49/');
+	foreach ($calls as $call) {
+		expect($call['fn'])->toBe('db_execute_prepared');
+		expect($call['sql'])->toMatch('/host_id = \?/');
+		expect($call['sql'])->not->toContain('49');
+		expect(end($call['params']))->toBe(49);
 	}
 });
 
@@ -258,7 +262,7 @@ it('writes the CPU figures of many Devices in batches of 200', function () {
 		$stats[] = array('host_id' => $id, 'host_status' => 3, 'cpuPercent' => 10, 'numCpus' => 2);
 	}
 
-	hmib_test_mock_db('db_fetch_assoc', 'plugin_hmib_hrProcessor', $stats);
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'plugin_hmib_hrProcessor', $stats);
 
 	ob_start();
 	hmib_update_summaries();

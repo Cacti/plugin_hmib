@@ -399,7 +399,7 @@ function autoDiscoverHosts(): bool {
 
 	// remove the process lock
 	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [getmypid()]);
-	db_execute_prepared("REPLACE INTO settings (name,value) VALUES ('hmib_autodiscovery_lastrun', ?)", [time()]);
+	set_config_option('hmib_autodiscovery_lastrun', time());
 
 	return true;
 }
@@ -601,27 +601,27 @@ function process_hosts(): void {
 
 	// set the collector statistics
 	if (runCollector($start, $hrDevices_lastrun, $hrDevices_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrDevices_lastrun', '$start')");
+		set_config_option('hmib_hrDevices_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrSWRun_lastrun, $hrSWRun_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrSWRun_lastrun', '$start')");
+		set_config_option('hmib_hrSWRun_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrSWRunPerf_lastrun', '$start')");
+		set_config_option('hmib_hrSWRunPerf_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrSWInstalled_lastrun', '$start')");
+		set_config_option('hmib_hrSWInstalled_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrStorage_lastrun, $hrStorage_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrStorage_lastrun', '$start')");
+		set_config_option('hmib_hrStorage_lastrun', $start);
 	}
 
 	if (runCollector($start, $hrProcessor_lastrun, $hrProcessor_freq)) {
-		db_execute("REPLACE INTO settings (name,value) VALUES ('hmib_hrProcessor_lastrun', '$start')");
+		set_config_option('hmib_hrProcessor_lastrun', $start);
 	}
 
 	if (read_config_option('hmib_autopurge') == 'on') {
@@ -670,7 +670,7 @@ function process_hosts(): void {
 		sizeof($hosts));
 
 	// log to the database
-	db_execute("REPLACE INTO settings (name,value) VALUES ('stats_hmib', '" . $cacti_stats . "')");
+	set_config_option('stats_hmib', $cacti_stats);
 
 	// log to the logfile
 	cacti_log('HMIB STATS: ' . $cacti_stats , true, 'SYSTEM');
@@ -768,10 +768,11 @@ function hmib_host_lock(int $host_id): bool {
  * @return void
  */
 function hmib_update_summaries(int $host_id = 0): void {
-	$host_where = $host_id > 0 ? ' AND hrs.host_id = ' . $host_id : '';
+	$host_where  = $host_id > 0 ? ' AND hrs.host_id = ?' : '';
+	$host_params = $host_id > 0 ? [$host_id] : [];
 
 	// update some statistics in hrSystem
-	$stats = db_fetch_assoc('SELECT
+	$stats = db_fetch_assoc_prepared('SELECT
 		host.id AS host_id,
 		host.status AS host_status,
 		AVG(`load`) AS cpuPercent,
@@ -782,7 +783,8 @@ function hmib_update_summaries(int $host_id = 0): void {
 		LEFT JOIN plugin_hmib_hrProcessor AS hrp
 		ON hrp.host_id=hrs.host_id
 		WHERE 1=1' . $host_where . '
-		GROUP BY host.id, host.status');
+		GROUP BY host.id, host.status',
+		$host_params);
 
 	if (cacti_sizeof($stats)) {
 		$sql_insert = '';
@@ -818,7 +820,7 @@ function hmib_update_summaries(int $host_id = 0): void {
 	}
 
 	// update the memory information
-	db_execute('INSERT INTO plugin_hmib_hrSystem
+	db_execute_prepared('INSERT INTO plugin_hmib_hrSystem
 		(host_id, memSize, memUsed, swapSize, swapUsed)
 		SELECT host_id,
 		SUM(CASE WHEN type=12 THEN size * allocationUnits ELSE 0 END) AS memSize,
@@ -826,13 +828,14 @@ function hmib_update_summaries(int $host_id = 0): void {
 		SUM(CASE WHEN type=13 THEN size * allocationUnits ELSE 0 END) AS swapSize,
 		SUM(CASE WHEN type=13 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS swapUsed
 		FROM plugin_hmib_hrStorage
-		WHERE type IN(12,13)' . ($host_id > 0 ? ' AND host_id = ' . $host_id : '') . '
+		WHERE type IN(12,13)' . ($host_id > 0 ? ' AND host_id = ?' : '') . '
 		GROUP BY host_id
 		ON DUPLICATE KEY UPDATE
 			memSize=VALUES(memSize),
 			memUsed=VALUES(memUsed),
 			swapSize=VALUES(swapSize),
-			swapUsed=VALUES(swapUsed)');
+			swapUsed=VALUES(swapUsed)',
+		$host_params);
 
 	print "NOTE: Detecting Host Types Based Upon Host Types Table\n";
 
@@ -843,14 +846,15 @@ function hmib_update_summaries(int $host_id = 0): void {
 			db_execute_prepared('UPDATE plugin_hmib_hrSystem AS hrs SET host_type = ?
 				WHERE hrs.sysDescr LIKE ?
 				AND hrs.sysObjectID LIKE ?' . $host_where,
-				[$t['id'], '%' . $t['sysDescrMatch'] . '%', $t['sysObjectID'] . '%']);
+				array_merge([$t['id'], '%' . $t['sysDescrMatch'] . '%', $t['sysObjectID'] . '%'], $host_params));
 		}
 	}
 
 	// for hosts that are down, clear information
-	db_execute('UPDATE plugin_hmib_hrSystem AS hrs
+	db_execute_prepared('UPDATE plugin_hmib_hrSystem AS hrs
 		SET users=0, cpuPercent=0, processes=0, memUsed=0, swapUsed=0, uptime=0, sysUptime=0
-		WHERE host_status IN (0,1)' . $host_where);
+		WHERE host_status IN (0,1)' . $host_where,
+		$host_params);
 }
 
 /**
@@ -973,11 +977,11 @@ function checkHost(int $host_id): void {
 			SELECT DISTINCT host_id, name, ? AS `total_time`
 			FROM plugin_hmib_hrSWRun
 			WHERE host_id = ?
-			AND name NOT LIKE '$time%'
+			AND name NOT LIKE ?
 			ON DUPLICATE KEY UPDATE
 				last_seen=NOW(),
 				total_time=total_time+VALUES(total_time)",
-			[$perf_seconds, $host['id']]);
+			[$perf_seconds, $host['id'], $time . '%']);
 
 		// remove the process lock
 		db_execute_prepared('DELETE FROM plugin_hmib_processes
@@ -985,7 +989,7 @@ function checkHost(int $host_id): void {
 			[getmypid()]);
 
 		// remove odd entries
-		db_execute("DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE name='' OR name LIKE '$time%'");
+		db_execute_prepared("DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE name='' OR name LIKE ?", [$time . '%']);
 
 		if ($snmp_errors > 0) {
 			cacti_log("WARNING: Device[$host_id] experienced $snmp_errors SNMP Errors while performing data.  Increase logging to HIGH to see errors.", false, 'HMIB');
@@ -1080,6 +1084,7 @@ function collect_hrSystem(array &$host): bool {
 		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error);
 
 		$set_string = '';
+		$set_params = [];
 
 		// Locate the values names
 		if (cacti_sizeof($hostMib)) {
@@ -1099,15 +1104,19 @@ function collect_hrSystem(array &$host): bool {
 					$mib['value'] = hmib_dateParse($mib['value']);
 				}
 
+				// $key comes from the fixed $hrSystem column map, never from the device
 				if (!empty($key)) {
-					$set_string .= (strlen($set_string) ? ', ' : '') . $key . '=' . db_qstr(trim($mib['value']));
+					$set_string .= (strlen($set_string) ? ', ' : '') . $key . ' = ?';
+					$set_params[] = trim($mib['value']);
 				}
 			}
 		}
 
 		// Update the values
 		if (strlen($set_string)) {
-			db_execute("UPDATE plugin_hmib_hrSystem SET $set_string WHERE host_id=" . $host['id']);
+			$set_params[] = $host['id'];
+
+			db_execute_prepared("UPDATE plugin_hmib_hrSystem SET $set_string WHERE host_id = ?", $set_params);
 		}
 	}
 

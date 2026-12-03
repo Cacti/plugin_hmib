@@ -541,9 +541,10 @@ function rescan_types(): void {
 		WHERE sysObjectID!='' AND sysDescr!='' AND host_type=0");
 
 	// delete all unknown entries
-	db_execute("DELETE FROM plugin_hmib_hrSystemTypes
-		WHERE name='" . $new_name . "'
-		AND version='" . $new_version . "'");
+	db_execute_prepared('DELETE FROM plugin_hmib_hrSystemTypes
+		WHERE name = ?
+		AND version = ?',
+		[$new_name, $new_version]);
 
 	// look for a matching type for the devices that have none
 	if (cacti_sizeof($unknown_host_types)) {

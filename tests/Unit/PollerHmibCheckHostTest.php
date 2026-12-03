@@ -96,6 +96,11 @@ afterEach(function () {
 	unset($GLOBALS['__has_hr_mib'], $GLOBALS['manual']);
 });
 
+/** The bound LIKE pattern that keeps batch job names out of the process history. */
+function hmib_test_batch_prefix() {
+	return substr((string) time(), 0, 3) . '%';
+}
+
 function hmib_test_last_seen_call() {
 	foreach ($GLOBALS['__test_db_calls'] as $call) {
 		if (strpos($call['sql'], 'plugin_hmib_hrSWRun_last_seen') !== false && strpos($call['sql'], 'INSERT') !== false) {
@@ -123,7 +128,7 @@ it('adds the performance interval to the time seen total when the performance co
 	checkHost(5);
 
 	expect($GLOBALS['__collected'])->toContain('hrSWRunPerf');
-	expect(hmib_test_last_seen_call()['params'])->toBe(array(300, '5'));
+	expect(hmib_test_last_seen_call()['params'])->toBe(array(300, '5', hmib_test_batch_prefix()));
 });
 
 it('refreshes the time seen of every process on a Poll Now without adding use time, poll after poll', function () {
@@ -143,7 +148,7 @@ it('refreshes the time seen of every process on a Poll Now without adding use ti
 		$call = hmib_test_last_seen_call();
 
 		expect($GLOBALS['__collected'])->toContain('hrSWRunPerf');
-		expect($call['params'])->toBe(array(0, '5'));
+		expect($call['params'])->toBe(array(0, '5', hmib_test_batch_prefix()));
 		expect($call['sql'])->toContain('last_seen=NOW()');
 	}
 });
@@ -154,7 +159,7 @@ it('adds nothing to the time seen total when the performance collector was not d
 	checkHost(5);
 
 	expect($GLOBALS['__collected'])->not->toContain('hrSWRunPerf');
-	expect(hmib_test_last_seen_call()['params'])->toBe(array(0, '5'));
+	expect(hmib_test_last_seen_call()['params'])->toBe(array(0, '5', hmib_test_batch_prefix()));
 });
 
 it('runs each collector only when its own interval is due', function () {
@@ -202,4 +207,17 @@ it('skips the other collectors and drops its lock when the device has no Host Re
 	expect($GLOBALS['__collected'])->toBe(array('hrSystem'));
 	expect(hmib_test_last_seen_call())->toBeNull();
 	expect(end($calls))->toBe(array('fn' => 'db_execute_prepared', 'sql' => "DELETE FROM plugin_hmib_processes\n\t\t\t\tWHERE pid = ?", 'params' => array(getmypid())));
+});
+
+it('binds the batch job prefix when it removes the odd process history entries', function () {
+	checkHost(5);
+
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'DELETE FROM plugin_hmib_hrSWRun_last_seen') !== false;
+	}));
+
+	expect($deletes)->toHaveCount(1);
+	expect($deletes[0]['fn'])->toBe('db_execute_prepared');
+	expect($deletes[0]['sql'])->toBe("DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE name='' OR name LIKE ?");
+	expect($deletes[0]['params'])->toBe(array(hmib_test_batch_prefix()));
 });
