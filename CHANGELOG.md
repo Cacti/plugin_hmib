@@ -4,6 +4,7 @@ Documentation update (unreleased): Refresh README release/source compatibility,
 installation guidance and source-checked behavior.
 
 --- develop ---
+* issue#91: Use 記憶體 instead of 記憶 for memory in the zh-TW catalog, replace its fuzzy guesses (Collection, Last Run, Last Success, System, Processors and others) and the "last login" wording of Last Seen with correct translations, and recompile every .mo file from its .po so the compiled catalogs no longer carry strings removed from the sources
 * issue: Remove the unused local bulk-action renderer from the Host Types page.
 * dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9088, Cacti/cacti#9095): add the card_sparkline() trend line styles
 * issue: Write the collector run times and statistics through set_config_option(), bind the values that were still pasted into SQL (summary device lookups, OS type rescan cleanup, Devices tab graph count, worker batch filter and system update, summary update, plugin_config refresh, script server hooks), and quote every id graph automation passes to the core CLI scripts
