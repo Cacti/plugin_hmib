@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Hakuna Aina za Kipangishi Zilizopatikana"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Chagua kitendo:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Changanua Upya"
 
@@ -1547,3 +1543,6 @@ msgstr "Aina za Mfumo Endeshi wa Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Hariri)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Chagua kitendo:"
