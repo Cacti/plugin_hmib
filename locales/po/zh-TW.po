@@ -120,7 +120,7 @@ msgstr "主機名稱"
 
 #: hmib.php
 msgid "Last Seen"
-msgstr "最近一次登入"
+msgstr "上次出現"
 
 #: hmib.php
 msgid "Use Time (d:h:m)"
@@ -275,10 +275,8 @@ msgid "Actions"
 msgstr "動作"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Location"
 msgid "Collection"
-msgstr "地點"
+msgstr "資料收集"
 
 #: hmib.php
 msgid "Whether the Host MIB collectors got data from this Device on their last run. Open the Device Dashboard for the details."
@@ -358,10 +356,8 @@ msgid "No data from: %s"
 msgstr ""
 
 #: hmib.php
-#, fuzzy
-#| msgid "No system information has been collected for this device yet."
 msgid "Nothing has been collected from this Device yet."
-msgstr "尚未收集此裝置的系統資訊。"
+msgstr "尚未從此裝置收集任何資料。"
 
 #: hmib.php
 msgid "Software Inventory"
@@ -768,20 +764,16 @@ msgid "Collector"
 msgstr ""
 
 #: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
 msgid "Last Run"
-msgstr "最近一次登入"
+msgstr "上次執行"
 
 #: hmib.php
 msgid "Rows"
 msgstr ""
 
 #: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
 msgid "Last Success"
-msgstr "最近一次登入"
+msgstr "上次成功"
 
 #: hmib.php includes/health.php
 msgid "Pending"
@@ -1216,22 +1208,16 @@ msgid "Export Host Types to Share with Others"
 msgstr "導出主機類型以與他人共享"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "System Name"
 msgid "System"
-msgstr "系統名稱"
+msgstr "系統"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "Top Processes by Memory"
 msgid "Process CPU and Memory"
-msgstr "依記憶體排序的主要處理程序"
+msgstr "處理程序 CPU 與記憶體"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "Processes"
 msgid "Processors"
-msgstr "處理程序"
+msgstr "處理器"
 
 #: includes/health.php
 msgid "Incomplete"
