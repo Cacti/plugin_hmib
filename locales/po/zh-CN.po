@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "没有找到主机类型"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "选择一个动作："
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "重新扫描"
 
@@ -1548,6 +1544,9 @@ msgstr "主机MIB OS类型"
 #: setup.php
 msgid "(Edit)"
 msgstr "(编辑)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "选择一个动作："
 
 #~ msgid "Top"
 #~ msgstr "顶部"
