@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "Nav atrasti resursdatora tipi"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Izvēlieties darbību:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Pārskenēt"
 
@@ -1548,6 +1544,9 @@ msgstr "Resursdatora MIB Operētājsistēmas tipi"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Rediģēt)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Izvēlieties darbību:"
 
 #~ msgid "Top"
 #~ msgstr "Virs"
