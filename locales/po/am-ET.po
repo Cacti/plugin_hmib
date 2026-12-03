@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "ምንም የአስተናጋጅ ዓይነቶች አልተገኙም"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "እርምጃ ይምረጡ:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "ዳግም ቃኝ"
 
@@ -1547,3 +1543,6 @@ msgstr "የአስተናጋጅ MIB OS ዓይነቶች"
 #: setup.php
 msgid "(Edit)"
 msgstr "(አርትዕ)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "እርምጃ ይምረጡ:"
