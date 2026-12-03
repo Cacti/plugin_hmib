@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "找不到主機類型"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "選擇一個動作："
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "重新掃描"
 
@@ -1548,6 +1544,9 @@ msgstr "主機MIB操作系統類型"
 #: setup.php
 msgid "(Edit)"
 msgstr "（編輯）"
+
+#~ msgid "Choose an action:"
+#~ msgstr "選擇一個動作："
 
 #~ msgid "Top"
 #~ msgstr "頂部"
