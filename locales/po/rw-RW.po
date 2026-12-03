@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Nta moko ya Mwakirizi yabonetse"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Hitamo igikorwa:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Ongera usuzume"
 
@@ -1547,3 +1543,6 @@ msgstr "Ubwoko bwa OS bwa Mwakirizi MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Hindura)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Hitamo igikorwa:"
