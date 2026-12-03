@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "لم يتم العثور على أنواع المضيف"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "اختيار إجراء:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "إعادة تفحص"
 
@@ -1548,6 +1544,9 @@ msgstr "استضافة أنواع MIB OS"
 #: setup.php
 msgid "(Edit)"
 msgstr "(تعديل)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "اختيار إجراء:"
 
 #~ msgid "Top"
 #~ msgstr "أعلى"
