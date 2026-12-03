@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "Không tìm thấy loại máy chủ"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Chọn hành động:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Quét lại"
 
@@ -1548,6 +1544,9 @@ msgstr "Máy chủ lưu trữ các loại hệ điều hành MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Sửa)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Chọn hành động:"
 
 #~ msgid "Top"
 #~ msgstr "Trên"
