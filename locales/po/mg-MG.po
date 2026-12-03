@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Tsy misy karazana Mpampiantrano hita"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Safidio ny hetsika:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Tsiriho indray"
 
@@ -1547,3 +1543,6 @@ msgstr "Karazana OS Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Fanovana)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Safidio ny hetsika:"
