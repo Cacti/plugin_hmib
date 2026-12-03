@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Noocyada Martigeliye Lama Helin"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Dooro fal:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Dib u baar"
 
@@ -1547,3 +1543,6 @@ msgstr "Noocyada OS ee Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Wax ka beddel)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Dooro fal:"
