@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "Δεν βρέθηκαν τύποι υποδοχής"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Επιλέξτε μια ενέργεια:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Εκ νέου Σάρωση"
 
@@ -1548,6 +1544,9 @@ msgstr "Υποστηρίξτε τους τύπους OS MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Eπεξεργασία)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Επιλέξτε μια ενέργεια:"
 
 #~ msgid "Top"
 #~ msgstr "Κορυφή"
