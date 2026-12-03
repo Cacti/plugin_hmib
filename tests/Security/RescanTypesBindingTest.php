@@ -115,3 +115,16 @@ it('reports when no new types were found', function () {
 
 	expect($_SESSION['hmib_message'])->toBe('No New Host Types Found!');
 });
+
+it('binds the placeholder name and version when it clears the old placeholder types', function () {
+	rescan_types();
+
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'DELETE FROM plugin_hmib_hrSystemTypes') !== false;
+	}));
+
+	expect($deletes)->toHaveCount(1);
+	expect($deletes[0]['fn'])->toBe('db_execute_prepared');
+	expect($deletes[0]['sql'])->not->toContain('New Type');
+	expect($deletes[0]['params'])->toBe(array('New Type', 'Unknown'));
+});

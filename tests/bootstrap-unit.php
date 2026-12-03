@@ -350,7 +350,10 @@ if (!function_exists('read_config_option')) {
 }
 
 if (!function_exists('set_config_option')) {
-	function set_config_option($name, $value) {
+	// Like core, the new value is what a later read_config_option() returns.
+	function set_config_option($config_name, $value, $remote = false) {
+		$GLOBALS['__test_config_writes'][] = array($config_name, $value);
+		$GLOBALS['__test_config'][$config_name] = $value;
 	}
 }
 

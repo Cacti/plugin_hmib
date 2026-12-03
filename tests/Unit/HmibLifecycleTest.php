@@ -92,8 +92,12 @@ it('re-enables hooks and updates plugin_config when the version drifts', functio
 	expect($GLOBALS['__test_enabled_hooks_calls'])->toBe(array('hmib'));
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return $call['fn'] === 'db_execute' && stripos($call['sql'], 'UPDATE plugin_config') !== false;
+		return $call['fn'] === 'db_execute_prepared' && stripos($call['sql'], 'UPDATE plugin_config') !== false;
 	}));
 
-	expect($updates)->not->toBeEmpty();
+	$info = plugin_hmib_version();
+
+	expect($updates)->toHaveCount(2);
+	expect($updates[0]['params'])->toBe(array($info['version']));
+	expect($updates[1]['params'])->toBe(array($info['version'], $info['longname'], $info['author'], $info['homepage'], 'hmib'));
 });

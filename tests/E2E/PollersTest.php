@@ -544,3 +544,108 @@ it('assigns the stored OS types to the devices that match them', function () {
 	expect($run['exit'])->toBe(0);
 	expect(hmib_test_sql('SELECT host_id, host_type FROM plugin_hmib_hrSystem ORDER BY host_id')->fetchAll(PDO::FETCH_KEY_PAIR))->toEqual(array(9001 => 1, 9002 => 2, 9003 => 0));
 });
+
+/**
+ * Point path_php_binary at a wrapper that records the arguments of every call
+ * before it runs PHP, so a test sees the argument list the shell produced.
+ *
+ * @return string The private directory holding the wrapper and its record.
+ */
+function hmib_e2e_recording_php() {
+	$dir    = sys_get_temp_dir() . '/hmib-e2e-args-' . bin2hex(random_bytes(6));
+	$script = $dir . '/php';
+
+	mkdir($dir, 0700);
+
+	file_put_contents($script, "#!/bin/sh\n" .
+		"{ printf '%s\\n' '--call--'; printf '%s\\n' \"\$@\"; } >> " . escapeshellarg($dir . '/calls') . "\n" .
+		'exec ' . implode(' ', array_map('escapeshellarg', array_merge(array(PHP_BINARY), hmib_e2e_php_options()))) . " \"\$@\"\n");
+	chmod($script, 0700);
+
+	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('path_php_binary', $script));
+
+	return $dir;
+}
+
+/**
+ * The calls hmib_e2e_recording_php() recorded, keyed by script name, and remove its directory.
+ *
+ * @param string $dir The directory.
+ *
+ * @return array script basename => list of argument lists.
+ */
+function hmib_e2e_recorded_calls($dir) {
+	$calls = array();
+	$lines = is_file($dir . '/calls') ? file($dir . '/calls', FILE_IGNORE_NEW_LINES) : array();
+
+	foreach (array_slice(explode("\n--call--\n", "\n" . implode("\n", $lines)), 1) as $call) {
+		$args = explode("\n", $call);
+
+		$calls[basename($args[1] ?? '')][] = $args;
+	}
+
+	foreach (array('calls', 'php') as $file) {
+		if (is_file($dir . '/' . $file)) {
+			unlink($dir . '/' . $file);
+		}
+	}
+
+	rmdir($dir);
+
+	return $calls;
+}
+
+it('hands the summary device and graph ids to the core CLI scripts as single arguments', function () {
+	$ids = hmib_fx_templates();
+
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 1, 'Linux', '.1.3.6');
+
+	$dir = hmib_e2e_recording_php();
+
+	try {
+		hmib_e2e_graphs();
+		hmib_e2e_graphs();
+	} finally {
+		$calls = hmib_e2e_recorded_calls($dir);
+	}
+
+	$summary = (int) hmib_test_sql('SELECT id FROM host WHERE host_template_id = ?', array($ids['summary_ht']))->fetchColumn();
+	$root    = hmib_e2e_root();
+
+	expect($calls['add_device.php'] ?? array())->toBe(array(array('-q', $root . '/cli/add_device.php', '--description=Summary Device', '--ip=summary', '--template=' . $ids['summary_ht'], '--version=0', '--avail=none')));
+	expect($calls['poller_reindex_hosts.php'] ?? array())->toBe(array(array('-q', $root . '/cli/poller_reindex_hosts.php', '-id=' . $summary, '-qid=All')));
+	expect($calls['add_graphs.php'][0] ?? array())->toBe(array('-q', $root . '/cli/add_graphs.php', '--graph-template-id=' . $ids['users_gt'], '--graph-type=cg', '--host-id=9001'));
+});
+
+it('records each collector run time and the run statistics in the settings', function () {
+	hmib_e2e_worker_fixture();
+	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_autodiscovery', 'on'));
+
+	$before = time();
+	$run    = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--force'), 120);
+	$after  = time() + 1;
+
+	expect($run['out'])->toContain('Host Mib Polling Completed');
+
+	$settings = hmib_test_sql("SELECT name, value FROM settings WHERE name LIKE 'hmib\\_%\\_lastrun' OR name = 'stats_hmib'")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+	foreach (array('hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor', 'autodiscovery') as $name) {
+		expect($settings)->toHaveKey('hmib_' . $name . '_lastrun');
+		expect((float) $settings['hmib_' . $name . '_lastrun'])->toBeGreaterThanOrEqual($before)->toBeLessThanOrEqual($after);
+	}
+
+	expect($settings['stats_hmib'])->toMatch('/^Time:[0-9.]+ Processes:[0-9]+ Hosts:1$/');
+	expect($run['out'])->toContain('NOTE: Host Mib Polling Completed, ' . $settings['stats_hmib']);
+});
+
+it('records the graph automation run time in the settings', function () {
+	$before = time();
+
+	hmib_e2e_graphs();
+
+	$value = hmib_test_sql('SELECT value FROM settings WHERE name = ?', array('hmib_automation_lastrun'))->fetchColumn();
+
+	expect((int) $value)->toBeGreaterThanOrEqual($before)->toBeLessThanOrEqual(time());
+	expect(hmib_e2e_graphs(array('--debug')))->toContain('Not Time to Run Automation');
+});

@@ -1,0 +1,79 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The script server data hooks in setup.php (hmib_get_cpu(),
+ * hmib_get_cpu_indexes() and hmib_get_disk()) take the device id and index
+ * from the data input arguments. They have to reach the database as bound
+ * values; the statements themselves run against MariaDB in
+ * tests/Integration/BoundValuesDbTest.php.
+ */
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../setup.php';
+});
+
+beforeEach(function () {
+	hmib_test_reset_db_mocks();
+	hmib_test_mock_db('db_table_exists', 'plugin_hmib_', true);
+
+	$GLOBALS['__test_db_calls']         = array();
+	$GLOBALS['called_by_script_server'] = true;
+	$GLOBALS['__hook_queries']          = array();
+
+	foreach (array('db_fetch_cell_prepared', 'db_fetch_assoc_prepared', 'db_fetch_cell', 'db_fetch_assoc') as $fn) {
+		hmib_test_mock_db($fn, function ($sql, $params) use ($fn) {
+			$GLOBALS['__hook_queries'][] = array('fn' => $fn, 'sql' => $sql, 'params' => $params);
+
+			return false;
+		}, null);
+	}
+});
+
+afterEach(function () {
+	unset($GLOBALS['called_by_script_server'], $GLOBALS['__hook_queries']);
+});
+
+it('binds the device id when it reads one processor, and uses the position only as a number', function () {
+	hmib_get_cpu(array('host_id' => '9', 'index' => '3'));
+
+	expect($GLOBALS['__hook_queries'])->toHaveCount(1);
+	expect($GLOBALS['__hook_queries'][0]['fn'])->toBe('db_fetch_cell_prepared');
+	expect($GLOBALS['__hook_queries'][0]['params'])->toBe(array('9'));
+	expect($GLOBALS['__hook_queries'][0]['sql'])->toContain('WHERE host_id = ?');
+	expect($GLOBALS['__hook_queries'][0]['sql'])->toEndWith('LIMIT 3,1');
+});
+
+it('binds the device id when it averages the processors', function () {
+	hmib_get_cpu(array('host_id' => '9', 'index' => '4000'));
+
+	expect($GLOBALS['__hook_queries'][0]['fn'])->toBe('db_fetch_cell_prepared');
+	expect($GLOBALS['__hook_queries'][0]['params'])->toBe(array('9'));
+});
+
+it('returns 0 without a query for a processor position that is not a plain number', function () {
+	expect(hmib_get_cpu(array('host_id' => '9', 'index' => '1 UNION SELECT 1')))->toBe('0');
+	expect($GLOBALS['__hook_queries'])->toBe(array());
+});
+
+it('binds the device id when it lists the processor indexes', function () {
+	expect(hmib_get_cpu_indexes(array('host_id' => '9')))->toBe(array(4000 => 'Total'));
+
+	expect($GLOBALS['__hook_queries'][0]['fn'])->toBe('db_fetch_assoc_prepared');
+	expect($GLOBALS['__hook_queries'][0]['params'])->toBe(array('9'));
+});
+
+it('binds the device id and storage index for the size and the use', function (string $arg) {
+	hmib_get_disk(array('host_id' => '9', 'index' => "2' OR '1'='1", 'arg' => $arg));
+
+	expect($GLOBALS['__hook_queries'])->toHaveCount(1);
+	expect($GLOBALS['__hook_queries'][0]['fn'])->toBe('db_fetch_cell_prepared');
+	expect($GLOBALS['__hook_queries'][0]['params'])->toBe(array('9', "2' OR '1'='1"));
+	expect($GLOBALS['__hook_queries'][0]['sql'])->not->toContain("'1'='1");
+})->with(array('total', 'used'));
