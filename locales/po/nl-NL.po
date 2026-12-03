@@ -1192,10 +1192,6 @@ msgid "No Host Types Found"
 msgstr "Geen gastheertypes gevonden"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Kies een actie:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Opnieuw scannen"
 
@@ -1548,6 +1544,9 @@ msgstr "Host MIB OS-typen"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Wijzig)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Kies een actie:"
 
 #~ msgid "Top"
 #~ msgstr "Top"
