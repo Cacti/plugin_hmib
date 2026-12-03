@@ -1190,10 +1190,6 @@ msgid "No Host Types Found"
 msgstr "Nije pronađena nijedna vrsta računala"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Odaberite radnju:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Ponovno skeniraj"
 
@@ -1546,3 +1542,6 @@ msgstr "Host MIB vrste OS-a"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Uredi)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Odaberite radnju:"
