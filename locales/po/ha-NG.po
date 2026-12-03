@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Ba a Samu Nau'ikan Mai Masauki ba"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Zaɓi wani aiki:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Sake Bincike"
 
@@ -1547,3 +1543,6 @@ msgstr "Nau'ikan OS na Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Gyara)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Zaɓi wani aiki:"
