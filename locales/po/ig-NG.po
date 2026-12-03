@@ -1191,10 +1191,6 @@ msgid "No Host Types Found"
 msgstr "Ahụghị Ụdị Onye nnabata Ọ bụla"
 
 #: hmib_types.php
-msgid "Choose an action:"
-msgstr "Họrọ omume:"
-
-#: hmib_types.php
 msgid "Rescan"
 msgstr "Nyochaa Ọzọ"
 
@@ -1547,3 +1543,6 @@ msgstr "Ụdị OS Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Dezie)"
+
+#~ msgid "Choose an action:"
+#~ msgstr "Họrọ omume:"
