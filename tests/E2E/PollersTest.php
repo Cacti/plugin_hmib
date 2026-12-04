@@ -204,6 +204,10 @@ it('reads the automation frequency as hours', function () {
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?)', array('hmib_automation_frequency', '12', 'hmib_automation_lastrun', (string) (time() - 7200)));
 
 	expect(hmib_e2e_graphs(array('--debug')))->toContain("Frequency is '12' Hours")->toContain('Its Not Time to Run Automation');
+
+	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?)', array('hmib_automation_frequency', '12', 'hmib_automation_lastrun', (string) (time() - 13 * 3600)));
+
+	expect(hmib_e2e_graphs(array('--debug')))->toContain('Starting Automation Process');
 });
 
 it('does nothing while the collection is disabled', function () {
