@@ -98,9 +98,9 @@ if (read_config_option('hmib_enabled') == '' || !api_plugin_is_enabled('hmib')) 
 
 // see if its time to run
 $last_run  = read_config_option('hmib_automation_lastrun');
-$frequency = read_config_option('hmib_automation_frequency') * 86400;
+$frequency = read_config_option('hmib_automation_frequency') * 3600;
 
-debug("Last Run Was '" . date('Y-m-d H:i:s', $last_run) . "', Frequency is '" . ($frequency / 86400) . "' Hours");
+debug("Last Run Was '" . date('Y-m-d H:i:s', $last_run) . "', Frequency is '" . ($frequency / 3600) . "' Hours");
 
 if ($frequency == 0 && !$forcerun) {
 	print "NOTE:  Graph Automation is Disabled\n";

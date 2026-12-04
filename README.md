@@ -149,9 +149,8 @@ package.
 
 If 'Automatically Add New Graphs' is set to something other than 'Never', the
 poller starts poller_graphs.php after each collection.  The script runs when the
-time since its last run is greater than the setting multiplied by 86400 seconds,
-so the number is used as a number of days whatever the label says: '1 Hour' is
-one day, '12 Hours' twelve days.  When it runs, it:
+time since its last run is greater than the interval chosen in the setting.
+When it runs, it:
 
 * creates a Device named 'Summary Device' from the 'Host Mib Summary Device'
   template if one does not exist yet, and creates the Graphs of its Data Queries
@@ -256,7 +255,7 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | hmib_top_processes | Default Top Processes | 10 | 5, 10, 20, 30 |
 | hmib_concurrent_processes | Maximum Concurrent Collectors | 10 | 1, 2, 3, 4, 5, 10, 20, 30, 40, 50 |
 | hmib_autodiscovery_freq | Auto Discovery Frequency | 5 minutes | a frequency |
-| hmib_automation_frequency | Automatically Add New Graphs | Never | Never, 1 Hour, 12 Hours, 1 Day, 2 Days (used as 1, 12, 24 and 48 days) |
+| hmib_automation_frequency | Automatically Add New Graphs | Never | Never, 1 Hour, 12 Hours, 1 Day, 2 Days |
 | hmib_hrSWRun_freq | Running Programs Frequency | 5 minutes | a frequency |
 | hmib_hrSWRunPerf_freq | Running Programs CPU/Memory Frequency | 5 minutes | a frequency |
 | hmib_hrSWInstalled_freq | Installed Software Frequency | 1 day | a frequency |
