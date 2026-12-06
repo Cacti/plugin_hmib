@@ -293,7 +293,9 @@ msgid "Users"
 msgstr "Потребители"
 
 #: hmib.php
-msgid "CPU %%%"
+#, fuzzy, no-php-format
+#| msgid "CPU %%%"
+msgid "CPU %%"
 msgstr "Процесор %%%"
 
 #: hmib.php
