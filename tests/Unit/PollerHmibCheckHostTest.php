@@ -72,8 +72,11 @@ function hmib_test_collector_defaults() {
 }
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/locks.php';
+
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
+	hmib_test_define_function('poller_hmib.php', 'hmib_host_lock_renew');
 });
 
 beforeEach(function () {
@@ -93,7 +96,38 @@ beforeEach(function () {
 
 afterEach(function () {
 	$GLOBALS['__test_config'] = array();
-	unset($GLOBALS['__has_hr_mib'], $GLOBALS['manual']);
+	unset($GLOBALS['__has_hr_mib'], $GLOBALS['manual'], $GLOBALS['hmib_task_rows']);
+});
+
+it('renews the Device lease before each due collector and skips the rest once it is lost', function () {
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRun_freq' => '300', 'hmib_hrStorage_freq' => '300'));
+	$GLOBALS['hmib_task_rows']['host'][5] = 77;
+	$GLOBALS['__affected_rows']           = 0;
+	$GLOBALS['__lease']                   = array('1', '0', '0');
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'SELECT COUNT(*)', function ($sql, $params) {
+		expect($params)->toBe(array(77, 'hmib', 'host', 5));
+
+		return array_shift($GLOBALS['__lease']);
+	});
+
+	ob_start();
+	checkHost(5);
+	$output = ob_get_clean();
+
+	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrDevices'));
+	expect($output)->toContain('Device[5] lock was lost');
+	expect(array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return str_starts_with($call['sql'], 'UPDATE processes');
+	})))->toHaveCount(3);
+});
+
+it('collects as before under a named Device lock, which needs no renewal', function () {
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRun_freq' => '300'));
+
+	checkHost(5);
+
+	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrDevices', 'hrSWRun'));
 });
 
 /** The bound LIKE pattern that keeps batch job names out of the process history. */

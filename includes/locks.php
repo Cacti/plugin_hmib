@@ -82,7 +82,9 @@ function hmib_task_registry_converted(): bool {
 }
 
 /**
- * Register this process on a task.
+ * Register this process on a task. A won registration is owned by its row
+ * id, kept in $GLOBALS['hmib_task_rows'] for the rest of the process: the pid
+ * alone can name another process on another host.
  *
  * @param string $task    Task name.
  * @param int    $taskid  Task id.
@@ -92,30 +94,44 @@ function hmib_task_registry_converted(): bool {
  */
 function hmib_task_register(string $task, int $taskid, int $timeout): bool {
 	if (function_exists('cacti_process_registry_ensure_table')) {
-		return (bool) register_process('hmib', $task, $taskid, (int) getmypid(), $timeout);
+		$won = (bool) register_process('hmib', $task, $taskid, (int) getmypid(), $timeout);
+	} else {
+		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
+			VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
+			['hmib', $task, $taskid, (int) getmypid(), $timeout]);
+
+		$won = db_affected_rows() > 0;
 	}
 
-	db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
-		VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
-		['hmib', $task, $taskid, (int) getmypid(), $timeout]);
+	// The unique task key admits one row per task, so the row with this pid is the one just inserted.
+	$id = $won ? db_fetch_cell_prepared('SELECT id
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND taskid = ?
+		AND pid = ?',
+		['hmib', $task, $taskid, (int) getmypid()]) : false;
 
-	return db_affected_rows() > 0;
+	if (!is_numeric($id)) {
+		return false;
+	}
+
+	$GLOBALS['hmib_task_rows'][$task][$taskid] = (int) $id;
+
+	return true;
 }
 
 /**
- * Whether a process of this host still runs. As in Cacti's registry prune,
- * EPERM also means running, and without posix nothing can be shown to have
- * exited.
+ * Whether a process of this host still runs: a bare signal-0 probe, where
+ * EPERM (a process of another user) also means running, and without posix
+ * nothing can be shown to have exited. Cacti's cacti_process_signalable() is
+ * not used, as some releases count EPERM as exited.
  *
  * @param int $pid The process id.
  *
  * @return bool
  */
 function hmib_task_pid_running(int $pid): bool {
-	if (function_exists('posix_kill') && function_exists('cacti_process_signalable')) {
-		return (bool) cacti_process_signalable($pid);
-	}
-
 	return !function_exists('posix_kill') || posix_kill($pid, 0) || posix_get_last_error() === 1;
 }
 
@@ -158,7 +174,7 @@ function hmib_task_lock(string $task, int $taskid, int $wait, int $timeout, bool
 
 	while (!hmib_task_register($task, $taskid, $timeout)) {
 		if ($pid_is_local) {
-			$pid = db_fetch_cell_prepared('SELECT pid
+			$holder = db_fetch_row_prepared('SELECT id, pid
 				FROM processes
 				WHERE tasktype = ?
 				AND taskname = ?
@@ -166,14 +182,14 @@ function hmib_task_lock(string $task, int $taskid, int $wait, int $timeout, bool
 				AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
 				['hmib', $task, $taskid]);
 
-			$swept = is_numeric($pid) && !hmib_task_pid_running((int) $pid)
+			$swept = isset($holder['id'], $holder['pid']) && !hmib_task_pid_running((int) $holder['pid'])
 				&& db_execute_prepared('DELETE FROM processes
-					WHERE tasktype = ?
+					WHERE id = ?
+					AND tasktype = ?
 					AND taskname = ?
 					AND taskid = ?
-					AND pid = ?
 					AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
-					['hmib', $task, $taskid, (int) $pid]);
+					[(int) $holder['id'], 'hmib', $task, $taskid]);
 		} else {
 			$swept = db_execute_prepared('DELETE FROM processes
 				WHERE tasktype = ?
@@ -212,8 +228,9 @@ function hmib_task_lock_clock(int $usec): float {
 }
 
 /**
- * Release a task taken by hmib_task_lock(). Only this process's entry is
- * removed, so a holder whose entry was retired cannot release its successor.
+ * Release a task taken by hmib_task_lock(). Only the row this process
+ * registered is removed, by its id, so a holder whose entry was retired
+ * cannot release its successor, even one with the same pid on another host.
  *
  * @param string $task   Task name passed to hmib_task_lock().
  * @param int    $taskid Task id passed to hmib_task_lock().
@@ -221,7 +238,59 @@ function hmib_task_lock_clock(int $usec): float {
  * @return void
  */
 function hmib_task_unlock(string $task, int $taskid): void {
-	unregister_process('hmib', $task, $taskid, (int) getmypid());
+	$id = $GLOBALS['hmib_task_rows'][$task][$taskid] ?? null;
+
+	if ($id === null) {
+		return;
+	}
+
+	unset($GLOBALS['hmib_task_rows'][$task][$taskid]);
+
+	db_execute_prepared('DELETE FROM processes
+		WHERE id = ?
+		AND tasktype = ?
+		AND taskname = ?
+		AND taskid = ?',
+		[$id, 'hmib', $task, $taskid]);
+}
+
+/**
+ * Renew the lease of a task this process holds in the registry, so work that
+ * outlasts its timeout keeps it.
+ *
+ * @param string $task   Task name passed to hmib_task_lock().
+ * @param int    $taskid Task id passed to hmib_task_lock().
+ *
+ * @return bool|null Whether the entry is still this process's, or null when
+ *                   this process holds no registry entry for the task.
+ */
+function hmib_task_renew(string $task, int $taskid): ?bool {
+	$id = $GLOBALS['hmib_task_rows'][$task][$taskid] ?? null;
+
+	if ($id === null) {
+		return null;
+	}
+
+	db_execute_prepared('UPDATE processes
+		SET started = NOW(), last_update = NOW()
+		WHERE id = ?
+		AND tasktype = ?
+		AND taskname = ?
+		AND taskid = ?',
+		[$id, 'hmib', $task, $taskid]);
+
+	if (db_affected_rows() > 0) {
+		return true;
+	}
+
+	// No row changed: either the entry is gone, or it was renewed this same second.
+	return db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM processes
+		WHERE id = ?
+		AND tasktype = ?
+		AND taskname = ?
+		AND taskid = ?',
+		[$id, 'hmib', $task, $taskid]) > 0;
 }
 
 /**

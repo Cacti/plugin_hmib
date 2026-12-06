@@ -106,11 +106,16 @@ to one database server.
 | 1.2.25 to 1.2.28 | `MEMORY` | Not supported for HA; Host MIB keeps its named locks — route every connection to one database server or upgrade Cacti |
 
 On Cacti 1.2.29, 1.2.30 or 1.2.31 only, run the same change that 1.2.32 makes,
-once, against the Cacti database (on one node; the result replicates once the
-table is InnoDB).  The `DELETE` keeps the newest row of any task registered
-twice, as the unique key can not be added while duplicates exist:
+once, against the Cacti database, on one node and while the Cacti poller is
+stopped (between polling cycles).  Run the three statements in this order:
+Galera does not replicate changes to the rows of a `MEMORY` table, so the
+table is made InnoDB first, and the `DELETE`, which keeps the newest row of any
+task registered twice, then replicates before the unique key is added (it can
+not be added while duplicates exist):
 
 ```sql
+ALTER TABLE processes ENGINE=InnoDB;
+
 DELETE older
 	FROM processes AS older
 	INNER JOIN processes AS newer
@@ -119,9 +124,7 @@ DELETE older
 	AND older.taskid = newer.taskid
 	AND older.id < newer.id;
 
-ALTER TABLE processes
-	ENGINE=InnoDB,
-	ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`);
+ALTER TABLE processes ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`);
 ```
 
 Check the result with:
@@ -143,10 +146,14 @@ which should report `InnoDB` and a `task_key` of 3.  Host MIB detects the
 converted table and uses the registry from then on.  A Host MIB process keeps
 the lock type it chose when it started, so convert the table between polling
 cycles, or wait until the main run and the Device collectors already running
-have finished (they end within 20 minutes), so that every holder switches to
-the registry together.  Do not run it on other
-Cacti versions: later ones convert the table themselves.  A single database
-server without failover does not need the change.
+have finished, so that every holder switches to the registry together.  Do not
+run it on other Cacti versions: later ones convert the table themselves.  A
+single database server without failover does not need the change.
+
+With more than one Cacti host sharing the database, use a Cacti release whose
+poller maintenance only prunes its own host's registry entries
+([Cacti/cacti#9353](https://github.com/Cacti/cacti/pull/9353)); otherwise one
+host can remove the entry of a collector still running on another.
 
 ## Installation
 

@@ -598,27 +598,27 @@ function process_hosts(): void {
 	$hrProcessor_freq      = read_config_option('hmib_hrProcessor_freq');
 
 	// set the collector statistics
-	if (runCollector($start, $hrDevices_lastrun, $hrDevices_freq)) {
+	if ($due($hrDevices_lastrun, $hrDevices_freq)) {
 		set_config_option('hmib_hrDevices_lastrun', $start);
 	}
 
-	if (runCollector($start, $hrSWRun_lastrun, $hrSWRun_freq)) {
+	if ($due($hrSWRun_lastrun, $hrSWRun_freq)) {
 		set_config_option('hmib_hrSWRun_lastrun', $start);
 	}
 
-	if (runCollector($start, $hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
+	if ($due($hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
 		set_config_option('hmib_hrSWRunPerf_lastrun', $start);
 	}
 
-	if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
+	if ($due($hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
 		set_config_option('hmib_hrSWInstalled_lastrun', $start);
 	}
 
-	if (runCollector($start, $hrStorage_lastrun, $hrStorage_freq)) {
+	if ($due($hrStorage_lastrun, $hrStorage_freq)) {
 		set_config_option('hmib_hrStorage_lastrun', $start);
 	}
 
-	if (runCollector($start, $hrProcessor_lastrun, $hrProcessor_freq)) {
+	if ($due($hrProcessor_lastrun, $hrProcessor_freq)) {
 		set_config_option('hmib_hrProcessor_lastrun', $start);
 	}
 
@@ -785,7 +785,8 @@ function hmib_poller_unlock(bool $registered, int $taskid): void {
  * Takes the per-Device collection lock for the rest of this process; hmib.php
  * asks whether it is held to show a running poll. A Poll Now starts the
  * collector from whichever web server took the request, so its registry entry
- * expires on age alone and is removed when the process ends. A named lock is
+ * expires on age alone; checkHost() renews it before each collector, and it is
+ * removed when the process ends. A named lock is
  * freed by the server when the connection ends, so a collector that dies
  * cannot leave it behind.
  *
@@ -801,6 +802,26 @@ function hmib_host_lock(int $host_id): bool {
 	}
 
 	return $registered ?? db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?), 0)", [$host_id]) == 1;
+}
+
+/**
+ * Renews the per-Device lock taken by hmib_host_lock(). A named lock needs
+ * nothing; a registry entry is renewed, and reported lost once another
+ * worker may hold the Device.
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return bool False once the lock is lost.
+ */
+function hmib_host_lock_renew(int $host_id): bool {
+	if (hmib_task_renew('host', $host_id) !== false) {
+		return true;
+	}
+
+	print "WARNING: Device[$host_id] lock was lost, skipping its remaining collectors\n";
+	cacti_log(sprintf('WARNING: Device[%d] Host MIB collection lock was lost, skipping its remaining collectors', $host_id), false, 'HMIB');
+
+	return false;
 }
 
 /**
@@ -965,6 +986,12 @@ function checkHost(int $host_id): void {
 		FROM host WHERE id = ?',
 		[$host_id]);
 
+	// A collection can outlast its Device's lease: renew it before each due
+	// collector, and skip the rest once it is lost to another worker.
+	$due = function (?float $lastrun, ?int $frequency) use ($start, $host_id): bool {
+		return runCollector($start, $lastrun, $frequency) && hmib_host_lock_renew($host_id);
+	};
+
 	if (is_array($host) && cacti_sizeof($host)) {
 		// Run the collectors
 		cacti_log(sprintf('Running Device System Info Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
@@ -979,19 +1006,19 @@ function checkHost(int $host_id): void {
 			return;
 		}
 
-		if (runCollector($start, $hrDevices_lastrun, $hrDevices_freq)) {
+		if ($due($hrDevices_lastrun, $hrDevices_freq)) {
 			cacti_log(sprintf('Running Device Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrDevices($host);
 		}
 
-		if (runCollector($start, $hrSWRun_lastrun, $hrSWRun_freq)) {
+		if ($due($hrSWRun_lastrun, $hrSWRun_freq)) {
 			cacti_log(sprintf('Running Running Process Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWRun($host);
 		}
 
 		$perf_seconds = 0;
 
-		if (runCollector($start, $hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
+		if ($due($hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
 			cacti_log(sprintf('Running Running Process Performance Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWRunPerf($host);
 
@@ -1001,17 +1028,17 @@ function checkHost(int $host_id): void {
 			$perf_seconds = empty($manual) ? (int) $hrSWRunPerf_freq : 0;
 		}
 
-		if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
+		if ($due($hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
 			cacti_log(sprintf('Running Software Install Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWInstalled($host);
 		}
 
-		if (runCollector($start, $hrStorage_lastrun, $hrStorage_freq)) {
+		if ($due($hrStorage_lastrun, $hrStorage_freq)) {
 			cacti_log(sprintf('Running Storage Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrStorage($host);
 		}
 
-		if (runCollector($start, $hrProcessor_lastrun, $hrProcessor_freq)) {
+		if ($due($hrProcessor_lastrun, $hrProcessor_freq)) {
 			cacti_log(sprintf('Running Processor Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrProcessor($host);
 		}
