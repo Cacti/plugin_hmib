@@ -182,7 +182,7 @@ function task_lock_child(string $site, bool $ready, string $end): string {
 
 	file_put_contents($script, '<?php
 const HMIB_TASK_TIMEOUT = 1200;
-$config = array("poller_id" => 3);
+$config = array("poller_id" => 3, "library_path" => ' . var_export($GLOBALS['config']['library_path'], true) . ');
 function cacti_process_registry_ensure_table() { return ' . var_export($ready, true) . '; }
 function register_process($type, $task, $taskid, $pid, $timeout) { return true; }
 function unregister_process($type, $task, $taskid, $pid) { print "unregister $type $task $taskid " . ($pid === getmypid() ? "self" : $pid) . "\n"; }
@@ -339,6 +339,28 @@ it('waits for another holder up to the wait, without real time', function () {
 	expect($GLOBALS['__clock']['slept'])->toBe(0.25);
 });
 
+it('loads core\'s lib/poller.php before deciding, so a web request decides as the collectors do', function () {
+	$library = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-' . getmypid();
+	$saved   = $GLOBALS['config']['library_path'];
+
+	if (!is_dir($library)) {
+		mkdir($library, 0777, true);
+	}
+
+	file_put_contents($library . '/poller.php', "<?php\n\$GLOBALS['__poller_loaded'] = true;\n");
+	$GLOBALS['config']['library_path'] = $library;
+
+	try {
+		hmib_task_registry_ready();
+	} finally {
+		$GLOBALS['config']['library_path'] = $saved;
+		unlink($library . '/poller.php');
+		rmdir($library);
+	}
+
+	expect($GLOBALS['__poller_loaded'] ?? false)->toBeTrue();
+});
+
 it('reads the real clock by default', function () {
 	unset($GLOBALS['hmib_task_lock_clock']);
 
@@ -473,6 +495,7 @@ it('gives a registry lock back when its process ends, however it ends', function
 
 	expect($output)->toContain('locked true');
 	expect($output)->toContain("unregister hmib $task self");
+	expect($output)->not->toContain('Warning');
 	expect($output)->not->toContain('_LOCK(');
 })->with(array(
 	'main run, done'      => array('hmib_poller_lock()', 'poller 3', ''),

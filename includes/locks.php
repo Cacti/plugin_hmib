@@ -37,9 +37,16 @@
  * Cacti 1.2.29 to 1.2.31 once an administrator converted it as the README
  * describes.
  *
+ * Core's registry functions are loaded first, so a web request decides the
+ * same way as the command line collectors and both take the same lock type.
+ *
  * @return bool
  */
 function hmib_task_registry_ready(): bool {
+	global $config;
+
+	include_once($config['library_path'] . '/poller.php');
+
 	if (function_exists('cacti_process_registry_ensure_table')) {
 		return (bool) cacti_process_registry_ensure_table();
 	}

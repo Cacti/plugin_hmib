@@ -140,7 +140,11 @@ SELECT t.ENGINE,
 ```
 
 which should report `InnoDB` and a `task_key` of 3.  Host MIB detects the
-converted table and uses the registry from then on.  Do not run it on other
+converted table and uses the registry from then on.  A Host MIB process keeps
+the lock type it chose when it started, so convert the table between polling
+cycles, or wait until the main run and the Device collectors already running
+have finished (they end within 20 minutes), so that every holder switches to
+the registry together.  Do not run it on other
 Cacti versions: later ones convert the table themselves.  A single database
 server without failover does not need the change.
 
