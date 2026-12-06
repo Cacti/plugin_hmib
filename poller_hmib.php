@@ -33,10 +33,14 @@ include_once('./lib/snmp.php');
 include_once('./lib/ping.php');
 
 require_once(__DIR__ . '/includes/health.php');
+require_once(__DIR__ . '/includes/locks.php');
 
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
 const HMIB_MAX_RUNTIME = 600;
+
+// A registry entry older than this counts as abandoned; well beyond either run.
+const HMIB_TASK_TIMEOUT = 2 * HMIB_MAX_RUNTIME;
 
 // process calling arguments
 $parms = $_SERVER['argv'];
@@ -177,19 +181,7 @@ if ($mainrun) {
 		exit(0);
 	}
 
-	hmib_poll_run_mark((int) $host_id, $poll_token, 'running');
-
-	checkHost((int) $host_id);
-
-	// The main run updates these for every Device; a manual poll does it for
-	// its own Device so the Dashboard shows the new totals straight away.
-	if ($manual) {
-		hmib_update_summaries((int) $host_id);
-	}
-
-	// Only now is a Poll Now finished: the Dashboard waits for this, not for
-	// the lock to be free, which a worker that died part way also leaves.
-	hmib_poll_run_mark((int) $host_id, $poll_token, 'done');
+	hmib_collect_device((int) $host_id, (string) $poll_token, !empty($manual));
 }
 
 exit(0);
@@ -430,16 +422,10 @@ function process_hosts(): void {
 
 	print "NOTE: Processing Hosts Begins\n";
 
-	// The server frees a connection's lock when the connection ends, so a run
-	// that dies cannot leave it behind. NULL from an error counts as held.
-	if (db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE()), 0)") != 1) {
+	if (!hmib_poller_lock()) {
 		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
 		exit(0);
 	}
-
-	register_shutdown_function(function () {
-		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
-	});
 
 	// A source update that keeps the version number skips the upgrade code.
 	hmib_collector_status_setup();
@@ -744,16 +730,86 @@ function process_graphs(): void {
 }
 
 /**
- * Takes the per-Device collection lock for the rest of this process. The
- * server frees it when the connection ends, so a collector that dies cannot
- * leave it behind; hmib.php asks whether it is held to show a running poll.
+ * Takes the main run's lock for the rest of this process, and releases it when
+ * the process ends: the run exits from several places, so a finally block
+ * would not see every one. Its registry entry expires on age alone: the run
+ * stops launching and waiting on collectors HMIB_MAX_RUNTIME seconds after it
+ * began, well inside HMIB_TASK_TIMEOUT. A named lock is freed by the server
+ * when the connection ends, so a run that dies cannot leave it behind. NULL
+ * from an error counts as held.
+ *
+ * @return bool True when this process now holds the lock.
+ */
+function hmib_poller_lock(): bool {
+	global $config;
+
+	$taskid     = (int) ($config['poller_id'] ?? 1);
+	$registered = hmib_task_lock('poller', $taskid, 0, HMIB_TASK_TIMEOUT);
+	$locked     = $registered ?? db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE()), 0)") == 1;
+
+	if ($locked) {
+		register_shutdown_function('hmib_poller_unlock', $registered !== null, $taskid);
+	}
+
+	return $locked;
+}
+
+/**
+ * Releases the lock taken by hmib_poller_lock().
+ *
+ * @param bool $registered Whether the lock is held in the process registry.
+ * @param int  $taskid     The registry task id.
+ *
+ * @return void
+ */
+function hmib_poller_unlock(bool $registered, int $taskid): void {
+	if ($registered) {
+		hmib_task_unlock('poller', $taskid);
+	} else {
+		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
+	}
+}
+
+/**
+ * Takes the per-Device collection lock for the rest of this process; hmib.php
+ * asks whether it is held to show a running poll. A Poll Now starts the
+ * collector from whichever web server took the request, so its registry entry
+ * expires on age alone; checkHost() renews it before each collector, and it is
+ * removed when the process ends. A named lock is freed by the server when the
+ * connection ends, so a collector that dies cannot leave it behind.
  *
  * @param int $host_id The Cacti host id.
  *
  * @return bool True when this process now holds the lock.
  */
 function hmib_host_lock(int $host_id): bool {
-	return db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?), 0)", [$host_id]) == 1;
+	$registered = hmib_task_lock('host', $host_id, 0, HMIB_TASK_TIMEOUT);
+
+	if ($registered) {
+		register_shutdown_function('hmib_task_unlock', 'host', $host_id);
+	}
+
+	return $registered ?? db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?), 0)", [$host_id]) == 1;
+}
+
+/**
+ * Renews the per-Device lock taken by hmib_host_lock(). A named lock needs
+ * nothing; a registry entry is renewed, and reported lost once another
+ * worker may hold the Device.
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return bool False once the lock is lost.
+ */
+function hmib_host_lock_renew(int $host_id): bool {
+	if (hmib_task_renew('host', $host_id) !== false) {
+		return true;
+	}
+
+	print "WARNING: Device[$host_id] lock was lost, stopping its collection\n";
+	cacti_log(sprintf('WARNING: Device[%d] Host MIB collection lock was lost, stopping its collection', $host_id), false, 'HMIB');
+
+	return false;
 }
 
 /**
@@ -867,7 +923,9 @@ function hmib_update_summaries(int $host_id = 0): void {
  *
  * @param int $host_id The host id to collect data for.
  *
- * @return void
+ * @return bool False when the Device's lock was lost part way: the remaining
+ *              collectors and history writes are skipped, as another worker
+ *              may now hold the Device.
  *
  * @global array $config      Cacti global configuration array (declared
  *                            but not directly used here).
@@ -884,7 +942,7 @@ function hmib_update_summaries(int $host_id = 0): void {
  * @global bool  $manual      Whether this is a Poll Now ('--manual'), which
  *                            refreshes Use History without adding use time.
  */
-function checkHost(int $host_id): void {
+function checkHost(int $host_id): bool {
 	global $config, $start, $seed, $key, $snmp_errors, $manual;
 
 	$snmp_errors = 0;
@@ -918,6 +976,19 @@ function checkHost(int $host_id): void {
 		FROM host WHERE id = ?',
 		[$host_id]);
 
+	// A collection can outlast its Device's lease: renew it before each due
+	// collector, and stop once it is lost to another worker.
+	$lost = false;
+	$due  = function (?float $lastrun, ?int $frequency) use ($start, $host_id, &$lost): bool {
+		if ($lost || !runCollector($start, $lastrun, $frequency)) {
+			return false;
+		}
+
+		$lost = !hmib_host_lock_renew($host_id);
+
+		return !$lost;
+	};
+
 	if (is_array($host) && cacti_sizeof($host)) {
 		// Run the collectors
 		cacti_log(sprintf('Running Device System Info Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
@@ -929,22 +1000,22 @@ function checkHost(int $host_id): void {
 				WHERE pid = ?',
 				[getmypid()]);
 
-			return;
+			return true;
 		}
 
-		if (runCollector($start, $hrDevices_lastrun, $hrDevices_freq)) {
+		if ($due($hrDevices_lastrun, $hrDevices_freq)) {
 			cacti_log(sprintf('Running Device Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrDevices($host);
 		}
 
-		if (runCollector($start, $hrSWRun_lastrun, $hrSWRun_freq)) {
+		if ($due($hrSWRun_lastrun, $hrSWRun_freq)) {
 			cacti_log(sprintf('Running Running Process Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWRun($host);
 		}
 
 		$perf_seconds = 0;
 
-		if (runCollector($start, $hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
+		if ($due($hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
 			cacti_log(sprintf('Running Running Process Performance Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWRunPerf($host);
 
@@ -954,19 +1025,27 @@ function checkHost(int $host_id): void {
 			$perf_seconds = empty($manual) ? (int) $hrSWRunPerf_freq : 0;
 		}
 
-		if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
+		if ($due($hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
 			cacti_log(sprintf('Running Software Install Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWInstalled($host);
 		}
 
-		if (runCollector($start, $hrStorage_lastrun, $hrStorage_freq)) {
+		if ($due($hrStorage_lastrun, $hrStorage_freq)) {
 			cacti_log(sprintf('Running Storage Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrStorage($host);
 		}
 
-		if (runCollector($start, $hrProcessor_lastrun, $hrProcessor_freq)) {
+		if ($due($hrProcessor_lastrun, $hrProcessor_freq)) {
 			cacti_log(sprintf('Running Processor Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrProcessor($host);
+		}
+
+		if ($lost) {
+			db_execute_prepared('DELETE FROM plugin_hmib_processes
+				WHERE pid = ?',
+				[getmypid()]);
+
+			return false;
 		}
 
 		// compensate for batch systems
@@ -995,6 +1074,39 @@ function checkHost(int $host_id): void {
 			cacti_log("WARNING: Device[$host_id] experienced $snmp_errors SNMP Errors while performing data.  Increase logging to HIGH to see errors.", false, 'HMIB');
 		}
 	}
+
+	return true;
+}
+
+/**
+ * Collects one Device as a worker that holds its lock, and follows the Poll
+ * Now run named by $poll_token, if any.
+ *
+ * @param int    $host_id    The Cacti host id.
+ * @param string $poll_token The Poll Now run, or '' for a scheduled run.
+ * @param bool   $manual     Whether this is a Poll Now ('--manual').
+ *
+ * @return void
+ */
+function hmib_collect_device(int $host_id, string $poll_token, bool $manual): void {
+	hmib_poll_run_mark($host_id, $poll_token, 'running');
+
+	// Another worker holds the Device now and finishes its collection.
+	if (!checkHost($host_id)) {
+		hmib_poll_run_mark($host_id, $poll_token, 'busy');
+
+		return;
+	}
+
+	// The main run updates these for every Device; a manual poll does it for
+	// its own Device so the Dashboard shows the new totals straight away.
+	if ($manual) {
+		hmib_update_summaries($host_id);
+	}
+
+	// Only now is a Poll Now finished: the Dashboard waits for this, not for
+	// the lock to be free, which a worker that died part way also leaves.
+	hmib_poll_run_mark($host_id, $poll_token, 'done');
 }
 
 /**

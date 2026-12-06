@@ -72,8 +72,14 @@ function hmib_test_collector_defaults() {
 }
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/health.php';
+	require_once __DIR__ . '/../../includes/locks.php';
+
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
+	hmib_test_define_function('poller_hmib.php', 'hmib_host_lock_renew');
+	hmib_test_define_function('poller_hmib.php', 'hmib_collect_device');
+	hmib_test_define_function('poller_hmib.php', 'hmib_update_summaries');
 });
 
 beforeEach(function () {
@@ -93,7 +99,91 @@ beforeEach(function () {
 
 afterEach(function () {
 	$GLOBALS['__test_config'] = array();
-	unset($GLOBALS['__has_hr_mib'], $GLOBALS['manual']);
+	unset($GLOBALS['__has_hr_mib'], $GLOBALS['manual'], $GLOBALS['hmib_task_rows']);
+});
+
+it('renews the Device lease before each due collector, and stops without further writes once it is lost', function () {
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRun_freq' => '300', 'hmib_hrStorage_freq' => '300'));
+	$GLOBALS['hmib_task_rows']['host'][5] = 77;
+	$GLOBALS['__affected_rows']           = 0;
+	$GLOBALS['__lease']                   = array('1', '0');
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'SELECT COUNT(*)', function ($sql, $params) {
+		expect($params)->toBe(array(77, 'hmib', 'host', 5));
+
+		return array_shift($GLOBALS['__lease']);
+	});
+
+	ob_start();
+	$complete = checkHost(5);
+	$output   = ob_get_clean();
+
+	$statements = array_column($GLOBALS['__test_db_calls'], 'sql');
+
+	expect($complete)->toBeFalse();
+	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrDevices'));
+	expect($output)->toContain('Device[5] lock was lost');
+	expect(array_filter($statements, function ($sql) {
+		return str_starts_with($sql, 'UPDATE processes');
+	}))->toHaveCount(2);
+	expect(hmib_test_last_seen_call())->toBeNull();
+	expect(end($statements))->toContain('DELETE FROM plugin_hmib_processes');
+});
+
+it('collects as before under a named Device lock, which needs no renewal', function () {
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRun_freq' => '300'));
+
+	expect(checkHost(5))->toBeTrue();
+	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrDevices', 'hrSWRun'));
+});
+
+it('marks a Poll Now done after collecting and updating the Device summaries', function () {
+	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
+	$GLOBALS['__summaries']                        = 0;
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'cpuPercent', function () {
+		$GLOBALS['__summaries']++;
+
+		return array();
+	});
+
+	hmib_collect_device(5, '0123456789abcdef', true);
+
+	$marks = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return $call['sql'] === 'UPDATE settings SET value = ? WHERE name = ?';
+	}));
+
+	expect(array_map(function ($call) {
+		return strtok($call['params'][0], ':');
+	}, $marks))->toBe(array('running', 'done'));
+	expect($GLOBALS['__summaries'])->toBe(1);
+});
+
+it('marks a Poll Now busy, without summaries, once the Device lock is lost', function () {
+	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
+	$GLOBALS['hmib_task_rows']['host'][5]           = 77;
+	$GLOBALS['__affected_rows']                      = 0;
+	$GLOBALS['__summaries']                          = 0;
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'SELECT COUNT(*)', '0');
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'cpuPercent', function () {
+		$GLOBALS['__summaries']++;
+
+		return array();
+	});
+
+	ob_start();
+	hmib_collect_device(5, '0123456789abcdef', true);
+	ob_end_clean();
+
+	$marks = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return $call['sql'] === 'UPDATE settings SET value = ? WHERE name = ?';
+	}));
+
+	expect(array_map(function ($call) {
+		return strtok($call['params'][0], ':');
+	}, $marks))->toBe(array('running', 'busy'));
+	expect($GLOBALS['__summaries'])->toBe(0);
 });
 
 /** The bound LIKE pattern that keeps batch job names out of the process history. */
