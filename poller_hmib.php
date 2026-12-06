@@ -33,10 +33,14 @@ include_once('./lib/snmp.php');
 include_once('./lib/ping.php');
 
 require_once(__DIR__ . '/includes/health.php');
+require_once(__DIR__ . '/includes/locks.php');
 
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
 const HMIB_MAX_RUNTIME = 600;
+
+// A registry entry older than this counts as abandoned; well beyond either run.
+const HMIB_TASK_TIMEOUT = 2 * HMIB_MAX_RUNTIME;
 
 // process calling arguments
 $parms = $_SERVER['argv'];
@@ -430,16 +434,10 @@ function process_hosts(): void {
 
 	print "NOTE: Processing Hosts Begins\n";
 
-	// The server frees a connection's lock when the connection ends, so a run
-	// that dies cannot leave it behind. NULL from an error counts as held.
-	if (db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE()), 0)") != 1) {
+	if (!hmib_poller_lock()) {
 		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
 		exit(0);
 	}
-
-	register_shutdown_function(function () {
-		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
-	});
 
 	// A source update that keeps the version number skips the upgrade code.
 	hmib_collector_status_setup();
@@ -744,16 +742,65 @@ function process_graphs(): void {
 }
 
 /**
- * Takes the per-Device collection lock for the rest of this process. The
- * server frees it when the connection ends, so a collector that dies cannot
- * leave it behind; hmib.php asks whether it is held to show a running poll.
+ * Takes the main run's lock for the rest of this process, and releases it when
+ * the process ends: the run exits from several places, so a finally block
+ * would not see every one. The main run starts from the poller of this host
+ * on the command line only, so its registry entry is kept while its process
+ * runs. A named lock is freed by the server when the connection ends, so a run
+ * that dies cannot leave it behind. NULL from an error counts as held.
+ *
+ * @return bool True when this process now holds the lock.
+ */
+function hmib_poller_lock(): bool {
+	global $config;
+
+	$taskid     = (int) ($config['poller_id'] ?? 1);
+	$registered = hmib_task_lock('poller', $taskid, 0, HMIB_TASK_TIMEOUT, true);
+	$locked     = $registered ?? db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE()), 0)") == 1;
+
+	if ($locked) {
+		register_shutdown_function('hmib_poller_unlock', $registered !== null, $taskid);
+	}
+
+	return $locked;
+}
+
+/**
+ * Releases the lock taken by hmib_poller_lock().
+ *
+ * @param bool $registered Whether the lock is held in the process registry.
+ * @param int  $taskid     The registry task id.
+ *
+ * @return void
+ */
+function hmib_poller_unlock(bool $registered, int $taskid): void {
+	if ($registered) {
+		hmib_task_unlock('poller', $taskid);
+	} else {
+		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
+	}
+}
+
+/**
+ * Takes the per-Device collection lock for the rest of this process; hmib.php
+ * asks whether it is held to show a running poll. A Poll Now starts the
+ * collector from whichever web server took the request, so its registry entry
+ * expires on age alone and is removed when the process ends. A named lock is
+ * freed by the server when the connection ends, so a collector that dies
+ * cannot leave it behind.
  *
  * @param int $host_id The Cacti host id.
  *
  * @return bool True when this process now holds the lock.
  */
 function hmib_host_lock(int $host_id): bool {
-	return db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?), 0)", [$host_id]) == 1;
+	$registered = hmib_task_lock('host', $host_id, 0, HMIB_TASK_TIMEOUT);
+
+	if ($registered) {
+		register_shutdown_function('hmib_task_unlock', 'host', $host_id);
+	}
+
+	return $registered ?? db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?), 0)", [$host_id]) == 1;
 }
 
 /**

@@ -4727,7 +4727,12 @@ function hmib_can_poll_now(): bool {
  * @return bool
  */
 function hmib_host_poll_running(int $host_id): bool {
-	return db_fetch_cell_prepared("SELECT IS_USED_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?))", [$host_id]) > 0;
+	global $config;
+
+	// Cacti 1.2.32 and later declare the registry check there.
+	include_once($config['library_path'] . '/poller.php');
+
+	return hmib_task_held('host', $host_id) ?? db_fetch_cell_prepared("SELECT IS_USED_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?))", [$host_id]) > 0;
 }
 
 /**
