@@ -156,11 +156,7 @@ function hmib_task_lock(string $task, int $taskid, int $wait, int $timeout, bool
 	$clock    = $GLOBALS['hmib_task_lock_clock'] ?? 'hmib_task_lock_clock';
 	$deadline = $clock(0) + $wait;
 
-	while (true) {
-		if (hmib_task_register($task, $taskid, $timeout)) {
-			return true;
-		}
-
+	while (!hmib_task_register($task, $taskid, $timeout)) {
 		if ($pid_is_local) {
 			$pid = db_fetch_cell_prepared('SELECT pid
 				FROM processes
@@ -197,6 +193,8 @@ function hmib_task_lock(string $task, int $taskid, int $wait, int $timeout, bool
 
 		$clock(250000);
 	}
+
+	return true;
 }
 
 /**
