@@ -30,6 +30,10 @@ if (!class_exists('HmibFakeRegistry')) {
 		public ?array $state = array('engine' => 'MEMORY', 'task_key' => 0);
 		public array $log = array();
 
+		/** Run by the next DELETE before or after it removes rows: another process at work. */
+		public $before_delete = null;
+		public $after_delete  = null;
+
 		public function prepare(string $sql): HmibFakeRegistryStatement {
 			return new HmibFakeRegistryStatement($this, $sql);
 		}
@@ -82,7 +86,18 @@ if (!class_exists('HmibFakeRegistry')) {
 				$rows = $registry->find($params[0], $params[1], (int) $params[2], isset($params[3]) ? (int) $params[3] : null, !str_contains($this->sql, '>= UNIX_TIMESTAMP()'));
 
 				if (str_starts_with($this->sql, 'DELETE')) {
+					if ($registry->before_delete !== null) {
+						($registry->before_delete)();
+						$registry->before_delete = null;
+						$rows = $registry->find($params[0], $params[1], (int) $params[2], isset($params[3]) ? (int) $params[3] : null, true);
+					}
+
 					$this->count = $registry->remove($rows);
+
+					if ($registry->after_delete !== null) {
+						($registry->after_delete)();
+						$registry->after_delete = null;
+					}
 				} elseif (str_starts_with($this->sql, 'SELECT pid')) {
 					$this->result = array_map(function ($row) {
 						return array('pid' => $row['pid']);
@@ -309,6 +324,23 @@ it('retires an expired entry on age alone, whatever its process', function () {
 	expect(hmib_task_lock('host', 7, 0, 1200))->toBeTrue();
 	expect(array_column($GLOBALS['__registry']->rows, 'pid'))->toBe(array(getmypid()));
 });
+
+it('reports busy when another process retires the expired entry first, or takes the task right after it', function (bool $local, string $race) {
+	$GLOBALS['__registry']->state = array('engine' => 'InnoDB', 'task_key' => 3);
+	$GLOBALS['__registry']->hold('host', 7, 999999999, true);
+	$GLOBALS['__registry']->{$race} = function () {
+		$GLOBALS['__registry']->rows = array();
+		$GLOBALS['__registry']->hold('host', 7, 4242);
+	};
+
+	expect(hmib_task_lock('host', 7, 0, 1200, $local))->toBeFalse();
+	expect(array_column($GLOBALS['__registry']->rows, 'pid'))->toBe(array(4242));
+})->with(array(
+	'retired first, by age'         => array(false, 'before_delete'),
+	'retired first, local'          => array(true, 'before_delete'),
+	'taken after the sweep, by age' => array(false, 'after_delete'),
+	'taken after the sweep, local'  => array(true, 'after_delete'),
+));
 
 it('keeps an expired entry of a local task while its process runs, probing it with posix', function (int $pid, bool $acquired) {
 	$GLOBALS['__registry']->state = array('engine' => 'InnoDB', 'task_key' => 3);
