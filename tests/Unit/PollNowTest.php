@@ -44,6 +44,7 @@ if (!function_exists('get_username')) {
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/health.php';
+	require_once __DIR__ . '/../../includes/locks.php';
 
 	foreach (array('hmib_can_poll_now', 'hmib_host_poll_running', 'hmib_dashboard_host_exists', 'hmib_dashboard_poll_start', 'hmib_dashboard_poll_status') as $fn) {
 		hmib_test_define_function('hmib.php', $fn);

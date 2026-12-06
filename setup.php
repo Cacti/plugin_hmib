@@ -24,6 +24,7 @@
 
 require_once(__DIR__ . '/includes/database.php');
 require_once(__DIR__ . '/includes/health.php');
+require_once(__DIR__ . '/includes/locks.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across

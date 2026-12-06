@@ -4727,7 +4727,7 @@ function hmib_can_poll_now(): bool {
  * @return bool
  */
 function hmib_host_poll_running(int $host_id): bool {
-	return db_fetch_cell_prepared("SELECT IS_USED_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?))", [$host_id]) > 0;
+	return hmib_task_held('host', $host_id) ?? db_fetch_cell_prepared("SELECT IS_USED_LOCK(CONCAT('hmib_host_', DATABASE(), '_', ?))", [$host_id]) > 0;
 }
 
 /**

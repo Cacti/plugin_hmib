@@ -369,6 +369,35 @@ function hmib_e2e_poll_run($token = '0123456789abcdef') {
 	return hmib_test_sql('SELECT value FROM settings WHERE name = ?', array('hmib_poll_run_9001_' . $token))->fetchColumn();
 }
 
+/**
+ * Register a live holder of a Host MIB task in Cacti's process registry, as a
+ * run in another process would. A run that keeps its named lock ignores it.
+ */
+function hmib_e2e_hold_task($task, $taskid) {
+	hmib_test_sql('REPLACE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
+		VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
+		array('hmib', $task, $taskid, getmypid(), 600));
+}
+
+function hmib_e2e_release_task($task, $taskid) {
+	hmib_test_sql('DELETE FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND taskid = ?
+		AND pid = ?',
+		array('hmib', $task, $taskid, getmypid()));
+}
+
+/** The registry entries of a Host MIB task. */
+function hmib_e2e_task_entries($task, $taskid) {
+	return hmib_test_sql('SELECT COUNT(*)
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND taskid = ?',
+		array('hmib', $task, $taskid))->fetchColumn();
+}
+
 it('marks a Poll Now run done once the worker has collected the device and updated its summaries', function () {
 	hmib_e2e_worker_fixture();
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_poll_run_9001_0123456789abcdef', 'queued:' . time()));
@@ -378,6 +407,7 @@ it('marks a Poll Now run done once the worker has collected the device and updat
 	expect($run['exit'])->toBe(0);
 	expect($run['out'])->not->toContain('Fatal error');
 	expect(hmib_e2e_poll_run())->toStartWith('done:');
+	expect(hmib_e2e_task_entries('host', 9001))->toBe(0);
 });
 
 it('marks a Poll Now run busy, and removes the launch placeholder, while another collection holds the device', function () {
@@ -388,11 +418,13 @@ it('marks a Poll Now run busy, and removes the launch placeholder, while another
 	$pdo = hmib_test_connect();
 
 	expect((int) $pdo->query("SELECT GET_LOCK(CONCAT('hmib_host_', DATABASE(), '_9001'), 0)")->fetchColumn())->toBe(1);
+	hmib_e2e_hold_task('host', 9001);
 
 	try {
 		$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('--host-id=9001', '--key=4243', '--force', '--manual', '--poll-token=0123456789abcdef'), 60);
 	} finally {
 		$pdo->query("SELECT RELEASE_LOCK(CONCAT('hmib_host_', DATABASE(), '_9001'))");
+		hmib_e2e_release_task('host', 9001);
 	}
 
 	expect($run['exit'])->toBe(0);
@@ -420,6 +452,7 @@ it('runs the main collection over the discovered devices and then the graph auto
 	expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_processes')->fetchColumn())->toBe(0);
 	expect(hmib_e2e_poll_run('00000000000000aa'))->toBeFalse();
 	expect(hmib_e2e_poll_run('00000000000000bb'))->toStartWith('running:');
+	expect(hmib_e2e_task_entries('poller', 1))->toBe(0);
 });
 
 it('refuses a main run while another run holds the run lock, even after its collector rows look stale', function () {
@@ -429,11 +462,13 @@ it('refuses a main run while another run holds the run lock, even after its coll
 	$pdo = hmib_test_connect();
 
 	expect((int) $pdo->query("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE()), 0)")->fetchColumn())->toBe(1);
+	hmib_e2e_hold_task('poller', 1);
 
 	try {
 		$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--force'), 60);
 	} finally {
 		$pdo->query("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
+		hmib_e2e_release_task('poller', 1);
 	}
 
 	expect($run['out'])->toContain('Another Host Mib Collector is still running');
