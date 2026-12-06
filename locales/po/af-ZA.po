@@ -292,8 +292,9 @@ msgid "Users"
 msgstr "Gebruikers"
 
 #: hmib.php
-msgid "CPU %%%"
-msgstr "SVE %%%"
+#, no-php-format
+msgid "CPU %%"
+msgstr "SVE %%"
 
 #: hmib.php
 msgid "CPUs"

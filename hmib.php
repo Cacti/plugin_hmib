@@ -2133,7 +2133,8 @@ function hmib_devices(): void {
 			'align'   => 'right'
 		],
 		'cpuPercent' => [
-			'display' => __('CPU %%%', 'hmib'),
+			// xgettext:no-php-format
+			'display' => __('CPU %%', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
