@@ -151,7 +151,8 @@ if (!function_exists('hmib_test_db_result')) {
 if (!function_exists('hmib_test_pdo_run')) {
 	function hmib_test_pdo_run($sql, $params) {
 		$statement = $GLOBALS['__test_pdo']->prepare($sql);
-		$statement->execute(array_values($params));
+
+		$GLOBALS['__test_pdo_executed'] = $statement->execute(array_values($params));
 
 		$GLOBALS['__affected_rows'] = $statement->rowCount();
 
@@ -191,6 +192,8 @@ if (!function_exists('db_execute')) {
 
 		if (isset($GLOBALS['__test_pdo'])) {
 			hmib_test_pdo_run($sql, array());
+
+			return $GLOBALS['__test_pdo_executed'];
 		}
 
 		return true;
@@ -203,6 +206,8 @@ if (!function_exists('db_execute_prepared')) {
 
 		if (isset($GLOBALS['__test_pdo'])) {
 			hmib_test_pdo_run($sql, $params);
+
+			return $GLOBALS['__test_pdo_executed'];
 		}
 
 		return true;

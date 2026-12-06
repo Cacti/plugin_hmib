@@ -27,6 +27,7 @@ if (!class_exists('HmibFakeRegistry')) {
 		public array $log        = array();
 		public int $next_id      = 100;
 		public bool $same_second = false;
+		public bool $fail_update = false;
 
 		/** The id db_fetch_insert_id() reports for the last insert; null reports the real one. */
 		public $insert_id       = null;
@@ -122,6 +123,10 @@ if (!class_exists('HmibFakeRegistry')) {
 					$registry->after_delete = null;
 				}
 			} elseif (str_starts_with($sql, 'UPDATE')) {
+				if ($registry->fail_update) {
+					return false;
+				}
+
 				foreach (array_keys($rows) as $index) {
 					$registry->rows[$index]['expired'] = false;
 				}

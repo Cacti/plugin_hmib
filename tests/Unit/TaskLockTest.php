@@ -290,40 +290,27 @@ it('retires an expired entry on age alone, whatever its process', function () {
 	expect(array_column($GLOBALS['__registry']->rows, 'pid'))->toBe(array(getmypid()));
 });
 
-it('reports busy when another process retires the expired entry first, or takes the task right after it', function (bool $local, string $race) {
+it('reports busy when another process retires the expired entry first, or takes the task right after it', function (string $race) {
 	$GLOBALS['__registry']->hold('host', 7, 999999999, true);
 	$GLOBALS['__registry']->{$race} = function () {
 		$GLOBALS['__registry']->rows = array();
 		$GLOBALS['__registry']->hold('host', 7, 4242);
 	};
 
-	expect(hmib_task_lock('host', 7, 0, 1200, $local))->toBeFalse();
+	expect(hmib_task_lock('host', 7, 0, 1200))->toBeFalse();
 	expect(array_column($GLOBALS['__registry']->rows, 'pid'))->toBe(array(4242));
 	expect(task_lock_owned('host', 7))->toBeNull();
 })->with(array(
-	'retired first, by age'         => array(false, 'before_delete'),
-	'retired first, local'          => array(true, 'before_delete'),
-	'taken after the sweep, by age' => array(false, 'after_delete'),
-	'taken after the sweep, local'  => array(true, 'after_delete'),
+	'retired first'         => array('before_delete'),
+	'taken after the sweep' => array('after_delete'),
 ));
 
-it('keeps an expired entry of a local task while its process runs, and retires it by its row id once it exited', function (int $pid, bool $acquired) {
-	$holder = $GLOBALS['__registry']->hold('poller', 3, $pid === 0 ? getmypid() : $pid, true);
+it('never probes the pid of an expired holder: after a failover it can name another process', function () {
+	$GLOBALS['__registry']->hold('poller', 3, getmypid() === 1 ? 2 : 1, true);
 
-	expect(hmib_task_lock('poller', 3, 0, 1200, true))->toBe($acquired);
-
-	$deletes = task_lock_sent('DELETE');
-
-	expect($deletes)->toHaveCount($acquired ? 1 : 0);
-
-	if ($acquired) {
-		expect($deletes[0][1])->toBe(array($holder, 'hmib', 'poller', 3));
-	}
-})->with(array(
-	'running'                              => array(0, false),
-	'running under another user, so EPERM' => array(1, false),
-	'exited'                               => array(999999999, true),
-));
+	expect(hmib_task_lock('poller', 3, 0, 1200))->toBeTrue();
+	expect(task_lock_sent('SELECT'))->toBe(array());
+});
 
 it('waits for another holder up to the wait, without real time', function () {
 	$GLOBALS['__registry']->hold('host', 7, 4242);
@@ -356,7 +343,14 @@ it('renews the lease of its own row only, and reports it lost once the row is go
 
 	expect(hmib_task_renew('host', 7))->toBeTrue();
 
-	$GLOBALS['__registry']->rows = array();
+	// A failed UPDATE extended nothing, though the row is still there.
+	$GLOBALS['__registry']->fail_update = true;
+
+	expect(hmib_task_renew('host', 7))->toBeFalse();
+	expect(task_lock_sent('SELECT COUNT(*)'))->toHaveCount(1);
+
+	$GLOBALS['__registry']->fail_update = false;
+	$GLOBALS['__registry']->rows        = array();
 	$GLOBALS['__registry']->hold('host', 7, getmypid());
 
 	expect(hmib_task_renew('host', 7))->toBeFalse();
@@ -401,10 +395,11 @@ it('holds the main run in the registry on this poller, or reports it busy, witho
 	expect($GLOBALS['__registry']->find(null, 'hmib', 'poller', 3, getmypid()))->toHaveCount(1);
 	expect(hmib_poller_lock())->toBeFalse();
 
+	// An expired entry goes on age alone, whatever its pid.
 	$GLOBALS['__registry']->rows = array();
 	$GLOBALS['__registry']->hold('poller', 3, getmypid(), true);
 
-	expect(hmib_poller_lock())->toBeFalse();
+	expect(hmib_poller_lock())->toBeTrue();
 	expect($GLOBALS['__named'])->toBe(array());
 });
 
