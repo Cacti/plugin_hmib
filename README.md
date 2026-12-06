@@ -101,7 +101,7 @@ to one database server.
 | Cacti version | `processes` table | Action |
 | --- | --- | --- |
 | 1.2.32 and later 1.2.x | Converted to InnoDB with the unique `task` key by Cacti itself | None |
-| 1.3.0 and later | Converted to InnoDB with the unique `task` key by the 1.3.0 upgrade | None |
+| 1.3.0 and later | Converted to InnoDB with the unique `task` key by the 1.3.0 upgrade; each row records its host | None |
 | 1.2.29 to 1.2.31 | Created as `MEMORY`, keyed on the pid | Convert it by hand, as below, before relying on Host MIB's locks in an HA setup |
 | 1.2.25 to 1.2.28 | `MEMORY` | Not supported for HA; Host MIB keeps its named locks — route every connection to one database server or upgrade Cacti |
 
@@ -126,6 +126,12 @@ DELETE older
 
 ALTER TABLE processes ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`);
 ```
+
+Each node converts its own `MEMORY` rows, and the `DELETE` replicates the rows
+it removed rather than its condition, so nodes that held different
+registrations still differ afterwards.  On a Galera cluster, stop the poller on
+every Cacti host and run `TRUNCATE TABLE processes;` in place of the `DELETE`,
+which empties the registry on every node before the key is added.
 
 Check the result with:
 

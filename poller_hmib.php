@@ -598,27 +598,27 @@ function process_hosts(): void {
 	$hrProcessor_freq      = read_config_option('hmib_hrProcessor_freq');
 
 	// set the collector statistics
-	if ($due($hrDevices_lastrun, $hrDevices_freq)) {
+	if (runCollector($start, $hrDevices_lastrun, $hrDevices_freq)) {
 		set_config_option('hmib_hrDevices_lastrun', $start);
 	}
 
-	if ($due($hrSWRun_lastrun, $hrSWRun_freq)) {
+	if (runCollector($start, $hrSWRun_lastrun, $hrSWRun_freq)) {
 		set_config_option('hmib_hrSWRun_lastrun', $start);
 	}
 
-	if ($due($hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
+	if (runCollector($start, $hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
 		set_config_option('hmib_hrSWRunPerf_lastrun', $start);
 	}
 
-	if ($due($hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
+	if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
 		set_config_option('hmib_hrSWInstalled_lastrun', $start);
 	}
 
-	if ($due($hrStorage_lastrun, $hrStorage_freq)) {
+	if (runCollector($start, $hrStorage_lastrun, $hrStorage_freq)) {
 		set_config_option('hmib_hrStorage_lastrun', $start);
 	}
 
-	if ($due($hrProcessor_lastrun, $hrProcessor_freq)) {
+	if (runCollector($start, $hrProcessor_lastrun, $hrProcessor_freq)) {
 		set_config_option('hmib_hrProcessor_lastrun', $start);
 	}
 

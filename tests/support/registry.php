@@ -28,6 +28,10 @@ if (!class_exists('HmibFakeRegistry')) {
 		public int $next_id      = 100;
 		public bool $same_second = false;
 
+		/** The id db_fetch_insert_id() reports for the last insert; null reports the real one. */
+		public $insert_id       = null;
+		public int $last_insert = 0;
+
 		/** Run by the next DELETE before or after it removes rows: another process at work. */
 		public $before_delete = null;
 		public $after_delete  = null;
@@ -41,7 +45,8 @@ if (!class_exists('HmibFakeRegistry')) {
 				return false;
 			}
 
-			$this->rows[] = array('id' => $this->next_id++, 'tasktype' => $type, 'taskname' => $task, 'taskid' => $taskid, 'pid' => $pid, 'expired' => false);
+			$this->last_insert = $this->next_id;
+			$this->rows[]      = array('id' => $this->next_id++, 'tasktype' => $type, 'taskname' => $task, 'taskid' => $taskid, 'pid' => $pid, 'expired' => false);
 
 			return true;
 		}
@@ -152,5 +157,17 @@ if (!class_exists('HmibFakeRegistry')) {
 		public function fetchAll($mode = null): array {
 			return $this->result;
 		}
+	}
+}
+
+if (!function_exists('db_fetch_insert_id')) {
+	function db_fetch_insert_id($db_conn = false) {
+		$registry = $GLOBALS['__test_pdo'] ?? null;
+
+		if (!$registry instanceof HmibFakeRegistry) {
+			return false;
+		}
+
+		return $registry->insert_id ?? $registry->last_insert;
 	}
 }

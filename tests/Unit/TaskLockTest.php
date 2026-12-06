@@ -124,8 +124,9 @@ $config = array("poller_id" => 3, "library_path" => ' . var_export($GLOBALS['con
 function cacti_process_registry_ensure_table() { return ' . var_export($ready, true) . '; }
 function register_process($type, $task, $taskid, $pid, $timeout) { return true; }
 function db_execute_prepared($sql, $params) { print preg_replace("/\s+/", " ", $sql) . " " . json_encode($params) . "\n"; return true; }
+function db_fetch_insert_id() { return 77; }
 function db_fetch_cell($sql) { print "$sql\n"; return 1; }
-function db_fetch_cell_prepared($sql, $params) { return str_starts_with($sql, "SELECT id") ? 77 : 1; }
+function db_fetch_cell_prepared($sql, $params) { return 1; }
 require ' . var_export(realpath(__DIR__ . '/../../includes/locks.php'), true) . ';
 ' . $functions . '
 print "locked " . var_export(' . $site . ', true) . "\n";
@@ -237,6 +238,33 @@ it('takes a task with INSERT IGNORE on a converted table on older Cacti, and own
 	expect($result)->toBe(array(true, false, array('hmib', 'host', 7, $result[2][3], 1200), 100, 100));
 });
 
+/* Cacti 1.3.0 with Cacti/cacti#9353: no ensure_table(), but core's register_process() records each row's host. */
+
+it('on Cacti 1.3.0 registers through core once the upgrade converted the table, keeping the insert id', function () {
+	$result = task_lock_legacy('
+		function hmib_test_registry_hostname() {
+			return "poller-a";
+		}
+
+		function register_process($type, $task, $taskid, $pid, $timeout) {
+			$GLOBALS["__registered"][] = array($type, $task, $taskid, $pid, $timeout);
+
+			return $GLOBALS["__registry"]->insert($type, $task, (int) $taskid, (int) $pid);
+		}
+
+		$GLOBALS["hmib_task_registry_hostname"] = "hmib_test_registry_hostname";
+		$GLOBALS["__registry"]->state           = array("engine" => "InnoDB", "task_key" => 3);
+
+		return array(
+			hmib_task_lock("host", 7, 0, 1200),
+			$GLOBALS["__registered"],
+			count(array_filter($GLOBALS["__registry"]->log, function ($entry) { return str_starts_with($entry[0], "INSERT"); })),
+			$GLOBALS["hmib_task_rows"]["host"][7],
+		);');
+
+	expect($result)->toBe(array(true, array(array('hmib', 'host', 7, $result[1][0][3], 1200)), 0, 100));
+});
+
 /* Cacti 1.2.32 and later, and 1.3.0 once upgraded: core reports the table ready. */
 
 it('follows Cacti on whether the table can be used', function () {
@@ -267,6 +295,19 @@ it('registers through Cacti and owns the task by the row id it reads back', func
 
 	expect(end($deletes)[1])->toBe(array(100, 'hmib', 'host', 7));
 });
+
+it('counts a won insert as busy when its id cannot be read, and leaves the row to expire', function ($insert_id) {
+	$GLOBALS['__registry']->insert_id = $insert_id;
+
+	expect(hmib_task_lock('host', 7, 0, 1200))->toBeFalse();
+	expect(task_lock_owned('host', 7))->toBeNull();
+	expect($GLOBALS['__registry']->rows)->toHaveCount(1);
+	expect(task_lock_sent('SELECT id'))->toBe(array());
+
+	hmib_task_unlock('host', 7);
+
+	expect($GLOBALS['__registry']->rows)->toHaveCount(1);
+})->with(array('no id' => array(false), 'zero' => array('0'), 'negative' => array(-1)));
 
 it('does not release a successor with the same pid on another host', function () {
 	expect(hmib_task_lock('host', 7, 0, 1200))->toBeTrue();

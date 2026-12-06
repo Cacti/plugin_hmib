@@ -82,9 +82,23 @@ function hmib_task_registry_converted(): bool {
 }
 
 /**
- * Register this process on a task. A won registration is owned by its row
- * id, kept in $GLOBALS['hmib_task_rows'] for the rest of the process: the pid
- * alone can name another process on another host.
+ * Whether Cacti's register_process() reports its own INSERT IGNORE: Cacti
+ * 1.2.32 and later 1.2.x, and 1.3.0, whose registry records each row's host
+ * (Cacti/cacti#9353). Older Cacti gets the plugin's own INSERT IGNORE. Unit
+ * tests name a stand-in in $GLOBALS['hmib_task_registry_hostname'].
+ *
+ * @return bool
+ */
+function hmib_task_core_registers(): bool {
+	$host = $GLOBALS['hmib_task_registry_hostname'] ?? 'cacti_process_registry_hostname';
+
+	return function_exists('cacti_process_registry_ensure_table') || function_exists($host);
+}
+
+/**
+ * Register this process on a task. A won registration is owned by the id of
+ * its row, kept in $GLOBALS['hmib_task_rows'] for the rest of the process: the
+ * pid alone can name another process on another host.
  *
  * @param string $task    Task name.
  * @param int    $taskid  Task id.
@@ -93,7 +107,7 @@ function hmib_task_registry_converted(): bool {
  * @return bool True only when this insert won.
  */
 function hmib_task_register(string $task, int $taskid, int $timeout): bool {
-	if (function_exists('cacti_process_registry_ensure_table')) {
+	if (hmib_task_core_registers()) {
 		$won = (bool) register_process('hmib', $task, $taskid, (int) getmypid(), $timeout);
 	} else {
 		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
@@ -103,16 +117,12 @@ function hmib_task_register(string $task, int $taskid, int $timeout): bool {
 		$won = db_affected_rows() > 0;
 	}
 
-	// The unique task key admits one row per task, so the row with this pid is the one just inserted.
-	$id = $won ? db_fetch_cell_prepared('SELECT id
-		FROM processes
-		WHERE tasktype = ?
-		AND taskname = ?
-		AND taskid = ?
-		AND pid = ?',
-		['hmib', $task, $taskid, (int) getmypid()]) : false;
+	// The id of the winning insert, read on this connection before anything else is
+	// inserted; a pid read-back could find another host's process with the same pid.
+	$id = $won ? db_fetch_insert_id() : false;
 
-	if (!is_numeric($id)) {
+	if (!is_numeric($id) || (int) $id <= 0) {
+		// Not provably ours: count the task as busy and let the row expire.
 		return false;
 	}
 
