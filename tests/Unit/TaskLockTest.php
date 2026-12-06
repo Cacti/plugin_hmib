@@ -15,12 +15,11 @@
  *
  * The processes table is the fake in tests/support/registry.php. This file
  * declares the registry function of Cacti 1.2.32 and later, whose answer each
- * test sets; the cases of older Cacti, where that function does not exist,
- * run in a child process (task_lock_legacy()).
+ * test sets; the cases of older Cacti name a missing function in its place
+ * (task_lock_older_cacti()), and every test starts from the same state.
  */
 
 require_once __DIR__ . '/../support/registry.php';
-require_once __DIR__ . '/../support/e2e.php';
 
 if (!defined('HMIB_TASK_TIMEOUT')) {
 	define('HMIB_TASK_TIMEOUT', 1200);
@@ -67,43 +66,14 @@ function task_lock_owned(string $task, int $taskid): ?int {
 	return $GLOBALS['hmib_task_rows'][$task][$taskid] ?? null;
 }
 
-/**
- * Run $scenario, the body of a function returning a JSON-able value, in a PHP
- * child where Cacti's registry function does not exist (Cacti before 1.2.32),
- * against a fresh fake registry. The child is measured like the end-to-end
- * subprocesses when coverage is collected.
- */
-function task_lock_legacy(string $scenario) {
-	$tests  = dirname(__DIR__);
-	$script = tempnam(sys_get_temp_dir(), 'hmib');
+/** Run as on Cacti before 1.2.32, whose core has no registry function. */
+function task_lock_older_cacti(): void {
+	$GLOBALS['hmib_task_registry_core'] = 'task_lock_no_such_function';
+}
 
-	file_put_contents($script, '<?php
-require ' . var_export($tests . '/bootstrap-unit.php', true) . ';
-require ' . var_export($tests . '/support/registry.php', true) . ';
-require ' . var_export(dirname($tests) . '/includes/locks.php', true) . ';
-$GLOBALS["config"]["library_path"] = ' . var_export($GLOBALS['config']['library_path'], true) . ';
-$GLOBALS["__registry"] = $GLOBALS["__test_pdo"] = new HmibFakeRegistry();
-$result = (function () {' . $scenario . '})();
-print json_encode(array("core" => function_exists("cacti_process_registry_ensure_table"), "result" => $result));
-');
-
-	try {
-		$process = proc_open(array_merge(array(PHP_BINARY), hmib_e2e_php_options(), array($script)), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, null, array_merge(getenv(), array('HMIB_COVERAGE_PER_TEST' => '')));
-		$out     = stream_get_contents($pipes[1]);
-		$err     = stream_get_contents($pipes[2]);
-
-		proc_close($process);
-	} finally {
-		unlink($script);
-	}
-
-	$decoded = json_decode((string) $out, true);
-
-	if (!is_array($decoded) || $decoded['core'] !== false) {
-		throw new RuntimeException("The legacy child failed:\n$out\n$err");
-	}
-
-	return $decoded['result'];
+/** Stand-in for cacti_process_registry_hostname() of Cacti 1.3.0. */
+function task_lock_registry_hostname(): string {
+	return 'poller-a';
 }
 
 /** Run $site in a PHP child with the registry ready or not, ending as $end says, and return its output. */
@@ -163,7 +133,6 @@ beforeAll(function () {
 
 beforeEach(function () {
 	hmib_test_reset_db_mocks();
-	hmib_e2e_tag($this->name());
 	unset($GLOBALS['hmib_task_registry_converted'], $GLOBALS['hmib_task_rows']);
 
 	$GLOBALS['__registry']            = new HmibFakeRegistry();
@@ -190,7 +159,7 @@ beforeEach(function () {
 
 afterEach(function () {
 	hmib_test_reset_db_mocks();
-	unset($GLOBALS['__test_pdo'], $GLOBALS['hmib_task_lock_clock'], $GLOBALS['hmib_task_registry_converted'], $GLOBALS['hmib_task_rows'], $GLOBALS['config']['poller_id']);
+	unset($GLOBALS['__test_pdo'], $GLOBALS['hmib_task_registry_core'], $GLOBALS['hmib_task_registry_hostname'], $GLOBALS['hmib_task_lock_clock'], $GLOBALS['hmib_task_registry_converted'], $GLOBALS['hmib_task_rows'], $GLOBALS['config']['poller_id']);
 	$GLOBALS['__registry_core_ready'] = false;
 	$GLOBALS['__affected_rows']       = 0;
 });
@@ -198,26 +167,24 @@ afterEach(function () {
 /* Cacti 1.2.29 to 1.2.31: no registry function in core; the registry is used once the README conversion is done. */
 
 it('keeps the named locks on older Cacti while the processes table is not converted', function () {
-	$result = task_lock_legacy('
-		return array(
-			"ready"   => hmib_task_registry_ready(),
-			"lock"    => hmib_task_lock("host", 7, 0, 1200),
-			"held"    => hmib_task_held("host", 7),
-			"inserts" => count(array_filter($GLOBALS["__registry"]->log, function ($entry) { return str_starts_with($entry[0], "INSERT"); })),
-		);');
+	task_lock_older_cacti();
 
-	expect($result)->toBe(array('ready' => false, 'lock' => null, 'held' => null, 'inserts' => 0));
+	expect(hmib_task_registry_ready())->toBeFalse();
+	expect(hmib_task_lock('host', 7, 0, 1200))->toBeNull();
+	expect(hmib_task_held('host', 7))->toBeNull();
+	expect(task_lock_sent('INSERT'))->toBe(array());
 });
 
 it('trusts only an InnoDB table with the unique task key on older Cacti, and asks once per process', function (?array $state, bool $converted) {
-	$result = task_lock_legacy('
-		$GLOBALS["__registry"]->state = ' . var_export($state, true) . ';
-		$first = hmib_task_registry_converted();
-		$GLOBALS["__registry"]->state = array("engine" => $first ? "MEMORY" : "InnoDB", "task_key" => $first ? 0 : 3);
+	task_lock_older_cacti();
+	$GLOBALS['__registry']->state = $state;
 
-		return array($first, hmib_task_registry_ready(), count(array_filter($GLOBALS["__registry"]->log, function ($entry) { return str_contains($entry[0], "information_schema"); })));');
+	expect(hmib_task_registry_converted())->toBe($converted);
 
-	expect($result)->toBe(array($converted, $converted, 1));
+	$GLOBALS['__registry']->state = array('engine' => $converted ? 'MEMORY' : 'InnoDB', 'task_key' => $converted ? 0 : 3);
+
+	expect(hmib_task_registry_ready())->toBe($converted);
+	expect(task_lock_sent('SELECT t.ENGINE'))->toHaveCount(1);
 })->with(array(
 	'converted'            => array(array('engine' => 'InnoDB', 'task_key' => 3), true),
 	'engine in lower case' => array(array('engine' => 'innodb', 'task_key' => '3'), true),
@@ -226,43 +193,28 @@ it('trusts only an InnoDB table with the unique task key on older Cacti, and ask
 	'no processes table'   => array(null, false),
 ));
 
-it('takes a task with INSERT IGNORE on a converted table on older Cacti, and owns its row', function () {
-	$result = task_lock_legacy('
-		$GLOBALS["__registry"]->state = array("engine" => "InnoDB", "task_key" => 3);
-		$won  = hmib_task_lock("host", 7, 0, 1200);
-		$lost = hmib_task_lock("host", 7, 0, 1200);
-		$insert = array_values(array_filter($GLOBALS["__registry"]->log, function ($entry) { return str_starts_with($entry[0], "INSERT IGNORE INTO processes"); }));
+it('takes a task with INSERT IGNORE on a converted table on older Cacti, and owns its row by the insert id', function () {
+	task_lock_older_cacti();
+	$GLOBALS['__registry']->state = array('engine' => 'InnoDB', 'task_key' => 3);
 
-		return array($won, $lost, $insert[0][1], $GLOBALS["hmib_task_rows"]["host"][7], $GLOBALS["__registry"]->rows[0]["id"]);');
-
-	expect($result)->toBe(array(true, false, array('hmib', 'host', 7, $result[2][3], 1200), 100, 100));
+	expect(hmib_task_lock('host', 7, 0, 1200))->toBeTrue();
+	expect(hmib_task_lock('host', 7, 0, 1200))->toBeFalse();
+	expect(task_lock_sent('INSERT IGNORE INTO processes')[0][1])->toBe(array('hmib', 'host', 7, getmypid(), 1200));
+	expect($GLOBALS['__registered'])->toBe(array());
+	expect(task_lock_owned('host', 7))->toBe(100);
 });
 
 /* Cacti 1.3.0 with Cacti/cacti#9353: no ensure_table(), but core's register_process() records each row's host. */
 
 it('on Cacti 1.3.0 registers through core once the upgrade converted the table, keeping the insert id', function () {
-	$result = task_lock_legacy('
-		function hmib_test_registry_hostname() {
-			return "poller-a";
-		}
+	task_lock_older_cacti();
+	$GLOBALS['hmib_task_registry_hostname'] = 'task_lock_registry_hostname';
+	$GLOBALS['__registry']->state           = array('engine' => 'InnoDB', 'task_key' => 3);
 
-		function register_process($type, $task, $taskid, $pid, $timeout) {
-			$GLOBALS["__registered"][] = array($type, $task, $taskid, $pid, $timeout);
-
-			return $GLOBALS["__registry"]->insert($type, $task, (int) $taskid, (int) $pid);
-		}
-
-		$GLOBALS["hmib_task_registry_hostname"] = "hmib_test_registry_hostname";
-		$GLOBALS["__registry"]->state           = array("engine" => "InnoDB", "task_key" => 3);
-
-		return array(
-			hmib_task_lock("host", 7, 0, 1200),
-			$GLOBALS["__registered"],
-			count(array_filter($GLOBALS["__registry"]->log, function ($entry) { return str_starts_with($entry[0], "INSERT"); })),
-			$GLOBALS["hmib_task_rows"]["host"][7],
-		);');
-
-	expect($result)->toBe(array(true, array(array('hmib', 'host', 7, $result[1][0][3], 1200)), 0, 100));
+	expect(hmib_task_lock('host', 7, 0, 1200))->toBeTrue();
+	expect($GLOBALS['__registered'])->toBe(array(array('hmib', 'host', 7, getmypid(), 1200)));
+	expect(task_lock_sent('INSERT'))->toBe(array());
+	expect(task_lock_owned('host', 7))->toBe(100);
 });
 
 /* Cacti 1.2.32 and later, and 1.3.0 once upgraded: core reports the table ready. */

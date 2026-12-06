@@ -47,8 +47,10 @@ function hmib_task_registry_ready(): bool {
 
 	include_once($config['library_path'] . '/poller.php');
 
-	if (function_exists('cacti_process_registry_ensure_table')) {
-		return (bool) cacti_process_registry_ensure_table();
+	$core = hmib_task_registry_core();
+
+	if (function_exists($core)) {
+		return (bool) $core();
 	}
 
 	return hmib_task_registry_converted();
@@ -85,14 +87,25 @@ function hmib_task_registry_converted(): bool {
  * Whether Cacti's register_process() reports its own INSERT IGNORE: Cacti
  * 1.2.32 and later 1.2.x, and 1.3.0, whose registry records each row's host
  * (Cacti/cacti#9353). Older Cacti gets the plugin's own INSERT IGNORE. Unit
- * tests name a stand-in in $GLOBALS['hmib_task_registry_hostname'].
+ * tests name stand-ins in $GLOBALS['hmib_task_registry_core'] and
+ * $GLOBALS['hmib_task_registry_hostname'].
  *
  * @return bool
  */
 function hmib_task_core_registers(): bool {
 	$host = $GLOBALS['hmib_task_registry_hostname'] ?? 'cacti_process_registry_hostname';
 
-	return function_exists('cacti_process_registry_ensure_table') || function_exists($host);
+	return function_exists(hmib_task_registry_core()) || function_exists($host);
+}
+
+/**
+ * The name of Cacti's cacti_process_registry_ensure_table() (1.2.32 and later
+ * 1.2.x). Unit tests name a stand-in in $GLOBALS['hmib_task_registry_core'].
+ *
+ * @return string
+ */
+function hmib_task_registry_core(): string {
+	return $GLOBALS['hmib_task_registry_core'] ?? 'cacti_process_registry_ensure_table';
 }
 
 /**
