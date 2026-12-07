@@ -32,14 +32,14 @@ describe('dashboard page timer', function () {
 		expect($guard)->toContain('var timer  = $(grid).data(\'coreTimer\');');
 		expect($guard)->toContain('var observer = new MutationObserver(function() {');
 		expect($guard)->toContain('if ($(gridSelector).length || typeof window.refreshPage !== \'string\' || !match.test(window.refreshPage)) {');
-		expect($guard)->toContain('window.refreshMSeconds = timer.seconds * 1000;');
+		expect($guard)->toContain('window.refreshMSeconds = timer.seconds * 1000 <= 2147483647 ? timer.seconds * 1000 : undefined;');
 		expect($guard)->not->toContain('setInterval');
 		expect($guard)->not->toContain('document.');
 		expect(substr_count($read('hmib.php'), "data-core-timer=\"' . html_escape((string) json_encode(hmib_dashboard_core_timer())) . '\""))->toBe(2);
 	});
 
 	it('computes the timer Cacti\'s footer arms without a page refresh', function () use ($read) {
-		$php = $read('hmib.php');
+		$php = $read('setup.php');
 
 		expect($php)->toContain('function hmib_dashboard_core_timer(): array {');
 		expect($php)->toContain('read_config_option(\'auth_cache_enabled\') == \'on\' && !empty($_SESSION[\'cacti_remembers\'])');
