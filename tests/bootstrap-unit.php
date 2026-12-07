@@ -400,6 +400,12 @@ if (!function_exists('is_realm_allowed')) {
 	}
 }
 
+if (!function_exists('read_user_setting')) {
+	function read_user_setting($name, $default = '', $force = false) {
+		return $GLOBALS['__test_user_settings'][$name] ?? $default;
+	}
+}
+
 if (!function_exists('raise_message')) {
 	function raise_message($id, $text = '', $level = 0) {
 	}

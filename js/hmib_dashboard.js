@@ -125,11 +125,71 @@ function hmibDashBindSort(container, namespace) {
 	});
 }
 
+/* Cacti's page timer reads the refreshPage, refreshMSeconds and refreshIsLogout
+ * globals, and while a dashboard is shown with Refresh set they point at it.
+ * Cacti's ajax navigation cancels every timer and interval (clearAllTimeouts())
+ * and the next page's footer normally arms its own timer. If, once the grid has
+ * left the screen without another dashboard grid taking its place, the globals
+ * still point at this dashboard, put back the timer Cacti's footer arms without
+ * a page refresh (data-core-timer), so the dashboard cannot be loaded over the
+ * page shown now. A MutationObserver is used because, unlike a timer, it
+ * survives that sweep, and runs after Cacti has swapped the page in. It watches
+ * the whole body: page loads empty #main, but top-tab loads replace
+ * #cactiContent, the parent of #main. */
+function hmibDashGuardPageTimer(grid, gridSelector, match) {
+	var timer  = $(grid).data('coreTimer');
+	var target = $('body').get(0);
+
+	if (window.hmibDashTimerGuard) {
+		window.hmibDashTimerGuard.disconnect();
+		window.hmibDashTimerGuard = null;
+	}
+
+	if (!timer || !target || typeof window.MutationObserver !== 'function') {
+		return;
+	}
+
+	var observer = new MutationObserver(function() {
+		if ($(grid).closest('body').length) {
+			return;
+		}
+
+		observer.disconnect();
+
+		if (window.hmibDashTimerGuard === observer) {
+			window.hmibDashTimerGuard = null;
+		}
+
+		if ($(gridSelector).length || typeof window.refreshPage !== 'string' || !match.test(window.refreshPage)) {
+			return;
+		}
+
+		if (typeof window.myRefresh !== 'undefined') {
+			clearTimeout(window.myRefresh);
+		}
+
+		window.refreshIsLogout = timer.logout === true;
+		window.refreshPage     = timer.page || ((window.urlPath || '/') + 'index.php');
+
+		// Cacti's "never" timers (99999999 s) exceed what setTimeout() accepts and
+		// would fire at once; setupPageTimeout() arms nothing while it is undefined.
+		window.refreshMSeconds = timer.seconds * 1000 <= 2147483647 ? timer.seconds * 1000 : undefined;
+
+		if (typeof window.refreshMSeconds !== 'undefined' && typeof window.setupPageTimeout === 'function') {
+			window.setupPageTimeout();
+		}
+	});
+
+	observer.observe(target, {childList: true, subtree: true});
+	window.hmibDashTimerGuard = observer;
+}
+
 /*
  * Wire one dashboard grid to the shared card chrome plus hmib's extras. opts:
  *   gridId, addId, dialogId, intervalId, refreshNowId, pickerId  - element ids
  *   cardAction, layoutAction, refreshAction                      - hmib.php actions
  *   refreshReload                                                - URL to reload on interval change
+ *   refreshMatch                                                 - RegExp for Cacti's refreshPage while this dashboard owns it
  *   scopeName, scopeAttr                                         - POST param name + grid.dataset key
  *   catalogVar                                                   - global catalogue object name
  *   onPickerChange(el)                                           - scope picker handler
@@ -141,6 +201,8 @@ function hmibDashInit(opts) {
 		if (!grid || !window.CactiCards) {
 			return;
 		}
+
+		hmibDashGuardPageTimer(grid, '#' + opts.gridId, opts.refreshMatch);
 
 		function catalogue() {
 			return typeof window[opts.catalogVar] !== 'undefined' ? window[opts.catalogVar] : null;
@@ -499,6 +561,7 @@ function initHmibDashboard() {
 		layoutAction:  'dashboard_layout',
 		refreshAction: 'dashboard_refresh',
 		refreshReload: 'hmib.php?action=dashboard',
+		refreshMatch:  /plugins\/hmib\/hmib\.php\?action=dashboard\b/,
 		scopeName:     'device',
 		scopeAttr:     'host',
 		catalogVar:    'hmibDashCatalog',
@@ -521,6 +584,7 @@ function initHmibSummaryDashboard() {
 		layoutAction:  'summary_layout',
 		refreshAction: 'summary_refresh',
 		refreshReload: 'hmib.php?action=summary_dashboard',
+		refreshMatch:  /plugins\/hmib\/hmib\.php\?action=summary_dashboard\b/,
 		scopeName:     'ostype',
 		scopeAttr:     'ostype',
 		catalogVar:    'hmibSummaryCatalog',
@@ -528,4 +592,9 @@ function initHmibSummaryDashboard() {
 			window.location = 'hmib.php?action=summary_dashboard&ostype=' + encodeURIComponent(el.value);
 		}
 	});
+}
+
+/* Lets the Node regression test (tests/js/page_timer_guard.cjs) load the guard. */
+if (typeof module !== 'undefined' && module.exports) {
+	module.exports = {hmibDashGuardPageTimer: hmibDashGuardPageTimer};
 }
