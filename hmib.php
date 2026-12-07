@@ -4833,6 +4833,38 @@ function hmib_dashboard_poll_status(): string {
 }
 
 /**
+ * The page timer Cacti's footer (include/global_session.php) arms when no page
+ * refresh is set: remembered sessions, the guest user and Basic authentication
+ * never time out, a console user's own auto logout time applies, and otherwise
+ * the session lifetime. The dashboard script restores it once the dashboard
+ * has left the screen, so its refresh cannot outlive it.
+ *
+ * @return array{seconds: int, page: string, logout: bool}
+ */
+function hmib_dashboard_core_timer(): array {
+	global $config;
+
+	$never  = ['seconds' => 99999999, 'page' => '', 'logout' => false];
+	$logout = $config['url_path'] . 'logout.php?action=timeout';
+
+	if (read_config_option('auth_cache_enabled') == 'on' && !empty($_SESSION['cacti_remembers'])) {
+		$timer = $never;
+	} elseif (read_user_setting('user_auto_logout_time') > 0 && is_realm_allowed(8)) {
+		$timer = ['seconds' => (int) read_user_setting('user_auto_logout_time'), 'page' => $logout, 'logout' => true];
+	} else {
+		$timer = ['seconds' => (int) ini_get('session.gc_maxlifetime'), 'page' => $logout, 'logout' => true];
+	}
+
+	$guest = isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] == read_config_option('guest_user');
+
+	if ($guest || read_config_option('auth_method') == 2) {
+		$timer = $never;
+	}
+
+	return $timer;
+}
+
+/**
  * Renders the per-device Dashboard view: a draggable grid of gauge and panel
  * cards (CPU/memory/swap utilization, storage, processes, hardware, software,
  * logins and system information) for the device last opened from the Devices
@@ -4969,7 +5001,7 @@ function hmib_dashboard(): void {
 
 	print hmib_dashboard_collection_banner($host_id);
 
-	print '<div id="hmib_dashboard" class="ccGrid" data-host="' . $host_id . '" data-session-timeout="' . max(60, (int) ini_get('session.gc_maxlifetime')) . '">';
+	print '<div id="hmib_dashboard" class="ccGrid" data-host="' . $host_id . '" data-core-timer="' . html_escape((string) json_encode(hmib_dashboard_core_timer())) . '">';
 
 	foreach ($layout['order'] as $key) {
 		print hmib_dashboard_render_card($key, $host_id, !empty($layout['expanded'][$key]));
@@ -5742,7 +5774,7 @@ function hmib_summary_dashboard(): void {
 	print '</div>';
 	print '</div>';
 
-	print '<div id="hmib_summary_dashboard" class="ccGrid" data-ostype="' . $ostype . '" data-session-timeout="' . max(60, (int) ini_get('session.gc_maxlifetime')) . '">';
+	print '<div id="hmib_summary_dashboard" class="ccGrid" data-ostype="' . $ostype . '" data-core-timer="' . html_escape((string) json_encode(hmib_dashboard_core_timer())) . '">';
 
 	foreach ($layout['order'] as $key) {
 		print hmib_summary_render_card($key, $ostype, !empty($layout['expanded'][$key]));

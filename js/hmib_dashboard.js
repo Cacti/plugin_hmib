@@ -126,26 +126,40 @@ function hmibDashBindSort(container, namespace) {
 }
 
 /* Cacti's page timer reads the refreshPage, refreshMSeconds and refreshIsLogout
- * globals, which outlive its ajax navigation. While a dashboard is shown with
- * Refresh set they point at it (hmib.php?action=dashboard or summary_dashboard); once it has left the screen,
- * put them back to Cacti's default, log out after the session lifetime, so the
- * timer cannot load the dashboard over whichever page is shown now. */
+ * globals, and while a dashboard is shown with Refresh set they point at it.
+ * Cacti's ajax navigation cancels every timer and interval (clearAllTimeouts())
+ * and the next page's footer normally arms its own timer. If, once the grid has
+ * left the screen without another dashboard grid taking its place, the globals
+ * still point at this dashboard, put back the timer Cacti's footer arms without
+ * a page refresh (data-core-timer), so the dashboard cannot be loaded over the
+ * page shown now. A MutationObserver on #main is used because, unlike a timer,
+ * it survives that sweep; it runs after Cacti has swapped the page in. */
 function hmibDashGuardPageTimer(grid, gridSelector, match) {
-	var seconds = parseInt($(grid).attr('data-session-timeout'), 10) || 1440;
+	var timer  = $(grid).data('coreTimer');
+	var $main  = $('#main');
+	var target = ($main.length ? $main : $('body')).get(0);
 
 	if (window.hmibDashTimerGuard) {
-		clearInterval(window.hmibDashTimerGuard);
+		window.hmibDashTimerGuard.disconnect();
+		window.hmibDashTimerGuard = null;
 	}
 
-	window.hmibDashTimerGuard = setInterval(function() {
-		if ($(gridSelector).length) {
+	if (!timer || !target || typeof window.MutationObserver !== 'function') {
+		return;
+	}
+
+	var observer = new MutationObserver(function() {
+		if ($(grid).closest('body').length) {
 			return;
 		}
 
-		clearInterval(window.hmibDashTimerGuard);
-		window.hmibDashTimerGuard = null;
+		observer.disconnect();
 
-		if (typeof window.refreshPage !== 'string' || !match.test(window.refreshPage)) {
+		if (window.hmibDashTimerGuard === observer) {
+			window.hmibDashTimerGuard = null;
+		}
+
+		if ($(gridSelector).length || typeof window.refreshPage !== 'string' || !match.test(window.refreshPage)) {
 			return;
 		}
 
@@ -153,14 +167,18 @@ function hmibDashGuardPageTimer(grid, gridSelector, match) {
 			clearTimeout(window.myRefresh);
 		}
 
-		window.refreshIsLogout = true;
-		window.refreshPage     = (window.urlPath || '/') + 'logout.php?action=timeout';
-		window.refreshMSeconds = seconds * 1000;
+		window.refreshIsLogout = timer.logout === true;
+		window.refreshPage     = timer.page || ((window.urlPath || '/') + 'index.php');
+		window.refreshMSeconds = timer.seconds * 1000;
 
-		if (typeof window.setupPageTimeout === 'function') {
+		// Cacti's "never" timers exceed what setTimeout() accepts and would fire at once.
+		if (window.refreshMSeconds <= 2147483647 && typeof window.setupPageTimeout === 'function') {
 			window.setupPageTimeout();
 		}
-	}, 500);
+	});
+
+	observer.observe(target, {childList: true});
+	window.hmibDashTimerGuard = observer;
 }
 
 /*
