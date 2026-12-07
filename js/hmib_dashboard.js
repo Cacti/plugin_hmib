@@ -125,11 +125,50 @@ function hmibDashBindSort(container, namespace) {
 	});
 }
 
+/* Cacti's page timer reads the refreshPage, refreshMSeconds and refreshIsLogout
+ * globals, which outlive its ajax navigation. While a dashboard is shown with
+ * Refresh set they point at it (hmib.php?action=dashboard or summary_dashboard); once it has left the screen,
+ * put them back to Cacti's default, log out after the session lifetime, so the
+ * timer cannot load the dashboard over whichever page is shown now. */
+function hmibDashGuardPageTimer(grid, gridSelector, match) {
+	var seconds = parseInt($(grid).attr('data-session-timeout'), 10) || 1440;
+
+	if (window.hmibDashTimerGuard) {
+		clearInterval(window.hmibDashTimerGuard);
+	}
+
+	window.hmibDashTimerGuard = setInterval(function() {
+		if ($(gridSelector).length) {
+			return;
+		}
+
+		clearInterval(window.hmibDashTimerGuard);
+		window.hmibDashTimerGuard = null;
+
+		if (typeof window.refreshPage !== 'string' || !match.test(window.refreshPage)) {
+			return;
+		}
+
+		if (typeof window.myRefresh !== 'undefined') {
+			clearTimeout(window.myRefresh);
+		}
+
+		window.refreshIsLogout = true;
+		window.refreshPage     = (window.urlPath || '/') + 'logout.php?action=timeout';
+		window.refreshMSeconds = seconds * 1000;
+
+		if (typeof window.setupPageTimeout === 'function') {
+			window.setupPageTimeout();
+		}
+	}, 500);
+}
+
 /*
  * Wire one dashboard grid to the shared card chrome plus hmib's extras. opts:
  *   gridId, addId, dialogId, intervalId, refreshNowId, pickerId  - element ids
  *   cardAction, layoutAction, refreshAction                      - hmib.php actions
  *   refreshReload                                                - URL to reload on interval change
+ *   refreshMatch                                                 - RegExp for Cacti's refreshPage while this dashboard owns it
  *   scopeName, scopeAttr                                         - POST param name + grid.dataset key
  *   catalogVar                                                   - global catalogue object name
  *   onPickerChange(el)                                           - scope picker handler
@@ -141,6 +180,8 @@ function hmibDashInit(opts) {
 		if (!grid || !window.CactiCards) {
 			return;
 		}
+
+		hmibDashGuardPageTimer(grid, '#' + opts.gridId, opts.refreshMatch);
 
 		function catalogue() {
 			return typeof window[opts.catalogVar] !== 'undefined' ? window[opts.catalogVar] : null;
@@ -499,6 +540,7 @@ function initHmibDashboard() {
 		layoutAction:  'dashboard_layout',
 		refreshAction: 'dashboard_refresh',
 		refreshReload: 'hmib.php?action=dashboard',
+		refreshMatch:  /plugins\/hmib\/hmib\.php\?action=dashboard\b/,
 		scopeName:     'device',
 		scopeAttr:     'host',
 		catalogVar:    'hmibDashCatalog',
@@ -521,6 +563,7 @@ function initHmibSummaryDashboard() {
 		layoutAction:  'summary_layout',
 		refreshAction: 'summary_refresh',
 		refreshReload: 'hmib.php?action=summary_dashboard',
+		refreshMatch:  /plugins\/hmib\/hmib\.php\?action=summary_dashboard\b/,
 		scopeName:     'ostype',
 		scopeAttr:     'ostype',
 		catalogVar:    'hmibSummaryCatalog',

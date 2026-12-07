@@ -4,6 +4,7 @@ Documentation update (unreleased): Refresh README release/source compatibility,
 installation guidance and source-checked behavior.
 
 --- develop ---
+* issue: Leaving the Host or Fleet Dashboard with Refresh set no longer lets Cacti's page timer load the dashboard over another page; once the dashboard leaves the screen the timer is put back to Cacti's default
 * issue: Show the CPU % column header with one percent sign instead of CPU %%: use %% instead of %%% in the translatable text, mark it as plain text for xgettext
 * issue: On Cacti 1.2.32 and later, the main collector run and the per-Device collection (and the Dashboard's check for a running Poll Now) coordinate through Cacti's process registry instead of GET_LOCK(), so each stays exclusive on a database cluster where named locks are granted per node; each process owns its registry entry by row id, and a Device collection renews its entry before each collector and stops collecting once it is lost; on Cacti 1.3.0 the registry is used once its upgrade has converted the processes table, on Cacti 1.2.29 to 1.2.31 once the table has been converted to InnoDB as the README describes, and otherwise the named locks are kept (Cacti/plugin_syslog#502)
 * issue#91: Use 記憶體 instead of 記憶 for memory in the zh-TW catalog, replace its fuzzy guesses (Collection, Last Run, Last Success, System, Processors and others) and the "last login" wording of Last Seen with correct translations, and recompile every .mo file from its .po so the compiled catalogs no longer carry strings removed from the sources

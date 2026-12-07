@@ -4863,6 +4863,9 @@ function hmib_dashboard(): void {
 	// Auto-refresh: the chosen interval persists per user (set only through the
 	// CSRF-protected dashboard_refresh endpoint, never a drive-by GET) and drives
 	// Cacti's standard page refresh on the dashboard's own URL.
+	// Cacti's footer turns it into the page timer globals, which outlive ajax
+	// navigation; hmibDashGuardPageTimer() resets them once the dashboard has
+	// left the screen.
 	$current_refresh = (int) read_user_setting('hmib_dashboard_refresh', 0);
 
 	if ($current_refresh > 0 && function_exists('set_page_refresh')) {
@@ -4966,7 +4969,7 @@ function hmib_dashboard(): void {
 
 	print hmib_dashboard_collection_banner($host_id);
 
-	print '<div id="hmib_dashboard" class="ccGrid" data-host="' . $host_id . '">';
+	print '<div id="hmib_dashboard" class="ccGrid" data-host="' . $host_id . '" data-session-timeout="' . max(60, (int) ini_get('session.gc_maxlifetime')) . '">';
 
 	foreach ($layout['order'] as $key) {
 		print hmib_dashboard_render_card($key, $host_id, !empty($layout['expanded'][$key]));
@@ -5739,7 +5742,7 @@ function hmib_summary_dashboard(): void {
 	print '</div>';
 	print '</div>';
 
-	print '<div id="hmib_summary_dashboard" class="ccGrid" data-ostype="' . $ostype . '">';
+	print '<div id="hmib_summary_dashboard" class="ccGrid" data-ostype="' . $ostype . '" data-session-timeout="' . max(60, (int) ini_get('session.gc_maxlifetime')) . '">';
 
 	foreach ($layout['order'] as $key) {
 		print hmib_summary_render_card($key, $ostype, !empty($layout['expanded'][$key]));
