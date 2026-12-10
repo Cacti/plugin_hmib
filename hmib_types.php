@@ -123,6 +123,7 @@ function form_save(): void {
 		}
 
 		header('Location: hmib_types.php?action=import');
+		exit;
 	}
 }
 
