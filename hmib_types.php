@@ -37,9 +37,13 @@ set_default_action('');
 
 switch (get_nfilter_request_var('action')) {
 	case 'save':
-		form_save();
+		// Cacti checks the CSRF token of a POST only
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			form_save();
+		}
 
-		break;
+		header('Location: hmib_types.php?header=false');
+		exit;
 	case 'actions':
 		form_actions();
 
@@ -273,9 +277,9 @@ function form_actions(): void {
 	get_filter_request_var('drp_action');
 	// ====================================================
 
-	// if we are to save this form, instead of display it
+	// if we are to save this form, instead of display it; Cacti checks the CSRF token of a POST only
 	if (isset_request_var('selected_items')) {
-		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
+		$selected_items = $_SERVER['REQUEST_METHOD'] === 'POST' ? sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')) : false;
 
 		if ($selected_items != false) {
 			if (get_request_var('drp_action') == '1') { // delete
