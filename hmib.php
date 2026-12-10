@@ -1605,7 +1605,7 @@ function hmib_storage(): void {
 							</select>
 						</td>
 						<td>
-							<?php print __('Volumes', 'hmib'); ?>
+							<label for='rows'><?php print __('Volumes', 'hmib'); ?></label>
 						</td>
 						<td>
 							<select id='rows'>
@@ -4904,7 +4904,7 @@ function hmib_dashboard(): void {
 	// devices server-side via ?action=ajax_hosts, so installs with tens of
 	// thousands of hosts never materialize the full option list in the DOM.
 	// select2 ignores the 'sql' and invokes 'on_change' (data-callback) by name
-	// on selection; the 'sql' only feeds the plain-<select> fallback used when
+	// on selection; the 'sql' only feeds the plain select fallback used when
 	// the admin has set autocomplete > 0, so it must list every Host MIB device
 	// there (that mode already renders full option lists site-wide, so this does
 	// not regress the AJAX scaling path).
