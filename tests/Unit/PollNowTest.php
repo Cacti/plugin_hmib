@@ -107,8 +107,9 @@ afterEach(function () {
 function hmib_test_poll_restrict(array $hosts) {
 	$GLOBALS['__test_config']['auth_method'] = '1';
 	$GLOBALS['__test_simple_device_perms']   = false;
-	$GLOBALS['__test_allowed_devices']       = $hosts;
 	$_SESSION['sess_user_id']                = 5;
+
+	hmib_test_allow_devices($hosts);
 
 	hmib_allowed_hosts(true);
 }

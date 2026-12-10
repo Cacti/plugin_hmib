@@ -60,24 +60,29 @@ beforeEach(function () {
 	// exception, so it is the one Device the restricted user may see.
 	$GLOBALS['__hmib_e2e']['cookies']['restricted'] = hmib_perm_user('hmibe2erestricted', array(9301));
 	$GLOBALS['__hmib_e2e']['cookies']['denied']     = hmib_perm_user('hmibe2edenied', array());
+
+	// Default allow for Devices with 9302 as a deny exception: the policy Cacti
+	// 1.2.x's get_simple_device_perms() mistakes for full access.
+	$GLOBALS['__hmib_e2e']['cookies']['allowdeny'] = hmib_perm_user('hmibe2eallowdeny', array(9302), 1);
 });
 
 afterEach(fn () => hmib_e2e_test_end(HMIB_E2E_PERM_TABLES));
 
 /**
- * Create a Host MIB viewer whose policies deny everything except the given
- * Devices, and log them in.
+ * Create a Host MIB viewer whose graph and template policies deny everything
+ * and whose Device policy has the given Devices as exceptions, and log them in.
  *
  * @param string $username The user name.
- * @param int[]  $devices  The Devices allowed as exceptions.
+ * @param int[]  $devices  The Devices that are exceptions to the Device policy.
+ * @param int    $policy   The Device policy: 1 allow, 2 deny.
  *
  * @return array The session cookies.
  */
-function hmib_perm_user($username, $devices) {
+function hmib_perm_user($username, $devices, $policy = 2) {
 	$password = hmib_e2e_create_user($username, array(102));
 	$user_id  = (int) hmib_test_sql('SELECT id FROM user_auth WHERE username = ?', array($username))->fetchColumn();
 
-	hmib_test_sql('UPDATE user_auth SET policy_graphs = 2, policy_hosts = 2, policy_graph_templates = 2 WHERE id = ?', array($user_id));
+	hmib_test_sql('UPDATE user_auth SET policy_graphs = 2, policy_hosts = ?, policy_graph_templates = 2 WHERE id = ?', array($policy, $user_id));
 
 	foreach ($devices as $device) {
 		hmib_test_sql('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, 3)', array($user_id, $device));
@@ -123,6 +128,23 @@ it('shows a restricted user only the Devices Cacti allows on every tab', functio
 	'graphs'     => array('graphs', array()),
 	'fleet'      => array('summary_dashboard&ostype=-1', array()),
 	'dashboard'  => array('dashboard&device=9301', array('shown-host', 'shownproc')),
+));
+
+it('hides a Device denied as an exception to a default allow policy', function (string $action, array $shown) {
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false', 'allowdeny');
+
+	hmib_e2e_assert_clean($page);
+
+	foreach ($shown as $needle) {
+		expect($page['text'])->toContain($needle);
+	}
+
+	foreach (HMIB_E2E_PERM_HIDDEN as $needle) {
+		expect($page['text'])->not->toContain($needle);
+	}
+})->with(array(
+	'devices'   => array('devices', array('shown-host')),
+	'processes' => array('running', array('shownproc', '--verbose')),
 ));
 
 it('shows a user with the default policy every Device', function (string $action, array $shown) {

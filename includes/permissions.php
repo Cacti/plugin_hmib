@@ -54,14 +54,65 @@ function hmib_allowed_hosts(bool $reset = false): ?array {
 
 		if ($user_id <= 0) {
 			$allowed = [];
-		} elseif (!get_simple_device_perms($user_id)) {
-			// -1 rows: fetch the list without the count query.
-			$rows    = -1;
-			$allowed = array_map('intval', array_column(get_allowed_devices('', '', '', $rows), 'id'));
+		} elseif (!hmib_all_devices_allowed($user_id)) {
+			// get_allowed_devices() is not used: it skips the policies whenever
+			// get_simple_device_perms() answers true, wrongly for exceptions.
+			$where   = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), 'WHERE h.id > 0');
+			$allowed = array_map('intval', array_column(db_fetch_assoc("SELECT DISTINCT h.id
+				FROM host AS h
+				LEFT JOIN graph_local AS gl
+				ON h.id = gl.host_id
+				LEFT JOIN graph_templates AS gt
+				ON gt.id = gl.graph_template_id
+				LEFT JOIN host_template AS ht
+				ON h.host_template_id = ht.id
+				$where"), 'id'));
 		}
 	}
 
 	return $allowed;
+}
+
+/**
+ * Whether a Device policy of the user, or of an enabled group of the user,
+ * allows every Device without exceptions. Cacti grants what any one of these
+ * policies grants, so the Device list is not needed then. Core's
+ * get_simple_device_perms() is not used: on Cacti 1.2.x it counts tree
+ * exceptions instead of Device exceptions.
+ *
+ * @param int $user_id The Cacti user id.
+ *
+ * @return bool
+ */
+function hmib_all_devices_allowed(int $user_id): bool {
+	return db_fetch_cell_prepared("SELECT COUNT(*)
+		FROM (
+			SELECT ua.id
+			FROM user_auth AS ua
+			WHERE ua.id = ?
+			AND ua.policy_hosts = 1
+			AND NOT EXISTS (
+				SELECT 1
+				FROM user_auth_perms AS uap
+				WHERE uap.user_id = ua.id
+				AND uap.type = 3
+			)
+			UNION ALL
+			SELECT uag.id
+			FROM user_auth_group AS uag
+			INNER JOIN user_auth_group_members AS uagm
+			ON uagm.group_id = uag.id
+			WHERE uagm.user_id = ?
+			AND uag.enabled = 'on'
+			AND uag.policy_hosts = 1
+			AND NOT EXISTS (
+				SELECT 1
+				FROM user_auth_group_perms AS uagp
+				WHERE uagp.group_id = uag.id
+				AND uagp.type = 3
+			)
+		) AS allow_all",
+		[$user_id, $user_id]) > 0;
 }
 
 /**

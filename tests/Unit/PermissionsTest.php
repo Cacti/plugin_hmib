@@ -20,24 +20,47 @@ beforeAll(function () {
 beforeEach(function () {
 	$GLOBALS['__test_config']              = array('auth_method' => '1');
 	$GLOBALS['__test_simple_device_perms'] = false;
-	$GLOBALS['__test_allowed_devices']     = array(4, '12');
+	$GLOBALS['__test_allow_all_sql']       = array();
 	$_SESSION['sess_user_id']              = 3;
+
+	hmib_test_reset_db_mocks();
+	hmib_test_mock_db('db_fetch_cell_prepared', 'AS allow_all', function ($sql, $params) {
+		$GLOBALS['__test_allow_all_sql'][] = array($sql, $params);
+
+		return $GLOBALS['__test_simple_device_perms'] ? '1' : '0';
+	});
+	hmib_test_allow_devices(array(4, '12'));
 
 	hmib_allowed_hosts(true);
 
-	$GLOBALS['__test_allowed_devices_calls'] = array();
+	$GLOBALS['__test_policy_where_calls'] = array();
 });
 
 afterEach(function () {
+	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_config'] = array();
-	unset($_SESSION['sess_user_id'], $GLOBALS['__test_simple_device_perms'], $GLOBALS['__test_allowed_devices']);
+	unset($_SESSION['sess_user_id'], $GLOBALS['__test_simple_device_perms'], $GLOBALS['__test_allowed_devices'], $GLOBALS['__test_allow_all_sql']);
 
 	hmib_allowed_hosts(true);
 });
 
-it('lists the allowed Devices as integers, asking core without a count query', function () {
+it('checks the Device policies of the user and of its enabled groups for Device exceptions', function () {
+	hmib_allowed_hosts(true);
+
+	[$sql, $params] = $GLOBALS['__test_allow_all_sql'][0];
+
+	expect($params)->toBe(array(3, 3));
+	expect(substr_count($sql, 'type = 3'))->toBe(2);
+	expect($sql)->not->toContain('type = 2');
+	expect($sql)->toContain("uag.enabled = 'on'");
+	expect(substr_count($sql, 'policy_hosts = 1'))->toBe(2);
+});
+
+it('lists the allowed Devices as integers, filtered by Cacti\'s policies for the user', function () {
+	$GLOBALS['__test_config']['graph_auth_method'] = '1';
+
 	expect(hmib_allowed_hosts(true))->toBe(array(4, 12));
-	expect($GLOBALS['__test_allowed_devices_calls'])->toBe(array(array('', '', '', -1)));
+	expect($GLOBALS['__test_policy_where_calls'])->toBe(array(array('1', array(array('id' => 3, 'type' => 'user', 'policy_hosts' => 2)), 'WHERE h.id > 0')));
 });
 
 it('works the list out once per request', function () {
@@ -45,7 +68,7 @@ it('works the list out once per request', function () {
 	$GLOBALS['__test_allowed_devices'] = array(99);
 
 	expect(hmib_allowed_hosts())->toBe(array(4, 12));
-	expect($GLOBALS['__test_allowed_devices_calls'])->toHaveCount(1);
+	expect($GLOBALS['__test_policy_where_calls'])->toHaveCount(1);
 	expect(hmib_allowed_hosts(true))->toBe(array(99));
 });
 
@@ -56,7 +79,7 @@ it('leaves every Device visible without authentication or with simple permission
 	expect(hmib_allowed_hosts(true))->toBeNull();
 	expect(hmib_host_filter_sql('hrs.host_id'))->toBe('');
 	expect(hmib_host_allowed(77))->toBeTrue();
-	expect($GLOBALS['__test_allowed_devices_calls'])->toBe(array());
+	expect($GLOBALS['__test_policy_where_calls'])->toBe(array());
 })->with(array(
 	'no authentication'  => array(array('auth_method' => '0'), false),
 	'simple permissions' => array(array('auth_method' => '1'), true),
