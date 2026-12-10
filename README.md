@@ -43,8 +43,8 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 3.5 | 1.2.25 |
-| [Published v3.4](https://github.com/Cacti/plugin_hmib/releases/tag/v3.4) | 3.4 | 1.2.24 |
+| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.0 | 1.2.25 |
+| [Published v3.5](https://github.com/Cacti/plugin_hmib/releases/tag/v3.5) | 3.5 | 1.2.25 |
 
 Use the published release’s assets and tagged documentation when installing that
 package. Branch code can include later changes, even when its version number
@@ -100,8 +100,8 @@ to one database server.
 
 | Cacti version | `processes` table | Action |
 | --- | --- | --- |
-| 1.2.32 and later 1.2.x | Converted to InnoDB with the unique `task` key by Cacti itself | None |
 | 1.3.0 and later | Converted to InnoDB with the unique `task` key by the 1.3.0 upgrade; each row records its host | None |
+| 1.2.32 and later 1.2.x | Converted to InnoDB with the unique `task` key by Cacti itself, but its poller maintenance removes the live rows of other hosts (Cacti/cacti#9360) | Not supported for HA until that is fixed; Host MIB keeps its named locks — route every connection to one database server |
 | 1.2.29 to 1.2.31 | Created as `MEMORY`, keyed on the pid | Convert it by hand, as below, before relying on Host MIB's locks in an HA setup |
 | 1.2.25 to 1.2.28 | `MEMORY` | Not supported for HA; Host MIB keeps its named locks — route every connection to one database server or upgrade Cacti |
 
@@ -156,10 +156,14 @@ have finished, so that every holder switches to the registry together.  Do not
 run it on other Cacti versions: later ones convert the table themselves.  A
 single database server without failover does not need the change.
 
-With more than one Cacti host sharing the database, use a Cacti release whose
-poller maintenance only prunes its own host's registry entries
-([Cacti/cacti#9353](https://github.com/Cacti/cacti/pull/9353)); otherwise one
-host can remove the entry of a collector still running on another.
+With more than one Cacti host sharing the database, Host MIB uses the registry
+only on a Cacti whose registry records each row's host and whose poller
+maintenance prunes only its own host's entries
+([Cacti/cacti#9353](https://github.com/Cacti/cacti/pull/9353)).  Cacti 1.2.32
+and later 1.2.x prune every entry whose process is not running on the local
+host, including a collector still running on another host
+([Cacti/cacti#9360](https://github.com/Cacti/cacti/issues/9360)), so Host MIB
+keeps its named locks there.
 
 ## Installation
 
@@ -215,6 +219,11 @@ specific memory and CPU stats by application.  For this specific Data Query, you
 will either have to manually create the Graphs, or create an automation rule to
 create the Graphs that you are interested in.
 
+The scripts and script server definitions both packages install are kept, as
+source, under templates/scripts and templates/resource/script_server; the
+packages are built from those files.  When upgrading from an earlier release,
+import both packages again so Cacti's scripts directory gets the current
+scripts.
 The Summary tab shows 'NOTE: Import the Host MIB Device Package to view Graphs.'
 until every Data Query and Graph Template it links to exists: the two Data
 Queries and the Device Template of the Summary package, and the 'SNMP - Get

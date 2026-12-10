@@ -151,8 +151,9 @@ it('counts Summary processes with the filter fragment the page appends', functio
 	expect($count_sql)->not->toBe(array());
 	expect($fragment)->not->toBe(array());
 
-	$unfiltered = str_replace('$sql_where', '', $count_sql[1]);
-	$filtered   = str_replace('$sql_where', $fragment[1], $count_sql[1]);
+	// $sql_host is empty for a user who may see every Device.
+	$unfiltered = str_replace(array('$sql_host', '$sql_where'), '', $count_sql[1]);
+	$filtered   = str_replace(array('$sql_host', '$sql_where'), array('', $fragment[1]), $count_sql[1]);
 
 	expect((int) hmib_test_sql($unfiltered)->fetchColumn())->toBe(2);
 	expect((int) hmib_test_sql($filtered, array('%sshd%', '%sshd%', '%sshd%'))->fetchColumn())->toBe(1);

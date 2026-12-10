@@ -406,6 +406,35 @@ if (!function_exists('read_user_setting')) {
 	}
 }
 
+if (!function_exists('get_policies')) {
+	function get_policies($user_id) {
+		return array(array('id' => $user_id, 'type' => 'user', 'policy_hosts' => 2));
+	}
+}
+
+if (!function_exists('get_policy_where')) {
+	// Records the call; the policy itself is Cacti's and is not reproduced here.
+	function get_policy_where($graph_auth_method, $policies, $sql_where) {
+		$GLOBALS['__test_policy_where_calls'][] = array($graph_auth_method, $policies, $sql_where);
+
+		return $sql_where . ' AND (hmib_test_policy)';
+	}
+}
+
+if (!function_exists('hmib_test_allow_devices')) {
+	// Make the device list query of includes/permissions.php return $ids.
+	function hmib_test_allow_devices(array $ids) {
+		$GLOBALS['__test_allowed_devices'] = $ids;
+
+		hmib_test_mock_db('db_fetch_assoc', 'hmib_test_policy', function () {
+			return array_map(function ($id) {
+				return array('id' => (string) $id);
+			}, $GLOBALS['__test_allowed_devices'] ?? array());
+		});
+	}
+}
+
+
 if (!function_exists('raise_message')) {
 	function raise_message($id, $text = '', $level = 0) {
 	}

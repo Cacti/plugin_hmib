@@ -322,3 +322,23 @@ it('refuses to create a type without a name', function () {
 
 	expect(hmib_e2e_types())->toBe(array());
 });
+
+it('does not save a type from a GET request, which carries no CSRF token', function () {
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?action=save&save_component_host_type=1&id=0&name=Created&version=1&sysDescrMatch=Descr&sysObjectID=.1.3.4');
+
+	expect(hmib_e2e_types())->toBe(array());
+});
+
+it('deletes types only from a POST request, which carries the CSRF token', function () {
+	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
+
+	$items = rawurlencode(serialize(array('20')));
+
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?action=actions&drp_action=1&selected_items=' . $items);
+
+	expect(hmib_e2e_types())->toHaveCount(1);
+
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array('action' => 'actions', 'drp_action' => '1', 'selected_items' => serialize(array('20'))));
+
+	expect(hmib_e2e_types())->toBe(array());
+});

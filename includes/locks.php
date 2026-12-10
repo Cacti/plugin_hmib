@@ -31,11 +31,13 @@
  */
 
 /**
- * Whether the registry can admit exactly one holder across a cluster: Cacti
- * 1.2.32 and later 1.2.x convert the processes table themselves; on Cacti
+ * Whether the registry can admit exactly one holder across a cluster: on Cacti
  * 1.3.0 the registry is used once its upgrade has converted the table, and on
  * Cacti 1.2.29 to 1.2.31 once an administrator converted it as the README
- * describes.
+ * describes. Cacti 1.2.32 and later 1.2.x convert the table themselves, but
+ * their poller maintenance removes every row whose pid is not running on the
+ * local host, including the live rows of other hosts (Cacti/cacti#9360), so
+ * they keep the named locks until their registry records each row's host.
  *
  * Core's registry functions are loaded first, so a web request decides the
  * same way as the command line collectors and both take the same lock type.
@@ -50,10 +52,21 @@ function hmib_task_registry_ready(): bool {
 	$core = hmib_task_registry_core();
 
 	if (function_exists($core)) {
-		return (bool) $core();
+		return hmib_task_registry_host_aware() && (bool) $core();
 	}
 
 	return hmib_task_registry_converted();
+}
+
+/**
+ * Whether core's registry records the host of each row and prunes only the
+ * rows of its own host (Cacti/cacti#9353). Unit tests name a stand-in in
+ * $GLOBALS['hmib_task_registry_hostname'].
+ *
+ * @return bool
+ */
+function hmib_task_registry_host_aware(): bool {
+	return function_exists($GLOBALS['hmib_task_registry_hostname'] ?? 'cacti_process_registry_hostname');
 }
 
 /**
@@ -93,9 +106,7 @@ function hmib_task_registry_converted(): bool {
  * @return bool
  */
 function hmib_task_core_registers(): bool {
-	$host = $GLOBALS['hmib_task_registry_hostname'] ?? 'cacti_process_registry_hostname';
-
-	return function_exists(hmib_task_registry_core()) || function_exists($host);
+	return function_exists(hmib_task_registry_core()) || hmib_task_registry_host_aware();
 }
 
 /**
