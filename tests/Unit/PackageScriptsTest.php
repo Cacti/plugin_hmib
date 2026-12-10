@@ -82,6 +82,7 @@ it('prints one line per index for index and query, and counts them for num_index
 	ob_start();
 	ss_hmib_htypes('index');
 	ss_hmib_htypes('query', 'name');
+	ss_hmib_htypes('query', 'bogus');
 	$output = ob_get_clean();
 
 	expect($output)->toBe("2\n7\n7!Linux\n");
