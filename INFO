@@ -21,7 +21,7 @@
 
 [info]
 name = hmib
-version = 3.5
+version = 4.0
 longname = Host MIB Tool
 author = The Cacti Group
 email = 

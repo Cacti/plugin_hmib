@@ -68,7 +68,8 @@ function task_lock_owned(string $task, int $taskid): ?int {
 
 /** Run as on Cacti before 1.2.32, whose core has no registry function. */
 function task_lock_older_cacti(): void {
-	$GLOBALS['hmib_task_registry_core'] = 'task_lock_no_such_function';
+	$GLOBALS['hmib_task_registry_core']     = 'task_lock_no_such_function';
+	$GLOBALS['hmib_task_registry_hostname'] = 'task_lock_no_such_function';
 }
 
 /** Stand-in for cacti_process_registry_hostname() of Cacti 1.3.0. */
@@ -92,6 +93,7 @@ function task_lock_child(string $site, bool $ready, string $end): string {
 const HMIB_TASK_TIMEOUT = 1200;
 $config = array("poller_id" => 3, "library_path" => ' . var_export($GLOBALS['config']['library_path'], true) . ');
 function cacti_process_registry_ensure_table() { return ' . var_export($ready, true) . '; }
+function cacti_process_registry_hostname() { return "poller-a"; }
 function register_process($type, $task, $taskid, $pid, $timeout) { return true; }
 function db_execute_prepared($sql, $params) { print preg_replace("/\s+/", " ", $sql) . " " . json_encode($params) . "\n"; return true; }
 function db_fetch_insert_id() { return 77; }
@@ -142,6 +144,9 @@ beforeEach(function () {
 	$GLOBALS['__named']               = array();
 	$GLOBALS['config']['poller_id']   = 3;
 	$GLOBALS['__clock']               = array('now' => 1000.0, 'slept' => 0.0, 'on_sleep' => null);
+
+	// A core that converts the table and records each row's host.
+	$GLOBALS['hmib_task_registry_hostname'] = 'task_lock_registry_hostname';
 
 	$GLOBALS['hmib_task_lock_clock'] = function (int $usec): float {
 		if ($usec > 0) {
@@ -218,6 +223,18 @@ it('on Cacti 1.3.0 registers through core once the upgrade converted the table, 
 });
 
 /* Cacti 1.2.32 and later, and 1.3.0 once upgraded: core reports the table ready. */
+
+it('keeps the named locks on Cacti 1.2.x whose registry prunes the rows of other hosts', function () {
+	$GLOBALS['hmib_task_registry_hostname'] = 'task_lock_no_such_function';
+	task_lock_named();
+
+	expect(hmib_task_registry_ready())->toBeFalse();
+	expect(hmib_task_lock('host', 7, 0, 1200))->toBeNull();
+	expect(hmib_task_held('host', 7))->toBeNull();
+	expect(hmib_poller_lock())->toBeTrue();
+	expect($GLOBALS['__named'])->toBe(array('GET_LOCK'));
+	expect($GLOBALS['__registered'])->toBe(array());
+});
 
 it('follows Cacti on whether the table can be used', function () {
 	$GLOBALS['__registry_core_ready'] = false;
