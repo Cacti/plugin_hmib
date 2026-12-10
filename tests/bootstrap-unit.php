@@ -406,6 +406,25 @@ if (!function_exists('read_user_setting')) {
 	}
 }
 
+if (!function_exists('get_simple_device_perms')) {
+	// A test sets $GLOBALS['__test_simple_device_perms'] to false for a user
+	// whose Device permissions have exceptions.
+	function get_simple_device_perms($user) {
+		return $GLOBALS['__test_simple_device_perms'] ?? true;
+	}
+}
+
+if (!function_exists('get_allowed_devices')) {
+	// Returns the ids in $GLOBALS['__test_allowed_devices'] as host rows.
+	function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0, $device_id = 0) {
+		$GLOBALS['__test_allowed_devices_calls'][] = array($sql_where, $sql_order, $sql_limit, $total_rows);
+
+		return array_map(function ($id) {
+			return array('id' => (string) $id);
+		}, $GLOBALS['__test_allowed_devices'] ?? array());
+	}
+}
+
 if (!function_exists('raise_message')) {
 	function raise_message($id, $text = '', $level = 0) {
 	}

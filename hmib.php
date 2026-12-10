@@ -30,6 +30,7 @@ include('./include/auth.php');
 // would otherwise include setup.php has fired (for example when the plugin has
 // been disabled by a prior error). require_once is safe against redefinition.
 require_once(__DIR__ . '/setup.php');
+require_once(__DIR__ . '/includes/permissions.php');
 
 set_default_action('summary_dashboard');
 
@@ -222,7 +223,7 @@ function hmib_filter_type_device_template(bool $device = true): void {
 				FROM plugin_hmib_hrSystemTypes AS hrst
 				INNER JOIN plugin_hmib_hrSystem AS hrs
 				ON hrst.id=hrs.host_type
-				WHERE name!='' ORDER BY name");
+				WHERE name!=''" . hmib_host_filter_sql('hrs.host_id') . ' ORDER BY name');
 
 	if (cacti_sizeof($ostypes)) {
 		foreach ($ostypes as $t) {
@@ -248,14 +249,14 @@ function hmib_filter_type_device_template(bool $device = true): void {
 				FROM plugin_hmib_hrSystem AS hrs
 				INNER JOIN host
 				ON hrs.host_id=host.id
-				WHERE hrs.host_type = ?
+				WHERE hrs.host_type = ?' . hmib_host_filter_sql('hrs.host_id') . '
 				ORDER BY description',
 				[get_request_var('ostype')]);
 		} else {
 			$hosts = db_fetch_assoc('SELECT DISTINCT host.id, host.description
 				FROM plugin_hmib_hrSystem AS hrs
 				INNER JOIN host
-				ON hrs.host_id=host.id
+				ON hrs.host_id=host.id' . hmib_host_filter_sql('hrs.host_id', ' WHERE ') . '
 				ORDER BY description');
 		}
 
@@ -283,7 +284,7 @@ function hmib_filter_type_device_template(bool $device = true): void {
 		INNER JOIN host
 		ON ht.id=host.host_template_id
 		INNER JOIN plugin_hmib_hrSystem AS hrs
-		ON host.id=hrs.host_id
+		ON host.id=hrs.host_id' . hmib_host_filter_sql('hrs.host_id', ' WHERE ') . '
 		ORDER BY name');
 
 	if (cacti_sizeof($templates)) {
@@ -410,8 +411,8 @@ function hmib_history(): void {
 								<?php
 	$procs = db_fetch_assoc("SELECT DISTINCT name
 									FROM plugin_hmib_hrSWRun_last_seen AS hrswr
-									WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')
-									ORDER BY name");
+									WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
+									ORDER BY name');
 
 	if (cacti_sizeof($procs)) {
 		foreach ($procs as $p) {
@@ -488,7 +489,7 @@ function hmib_history(): void {
 		$num_rows = get_request_var('rows');
 	}
 
-	$sql_where  = "WHERE hrswls.name!='' AND hrswls.name!='System Idle Process'";
+	$sql_where  = "WHERE hrswls.name!='' AND hrswls.name!='System Idle Process'" . hmib_host_filter_sql('hrswls.host_id');
 	$sql_params = [];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_order  = hmib_summary_order_by('hist', ['name', 'description', 'hrswls.name', 'last_seen', 'total_time'], 'name');
@@ -755,8 +756,8 @@ function hmib_running(): void {
 								<?php
 	$procs = db_fetch_assoc("SELECT DISTINCT name
 									FROM plugin_hmib_hrSWRun_last_seen AS hrswr
-										WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')
-									ORDER BY name");
+										WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
+									ORDER BY name');
 
 	if (cacti_sizeof($procs)) {
 		foreach ($procs as $p) {
@@ -834,7 +835,7 @@ function hmib_running(): void {
 	}
 
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'";
+	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'" . hmib_host_filter_sql('hrswr.host_id');
 	$sql_params = [];
 	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'perfCpu', 'perfMemory', 'type', 'status'], 'name');
 
@@ -1149,7 +1150,7 @@ function hmib_hardware(): void {
 							<?php
 	$types = db_fetch_assoc('SELECT DISTINCT hrd.type as type, ht.id as id, ht.description as description
 								FROM plugin_hmib_hrDevices as hrd
-								LEFT JOIN plugin_hmib_types as ht ON (hrd.type = ht.id)
+								LEFT JOIN plugin_hmib_types as ht ON (hrd.type = ht.id)' . hmib_host_filter_sql('hrd.host_id', ' WHERE ') . '
 								ORDER BY description');
 
 	if (cacti_sizeof($types)) {
@@ -1251,7 +1252,7 @@ function hmib_hardware(): void {
 		$num_rows = get_request_var('rows');
 	}
 
-	$sql_where  = "WHERE (hrd.description IS NOT NULL AND hrd.description!='')";
+	$sql_where  = "WHERE (hrd.description IS NOT NULL AND hrd.description!='')" . hmib_host_filter_sql('hrd.host_id');
 	$sql_params = [];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_order  = hmib_summary_order_by('hw', ['hrd.description', 'host.description', 'type', 'status', 'errors'], 'hrd.description');
@@ -1592,7 +1593,7 @@ function hmib_storage(): void {
 								<?php
 		$types = db_fetch_assoc('SELECT DISTINCT hrsto.type as type, ht.id as id, ht.description as description
 									FROM plugin_hmib_hrStorage AS hrsto
-									LEFT JOIN plugin_hmib_types as ht ON (hrsto.type = ht.id)
+									LEFT JOIN plugin_hmib_types as ht ON (hrsto.type = ht.id)' . hmib_host_filter_sql('hrsto.host_id', ' WHERE ') . '
 									ORDER BY description');
 
 	if (cacti_sizeof($types)) {
@@ -1670,7 +1671,7 @@ function hmib_storage(): void {
 		$num_rows = get_request_var('rows');
 	}
 
-	$sql_where  = "WHERE (hrsto.description IS NOT NULL AND hrsto.description!='')";
+	$sql_where  = "WHERE (hrsto.description IS NOT NULL AND hrsto.description!='')" . hmib_host_filter_sql('hrsto.host_id');
 	$sql_params = [];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'failures', 'percent', 'used', 'size', 'allocationUnits'], 'hrsto.description');
@@ -1903,8 +1904,8 @@ function hmib_devices(): void {
 								<?php
 	$processes = db_fetch_assoc("SELECT DISTINCT name
 									FROM plugin_hmib_hrSWRun
-									WHERE name != ''
-									ORDER BY name");
+									WHERE name != ''" . hmib_host_filter_sql('host_id') . '
+									ORDER BY name');
 
 	if (cacti_sizeof($processes)) {
 		foreach ($processes as $p) {
@@ -1940,7 +1941,7 @@ function hmib_devices(): void {
 	$statuses = db_fetch_assoc('SELECT DISTINCT status
 									FROM host
 									INNER JOIN plugin_hmib_hrSystem
-									ON host.id=plugin_hmib_hrSystem.host_id');
+									ON host.id=plugin_hmib_hrSystem.host_id' . hmib_host_filter_sql('plugin_hmib_hrSystem.host_id', ' WHERE '));
 
 	$statuses = array_merge($statuses, ['-2' => ['status' => '-2']]);
 
@@ -2044,7 +2045,7 @@ function hmib_devices(): void {
 	}
 
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_where  = '';
+	$sql_where  = ltrim(hmib_host_filter_sql('hrs.host_id', ' WHERE '));
 	$sql_params = [];
 	$sql_order  = hmib_summary_order_by('devices', ['description', 'host_status', 'uptime', 'users', 'cpuPercent', 'numCpus', 'processes', 'memSize', 'memUsed', 'swapSize', 'swapUsed'], 'description');
 
@@ -2533,7 +2534,7 @@ function hmib_software(): void {
 								<option value='-1'<?php if (get_request_var('type') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
 								<?php
 	$types = db_fetch_assoc('SELECT DISTINCT type
-									FROM plugin_hmib_hrSWInstalled
+									FROM plugin_hmib_hrSWInstalled' . hmib_host_filter_sql('host_id', ' WHERE ') . '
 									ORDER BY type');
 
 	if (cacti_sizeof($types)) {
@@ -2612,7 +2613,7 @@ function hmib_software(): void {
 	}
 
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_where  = '';
+	$sql_where  = ltrim(hmib_host_filter_sql('hrswi.host_id', ' WHERE '));
 	$sql_params = [];
 	$sql_order  = hmib_summary_order_by('sw', ['name', 'description', 'type', 'date'], 'name');
 
@@ -3064,6 +3065,8 @@ function hmib_summary(): void {
 
 	$sql_order = hmib_summary_order_by('host', ['name', 'version/1', '(version/1)', 'upHosts', 'recHosts', 'downHosts', 'disabledHosts', 'users', 'cpus', 'avgCpuPercent', 'maxCpuPercent', 'avgMem', 'maxMem', 'avgSwap', 'maxSwap', 'avgProcesses', 'maxProcesses'], 'upHosts');
 
+	$sql_host = hmib_host_filter_sql('hrs.host_id', ' WHERE ');
+
 	$sql = "SELECT
 		hrst.id AS id,
 		hrst.name AS name,
@@ -3085,7 +3088,7 @@ function hmib_summary(): void {
 		MAX(processes) AS maxProcesses
 		FROM plugin_hmib_hrSystem AS hrs
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrs.host_type=hrst.id
+		ON hrs.host_type=hrst.id$sql_host
 		GROUP BY hrs.host_type
 		$sql_order
 		$sql_limit";
@@ -3352,6 +3355,8 @@ function hmib_summary(): void {
 		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
 
+	$sql_host = hmib_host_filter_sql('hrswr.host_id');
+
 	$sql = "SELECT
 		hrswr.name AS name,
 		COUNT(DISTINCT hrswr.path) AS paths,
@@ -3362,7 +3367,7 @@ function hmib_summary(): void {
 		AVG(hrswr.perfMemory) AS avgMemory,
 		MAX(hrswr.perfMemory) AS maxMemory
 		FROM plugin_hmib_hrSWRun AS hrswr
-		WHERE hrswr.name!='System Idle Process' AND hrswr.name!=''
+		WHERE hrswr.name!='System Idle Process' AND hrswr.name!=''$sql_host
 		$sql_where
 		GROUP BY hrswr.name
 		$sql_order
@@ -3372,7 +3377,7 @@ function hmib_summary(): void {
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(DISTINCT hrswr.name)
 		FROM plugin_hmib_hrSWRun AS hrswr
-		WHERE hrswr.name!='System Idle Process' AND hrswr.name!=''
+		WHERE hrswr.name!='System Idle Process' AND hrswr.name!=''$sql_host
 		$sql_where", $sql_params);
 
 	$display_text = [
@@ -3734,13 +3739,13 @@ function hmib_view_graphs(): void {
 			WHERE h.id IN (
 				SELECT host_id
 				FROM plugin_hmib_hrSystem
-			)
+			)' . hmib_host_filter_sql('h.id') . '
 			UNION
 			SELECT h.id
 			FROM host AS h
 			INNER JOIN host_template AS ht
 			ON h.host_template_id=ht.id
-			WHERE hash="7c13344910097cc599f0d0485305361d" ORDER BY id DESC'), 'id', 'id'));
+			WHERE hash="7c13344910097cc599f0d0485305361d"' . hmib_host_filter_sql('h.id') . ' ORDER BY id DESC'), 'id', 'id'));
 	}
 
 	$hosts = $_SESSION['sess_hmib_hosts'] != '' ? $_SESSION['sess_hmib_hosts'] : '0';
@@ -3845,14 +3850,15 @@ function hmib_view_graphs(): void {
 }
 
 /**
- * Whether a host is currently Host MIB monitored (present in hrSystem).
+ * Whether a host is currently Host MIB monitored (present in hrSystem) and
+ * the current user may see it.
  *
  * @param int $host_id The Cacti host id to test.
  *
- * @return bool True when the host has a Host MIB system row.
+ * @return bool True when the host has a Host MIB system row the user may see.
  */
 function hmib_dashboard_host_exists(int $host_id): bool {
-	if ($host_id <= 0) {
+	if ($host_id <= 0 || !hmib_host_allowed($host_id)) {
 		return false;
 	}
 
@@ -4913,7 +4919,7 @@ function hmib_dashboard(): void {
 				'method'        => 'drop_callback',
 				'action'        => 'ajax_hosts',
 				'id'            => $host_id,
-				'sql'           => 'SELECT h.id, h.description AS name FROM host AS h WHERE h.id IN (SELECT host_id FROM plugin_hmib_hrSystem) ORDER BY h.description',
+				'sql'           => 'SELECT h.id, h.description AS name FROM host AS h WHERE h.id IN (SELECT host_id FROM plugin_hmib_hrSystem)' . hmib_host_filter_sql('h.id') . ' ORDER BY h.description',
 				'on_change'     => 'hmibDashboardNavigate()',
 				'friendly_name' => __('Device', 'hmib'),
 				'description'   => __('Search Host MIB devices as you type to open that device\'s dashboard.', 'hmib'),
@@ -5034,7 +5040,7 @@ function hmib_summary_resolve_type(bool $persist = false): int {
 	// A remembered positive type can become unselectable (its last device left, or
 	// an admin deleted the type); the picker only lists populated types, so fall
 	// back to all-types instead of silently showing an empty, mislabelled scope.
-	if ($ostype > 0 && db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_hrSystem WHERE host_type = ?', [$ostype]) == 0) {
+	if ($ostype > 0 && db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_hrSystem WHERE host_type = ?' . hmib_host_filter_sql('host_id'), [$ostype]) == 0) {
 		$ostype = -1;
 	}
 
@@ -5056,6 +5062,7 @@ function hmib_summary_stats(int $ostype): array {
 
 	if (!array_key_exists($ostype, $cache)) {
 		$where  = $ostype >= 0 ? 'WHERE hrs.host_type = ?' : '';
+		$where .= hmib_host_filter_sql('hrs.host_id', $where != '' ? ' AND ' : ' WHERE ');
 		$params = $ostype >= 0 ? [$ostype] : [];
 
 		// hrSystemUptime (uptime) and the polled sysUpTime (sysUptime) are frequently
@@ -5111,7 +5118,7 @@ function hmib_summary_storage_stats(int $ostype): array {
 	static $cache = [];
 
 	if (!array_key_exists($ostype, $cache)) {
-		$where  = $ostype >= 0 ? 'AND hrs.host_type = ?' : '';
+		$where  = ($ostype >= 0 ? 'AND hrs.host_type = ?' : '') . hmib_host_filter_sql('hrsto.host_id');
 		$params = $ostype >= 0 ? [$ostype] : [];
 
 		$row = db_fetch_row_prepared("SELECT
@@ -5365,6 +5372,7 @@ function hmib_summary_card_body(string $key, int $ostype): string {
 		case 'ostypes':
 			$unknown_label = __('Unknown', 'hmib');
 			$type_where    = $ostype >= 0 ? 'WHERE hrs.host_type = ?' : '';
+			$type_where   .= hmib_host_filter_sql('hrs.host_id', $type_where != '' ? ' AND ' : ' WHERE ');
 			$type_params   = [$unknown_label];
 
 			if ($ostype >= 0) {
@@ -5407,7 +5415,7 @@ function hmib_summary_card_body(string $key, int $ostype): string {
 		case 'top_cpu':
 		case 'top_memory':
 			$by_cpu = ($key === 'top_cpu');
-			$where  = $ostype >= 0 ? 'AND hrs.host_type = ?' : '';
+			$where  = ($ostype >= 0 ? 'AND hrs.host_type = ?' : '') . hmib_host_filter_sql('hrswr.host_id');
 			$params = $ostype >= 0 ? [$ostype] : [];
 
 			$processes = db_fetch_assoc_prepared("SELECT hrswr.name AS name,
@@ -5697,15 +5705,15 @@ function hmib_summary_dashboard(): void {
 	print '<select id="hmib_summary_type" class="ccAdd">';
 	print '<option value="-1"' . ($ostype === -1 ? ' selected' : '') . '>' . __esc('All Types', 'hmib') . '</option>';
 
-	if (db_fetch_cell('SELECT COUNT(*) FROM plugin_hmib_hrSystem WHERE host_type = 0') > 0) {
+	if (db_fetch_cell('SELECT COUNT(*) FROM plugin_hmib_hrSystem WHERE host_type = 0' . hmib_host_filter_sql('host_id')) > 0) {
 		print '<option value="0"' . ($ostype === 0 ? ' selected' : '') . '>' . __esc('Unknown', 'hmib') . '</option>';
 	}
 
 	$types = db_fetch_assoc("SELECT DISTINCT hrst.id, CONCAT_WS('', hrst.name, ' [', hrst.version, ']') AS name
 		FROM plugin_hmib_hrSystemTypes AS hrst
 		INNER JOIN plugin_hmib_hrSystem AS hrs ON hrst.id = hrs.host_type
-		WHERE hrst.name != ''
-		ORDER BY name");
+		WHERE hrst.name != ''" . hmib_host_filter_sql('hrs.host_id') . '
+		ORDER BY name');
 
 	if (cacti_sizeof($types)) {
 		foreach ($types as $type) {

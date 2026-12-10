@@ -32,6 +32,7 @@
             <file>includes/database.php</file>
             <file>includes/compat.php</file>
             <file>includes/locks.php</file>
+            <file>includes/permissions.php</file>
             <file>includes/types.php</file>
             <file>associate_os_type.php</file>
             <file>templates/scripts/ss_hmib_apps.php</file>

@@ -45,6 +45,7 @@ if (!function_exists('get_username')) {
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
+	require_once __DIR__ . '/../../includes/permissions.php';
 
 	foreach (array('hmib_can_poll_now', 'hmib_host_poll_running', 'hmib_dashboard_host_exists', 'hmib_dashboard_poll_start', 'hmib_dashboard_poll_status') as $fn) {
 		hmib_test_define_function('hmib.php', $fn);
@@ -98,7 +99,33 @@ function hmib_test_poll_run_cleared() {
 afterEach(function () {
 	$GLOBALS['__test_request'] = array();
 	$GLOBALS['__test_config']  = array();
-	unset($_SERVER['REQUEST_METHOD']);
+	unset($_SERVER['REQUEST_METHOD'], $_SESSION['sess_user_id'], $GLOBALS['__test_simple_device_perms'], $GLOBALS['__test_allowed_devices']);
+	hmib_allowed_hosts(true);
+});
+
+/** Make the current user one whose Device permissions allow only $hosts. */
+function hmib_test_poll_restrict(array $hosts) {
+	$GLOBALS['__test_config']['auth_method'] = '1';
+	$GLOBALS['__test_simple_device_perms']   = false;
+	$GLOBALS['__test_allowed_devices']       = $hosts;
+	$_SESSION['sess_user_id']                = 5;
+
+	hmib_allowed_hosts(true);
+}
+
+it('refuses to poll, or report on, a Device the user may not see', function () {
+	hmib_test_poll_restrict(array(7));
+	hmib_test_poll_run('running:' . time());
+
+	expect(json_decode(hmib_dashboard_poll_start(), true)['error'])->toBe('No device selected.');
+	expect(json_decode(hmib_dashboard_poll_status(), true)['error'])->toBe('Invalid request. Please try again.');
+	expect($GLOBALS['__exec_background'])->toBe(array());
+});
+
+it('polls a Device the user is allowed to see', function () {
+	hmib_test_poll_restrict(array(7, 49));
+
+	expect(json_decode(hmib_dashboard_poll_start(), true)['ok'])->toBeTrue();
 });
 
 it('starts a forced manual collection of the Device in the background, tracked by a new run', function () {
