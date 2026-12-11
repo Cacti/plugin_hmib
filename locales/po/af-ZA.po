@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Afrikaans\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Fout"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Onbekend"
 
@@ -65,7 +65,7 @@ msgstr "Waarskuwing"
 msgid "Testing"
 msgstr "Toets tans"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Af"
 
@@ -101,7 +101,7 @@ msgstr "Maak skoon"
 msgid "Search"
 msgstr "Soek"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Proses"
 
@@ -165,7 +165,7 @@ msgstr "Tipe"
 msgid "Status"
 msgstr "Status"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Prosesse"
 
@@ -205,7 +205,7 @@ msgstr "Hardewaretipe"
 msgid "Errors"
 msgstr "Foute"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Toestelle"
 
@@ -221,7 +221,7 @@ msgstr "Klik om volgens hierdie status te filter"
 msgid "Storage Inventory"
 msgstr "Bergingvoorraad"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Volumes"
 
@@ -257,15 +257,15 @@ msgstr "Geen bergingstoestelle gevind nie"
 msgid "Device Filter"
 msgstr "Toestelfilter"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Herstel tans"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Op"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Gedeaktiveer"
 
@@ -297,7 +297,7 @@ msgstr "Gebruikers"
 msgid "CPU %%"
 msgstr "SVE %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "SVE's"
 
@@ -345,7 +345,7 @@ msgstr "Bekyk grafieke"
 msgid "No Graphs Defined"
 msgstr "Geen grafieke gedefinieer nie"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "N.v.t"
 
@@ -450,7 +450,7 @@ msgstr "Toesteltipe-opsommingstatistieke"
 msgid "Version"
 msgstr "Weergawe"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Aanmeldings"
 
@@ -514,7 +514,7 @@ msgstr "Prosesnaam"
 msgid "Num Paths"
 msgstr "Aantal paaie"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Gashere"
 
@@ -522,7 +522,7 @@ msgstr "Gashere"
 msgid "Avg Memory"
 msgstr "Gem. geheue"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Maks. geheue"
 
@@ -624,7 +624,7 @@ msgstr "Kontak"
 msgid "Location"
 msgstr "Ligging"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Looptyd"
 
@@ -695,7 +695,7 @@ msgstr "Geen las per verwerker aangemeld nie."
 msgid "Volume"
 msgstr "Volume"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Gebruik"
 
@@ -703,7 +703,7 @@ msgstr "Gebruik"
 msgid "Total"
 msgstr "Totaal"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Gebruik %"
 
@@ -926,84 +926,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Vlootoorsig"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Hulpbronbenutting"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Alle Tipes"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Toestelstatus"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Bergingbenutting"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Bedryfstydverspreiding"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Verspreiding van bedryfstelseltipes"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Top-prosesse volgens CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Top-prosesse volgens geheue"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Nog geen Gasheer-MIB-toestelle in hierdie bestek nie."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Totale RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "SVE %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Geheue %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Ruilgeheue %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Prosesse / gasheer"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Geen bergingsvolumes in hierdie bestek bespeur nie."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Totale kapasiteit"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Geen bedryfstelseltipes aangeteken nie."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "Maks. SVE (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Relatief"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Geen prosesstatistieke aangeteken nie."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1274,6 +1221,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Bekyk vlootpaneelbord"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Vlootoorsig"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Hulpbronbenutting"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Toestelstatus"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Bergingbenutting"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Bedryfstydverspreiding"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Verspreiding van bedryfstelseltipes"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Top-prosesse volgens CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Top-prosesse volgens geheue"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Nog geen Gasheer-MIB-toestelle in hierdie bestek nie."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Totale RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "SVE %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Geheue %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Ruilgeheue %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Prosesse / gasheer"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Geen bergingsvolumes in hierdie bestek bespeur nie."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Totale kapasiteit"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Geen bedryfstelseltipes aangeteken nie."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "Maks. SVE (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Relatief"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Geen prosesstatistieke aangeteken nie."
 
 #: setup.php
 msgid "Host MIB Viewer"
