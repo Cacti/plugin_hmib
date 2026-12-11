@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hebrew (Israel) <https://translate.cacti.net/projects/cacti/hmib/he_IL/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "שגיאה"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "לא ידוע"
 
@@ -66,7 +66,7 @@ msgstr "אזהרה"
 msgid "Testing"
 msgstr "בדיקה"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "מושבת"
 
@@ -102,7 +102,7 @@ msgstr "נקה"
 msgid "Search"
 msgstr "חיפוש"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "עיבוד"
 
@@ -166,7 +166,7 @@ msgstr "סוג"
 msgid "Status"
 msgstr "סטטוס"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "תהליכים"
 
@@ -206,7 +206,7 @@ msgstr "סוג חומרה"
 msgid "Errors"
 msgstr "שגיאות"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "התקנים"
 
@@ -222,7 +222,7 @@ msgstr "לחץ כדי לסנן לפי מצב זה"
 msgid "Storage Inventory"
 msgstr "מלאי אחסון"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "כרכים"
 
@@ -258,15 +258,15 @@ msgstr "לא נמצאו התקני אחסון"
 msgid "Device Filter"
 msgstr "מסנן התקנים"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "שחזור"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "למעלה"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "מושבת"
 
@@ -298,7 +298,7 @@ msgstr "משתמשים"
 msgid "CPU %%"
 msgstr "מעבד %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "מעבדים"
 
@@ -346,7 +346,7 @@ msgstr "הצג גרפים"
 msgid "No Graphs Defined"
 msgstr "לא הוגדרו גרפים"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "לא רלוונטי"
 
@@ -451,7 +451,7 @@ msgstr "נתונים סטטיסטיים סיכום סוג התקן"
 msgid "Version"
 msgstr "גרסה"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "התחברויות"
 
@@ -515,7 +515,7 @@ msgstr "שם תהליך"
 msgid "Num Paths"
 msgstr "נתיבים"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "מארחים"
 
@@ -523,7 +523,7 @@ msgstr "מארחים"
 msgid "Avg Memory"
 msgstr "זיכרון ממוצע"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "זיכרון מרבי"
 
@@ -625,7 +625,7 @@ msgstr "צור קשר"
 msgid "Location"
 msgstr "מיקום"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "זמן פעילות השרת"
 
@@ -696,7 +696,7 @@ msgstr "לא דווח עומס לכל מעבד."
 msgid "Volume"
 msgstr "כרך"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "בשימוש"
 
@@ -704,7 +704,7 @@ msgstr "בשימוש"
 msgid "Total"
 msgstr "סה\"כ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "% בשימוש"
 
@@ -927,84 +927,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "סקירת צי ההתקנים"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "ניצול משאבים"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "כל הסוגים"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "מצב התקן"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "ניצולת אחסון"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "התפלגות זמן פעולה רציף"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "התפלגות סוגי מערכות הפעלה"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "תהליכים מובילים לפי CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "תהליכים מובילים לפי זיכרון"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "אין עדיין התקני Host MIB בהיקף זה."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "סה\"כ RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "מעבד %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "זיכרון %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Swap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "תהליכים / מארח"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "לא זוהו אמצעי אחסון בהיקף זה."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "קיבולת כוללת"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "לא תועדו סוגי מערכות הפעלה."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "CPU מרבי (שניות)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "יחסי"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "לא תועדו נתוני תהליכים."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1275,6 +1222,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "הצג לוח מחוונים של הצי"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "סקירת צי ההתקנים"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "ניצול משאבים"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "מצב התקן"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "ניצולת אחסון"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "התפלגות זמן פעולה רציף"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "התפלגות סוגי מערכות הפעלה"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "תהליכים מובילים לפי CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "תהליכים מובילים לפי זיכרון"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "אין עדיין התקני Host MIB בהיקף זה."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "סה\"כ RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "מעבד %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "זיכרון %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Swap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "תהליכים / מארח"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "לא זוהו אמצעי אחסון בהיקף זה."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "קיבולת כוללת"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "לא תועדו סוגי מערכות הפעלה."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "CPU מרבי (שניות)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "יחסי"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "לא תועדו נתוני תהליכים."
 
 #: setup.php
 msgid "Host MIB Viewer"
