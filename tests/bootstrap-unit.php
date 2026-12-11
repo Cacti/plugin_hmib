@@ -406,6 +406,24 @@ if (!function_exists('read_user_setting')) {
 	}
 }
 
+if (!function_exists('set_user_setting')) {
+	function set_user_setting($name, $value, $user = -1) {
+		$GLOBALS['__test_user_settings'][$name] = $value;
+	}
+}
+
+if (!function_exists('isset_request_var')) {
+	function isset_request_var($name) {
+		return isset($GLOBALS['__test_request'][$name]);
+	}
+}
+
+if (!function_exists('number_format_i18n')) {
+	function number_format_i18n($number, $decimals = 0, $baseu = 1024) {
+		return number_format((float) $number, (int) $decimals);
+	}
+}
+
 if (!function_exists('get_policies')) {
 	function get_policies($user_id) {
 		return array(array('id' => $user_id, 'type' => 'user', 'policy_hosts' => 2));
@@ -499,6 +517,10 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 
 if (!defined('MESSAGE_LEVEL_ERROR')) {
 	define('MESSAGE_LEVEL_ERROR', 1);
+}
+
+if (!defined('FILTER_VALIDATE_IS_NUMERIC_LIST')) {
+	define('FILTER_VALIDATE_IS_NUMERIC_LIST', 100001);
 }
 
 if (!function_exists('plugin_test_read_source')) {

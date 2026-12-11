@@ -41,6 +41,7 @@ afterEach(function () {
 	$GLOBALS['__test_config'] = array();
 	unset($_SESSION['sess_user_id'], $GLOBALS['__test_simple_device_perms'], $GLOBALS['__test_allowed_devices'], $GLOBALS['__test_allow_all_sql']);
 
+	hmib_set_permission_user(null);
 	hmib_allowed_hosts(true);
 });
 
@@ -109,4 +110,51 @@ it('matches nothing when no Device is allowed', function () {
 it('allows a single Device only when it is in the list', function () {
 	expect(hmib_host_allowed(12))->toBeTrue();
 	expect(hmib_host_allowed(5))->toBeFalse();
+});
+
+it('answers for the user set for a panel and keeps each user\'s list apart', function () {
+	hmib_set_permission_user(8);
+
+	expect(hmib_permission_user())->toBe(8);
+	expect(hmib_allowed_hosts())->toBe(array(4, 12));
+	expect(end($GLOBALS['__test_allow_all_sql'])[1])->toBe(array(8, 8));
+
+	$GLOBALS['__test_simple_device_perms'] = true;
+	hmib_set_permission_user(9);
+
+	expect(hmib_allowed_hosts())->toBeNull();
+
+	hmib_set_permission_user(8);
+
+	expect(hmib_allowed_hosts())->toBe(array(4, 12));
+
+	hmib_set_permission_user(null);
+
+	expect(hmib_permission_user())->toBe(3);
+});
+
+it('checks the Host MIB Viewer realm of a user and of the user\'s enabled groups', function () {
+	$checks = array();
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_realms', function ($sql, $params) {
+		return $params === array('hmib', 'hmib.php') ? '4' : '';
+	});
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM user_auth AS ua', function ($sql, $params) use (&$checks) {
+		$checks[] = array($sql, $params);
+
+		return $params[0] === 5 ? '1' : '0';
+	});
+
+	expect(hmib_user_realm_allowed(5))->toBeTrue();
+	expect(hmib_user_realm_allowed(6))->toBeFalse();
+	expect(hmib_user_realm_allowed(0))->toBeFalse();
+	expect(hmib_user_realm_allowed(5, 'hmib_types.php'))->toBeFalse();
+	expect($checks)->toHaveCount(2);
+	expect($checks[0][1])->toBe(array(5, 104, 104));
+	expect($checks[0][0])->toContain('FROM user_auth_group_realm AS uagr');
+	expect($checks[0][0])->toContain("uag.enabled = 'on'");
+
+	$GLOBALS['__test_config']['auth_method'] = '0';
+
+	expect(hmib_user_realm_allowed(0))->toBeTrue();
 });

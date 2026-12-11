@@ -6,11 +6,11 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Cacti\n"
+"Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 10:56-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: Cacti Developers <developers@cacti.net>\n"
+"Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr ""
 
@@ -65,7 +65,7 @@ msgstr ""
 msgid "Testing"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr ""
 
@@ -101,7 +101,7 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr ""
 
@@ -165,7 +165,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr ""
 
@@ -205,7 +205,7 @@ msgstr ""
 msgid "Errors"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr ""
 
@@ -221,7 +221,7 @@ msgstr ""
 msgid "Storage Inventory"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr ""
 
@@ -257,15 +257,15 @@ msgstr ""
 msgid "Device Filter"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr ""
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr ""
 
@@ -294,7 +294,7 @@ msgstr ""
 msgid "CPU %%"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr ""
 
@@ -342,7 +342,7 @@ msgstr ""
 msgid "No Graphs Defined"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr ""
 
@@ -445,7 +445,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr ""
 
@@ -509,7 +509,7 @@ msgstr ""
 msgid "Num Paths"
 msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr ""
 
@@ -517,7 +517,7 @@ msgstr ""
 msgid "Avg Memory"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr ""
 
@@ -619,7 +619,7 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr ""
 
@@ -690,7 +690,7 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr ""
 
@@ -698,7 +698,7 @@ msgstr ""
 msgid "Total"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr ""
 
@@ -917,91 +917,35 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr ""
-
-#: hmib.php
-msgid "Resource Utilization"
-msgstr ""
-
-#: hmib.php
-msgid "Device Status"
-msgstr ""
-
-#: hmib.php
-msgid "Storage Utilization"
-msgstr ""
-
-#: hmib.php
-msgid "Uptime Distribution"
-msgstr ""
-
-#: hmib.php
-msgid "OS Type Distribution"
-msgstr ""
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr ""
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr ""
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr ""
-
-#: hmib.php
-msgid "Total RAM"
-msgstr ""
-
-#: hmib.php
-msgid "CPU %"
-msgstr ""
-
-#: hmib.php
-msgid "Memory %"
-msgstr ""
-
-#: hmib.php
-msgid "Swap %"
-msgstr ""
-
-#: hmib.php
-msgid "Processes / host"
-msgstr ""
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr ""
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr ""
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr ""
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr ""
-
-#: hmib.php
-msgid "Relative"
-msgstr ""
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr ""
-
-#: hmib.php
 msgid "Scope"
 msgstr ""
 
 #: hmib.php
 msgid "All Types"
+msgstr ""
+
+#: hmib.php
+msgid "Sites"
+msgstr ""
+
+#: hmib.php
+msgid "All Sites"
+msgstr ""
+
+#: hmib.php
+msgid "# Selected"
+msgstr ""
+
+#: hmib.php
+msgid "Check All"
+msgstr ""
+
+#: hmib.php
+msgid "Uncheck All"
+msgstr ""
+
+#: hmib.php
+msgid "No Site"
 msgstr ""
 
 #: hmib_types.php
@@ -1258,6 +1202,107 @@ msgstr ""
 #: includes/health.php
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
+msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Open the Fleet Dashboard"
+msgstr ""
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr ""
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr ""
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr ""
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr ""
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr ""
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr ""
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr ""
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr ""
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr ""
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr ""
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr ""
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr ""
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr ""
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr ""
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr ""
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr ""
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr ""
+
+#: includes/summary.php
+msgid "Relative"
+msgstr ""
+
+#: includes/summary.php
+msgid "No process statistics recorded."
 msgstr ""
 
 #: setup.php

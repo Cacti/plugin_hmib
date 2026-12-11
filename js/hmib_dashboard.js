@@ -191,6 +191,7 @@ function hmibDashGuardPageTimer(grid, gridSelector, match) {
  *   refreshReload                                                - URL to reload on interval change
  *   refreshMatch                                                 - RegExp for Cacti's refreshPage while this dashboard owns it
  *   scopeName, scopeAttr                                         - POST param name + grid.dataset key
+ *   siteAttr                                                     - optional grid data attribute holding the Site filter
  *   catalogVar                                                   - global catalogue object name
  *   onPickerChange(el)                                           - scope picker handler
  */
@@ -241,6 +242,10 @@ function hmibDashInit(opts) {
 		function fetchCard(id, expanded) {
 			var data = {action: opts.cardAction, card: id, expanded: expanded ? '1' : '0', __csrf_magic: csrfMagicToken};
 			data[opts.scopeName] = grid.dataset[opts.scopeAttr];
+
+			if (opts.siteAttr) {
+				data.site = $(grid).attr('data-' + opts.siteAttr) || '-1';
+			}
 
 			return $.post('hmib.php', data, null, 'json').then(function(d) {
 				return d && d.html ? d.html : null;
@@ -571,8 +576,56 @@ function initHmibDashboard() {
 	});
 }
 
+/* The Site filter value: the selected site ids joined by ',', or -1 (All Sites)
+ * when nothing is selected. */
+function hmibSiteFilterValue(select) {
+	var values = $(select).val() || [];
+
+	return values.length ? values.join(',') : '-1';
+}
+
+/* Wire the multi-select Site filter (#site.hmibSiteFilter). jquery.multiselect,
+ * shipped with Cacti, is used when loaded, otherwise the native multiple select;
+ * onChange(value) runs once the selection has changed and the menu is closed. */
+function hmibSiteFilterInit(onChange) {
+	var select = $('#site.hmibSiteFilter');
+
+	if (!select.length) {
+		return;
+	}
+
+	var current = hmibSiteFilterValue(select);
+
+	function apply() {
+		var value = hmibSiteFilterValue(select);
+
+		if (value !== current) {
+			current = value;
+			onChange(value);
+		}
+	}
+
+	if (typeof $.fn.multiselect === 'function') {
+		select.multiselect({
+			noneSelectedText: select.data('noneText'),
+			selectedText:     select.data('selectedText'),
+			checkAllText:     select.data('checkAllText'),
+			uncheckAllText:   select.data('uncheckAllText'),
+			selectedList:     2,
+			header:           true,
+			close:            apply
+		});
+	} else {
+		select.off('change.hmibSite').on('change.hmibSite', apply);
+	}
+}
+
 /* OS-type-scoped Fleet (Summary) Dashboard. */
 function initHmibSummaryDashboard() {
+	hmibSiteFilterInit(function(value) {
+		window.location = 'hmib.php?action=summary_dashboard&site=' + encodeURIComponent(value);
+	});
+
 	hmibDashInit({
 		gridId:        'hmib_summary_dashboard',
 		addId:         'hmib_summary_add',
@@ -587,6 +640,7 @@ function initHmibSummaryDashboard() {
 		refreshMatch:  /plugins\/hmib\/hmib\.php\?action=summary_dashboard\b/,
 		scopeName:     'ostype',
 		scopeAttr:     'ostype',
+		siteAttr:      'site',
 		catalogVar:    'hmibSummaryCatalog',
 		onPickerChange: function(el) {
 			window.location = 'hmib.php?action=summary_dashboard&ostype=' + encodeURIComponent(el.value);

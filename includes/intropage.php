@@ -1,0 +1,240 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Intropage integration: every Fleet Dashboard card is registered as an
+ * Intropage panel. Intropage includes this file before it calls
+ * hmib_intropage_update(), and setup.php includes it to register the panels
+ * on install, keep them in sync from the poller and remove them on
+ * uninstall. Every call into Intropage is guarded, so nothing changes when
+ * Intropage is not installed.
+ */
+
+require_once(__DIR__ . '/permissions.php');
+require_once(__DIR__ . '/summary.php');
+
+/** The largest panel HTML stored; Intropage keeps it in a MySQL TEXT column. */
+const HMIB_INTROPAGE_MAX_HTML = 60000;
+
+/**
+ * The Intropage panel width for a Fleet Dashboard card span (out of 8).
+ *
+ * @param int $span The card's column span.
+ *
+ * @return string quarter-panel, half-panel or full-panel.
+ */
+function hmib_intropage_width(int $span): string {
+	if ($span <= 2) {
+		return 'quarter-panel';
+	}
+
+	return $span >= 6 ? 'full-panel' : 'half-panel';
+}
+
+/**
+ * Shorten a (translated) text to the bytes an Intropage column holds without
+ * splitting a multibyte character.
+ *
+ * @param string $text The text.
+ * @param int    $max  The most bytes allowed.
+ *
+ * @return string
+ */
+function hmib_intropage_clip(string $text, int $max): string {
+	return strlen($text) <= $max ? $text : mb_strcut($text, 0, $max, 'UTF-8');
+}
+
+/**
+ * The Intropage panel definitions, one per Fleet Dashboard card.
+ *
+ * @return array[] The registrations for intropage_register_panel().
+ */
+function hmib_intropage_panels(): array {
+	$panels = [];
+
+	foreach (hmib_summary_card_meta() as $key => $card) {
+		$panels[] = [
+			'panel_id'     => 'hmib_fleet_' . $key,
+			'plugin'       => 'hmib',
+			'name'         => hmib_intropage_clip($card['title'], 30),
+			'description'  => hmib_intropage_clip(__('The %s card of the Host MIB Fleet Dashboard for the Devices you may see.', $card['title'], 'hmib'), 200),
+			'class'        => 'hmib',
+			'level'        => defined('PANEL_USER') ? PANEL_USER : 1,
+			'width'        => hmib_intropage_width((int) $card['span']),
+			'height'       => $card['expandable'] ? 'double' : 'normal',
+			'refresh'      => 300,
+			'trefresh'     => 0,
+			'update_func'  => 'hmib_intropage_update',
+			'include_file' => 'plugins/hmib/includes/intropage.php',
+			'enabled'      => true,
+			'request_vars' => [
+				['name' => 'site', 'type' => 'string', 'required' => false, 'default' => '-1'],
+			],
+		];
+	}
+
+	return $panels;
+}
+
+/**
+ * Register the panels with Intropage when they changed since the last sync,
+ * or Intropage lost some of them, and withdraw the panels of cards that no
+ * longer exist. Cheap when nothing changed, so the poller calls it every run.
+ *
+ * @param bool $force Register even when nothing changed.
+ *
+ * @return void
+ */
+function hmib_intropage_sync(bool $force = false): void {
+	if (!function_exists('intropage_register_panel')) {
+		return;
+	}
+
+	$panels     = hmib_intropage_panels();
+	$info       = function_exists('plugin_hmib_version') ? plugin_hmib_version() : [];
+	$hash       = sha1(json_encode($panels) . '|' . ($info['version'] ?? ''));
+	$registered = function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('hmib') : [];
+
+	if (!$force && read_config_option('hmib_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels)) {
+		return;
+	}
+
+	$synced = true;
+	$ids    = array_column($panels, 'panel_id');
+
+	foreach ($panels as $panel) {
+		$result = intropage_register_panel($panel);
+
+		if ($result !== true) {
+			$synced = false;
+
+			cacti_log('WARNING: Unable to register the Intropage panel ' . $panel['panel_id'] . ': ' . (is_array($result) ? implode(' ', $result) : 'unknown error'), false, 'HMIB');
+		}
+	}
+
+	foreach ($registered as $row) {
+		if (isset($row['panel_id']) && !in_array($row['panel_id'], $ids, true) && function_exists('intropage_unregister_panel')) {
+			intropage_unregister_panel($row['panel_id']);
+		}
+	}
+
+	if ($synced) {
+		set_config_option('hmib_intropage_sync', $hash);
+	}
+}
+
+/**
+ * Remove every panel of this plugin from Intropage and forget the last sync.
+ *
+ * @return void
+ */
+function hmib_intropage_unregister(): void {
+	if (function_exists('intropage_unregister_plugin_panels')) {
+		intropage_unregister_plugin_panels('hmib');
+	}
+
+	db_execute_prepared('DELETE FROM settings WHERE name = ?', ['hmib_intropage_sync']);
+}
+
+/**
+ * The Intropage alarm colour for a Fleet Dashboard card severity.
+ *
+ * @param string $state The card severity (see hmib_summary_card_state()).
+ *
+ * @return string red, yellow, green or grey.
+ */
+function hmib_intropage_alarm(string $state): string {
+	switch ($state) {
+		case 'down':
+		case 'crit':
+		case 'error':
+			return 'red';
+		case 'recovering':
+		case 'warn':
+			return 'yellow';
+		case 'up':
+		case 'ok':
+			return 'green';
+	}
+
+	return 'grey';
+}
+
+/**
+ * Keep a panel's HTML within what Intropage can store; a body that is too
+ * large is replaced by a notice that links to the Fleet Dashboard.
+ *
+ * @param string $html The card body.
+ *
+ * @return string The HTML to store.
+ */
+function hmib_intropage_fit(string $html): string {
+	global $config;
+
+	if (strlen($html) <= HMIB_INTROPAGE_MAX_HTML) {
+		return $html;
+	}
+
+	return '<p class="ccEmpty">' . __esc('This card is too large to show here.', 'hmib')
+		. ' <a class="linkEditMain" href="' . html_escape(($config['url_path'] ?? '/') . 'plugins/hmib/hmib.php?action=summary_dashboard') . '">'
+		. __esc('Open the Fleet Dashboard', 'hmib') . '</a></p>';
+}
+
+/**
+ * Intropage update function shared by every panel: renders the body of the
+ * panel's Fleet Dashboard card for the Devices $user_id may see in the
+ * requested sites and saves it with the card's severity as the alarm.
+ *
+ * @param array $panel   The Intropage panel (panel_id, id and the request vars).
+ * @param int   $user_id The user the panel is rendered for.
+ *
+ * @return void
+ */
+function hmib_intropage_update(array $panel, int $user_id): void {
+	$panel_id = (string) ($panel['panel_id'] ?? '');
+	$key      = strncmp($panel_id, 'hmib_fleet_', 11) === 0 ? substr($panel_id, 11) : '';
+	$cards    = hmib_summary_card_meta();
+
+	$panel['alarm'] = 'grey';
+
+	if (!isset($cards[$key])) {
+		$panel['data'] = '<p class="ccEmpty">' . __esc('This Host MIB panel no longer exists.', 'hmib') . '</p>';
+	} elseif (!hmib_user_realm_allowed($user_id)) {
+		$panel['data'] = '<p class="ccEmpty">' . __esc('You do not have permission to view the Host MIB Fleet Dashboard.', 'hmib') . '</p>';
+	} else {
+		$sites    = hmib_summary_site_list($panel['vars']['site'] ?? '-1');
+		$previous = $GLOBALS['hmib_permission_user'] ?? null;
+
+		hmib_set_permission_user($user_id);
+
+		try {
+			$panel['data']  = hmib_intropage_fit(hmib_summary_card_body($key, -1, $sites));
+			$panel['alarm'] = hmib_intropage_alarm(hmib_summary_card_state($key, -1, $sites));
+		} finally {
+			hmib_set_permission_user($previous);
+		}
+	}
+
+	save_panel_result($panel, $user_id);
+}
