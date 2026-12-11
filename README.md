@@ -431,7 +431,10 @@ starts with a link to the plugin's css/hmib.css, whose rules are all scoped to
 hmib classes, for the card tables that the Card API stylesheet Intropage loads
 does not style.
 
-Each panel declares a `site` request variable (type `string`, default `-1`).
+Each panel declares a `site` request variable (type `numeric_list` when the
+installed Intropage supports it, otherwise `string`; default `-1`).  The type
+is part of the panel definitions, so upgrading Intropage registers the panels
+again with the new type on the next poller run.
 Its value is a comma separated list, or an array, of Cacti site ids: `-1` or
 empty is All Sites, `0` is No Site, a positive number is that site, and values
 combine (for example `3,7,0`).  Intropage passes it to the update function as

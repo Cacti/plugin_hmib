@@ -66,12 +66,24 @@ function hmib_intropage_clip(string $text, int $max): string {
 }
 
 /**
+ * The type the panels declare for the site request variable: numeric_list
+ * when the installed Intropage knows it, otherwise string, because older
+ * Intropage releases reject a registration with an unknown type.
+ *
+ * @return string numeric_list or string.
+ */
+function hmib_intropage_site_var_type(): string {
+	return (function_exists('intropage_registration_request_var_types') && isset(intropage_registration_request_var_types()['numeric_list'])) ? 'numeric_list' : 'string';
+}
+
+/**
  * The Intropage panel definitions, one per Fleet Dashboard card.
  *
  * @return array[] The registrations for intropage_register_panel().
  */
 function hmib_intropage_panels(): array {
-	$panels = [];
+	$panels   = [];
+	$var_type = hmib_intropage_site_var_type();
 
 	foreach (hmib_summary_card_meta() as $key => $card) {
 		$panels[] = [
@@ -89,7 +101,7 @@ function hmib_intropage_panels(): array {
 			'include_file' => 'plugins/hmib/includes/intropage.php',
 			'enabled'      => true,
 			'request_vars' => [
-				['name' => 'site', 'type' => 'string', 'required' => false, 'default' => '-1'],
+				['name' => 'site', 'type' => $var_type, 'required' => false, 'default' => '-1'],
 			],
 		];
 	}

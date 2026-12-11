@@ -70,6 +70,16 @@ function hmib_intropage_test_stubs() {
 		function save_panel_result(array $panel, int $user_id = 0): void {
 			$GLOBALS['__test_intropage']['saved'][] = array($panel, $user_id);
 		}
+
+		function intropage_registration_request_var_types(): array {
+			$types = array('integer' => 1, 'numeric' => 1, 'boolean' => 1, 'alphanumeric' => 1, 'string' => 1);
+
+			if (!empty($GLOBALS['__test_intropage']['numeric_list'])) {
+				$types['numeric_list'] = 1;
+			}
+
+			return $types;
+		}
 	}
 }
 
@@ -94,6 +104,33 @@ it('does nothing when Intropage is not installed', function () {
 	hmib_intropage_sync(true);
 
 	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_intropage_sync');
+	expect(hmib_intropage_site_var_type())->toBe('string');
+});
+
+it('declares the site variable as numeric_list only when Intropage supports it', function () {
+	hmib_intropage_test_stubs();
+
+	expect(hmib_intropage_site_var_type())->toBe('string');
+	expect(hmib_intropage_panels()[0]['request_vars'][0]['type'])->toBe('string');
+
+	$GLOBALS['__test_intropage']['existing'] = hmib_intropage_test_existing();
+
+	hmib_intropage_sync(true);
+
+	$old_hash = $GLOBALS['__test_config']['hmib_intropage_sync'];
+
+	$GLOBALS['__test_intropage']['numeric_list'] = true;
+	$GLOBALS['__test_intropage']['registered']   = array();
+
+	expect(hmib_intropage_site_var_type())->toBe('numeric_list');
+	expect(array_unique(array_map(function ($panel) {
+		return $panel['request_vars'][0]['type'];
+	}, hmib_intropage_panels())))->toBe(array('numeric_list'));
+
+	hmib_intropage_sync();
+
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_config']['hmib_intropage_sync'])->not->toBe($old_hash);
 });
 
 it('defines one panel per Fleet card within Intropage\'s limits', function () {
@@ -115,7 +152,7 @@ it('defines one panel per Fleet card within Intropage\'s limits', function () {
 		expect(strlen($panel['width']))->toBeLessThanOrEqual(20);
 		expect($panel['update_func'])->toBe('hmib_intropage_update');
 		expect($panel['level'])->toBe(1);
-		expect($panel['request_vars'])->toBe(array(array('name' => 'site', 'type' => 'string', 'required' => false, 'default' => '-1')));
+		expect($panel['request_vars'])->toBe(array(array('name' => 'site', 'type' => hmib_intropage_site_var_type(), 'required' => false, 'default' => '-1')));
 		expect($panel['include_file'])->toBe('plugins/hmib/includes/intropage.php');
 	}
 
@@ -314,6 +351,25 @@ it('renders a panel\'s card for the user and the requested sites', function () {
 	expect($GLOBALS['__test_intropage']['saved'][1][0]['alarm'])->toBe('grey');
 	expect($seen[1][1])->toBe(array());
 });
+
+it('reads the site variable as an array of ints or as a comma separated string', function ($site, array $params) {
+	hmib_intropage_test_stubs();
+
+	$seen = array();
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM plugin_hmib_hrSystem AS hrs', function ($sql, $bound) use (&$seen) {
+		$seen[] = $bound;
+
+		return array();
+	});
+
+	hmib_intropage_update(array('id' => 16, 'panel_id' => 'hmib_fleet_uptime', 'vars' => array('site' => $site)), 7);
+
+	expect($seen)->toBe(array($params));
+})->with(array(
+	'numeric_list array' => array(array(41, 0, 42), array(41, 42)),
+	'string list'        => array('43, 0,44', array(43, 44)),
+));
 
 it('saves a notice for a user without the Host MIB Viewer realm or an unknown panel', function () {
 	hmib_intropage_test_stubs();
