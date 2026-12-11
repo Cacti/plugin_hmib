@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Latvian <https://translate.cacti.net/projects/cacti/hmib/lv/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "Kļūda"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Nezināms"
 
@@ -66,7 +66,7 @@ msgstr "Brīdinājums"
 msgid "Testing"
 msgstr "Testēšana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Neaktīva (nedarbojoša, bezsaistē, izslēgta)"
 
@@ -102,7 +102,7 @@ msgstr "Notīrīt"
 msgid "Search"
 msgstr "Meklēt"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Process"
 
@@ -166,7 +166,7 @@ msgstr "Tips"
 msgid "Status"
 msgstr "Statuss"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Procesi"
 
@@ -206,7 +206,7 @@ msgstr "Aparatūras tips"
 msgid "Errors"
 msgstr "Kļūdas"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Ierīces"
 
@@ -222,7 +222,7 @@ msgstr "Noklikšķiniet, lai filtrētu pēc šī statusa"
 msgid "Storage Inventory"
 msgstr "Krātuves uzskaite"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Apjomi"
 
@@ -258,15 +258,15 @@ msgstr "Nav atrasta neviena krātuves ierīces"
 msgid "Device Filter"
 msgstr "Ierīces filtrēšana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Atgūstas"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Aktīva (darbojoša, tiešsaistē, ieslēgta)"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Atspējots"
 
@@ -298,7 +298,7 @@ msgstr "Lietotāji"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "Procesori"
 
@@ -346,7 +346,7 @@ msgstr "Skatīt grafikus"
 msgid "No Graphs Defined"
 msgstr "Nav nevienu definētu grafiku"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Nav pieejams"
 
@@ -451,7 +451,7 @@ msgstr "Ierīces tipa kopsavilkuma statistika"
 msgid "Version"
 msgstr "Versija"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Autorizācijas dati"
 
@@ -515,7 +515,7 @@ msgstr "Procesa nosaukums"
 msgid "Num Paths"
 msgstr "Ceļu skaits"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Resursdatori"
 
@@ -523,7 +523,7 @@ msgstr "Resursdatori"
 msgid "Avg Memory"
 msgstr "Vidējais atmiņas"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Maksimālais atmiņas"
 
@@ -625,7 +625,7 @@ msgstr "Kontaktinformācija"
 msgid "Location"
 msgstr "Atrašanās vieta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Darbības laiks"
 
@@ -696,7 +696,7 @@ msgstr "Nav ziņota katra procesora noslodze."
 msgid "Volume"
 msgstr "Sējums"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Izmantots"
 
@@ -704,7 +704,7 @@ msgstr "Izmantots"
 msgid "Total"
 msgstr "Kopā"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Izmantots %"
 
@@ -927,84 +927,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Ierīču parka pārskats"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Resursu izmantojums"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Visi veidi"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Ierīces statuss"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Krātuves izmantojums"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Darbspējas laika sadalījums"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "OS tipu sadalījums"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Top procesi pēc CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Top procesi pēc atmiņas"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Šajā tvērumā vēl nav resursdatora MIB ierīču."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Kopējā RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Atmiņa %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Maiņvieta %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Procesi / resursdators"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Šajā tvērumā krātuves sējumi nav konstatēti."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Kopējā ietilpība"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "OS tipi nav reģistrēti."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "Maksimālais CPU (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Relatīvs"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Procesu statistika nav reģistrēta."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1275,6 +1222,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Skatīt ierīču parka informācijas paneli"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Ierīču parka pārskats"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Resursu izmantojums"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Ierīces statuss"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Krātuves izmantojums"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Darbspējas laika sadalījums"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "OS tipu sadalījums"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Top procesi pēc CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Top procesi pēc atmiņas"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Šajā tvērumā vēl nav resursdatora MIB ierīču."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Kopējā RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Atmiņa %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Maiņvieta %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Procesi / resursdators"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Šajā tvērumā krātuves sējumi nav konstatēti."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Kopējā ietilpība"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "OS tipi nav reģistrēti."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "Maksimālais CPU (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Relatīvs"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Procesu statistika nav reģistrēta."
 
 #: setup.php
 msgid "Host MIB Viewer"
