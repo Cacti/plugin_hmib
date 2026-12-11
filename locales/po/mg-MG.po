@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Malagasy\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Hadisoana"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Tsy fantatra"
 
@@ -65,7 +65,7 @@ msgstr "Fampitandremana"
 msgid "Testing"
 msgstr "Fanaovana andrana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Tsy mandeha"
 
@@ -101,7 +101,7 @@ msgstr "Fafao"
 msgid "Search"
 msgstr "Fikarohana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Dingana"
 
@@ -165,7 +165,7 @@ msgstr "Karazana"
 msgid "Status"
 msgstr "Sata"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Fizotra"
 
@@ -205,7 +205,7 @@ msgstr "Karazana fitaovana ara-batana"
 msgid "Errors"
 msgstr "Hadisoana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Fitaovana"
 
@@ -221,7 +221,7 @@ msgstr "Tsindrio mba hanivana araka ity sata ity"
 msgid "Storage Inventory"
 msgstr "Lisitry ny fitahirizana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Ireo habetsahana"
 
@@ -257,15 +257,15 @@ msgstr "Tsy misy Fitaovana fitahirizana hita"
 msgid "Device Filter"
 msgstr "Sivana fitaovana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Miverina amin'ny laoniny"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Mandeha"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Tsy mavitrika"
 
@@ -297,7 +297,7 @@ msgstr "Mpampiasa"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "Ireo CPU"
 
@@ -345,7 +345,7 @@ msgstr "Hijery tabilao"
 msgid "No Graphs Defined"
 msgstr "Tsy misy Kisary voafaritra"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Tsy misy"
 
@@ -450,7 +450,7 @@ msgstr "Antontan'isa famintinana ny karazana fitaovana"
 msgid "Version"
 msgstr "Kinova"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Fidirana"
 
@@ -514,7 +514,7 @@ msgstr "Anaran'ny dingana"
 msgid "Num Paths"
 msgstr "Isan'ny lalana"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Mpampiantrano"
 
@@ -522,7 +522,7 @@ msgstr "Mpampiantrano"
 msgid "Avg Memory"
 msgstr "Salanisan'ny Fitadidiana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Fitadidiana farany ambony"
 
@@ -624,7 +624,7 @@ msgstr "Fifandraisana"
 msgid "Location"
 msgstr "Toerana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Fotoana niasana"
 
@@ -695,7 +695,7 @@ msgstr "Tsy misy enta-mavesatra isaky ny mpikajy voalaza."
 msgid "Volume"
 msgstr "Habetsahana"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Nampiasaina"
 
@@ -703,7 +703,7 @@ msgstr "Nampiasaina"
 msgid "Total"
 msgstr "Fitambarany"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Nampiasaina %"
 
@@ -926,84 +926,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Topi-maso ny andiam-pitaovana"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Fampiasana loharanon-karena"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Karazana Rehetra"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Satan'ny Fitaovana"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Fampiasana ny fitahirizana"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Fizarana ny fotoana fiasana"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Fitsinjaran'ny karazana OS"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Dingana ambony indrindra araka ny CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Dingana ambony indrindra araka ny Tadidy"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Mbola tsy misy Fitaovana Host MIB ato amin'ity sehatra ity."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Fitambaran'ny RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Fitadidiana %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Swap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Dingana / mpampiantrano"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Tsy nisy habaka fitahirizana hita ato amin'ity sehatra ity."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Fitambaran'ny fahafaha-mitahiry"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Tsy misy karazana OS voarakitra."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "CPU farany ambony (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Mifandraika"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Tsy misy antontan'isan'ny fizotra voarakitra."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1274,6 +1221,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Jereo ny tabilao fanaraha-mason'ny andian-fitaovana"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Topi-maso ny andiam-pitaovana"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Fampiasana loharanon-karena"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Satan'ny Fitaovana"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Fampiasana ny fitahirizana"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Fizarana ny fotoana fiasana"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Fitsinjaran'ny karazana OS"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Dingana ambony indrindra araka ny CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Dingana ambony indrindra araka ny Tadidy"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Mbola tsy misy Fitaovana Host MIB ato amin'ity sehatra ity."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Fitambaran'ny RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Fitadidiana %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Swap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Dingana / mpampiantrano"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Tsy nisy habaka fitahirizana hita ato amin'ity sehatra ity."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Fitambaran'ny fahafaha-mitahiry"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Tsy misy karazana OS voarakitra."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "CPU farany ambony (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Mifandraika"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Tsy misy antontan'isan'ny fizotra voarakitra."
 
 #: setup.php
 msgid "Host MIB Viewer"
