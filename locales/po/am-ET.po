@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Amharic\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "ስህተት"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "ያልታወቀ"
 
@@ -65,7 +65,7 @@ msgstr "ማስጠንቀቂያ"
 msgid "Testing"
 msgstr "በመሞከር ላይ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "የወረደ"
 
@@ -101,7 +101,7 @@ msgstr "አጽዳ"
 msgid "Search"
 msgstr "ፈልግ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "ሂደት"
 
@@ -165,7 +165,7 @@ msgstr "ዓይነት"
 msgid "Status"
 msgstr "ሁኔታ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "ሂደቶች"
 
@@ -205,7 +205,7 @@ msgstr "የሃርድዌር ዓይነት"
 msgid "Errors"
 msgstr "ስህተቶች"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "መሳሪያዎች"
 
@@ -221,7 +221,7 @@ msgstr "በዚህ ሁኔታ ለማጣራት ጠቅ ያድርጉ"
 msgid "Storage Inventory"
 msgstr "የማከማቻ ክምችት"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "ጥራዞች"
 
@@ -257,15 +257,15 @@ msgstr "ምንም የማከማቻ መሳሪያዎች አልተገኙም"
 msgid "Device Filter"
 msgstr "የመሣሪያ ማጣሪያ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "በማገገም ላይ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "በመስመር ላይ"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "ተሰናክሏል"
 
@@ -297,7 +297,7 @@ msgstr "ተጠቃሚዎች"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPUዎች"
 
@@ -345,7 +345,7 @@ msgstr "ግራፎችን ማየት"
 msgid "No Graphs Defined"
 msgstr "ምንም ግራፎች አልተገለጹም"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "አይመለከትም"
 
@@ -450,7 +450,7 @@ msgstr "የመሣሪያ ዓይነት ማጠቃለያ ስታቲስቲክስ"
 msgid "Version"
 msgstr "ስሪት"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "መግቢያዎች"
 
@@ -514,7 +514,7 @@ msgstr "የሂደት ስም"
 msgid "Num Paths"
 msgstr "የመንገዶች ብዛት"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "አስተናጋጆች"
 
@@ -522,7 +522,7 @@ msgstr "አስተናጋጆች"
 msgid "Avg Memory"
 msgstr "አማካይ ማህደረ ትውስታ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "ከፍተኛ ማህደረ ትውስታ"
 
@@ -624,7 +624,7 @@ msgstr "ዕውቂያ"
 msgid "Location"
 msgstr "ቦታ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "የስራ ጊዜ"
 
@@ -695,7 +695,7 @@ msgstr "ምንም በየፕሮሰሰሩ ጭነት ሪፖርት አልተደረ�
 msgid "Volume"
 msgstr "ጥራዝ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "ጥቅም ላይ የዋለ"
 
@@ -703,7 +703,7 @@ msgstr "ጥቅም ላይ የዋለ"
 msgid "Total"
 msgstr "ጠቅላላ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "ጥቅም ላይ የዋለ %"
 
@@ -926,84 +926,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "የፍሊት አጠቃላይ እይታ"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "የሃብት አጠቃቀም"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "ሁሉም ዓይነቶች"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "የመሣሪያ ሁኔታ"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "የማከማቻ አጠቃቀም"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "የአገልግሎት ጊዜ (Uptime) ስርጭት"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "የ OS አይነት ስርጭት"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "በCPU ከፍተኛ ሂደቶች"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "በማህደረ ትውስታ ከፍተኛ ሂደቶች"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "በዚህ ወሰን ውስጥ እስካሁን ምንም የአስተናጋጅ MIB መሳሪያዎች የሉም።"
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "ጠቅላላ RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "ማህደረ ትውስታ %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "የSwap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "ሂደቶች / አስተናጋጅ"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "በዚህ ወሰን ውስጥ ምንም የማከማቻ መጠኖች አልተገኙም።"
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "ጠቅላላ አቅም"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "ምንም የተመዘገቡ የOS ዓይነቶች የሉም።"
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "ከፍተኛ CPU (ሴ)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "አንጻራዊ"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "ምንም የሂደት ስታቲስቲክስ አልተመዘገበም።"
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1274,6 +1221,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "የፍሊት ዳሽቦርድ ተመልከት"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "የፍሊት አጠቃላይ እይታ"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "የሃብት አጠቃቀም"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "የመሣሪያ ሁኔታ"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "የማከማቻ አጠቃቀም"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "የአገልግሎት ጊዜ (Uptime) ስርጭት"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "የ OS አይነት ስርጭት"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "በCPU ከፍተኛ ሂደቶች"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "በማህደረ ትውስታ ከፍተኛ ሂደቶች"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "በዚህ ወሰን ውስጥ እስካሁን ምንም የአስተናጋጅ MIB መሳሪያዎች የሉም።"
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "ጠቅላላ RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "ማህደረ ትውስታ %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "የSwap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "ሂደቶች / አስተናጋጅ"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "በዚህ ወሰን ውስጥ ምንም የማከማቻ መጠኖች አልተገኙም።"
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "ጠቅላላ አቅም"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "ምንም የተመዘገቡ የOS ዓይነቶች የሉም።"
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "ከፍተኛ CPU (ሴ)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "አንጻራዊ"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "ምንም የሂደት ስታቲስቲክስ አልተመዘገበም።"
 
 #: setup.php
 msgid "Host MIB Viewer"
