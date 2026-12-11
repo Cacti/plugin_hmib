@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Njehie"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Amaghị"
 
@@ -65,7 +65,7 @@ msgstr "Ịdọ aka ná ntị"
 msgid "Testing"
 msgstr "Na-anwale"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Dara ada"
 
@@ -101,7 +101,7 @@ msgstr "Kpochapụ"
 msgid "Search"
 msgstr "Chọọ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Usoro ọrụ"
 
@@ -165,7 +165,7 @@ msgstr "Ụdị"
 msgid "Status"
 msgstr "Ọnọdụ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Usoro"
 
@@ -205,7 +205,7 @@ msgstr "Ụdị Ngwaike"
 msgid "Errors"
 msgstr "Mmejọ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Ngwaọrụ"
 
@@ -221,7 +221,7 @@ msgstr "Pịa iji zaa site n'ọnọdụ a"
 msgid "Storage Inventory"
 msgstr "Ndepụta Nchekwa"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Mpịakọta Gasị"
 
@@ -257,15 +257,15 @@ msgstr "Ahụghị Ngwaọrụ Nchekwa Ọ bụla"
 msgid "Device Filter"
 msgstr "Nzacha Ngwaọrụ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Na-agbake"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Na-arụ ọrụ"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Gbanyụrụ"
 
@@ -297,7 +297,7 @@ msgstr "Ndị Ọrụ"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU Gasị"
 
@@ -345,7 +345,7 @@ msgstr "Lee Eserese"
 msgid "No Graphs Defined"
 msgstr "Enweghị Eserese Gasị A Kọwara"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Ọ dịghị"
 
@@ -450,7 +450,7 @@ msgstr "Nchịkọta Ọnụọgụ Ụdị Ngwaọrụ"
 msgid "Version"
 msgstr "Ụdị"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Mbanye Gasị"
 
@@ -514,7 +514,7 @@ msgstr "Aha Usoro Ọrụ"
 msgid "Num Paths"
 msgstr "Ọnụọgụ Ụzọ"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Ndị nnabata"
 
@@ -522,7 +522,7 @@ msgstr "Ndị nnabata"
 msgid "Avg Memory"
 msgstr "Nkezi Ebe nchekwa"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Nchekwa Kacha Elu"
 
@@ -624,7 +624,7 @@ msgstr "Onye Nkpọtụrụ"
 msgid "Location"
 msgstr "Ebe Ọ Nọ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Oge Ọrụ"
 
@@ -695,7 +695,7 @@ msgstr "Akọbeghị ibu nke processor ọ bụla."
 msgid "Volume"
 msgstr "Mpịakọta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Ejiri"
 
@@ -703,7 +703,7 @@ msgstr "Ejiri"
 msgid "Total"
 msgstr "Ngụkọta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Ejiri %"
 
@@ -926,84 +926,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Nchịkọta Ìgwè Ngwaọrụ"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Ojiji Akụrụngwa"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Ụdị Niile"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Ọnọdụ Ngwaọrụ"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Ojiji Nchekwa"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Nkesa Oge Ọrụ"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Nkesa Ụdị OS"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Usoro kacha elu site na CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Usoro kacha elu site na Ebe nchekwa"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Enweghị ngwaọrụ MIB Onye nnabata na mpaghara a ugbu a."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Mkpokọta RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Nchekwa %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Swap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Usoro ọrụ / onye nnabata"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Achọpụtaghị olu nchekwa ọ bụla n'ókè a."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Mkpokọta Ike"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Enweghị ụdị OS edere."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "CPU Kacha Elu (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Nke metụtara"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Edekọghị ọnụọgụgụ usoro ọ bụla."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1274,6 +1221,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Lee Bọọdụ Njikwa Ìgwè"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Nchịkọta Ìgwè Ngwaọrụ"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Ojiji Akụrụngwa"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Ọnọdụ Ngwaọrụ"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Ojiji Nchekwa"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Nkesa Oge Ọrụ"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Nkesa Ụdị OS"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Usoro kacha elu site na CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Usoro kacha elu site na Ebe nchekwa"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Enweghị ngwaọrụ MIB Onye nnabata na mpaghara a ugbu a."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Mkpokọta RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Nchekwa %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Swap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Usoro ọrụ / onye nnabata"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Achọpụtaghị olu nchekwa ọ bụla n'ókè a."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Mkpokọta Ike"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Enweghị ụdị OS edere."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "CPU Kacha Elu (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Nke metụtara"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Edekọghị ọnụọgụgụ usoro ọ bụla."
 
 #: setup.php
 msgid "Host MIB Viewer"
