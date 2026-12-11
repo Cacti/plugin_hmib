@@ -395,7 +395,8 @@ if (!function_exists('cacti_sizeof')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	function is_realm_allowed($realm) {
+	// Same parameters as core; every realm is allowed in the unit tests.
+	function is_realm_allowed($realm, $check_user = false) {
 		return true;
 	}
 }
@@ -472,7 +473,8 @@ if (!function_exists('get_nfilter_request_var')) {
 }
 
 if (!function_exists('get_filter_request_var')) {
-	function get_filter_request_var($name) {
+	// Same parameters as core; the request is never set in the unit tests.
+	function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
 		return '';
 	}
 }

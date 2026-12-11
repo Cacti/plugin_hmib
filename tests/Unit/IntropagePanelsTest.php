@@ -203,7 +203,7 @@ it('registers every panel on a forced sync and withdraws panels of removed cards
 
 	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
 	expect($GLOBALS['__test_intropage']['unregistered'])->toBe(array('hmib_fleet_gone'));
-	expect($GLOBALS['__test_config']['hmib_intropage_sync'])->toMatch('/^[0-9a-f]{40}$/');
+	expect($GLOBALS['__test_config']['hmib_intropage_sync'])->toMatch('/^[0-9a-f]{64}$/');
 });
 
 it('skips an unchanged sync and repeats one when Intropage lost a panel', function () {

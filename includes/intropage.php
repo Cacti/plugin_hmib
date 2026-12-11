@@ -110,7 +110,7 @@ function hmib_intropage_sync(bool $force = false): void {
 
 	$panels     = hmib_intropage_panels();
 	$info       = function_exists('plugin_hmib_version') ? plugin_hmib_version() : [];
-	$hash       = sha1(json_encode($panels) . '|' . ($info['version'] ?? ''));
+	$hash       = hash('sha256', json_encode($panels) . '|' . ($info['version'] ?? ''));
 	$registered = function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('hmib') : [];
 
 	if (!$force && read_config_option('hmib_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels)) {
