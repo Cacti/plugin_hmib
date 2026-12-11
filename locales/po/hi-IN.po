@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hindi <https://translate.cacti.net/projects/cacti/hmib/hi/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "त्रुटि"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "अज्ञात"
 
@@ -66,7 +66,7 @@ msgstr "चेतावनी"
 msgid "Testing"
 msgstr "परीक्षण"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "नीचे"
 
@@ -102,7 +102,7 @@ msgstr "साफ़ करें"
 msgid "Search"
 msgstr "खोजें"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "प्रोसेस"
 
@@ -166,7 +166,7 @@ msgstr "प्रकार"
 msgid "Status"
 msgstr "स्थिति"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "प्रक्रम"
 
@@ -206,7 +206,7 @@ msgstr "हार्डवेयर प्रकार"
 msgid "Errors"
 msgstr "गल्तियां"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "डिवाइस"
 
@@ -222,7 +222,7 @@ msgstr "इस स्थिति के अनुसार फ़िल्ट�
 msgid "Storage Inventory"
 msgstr "भंडारण सूची"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "वॉल्यूम"
 
@@ -258,15 +258,15 @@ msgstr "कोई संग्रहण उपकरण नहीं मिल�
 msgid "Device Filter"
 msgstr "डिवाइस फ़िल्टर"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "पुन: प्राप्त करना"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "ऊपर"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "अक्षम"
 
@@ -298,7 +298,7 @@ msgstr "उपयोगकर्ता"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPUs"
 
@@ -346,7 +346,7 @@ msgstr "रेखांकन देखें"
 msgid "No Graphs Defined"
 msgstr "कोई ग्राफ़ परिभाषित नहीं है"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "लागू नहीं"
 
@@ -451,7 +451,7 @@ msgstr "डिवाइस प्रकार सारांश सांख्
 msgid "Version"
 msgstr "संस्करण"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "लॉगिन"
 
@@ -515,7 +515,7 @@ msgstr "प्रक्रिया का नाम"
 msgid "Num Paths"
 msgstr "न्यूम पाथ्स"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "होस्ट"
 
@@ -523,7 +523,7 @@ msgstr "होस्ट"
 msgid "Avg Memory"
 msgstr "औसत मेमोरी"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "अधिकतम मेमोरी"
 
@@ -625,7 +625,7 @@ msgstr "संपर्क करें"
 msgid "Location"
 msgstr "स्थान"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "चालू रहने का समय"
 
@@ -696,7 +696,7 @@ msgstr "प्रति-प्रोसेसर कोई लोड रिप�
 msgid "Volume"
 msgstr "वॉल्यूम"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "प्रयुक्त"
 
@@ -704,7 +704,7 @@ msgstr "प्रयुक्त"
 msgid "Total"
 msgstr "कुल"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "प्रयुक्त %"
 
@@ -927,84 +927,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "फ़्लीट अवलोकन"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "संसाधन उपयोग"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "सभी प्रकार के"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "डिवाइस स्थिति"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "स्टोरेज उपयोग"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "अपटाइम वितरण"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "OS प्रकार वितरण"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "CPU के अनुसार शीर्ष प्रोसेस"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "मेमोरी के अनुसार शीर्ष प्रोसेस"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "इस दायरे में अभी तक कोई Host MIB डिवाइस नहीं है।"
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "कुल RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "मेमोरी %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "स्वैप %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "प्रोसेस / होस्ट"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "इस दायरे में कोई स्टोरेज वॉल्यूम नहीं मिला।"
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "कुल क्षमता"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "कोई OS प्रकार दर्ज नहीं किए गए हैं।"
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "अधिकतम CPU (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "सापेक्ष"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "प्रक्रिया के कोई आँकड़े दर्ज नहीं किए गए।"
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1275,6 +1222,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "फ़्लीट डैशबोर्ड देखें"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "फ़्लीट अवलोकन"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "संसाधन उपयोग"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "डिवाइस स्थिति"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "स्टोरेज उपयोग"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "अपटाइम वितरण"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "OS प्रकार वितरण"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "CPU के अनुसार शीर्ष प्रोसेस"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "मेमोरी के अनुसार शीर्ष प्रोसेस"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "इस दायरे में अभी तक कोई Host MIB डिवाइस नहीं है।"
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "कुल RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "मेमोरी %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "स्वैप %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "प्रोसेस / होस्ट"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "इस दायरे में कोई स्टोरेज वॉल्यूम नहीं मिला।"
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "कुल क्षमता"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "कोई OS प्रकार दर्ज नहीं किए गए हैं।"
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "अधिकतम CPU (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "सापेक्ष"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "प्रक्रिया के कोई आँकड़े दर्ज नहीं किए गए।"
 
 #: setup.php
 msgid "Host MIB Viewer"
