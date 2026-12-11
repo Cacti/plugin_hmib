@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Serbian <developers@cacti.net>\n"
@@ -20,7 +20,7 @@ msgstr ""
 msgid "Error"
 msgstr "Грешка"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Непознато"
 
@@ -64,7 +64,7 @@ msgstr "Упозорење"
 msgid "Testing"
 msgstr "Тестирање"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Недоступан"
 
@@ -100,7 +100,7 @@ msgstr "Очисти"
 msgid "Search"
 msgstr "Претражи"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Процес"
 
@@ -164,7 +164,7 @@ msgstr "Тип"
 msgid "Status"
 msgstr "Статус"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Процеси"
 
@@ -204,7 +204,7 @@ msgstr "Тип хардвера"
 msgid "Errors"
 msgstr "Грешке"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Уређаји"
 
@@ -220,7 +220,7 @@ msgstr "Кликните да бисте филтрирали по овом ст
 msgid "Storage Inventory"
 msgstr "Инвентар складишта"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Волумени"
 
@@ -256,15 +256,15 @@ msgstr "Нису пронађени уређаји за складиштење"
 msgid "Device Filter"
 msgstr "Филтер уређаја"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Опоравак"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Доступан"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Онемогућено"
 
@@ -296,7 +296,7 @@ msgstr "Корисници"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "Процесори"
 
@@ -344,7 +344,7 @@ msgstr "Преглед графикона"
 msgid "No Graphs Defined"
 msgstr "Нема дефинисаних графикона"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Н/Д"
 
@@ -449,7 +449,7 @@ msgstr "Збирна статистика типова уређаја"
 msgid "Version"
 msgstr "Верзија"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Пријаве"
 
@@ -513,7 +513,7 @@ msgstr "Назив процеса"
 msgid "Num Paths"
 msgstr "Број путања"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Хостови"
 
@@ -521,7 +521,7 @@ msgstr "Хостови"
 msgid "Avg Memory"
 msgstr "Просечна меморија"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Максимална меморија"
 
@@ -623,7 +623,7 @@ msgstr "Контакт"
 msgid "Location"
 msgstr "Локација"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Време непрекидног рада"
 
@@ -694,7 +694,7 @@ msgstr "Није пријављено оптерећење по процесор
 msgid "Volume"
 msgstr "Волумен"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Искоришћено"
 
@@ -702,7 +702,7 @@ msgstr "Искоришћено"
 msgid "Total"
 msgstr "Укупно"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Искоришћено %"
 
@@ -925,84 +925,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Преглед флоте"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Искоришћеност ресурса"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Сви типови"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Статус уређаја"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Искоришћеност складишта"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Расподела времена непрекидног рада"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Расподела типова ОС-а"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Најзахтевнији процеси по CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Најзахтевнији процеси по меморији"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Још нема Host MIB уређаја у овом опсегу."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Укупно RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Меморија %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Swap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Процеси / хост"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Нису откривени волумени складишта у овом опсегу."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Укупни капацитет"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Нема забележених типова ОС-а."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "Макс. CPU (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Релативно"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Нема забележених статистика процеса."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1273,6 +1220,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Прикажи контролну таблу флоте"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Преглед флоте"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Искоришћеност ресурса"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Статус уређаја"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Искоришћеност складишта"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Расподела времена непрекидног рада"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Расподела типова ОС-а"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Најзахтевнији процеси по CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Најзахтевнији процеси по меморији"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Још нема Host MIB уређаја у овом опсегу."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Укупно RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Меморија %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Swap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Процеси / хост"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Нису откривени волумени складишта у овом опсегу."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Укупни капацитет"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Нема забележених типова ОС-а."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "Макс. CPU (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Релативно"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Нема забележених статистика процеса."
 
 #: setup.php
 msgid "Host MIB Viewer"
