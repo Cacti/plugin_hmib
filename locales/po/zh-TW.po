@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Traditional Han script) <https://translate.cacti.net/projects/cacti/hmib/zh_Hant/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "錯誤"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "未知"
 
@@ -66,7 +66,7 @@ msgstr "警告"
 msgid "Testing"
 msgstr "測試"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "向下"
 
@@ -102,7 +102,7 @@ msgstr "清除"
 msgid "Search"
 msgstr "搜尋"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "處理"
 
@@ -166,7 +166,7 @@ msgstr "類型"
 msgid "Status"
 msgstr "狀態"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "處理程序"
 
@@ -206,7 +206,7 @@ msgstr "硬件類型"
 msgid "Errors"
 msgstr "錯誤"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "設備"
 
@@ -222,7 +222,7 @@ msgstr "按一下以依此狀態篩選"
 msgid "Storage Inventory"
 msgstr "存儲庫存"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "容量"
 
@@ -258,15 +258,15 @@ msgstr "找不到存儲設備"
 msgid "Device Filter"
 msgstr "設備過濾器"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "正在復原"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "向上"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "停用"
 
@@ -296,7 +296,7 @@ msgstr "使用者"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU"
 
@@ -344,7 +344,7 @@ msgstr "查看圖表"
 msgid "No Graphs Defined"
 msgstr "未定義圖表"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "N/A"
 
@@ -447,7 +447,7 @@ msgstr "設備類型摘要統計"
 msgid "Version"
 msgstr "版本"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "登入"
 
@@ -511,7 +511,7 @@ msgstr "流程名稱"
 msgid "Num Paths"
 msgstr "路徑數"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "主機"
 
@@ -519,7 +519,7 @@ msgstr "主機"
 msgid "Avg Memory"
 msgstr "平均記憶體"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "最大記憶體"
 
@@ -621,7 +621,7 @@ msgstr "聯絡"
 msgid "Location"
 msgstr "地點"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "運行時間"
 
@@ -692,7 +692,7 @@ msgstr "未回報個別處理器負載。"
 msgid "Volume"
 msgstr "磁碟區"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "已使用"
 
@@ -700,7 +700,7 @@ msgstr "已使用"
 msgid "Total"
 msgstr "總計"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "已使用 %"
 
@@ -919,84 +919,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "機群總覽"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "資源使用率"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "所有類型"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "設備狀態"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "儲存空間使用率"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "正常運作時間分佈"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "作業系統類型分布"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "依 CPU 排序的主要處理程序"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "依記憶體排序的主要處理程序"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "此範圍內尚無 Host MIB 裝置。"
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "總記憶體 (RAM)"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "記憶體 %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Swap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "處理程序數 / 主機"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "此範圍內未偵測到儲存磁碟區。"
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "總容量"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "未記錄任何作業系統類型。"
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "最大 CPU (秒)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "相對"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "未記錄任何處理程序統計資訊。"
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1261,6 +1208,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "檢視機群儀表板"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "機群總覽"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "資源使用率"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "設備狀態"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "儲存空間使用率"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "正常運作時間分佈"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "作業系統類型分布"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "依 CPU 排序的主要處理程序"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "依記憶體排序的主要處理程序"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "此範圍內尚無 Host MIB 裝置。"
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "總記憶體 (RAM)"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "記憶體 %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Swap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "處理程序數 / 主機"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "此範圍內未偵測到儲存磁碟區。"
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "總容量"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "未記錄任何作業系統類型。"
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "最大 CPU (秒)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "相對"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "未記錄任何處理程序統計資訊。"
 
 #: setup.php
 msgid "Host MIB Viewer"
