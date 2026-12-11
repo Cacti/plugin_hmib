@@ -234,6 +234,24 @@ it('skips an unchanged sync and repeats one when Intropage lost a panel', functi
 	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
 });
 
+it('syncs when a stale panel stands in for a lost one although the count matches', function () {
+	hmib_intropage_test_stubs();
+
+	$GLOBALS['__test_intropage']['existing'] = hmib_intropage_test_existing();
+
+	hmib_intropage_sync(true);
+
+	$GLOBALS['__test_intropage']['registered'] = array();
+	$GLOBALS['__test_intropage']['existing']   = hmib_intropage_test_existing(array('hmib_fleet_gone'));
+
+	array_shift($GLOBALS['__test_intropage']['existing']['hmib']);
+
+	hmib_intropage_sync();
+
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_intropage']['unregistered'])->toBe(array('hmib_fleet_gone'));
+});
+
 it('logs a panel Intropage refuses and syncs again on the next run', function () {
 	hmib_intropage_test_stubs();
 
@@ -342,11 +360,13 @@ it('renders a panel\'s card for the user and the requested sites', function () {
 
 	hmib_set_permission_user(2);
 
-	hmib_intropage_update(array('id' => 11, 'panel_id' => 'hmib_fleet_status', 'vars' => array('site' => array(31, 0))), 7);
+	hmib_intropage_update(array('id' => 11, 'panel_id' => 'hmib_fleet_status', 'vars' => array('site' => array(31, 0)), 'transient' => true), 7);
 
+	// Saved even when filtered: Intropage keeps a transient render out of the stored row.
 	[$panel, $user_id] = $GLOBALS['__test_intropage']['saved'][0];
 
 	expect($user_id)->toBe(7);
+	expect($panel['transient'])->toBeTrue();
 	expect($panel['alarm'])->toBe('red');
 	expect($panel['data'])->toContain('ccStack');
 	expect($panel['data'])->not->toContain('ccCardHeader');
@@ -358,6 +378,7 @@ it('renders a panel\'s card for the user and the requested sites', function () {
 	hmib_intropage_update(array('id' => 12, 'panel_id' => 'hmib_fleet_overview'), 7);
 
 	expect($GLOBALS['__test_intropage']['saved'][1][0]['alarm'])->toBe('grey');
+	expect($GLOBALS['__test_intropage']['saved'][1][0])->not->toHaveKey('transient');
 	expect($seen[1][1])->toBe(array());
 });
 

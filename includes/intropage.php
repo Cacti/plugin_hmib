@@ -112,13 +112,18 @@ function hmib_intropage_sync(bool $force = false): void {
 	$info       = function_exists('plugin_hmib_version') ? plugin_hmib_version() : [];
 	$hash       = hash('sha256', json_encode($panels) . '|' . ($info['version'] ?? ''));
 	$registered = function_exists('intropage_get_panel_registrations') ? intropage_get_panel_registrations('hmib') : [];
+	$ids        = array_column($panels, 'panel_id');
+	$current    = array_column($registered, 'panel_id');
 
-	if (!$force && read_config_option('hmib_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels)) {
+	sort($ids);
+	sort($current);
+
+	// The same ids, not just the same count: a stale panel can stand in for a lost one.
+	if (!$force && read_config_option('hmib_intropage_sync') === $hash && $current === $ids) {
 		return;
 	}
 
 	$synced = true;
-	$ids    = array_column($panels, 'panel_id');
 
 	foreach ($panels as $panel) {
 		$result = intropage_register_panel($panel);
@@ -233,7 +238,9 @@ function hmib_intropage_lines(array $panel, int $user_id): int {
 /**
  * Intropage update function shared by every panel: renders the body of the
  * panel's Fleet Dashboard card for the Devices $user_id may see in the
- * requested sites and saves it with the card's severity as the alarm.
+ * requested sites and saves it with the card's severity as the alarm. A
+ * site-filtered render is saved too: Intropage marks it transient and keeps
+ * it out of the shared stored row (Cacti/plugin_intropage#512).
  *
  * @param array $panel   The Intropage panel (panel_id, id and the request vars).
  * @param int   $user_id The user the panel is rendered for.
@@ -244,6 +251,7 @@ function hmib_intropage_update(array $panel, int $user_id): void {
 	$panel_id = (string) ($panel['panel_id'] ?? '');
 	$key      = strncmp($panel_id, 'hmib_fleet_', 11) === 0 ? substr($panel_id, 11) : '';
 	$cards    = hmib_summary_card_meta();
+	$sites    = hmib_summary_site_list($panel['vars']['site'] ?? '-1');
 
 	$link = hmib_intropage_css_link();
 
@@ -254,7 +262,6 @@ function hmib_intropage_update(array $panel, int $user_id): void {
 	} elseif (!hmib_user_realm_allowed($user_id)) {
 		$panel['data'] = '<p class="ccEmpty">' . __esc('You do not have permission to view the Host MIB Fleet Dashboard.', 'hmib') . '</p>';
 	} else {
-		$sites    = hmib_summary_site_list($panel['vars']['site'] ?? '-1');
 		$previous = $GLOBALS['hmib_permission_user'] ?? null;
 
 		hmib_set_permission_user($user_id);

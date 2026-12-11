@@ -676,8 +676,14 @@ function hmibSiteFilterInit(onChange) {
 			close:            changed
 		});
 	} else {
+		var last = select.val() || [];
+
 		select.on('change.hmibSite', function() {
-			apply('');
+			var now = select.val() || [];
+
+			// All Sites added to a selection (Ctrl/Cmd-click) clears the sites.
+			apply(now.indexOf('-1') > -1 && last.indexOf('-1') < 0 ? '-1' : '');
+			last = select.val() || [];
 			changed();
 		});
 	}

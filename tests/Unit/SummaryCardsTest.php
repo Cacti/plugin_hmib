@@ -323,7 +323,7 @@ it('renders the Sites filter with All Sites first and core\'s select2 where Cact
 
 	try {
 		$all      = hmib_summary_site_filter(array());
-		$selected = hmib_summary_site_filter(array(0, 9));
+		$selected = hmib_summary_site_filter(array(0, 9, 12));
 	} finally {
 		$GLOBALS['config']['base_path'] = $restore;
 
@@ -339,7 +339,7 @@ it('renders the Sites filter with All Sites first and core\'s select2 where Cact
 	expect($all)->toContain('<select id="site" class="hmibSiteFilter ' . $widget . '" multiple="multiple"');
 	expect($all)->toContain('data-select-all-value="-1"');
 	expect($all)->toContain('<option value="-1" selected>All Sites</option><option value="0">No Site</option><option value="7">North &lt;b&gt;</option><option value="9">South</option></select>');
-	expect($selected)->toContain('<option value="-1">All Sites</option><option value="0" selected>No Site</option><option value="7">North &lt;b&gt;</option><option value="9" selected>South</option>');
+	expect($selected)->toContain('<option value="-1">All Sites</option><option value="0" selected>No Site</option><option value="7">North &lt;b&gt;</option><option value="9" selected>South</option><option value="12" selected>Site 12 (deleted)</option></select>');
 })->with(array(
 	'Cacti with select2'    => array(true, 'select2-multi-count'),
 	'Cacti without select2' => array(false, 'multiselect'),

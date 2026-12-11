@@ -448,7 +448,11 @@ again with the new type on the next poller run.
 Its value is a comma separated list, or an array, of Cacti site ids: `-1` or
 empty is All Sites, `0` is No Site, a positive number is that site, and values
 combine (for example `3,7,0`).  Intropage passes it to the update function as
-`$panel['vars']['site']`; without it a panel shows All Sites.
+`$panel['vars']['site']`; without it a panel shows All Sites.  The update
+function always saves its result with save_panel_result(): for a filtered
+dashboard Intropage marks the panel transient and keeps that result out of
+the stored panel row (Cacti/plugin_intropage#512), and poller runs pass no
+filter.
 
 ### SNMP data
 

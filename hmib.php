@@ -5007,8 +5007,18 @@ function hmib_summary_site_filter(array $sites): string {
 		. '<option value="-1"' . (cacti_sizeof($sites) ? '' : ' selected') . '>' . __esc('All Sites', 'hmib') . '</option>'
 		. '<option value="0"' . (in_array(0, $sites, true) ? ' selected' : '') . '>' . __esc('No Site', 'hmib') . '</option>';
 
+	$listed = [];
+
 	foreach (hmib_summary_site_options($sites) as $site) {
-		$html .= '<option value="' . (int) $site['id'] . '"' . (in_array((int) $site['id'], $sites, true) ? ' selected' : '') . '>' . html_escape($site['name']) . '</option>';
+		$listed[] = (int) $site['id'];
+		$html    .= '<option value="' . (int) $site['id'] . '"' . (in_array((int) $site['id'], $sites, true) ? ' selected' : '') . '>' . html_escape($site['name']) . '</option>';
+	}
+
+	// A selected site whose row is gone still filters the cards, so it stays visible and can be cleared.
+	foreach ($sites as $site_id) {
+		if ($site_id > 0 && !in_array($site_id, $listed, true)) {
+			$html .= '<option value="' . $site_id . '" selected>' . html_escape(sprintf(__('Site %s (deleted)', 'hmib'), $site_id)) . '</option>';
+		}
 	}
 
 	return $html . '</select>';

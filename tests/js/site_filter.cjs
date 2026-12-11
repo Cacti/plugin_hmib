@@ -161,4 +161,16 @@ site.handlers.change();
 assert.deepStrictEqual(site.val(), ['7']);
 assert.deepStrictEqual(reloads, ['7']);
 
+// Ctrl/Cmd-clicking All Sites while a site is selected clears the site.
+pick('-1');
+site.handlers.change();
+assert.deepStrictEqual(site.val(), ['-1']);
+assert.deepStrictEqual(reloads, ['7', '-1']);
+
+// Ctrl/Cmd-clicking a site while All Sites is selected clears All Sites.
+pick('9');
+site.handlers.change();
+assert.deepStrictEqual(site.val(), ['9']);
+assert.deepStrictEqual(reloads, ['7', '-1', '9']);
+
 console.log('site filter: All Sites rules and reloads passed');
