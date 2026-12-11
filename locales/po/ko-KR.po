@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/hmib/ko/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "오류"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "알 수 없음"
 
@@ -66,7 +66,7 @@ msgstr "경고"
 msgid "Testing"
 msgstr "테스트"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "다운"
 
@@ -102,7 +102,7 @@ msgstr "지우기"
 msgid "Search"
 msgstr "검색"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "처리"
 
@@ -166,7 +166,7 @@ msgstr "유형"
 msgid "Status"
 msgstr "상태"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "프로세스"
 
@@ -206,7 +206,7 @@ msgstr "하드웨어 유형"
 msgid "Errors"
 msgstr "오류"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "장치"
 
@@ -222,7 +222,7 @@ msgstr "이 상태로 필터링하려면 클릭하세요"
 msgid "Storage Inventory"
 msgstr "저장소 인벤토리"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "볼륨"
 
@@ -258,15 +258,15 @@ msgstr "저장 장치 없음"
 msgid "Device Filter"
 msgstr "장치 필터"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "복구 중"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "위로"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "비활성화"
 
@@ -298,7 +298,7 @@ msgstr "사용자"
 msgid "CPU %%"
 msgstr "CPU %"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU"
 
@@ -346,7 +346,7 @@ msgstr "그래프보기"
 msgid "No Graphs Defined"
 msgstr "정의된 그래프 없음"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "N/A"
 
@@ -451,7 +451,7 @@ msgstr "장치 유형 요약 통계"
 msgid "Version"
 msgstr "버전"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "로그인"
 
@@ -515,7 +515,7 @@ msgstr "프로세스 이름"
 msgid "Num Paths"
 msgstr "경로 수"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "호스트"
 
@@ -523,7 +523,7 @@ msgstr "호스트"
 msgid "Avg Memory"
 msgstr "평균 메모리"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "최대 메모리"
 
@@ -625,7 +625,7 @@ msgstr "연락처"
 msgid "Location"
 msgstr "위치"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "운영 시간"
 
@@ -696,7 +696,7 @@ msgstr "보고된 프로세서별 부하가 없습니다."
 msgid "Volume"
 msgstr "볼륨"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "사용량"
 
@@ -704,7 +704,7 @@ msgstr "사용량"
 msgid "Total"
 msgstr "합계"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "사용 %"
 
@@ -927,84 +927,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "전체 시스템 개요"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "리소스 사용률"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "모든타입"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "장치 상태"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "스토리지 사용률"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "가동 시간 분포"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "OS 유형 분포"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "CPU 기준 상위 프로세스"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "메모리 기준 상위 프로세스"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "이 범위에 아직 Host MIB 장치가 없습니다."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "총 RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "메모리 %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "스왑 %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "프로세스 / 호스트"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "이 범위에서 감지된 스토리지 볼륨이 없습니다."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "총 용량"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "기록된 OS 유형이 없습니다."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "최대 CPU (초)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "상대"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "기록된 프로세스 통계가 없습니다."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1275,6 +1222,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "플릿 대시보드 보기"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "전체 시스템 개요"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "리소스 사용률"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "장치 상태"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "스토리지 사용률"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "가동 시간 분포"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "OS 유형 분포"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "CPU 기준 상위 프로세스"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "메모리 기준 상위 프로세스"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "이 범위에 아직 Host MIB 장치가 없습니다."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "총 RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "메모리 %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "스왑 %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "프로세스 / 호스트"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "이 범위에서 감지된 스토리지 볼륨이 없습니다."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "총 용량"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "기록된 OS 유형이 없습니다."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "최대 CPU (초)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "상대"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "기록된 프로세스 통계가 없습니다."
 
 #: setup.php
 msgid "Host MIB Viewer"
