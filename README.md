@@ -269,7 +269,8 @@ line:
     php cli/plugin_manage.php --plugin=hmib --disable
     php cli/plugin_manage.php --plugin=hmib --uninstall
 
-Uninstalling drops the plugin's tables and removes its hooks and realms.  It
+Uninstalling drops the plugin's tables and removes its hooks and realms, and
+its Intropage panels when Intropage is installed.  It
 leaves the saved 'Host MIB' settings, the indexes the plugin added to Cacti's
 data_input_data and snmp_query_graph tables, and everything the two Packages
 imported (templates, queries and script files).
@@ -278,7 +279,14 @@ imported (templates, queries and script files).
 
 The Host MIB tab has these pages:
 
-* Fleet Dashboard: cards for all Devices, or for one OS Type.
+* Fleet Dashboard: cards for all Devices, or for one OS Type.  The Sites filter
+  limits the cards to the Devices of the Cacti sites you select; 'No Site' is
+  the Devices without a site (or whose site was deleted).  'All Sites', the
+  first option, clears the other choices, choosing a site clears 'All Sites',
+  and clearing every choice selects 'All Sites' again.  On Cacti releases that
+  ship select2 the filter is Cacti's own 'N Selected' list, otherwise a
+  jquery.multiselect list.  The OS Type and the sites are remembered
+  for each user.
 
 * Summary: statistics by OS Type, and by process name.
 
@@ -397,6 +405,54 @@ collector shows how old its data is.
 No Data on a Device that certainly has processes or storage nearly always means
 the agent's SNMP view hides that part of the Host Resources MIB; see
 'Configuring the SNMP agent'.
+
+### Intropage integration
+
+When the Intropage plugin is installed, every Fleet Dashboard card is also an
+Intropage panel that users can add to their dashboards.  Every panel is one
+Intropage column wide (quarter-panel) and starts at the normal height:
+
+| Panel id | Title |
+|----------|-------|
+| hmib_fleet_overview | Fleet Overview |
+| hmib_fleet_utilization | Resource Utilization |
+| hmib_fleet_status | Device Status |
+| hmib_fleet_storage | Storage Utilization |
+| hmib_fleet_uptime | Uptime Distribution |
+| hmib_fleet_ostypes | OS Type Distribution |
+| hmib_fleet_top_cpu | Top Processes by CPU |
+| hmib_fleet_top_memory | Top Processes by Memory |
+
+Like Intropage's own panels, a panel shows as many rows as the user's
+Intropage 'Number of lines' allows (twice as many at double height, three
+times at triple).  Every table, list or bar row, and every line of two
+summary tiles, counts as one row.  When a card has more, the panel ends with
+a '+N more' line that opens the Fleet Dashboard.
+
+The panels are registered when the plugin is installed, checked on every poller
+run (they are registered again only when their definitions or the plugin
+version change, or Intropage lost some of them), and removed when the plugin is
+uninstalled.  They are per-user panels (PANEL_USER) refreshed every 5 minutes:
+each shows the card for all OS Types and only the Devices the user may see,
+and a user without the 'Host MIB Viewer' realm sees a notice instead.  The
+panel's alarm follows the card: red for a Down state, yellow for a warning,
+green when all is well and grey when the card has no severity.  Each panel
+starts with a link to the plugin's css/hmib.css, whose rules are all scoped to
+hmib classes, for the card tables that the Card API stylesheet Intropage loads
+does not style.
+
+Each panel declares a `site` request variable (type `numeric_list` when the
+installed Intropage supports it, otherwise `string`; default `-1`).  The type
+is part of the panel definitions, so upgrading Intropage registers the panels
+again with the new type on the next poller run.
+Its value is a comma separated list, or an array, of Cacti site ids: `-1` or
+empty is All Sites, `0` is No Site, a positive number is that site, and values
+combine (for example `3,7,0`).  Intropage passes it to the update function as
+`$panel['vars']['site']`; without it a panel shows All Sites.  The update
+function always saves its result with save_panel_result(): for a filtered
+dashboard Intropage marks the panel transient and keeps that result out of
+the stored panel row (Cacti/plugin_intropage#512), and poller runs pass no
+filter.
 
 ### SNMP data
 

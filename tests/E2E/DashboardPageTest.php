@@ -29,6 +29,7 @@ const HMIB_E2E_DASH_TABLES = array(
 	'plugin_hmib_hrProcessor',
 	'plugin_hmib_hrDevices',
 	'plugin_hmib_hrSWInstalled',
+	'sites',
 );
 
 beforeAll(fn () => hmib_e2e_suite_open());
@@ -150,4 +151,55 @@ it('renders a Fleet storage bullet when the only volumes are on a down device', 
 
 	expect($json['card'])->toBe('storage');
 	expect($json['html'])->toContain('ccBullet');
+});
+
+it('scopes the Fleet cards to the selected Cacti sites', function (string $site, string $card, array $present, array $absent) {
+	hmib_fx_site(9801, 'North', array(9101));
+	hmib_fx_site(9802, 'South', array(9102));
+	hmib_test_sql('UPDATE host SET site_id = 0 WHERE id = 9104');
+
+	$json = hmib_dash_card('hmib.php?action=summary_card', array('ostype' => -1, 'site' => $site, 'card' => $card));
+
+	foreach ($present as $needle) {
+		expect($json['html'])->toContain($needle);
+	}
+
+	foreach ($absent as $needle) {
+		expect($json['html'])->not->toContain($needle);
+	}
+})->with(array(
+	'one site'        => array('9801', 'ostypes', array('Linux 5'), array('Windows', 'BSD')),
+	'no site'         => array('0', 'ostypes', array('BSD 14'), array('Linux', 'Windows')),
+	'combined sites'  => array('9802,0', 'ostypes', array('Windows 11', 'BSD 14'), array('Linux')),
+	'all sites'       => array('-1', 'ostypes', array('Linux 5', 'Windows 11', 'BSD 14'), array()),
+	'an unknown site' => array('9899', 'overview', array('No Host MIB devices in this scope yet.'), array()),
+));
+
+it('offers the Cacti sites in a multi-select Site filter and remembers the selection', function () {
+	hmib_fx_site(9801, 'North <b>', array(9101));
+	hmib_fx_site(9802, 'South', array(9102));
+	hmib_fx_site(9803, 'Empty');
+
+	try {
+		$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_dashboard&header=false&ostype=-1&site=9802,0');
+
+		hmib_e2e_assert_clean($page);
+		expect($page['body'])->toContain('<select id="site" class="hmibSiteFilter ');
+		expect($page['body'])->toContain('data-select-all-value="-1"');
+		expect($page['body'])->toContain('<option value="-1">All Sites</option><option value="0" selected>No Site</option>');
+		expect($page['body'])->toContain('<option value="0" selected>No Site</option>');
+		expect($page['body'])->toContain('<option value="9801">North &lt;b&gt;</option>');
+		expect($page['body'])->toContain('<option value="9802" selected>South</option>');
+		expect($page['body'])->not->toContain('Empty</option>');
+		expect($page['body'])->toContain('data-site="0,9802"');
+
+		$again = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_dashboard&header=false');
+
+		expect($again['body'])->toContain('data-site="0,9802"');
+	} finally {
+		$reset = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_dashboard&header=false&site=-1');
+	}
+
+	expect($reset['body'])->toContain('data-site="-1"');
+	expect($reset['body'])->toContain('<option value="-1" selected>All Sites</option><option value="0">No Site</option>');
 });

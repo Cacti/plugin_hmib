@@ -38,6 +38,23 @@ function hmib_fx_host($id, $description, $status = 3) {
 }
 
 /**
+ * Cacti site with the given Devices in it.
+ *
+ * @param int    $id    Site id.
+ * @param string $name  Site name.
+ * @param int[]  $hosts Device ids to move into the site.
+ *
+ * @return void
+ */
+function hmib_fx_site($id, $name, $hosts = array()) {
+	hmib_test_sql('INSERT INTO sites (id, name) VALUES (?, ?)', array($id, $name));
+
+	foreach ($hosts as $host_id) {
+		hmib_test_sql('UPDATE host SET site_id = ? WHERE id = ?', array($id, $host_id));
+	}
+}
+
+/**
  * Host MIB system row.
  *
  * @param int    $host_id Device id.

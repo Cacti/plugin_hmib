@@ -395,7 +395,8 @@ if (!function_exists('cacti_sizeof')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	function is_realm_allowed($realm) {
+	// Same parameters as core; every realm is allowed in the unit tests.
+	function is_realm_allowed($realm, $check_user = false) {
 		return true;
 	}
 }
@@ -403,6 +404,24 @@ if (!function_exists('is_realm_allowed')) {
 if (!function_exists('read_user_setting')) {
 	function read_user_setting($name, $default = '', $force = false) {
 		return $GLOBALS['__test_user_settings'][$name] ?? $default;
+	}
+}
+
+if (!function_exists('set_user_setting')) {
+	function set_user_setting($name, $value, $user = -1) {
+		$GLOBALS['__test_user_settings'][$name] = $value;
+	}
+}
+
+if (!function_exists('isset_request_var')) {
+	function isset_request_var($name) {
+		return isset($GLOBALS['__test_request'][$name]);
+	}
+}
+
+if (!function_exists('number_format_i18n')) {
+	function number_format_i18n($number, $decimals = 0, $baseu = 1024) {
+		return number_format((float) $number, (int) $decimals);
 	}
 }
 
@@ -454,7 +473,8 @@ if (!function_exists('get_nfilter_request_var')) {
 }
 
 if (!function_exists('get_filter_request_var')) {
-	function get_filter_request_var($name) {
+	// Same parameters as core; the request is never set in the unit tests.
+	function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
 		return '';
 	}
 }
@@ -499,6 +519,10 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 
 if (!defined('MESSAGE_LEVEL_ERROR')) {
 	define('MESSAGE_LEVEL_ERROR', 1);
+}
+
+if (!defined('FILTER_VALIDATE_IS_NUMERIC_LIST')) {
+	define('FILTER_VALIDATE_IS_NUMERIC_LIST', 100001);
 }
 
 if (!function_exists('plugin_test_read_source')) {

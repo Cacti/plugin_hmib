@@ -1,0 +1,744 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The Fleet Dashboard cards: the fleet aggregates and the body of every card,
+ * with the formatting helpers they use. hmib.php renders the dashboard from
+ * these, and the Intropage panels in includes/intropage.php render the same
+ * card bodies without the dashboard page.
+ */
+
+/**
+ * Normalize a Site filter value to the list of Cacti site ids it selects.
+ * The value is a comma separated string or an array; -1 or an empty value
+ * selects All Sites, 0 is No Site and a positive number is a site id. Values
+ * that are not numbers are dropped.
+ *
+ * @param mixed $value The filter value.
+ *
+ * @return int[] The selected site ids in ascending order, or an empty list for All Sites.
+ */
+function hmib_summary_site_list($value): array {
+	$parts = is_array($value) ? $value : explode(',', (string) $value);
+	$sites = [];
+
+	foreach ($parts as $part) {
+		$part = is_scalar($part) ? trim((string) $part) : '';
+
+		if ($part === '' || !is_numeric($part)) {
+			continue;
+		}
+
+		$site = (int) $part;
+
+		if ($site === -1) {
+			return [];
+		}
+
+		if ($site >= 0) {
+			$sites[$site] = $site;
+		}
+	}
+
+	sort($sites);
+
+	return array_values($sites);
+}
+
+/**
+ * SQL condition restricting a host id column to the Devices of the selected
+ * Cacti sites. No Site (0) matches a Device without a site or whose site no
+ * longer exists. The site ids are bound through $params.
+ *
+ * @param int[]  $sites  The selected site ids from hmib_summary_site_list().
+ * @param string $column The host id column, for example 'hrs.host_id'.
+ * @param array  $params The bound values of the query; the site ids are appended.
+ * @param string $glue   What joins the condition to the query, ' AND ' or ' WHERE '.
+ *
+ * @return string An empty string for All Sites.
+ */
+function hmib_summary_site_sql(array $sites, string $column, array &$params, string $glue = ' AND '): string {
+	if (!cacti_sizeof($sites)) {
+		return '';
+	}
+
+	$match    = [];
+	$selected = array_values(array_filter($sites, function ($site) {
+		return $site > 0;
+	}));
+
+	if (cacti_sizeof($selected)) {
+		$match[] = 'hsite.site_id IN (' . implode(', ', array_fill(0, cacti_sizeof($selected), '?')) . ')';
+		$params  = array_merge($params, $selected);
+	}
+
+	if (in_array(0, $sites, true)) {
+		$match[] = 'ssite.id IS NULL';
+	}
+
+	return $glue . $column . ' IN (SELECT hsite.id FROM host AS hsite LEFT JOIN sites AS ssite ON ssite.id = hsite.site_id WHERE ' . implode(' OR ', $match) . ')';
+}
+
+/**
+ * The key the fleet aggregates are memoized under: the scope and the Devices
+ * the current user may see, which can change within one poller run.
+ *
+ * @param int   $ostype The host_type scope.
+ * @param int[] $sites  The selected site ids.
+ *
+ * @return string The cache key.
+ */
+function hmib_summary_cache_key(int $ostype, array $sites): string {
+	return $ostype . '|' . implode(',', $sites) . '|' . hmib_host_filter_sql('h');
+}
+
+/**
+ * Returns the rightmost $chars characters of a string, used to truncate
+ * a zero-padded number to a fixed width. Called from
+ * hmib_format_uptime() to pad each uptime component.
+ *
+ * @param string $string The string to truncate.
+ * @param int    $chars  The number of trailing characters to keep.
+ *
+ * @return string The rightmost $chars characters of $string.
+ */
+function hmib_right(string $string, int $chars): string {
+	return strrev(substr(strrev($string), 0, $chars));
+}
+
+/**
+ * Formats a byte count as a human-readable size string with the
+ * appropriate unit suffix (B/K/M/G/T/P). Called when rendering
+ * memory/storage sizes in the Host MIB views.
+ *
+ * @param float $mem The size in bytes to format.
+ *
+ * @return string The formatted size string with unit suffix.
+ */
+function hmib_memory(float $mem): string {
+	if ($mem < 1024) {
+		return $mem . 'B';
+	}
+	$mem /= 1024;
+
+	if ($mem < 1024) {
+		return number_format_i18n($mem,2) . 'K';
+	}
+	$mem /= 1024;
+
+	if ($mem < 1024) {
+		return number_format_i18n($mem,2) . 'M';
+	}
+	$mem /= 1024;
+
+	if ($mem < 1024) {
+		return number_format_i18n($mem,2) . 'G';
+	}
+	$mem /= 1024;
+
+	if ($mem < 1024) {
+		return number_format_i18n($mem,2) . 'T';
+	}
+	$mem /= 1024;
+
+	return number_format_i18n($mem,2) . 'P';
+}
+
+/**
+ * Formats a days/hours/minutes uptime triple into a zero-padded
+ * 'DDD:HH:MM' display string. Called when rendering a device's uptime
+ * in the Host MIB views.
+ *
+ * @param int $d Days.
+ * @param int $h Hours.
+ * @param int $m Minutes.
+ *
+ * @return string The formatted 'DDD:HH:MM' uptime string.
+ */
+function hmib_format_uptime(int $d, int $h, int $m): string {
+	return hmib_right('000' . $d, 3) . ':' . hmib_right('000' . $h, 2) . ':' . hmib_right('000' . $m, 2);
+}
+
+/**
+ * Map a utilization percentage to a severity token (up/recovering/down) used to
+ * colour gauges, bars and card headers.
+ *
+ * @param float $percent The utilization percentage (0-100).
+ *
+ * @return string One of 'up', 'recovering' or 'down'.
+ */
+function hmib_dashboard_severity(float $percent): string {
+	if ($percent >= 90) {
+		return 'down';
+	}
+
+	if ($percent >= 70) {
+		return 'recovering';
+	}
+
+	return 'up';
+}
+
+/**
+ * Map an hmib severity token to the suffix the shared chart-widget CSS
+ * (include/css/card-widgets.css) expects. hmib's palette uses 'recovering'/'rec'
+ * for the warning band and 'dis' for disabled; the shared widgets expect 'warn'
+ * and 'none'. Anything unrecognised collapses to the neutral 'none'.
+ *
+ * @param string $token An hmib severity token (up/down/recovering/rec/dis/...).
+ *
+ * @return string One of 'up', 'warn', 'down' or 'none'.
+ */
+function hmib_dashboard_severity_class(string $token): string {
+	switch ($token) {
+		case 'up':
+		case 'down':
+			return $token;
+		case 'warn':
+		case 'recovering':
+		case 'rec':
+			return 'warn';
+		default:
+			return 'none';
+	}
+}
+
+/**
+ * Format a Host Resources uptime (hundredths of a second) as 'DDDd HHh MMm'.
+ *
+ * @param int $uptime The uptime in centiseconds (hrSystemUptime units).
+ *
+ * @return string The formatted uptime string.
+ */
+function hmib_dashboard_format_uptime(int $uptime): string {
+	$days      = intdiv($uptime, 60 * 60 * 24 * 100);
+	$remainder = $uptime % (60 * 60 * 24 * 100);
+	$hours     = intdiv($remainder, 60 * 60 * 100);
+	$remainder = $remainder % (60 * 60 * 100);
+	$minutes   = intdiv($remainder, 60 * 100);
+
+	return hmib_format_uptime($days, $hours, $minutes);
+}
+
+/**
+ * Memoized fleet system aggregates for an OS type scope (-1 = all types, 0 =
+ * Unknown). The utilization statistics (cpu/mem/swap/processes/uptime) consider
+ * only up or recovering devices so stale values from down devices do not skew
+ * them.
+ *
+ * @param int   $ostype The host_type to scope to; -1 for all types.
+ * @param int[] $sites  The Cacti sites to scope to (see hmib_summary_site_list()); empty for all.
+ *
+ * @return array The aggregate row.
+ */
+function hmib_summary_stats(int $ostype, array $sites = []): array {
+	static $cache = [];
+
+	$key = hmib_summary_cache_key($ostype, $sites);
+
+	if (!array_key_exists($key, $cache)) {
+		$where  = $ostype >= 0 ? 'WHERE hrs.host_type = ?' : '';
+		$where .= hmib_host_filter_sql('hrs.host_id', $where != '' ? ' AND ' : ' WHERE ');
+		$params = $ostype >= 0 ? [$ostype] : [];
+		$where .= hmib_summary_site_sql($sites, 'hrs.host_id', $params, $where != '' ? ' AND ' : ' WHERE ');
+
+		// hrSystemUptime (uptime) and the polled sysUpTime (sysUptime) are frequently
+		// unreported (0) by agents, which left the uptime distribution all zeros. The
+		// Cacti core host table maintains snmp_sysUpTimeInstance (hundredths of a
+		// second) on every poll independent of any time range, so source the uptime
+		// distribution from there directly.
+		$row = db_fetch_row_prepared("SELECT
+			COUNT(*) AS devices,
+			SUM(host_status = 3) AS up,
+			SUM(host_status = 2) AS recovering,
+			SUM(host_status = 1) AS down,
+			SUM(host_status = 0) AS disabled,
+			SUM(numCpus) AS cpus,
+			SUM(users) AS users,
+			SUM(processes) AS processes,
+			SUM(memSize) AS memTotal,
+			MIN(CASE WHEN host_status >= 2 THEN cpuPercent END) AS minCpu,
+			AVG(CASE WHEN host_status >= 2 THEN cpuPercent END) AS avgCpu,
+			MAX(CASE WHEN host_status >= 2 THEN cpuPercent END) AS maxCpu,
+			MIN(CASE WHEN host_status >= 2 THEN memUsed END) AS minMem,
+			AVG(CASE WHEN host_status >= 2 THEN memUsed END) AS avgMem,
+			MAX(CASE WHEN host_status >= 2 THEN memUsed END) AS maxMem,
+			MIN(CASE WHEN host_status >= 2 AND swapSize > 0 THEN swapUsed END) AS minSwap,
+			AVG(CASE WHEN host_status >= 2 AND swapSize > 0 THEN swapUsed END) AS avgSwap,
+			MAX(CASE WHEN host_status >= 2 AND swapSize > 0 THEN swapUsed END) AS maxSwap,
+			MIN(CASE WHEN host_status >= 2 THEN processes END) AS minProc,
+			AVG(CASE WHEN host_status >= 2 THEN processes END) AS avgProc,
+			MAX(CASE WHEN host_status >= 2 THEN processes END) AS maxProc,
+			MIN(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS minUptime,
+			AVG(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS avgUptime,
+			MAX(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS maxUptime
+			FROM plugin_hmib_hrSystem AS hrs
+			INNER JOIN host AS h
+			ON h.id = hrs.host_id
+			$where", $params);
+
+		$cache[$key] = is_array($row) ? $row : [];
+	}
+
+	return $cache[$key];
+}
+
+/**
+ * Memoized fleet storage aggregates (per-volume used% distribution and total
+ * capacity) for an OS type scope (-1 = all types, 0 = Unknown).
+ *
+ * @param int   $ostype The host_type to scope to; -1 for all types.
+ * @param int[] $sites  The Cacti sites to scope to; empty for all.
+ *
+ * @return array The aggregate row.
+ */
+function hmib_summary_storage_stats(int $ostype, array $sites = []): array {
+	static $cache = [];
+
+	$key = hmib_summary_cache_key($ostype, $sites);
+
+	if (!array_key_exists($key, $cache)) {
+		$where  = ($ostype >= 0 ? 'AND hrs.host_type = ?' : '') . hmib_host_filter_sql('hrsto.host_id');
+		$params = $ostype >= 0 ? [$ostype] : [];
+		$where .= hmib_summary_site_sql($sites, 'hrsto.host_id', $params);
+
+		$row = db_fetch_row_prepared("SELECT
+			MIN(CASE WHEN host_status >= 2 THEN pct END) AS minPct,
+			AVG(CASE WHEN host_status >= 2 THEN pct END) AS avgPct,
+			MAX(CASE WHEN host_status >= 2 THEN pct END) AS maxPct,
+			SUM(total) AS totalBytes, SUM(usedBytes) AS usedBytes, COUNT(*) AS volumes
+			FROM (
+				SELECT (hrsto.used / hrsto.size) * 100 AS pct,
+					hrsto.size * hrsto.allocationUnits AS total,
+					hrsto.used * hrsto.allocationUnits AS usedBytes,
+					hrs.host_status AS host_status
+				FROM plugin_hmib_hrStorage AS hrsto
+				INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = hrsto.host_id
+				WHERE hrsto.size > 0 AND hrsto.description != '' $where
+			) AS v", $params);
+
+		$cache[$key] = is_array($row) ? $row : [];
+	}
+
+	return $cache[$key];
+}
+
+/**
+ * The Fleet Dashboard card registry: title, column span (out of 8) and whether
+ * the card clips with a "show more" control.
+ *
+ * @return array<string, array{title: string, span: int, expandable: bool}>
+ */
+function hmib_summary_card_meta(): array {
+	return [
+		'overview'    => ['title' => __('Fleet Overview', 'hmib'),            'span' => 4, 'expandable' => false],
+		'utilization' => ['title' => __('Resource Utilization', 'hmib'),      'span' => 4, 'expandable' => false],
+		'status'      => ['title' => __('Device Status', 'hmib'),             'span' => 2, 'expandable' => false],
+		'storage'     => ['title' => __('Storage Utilization', 'hmib'),       'span' => 2, 'expandable' => false],
+		'uptime'      => ['title' => __('Uptime Distribution', 'hmib'),       'span' => 2, 'expandable' => false],
+		'ostypes'     => ['title' => __('OS Type Distribution', 'hmib'),      'span' => 4, 'expandable' => true],
+		'top_cpu'     => ['title' => __('Top Processes by CPU', 'hmib'),      'span' => 4, 'expandable' => true],
+		'top_memory'  => ['title' => __('Top Processes by Memory', 'hmib'),   'span' => 4, 'expandable' => true],
+	];
+}
+
+/**
+ * Render a min/avg/max bullet chart: a 0..scale track, a translucent band from
+ * min to max, and a strong marker at the average.
+ *
+ * @param string     $label    The metric label.
+ * @param float|null $min      The minimum value, or null when unavailable.
+ * @param float|null $avg      The average value, or null when unavailable.
+ * @param float|null $max      The maximum value, or null when unavailable.
+ * @param float      $scale    The axis maximum (full-width value).
+ * @param string     $severity 'up'/'recovering'/'down' to tint the band, else '' (neutral).
+ * @param string     $format   'percent', 'number' or 'uptime' value formatting.
+ *
+ * @return string The bullet HTML.
+ */
+function hmib_summary_bullet(string $label, ?float $min, ?float $avg, ?float $max, float $scale, string $severity, string $format): string {
+	$fmt = function(?float $value) use ($format): string {
+		if ($value === null) {
+			return __('N/A', 'hmib');
+		}
+
+		switch ($format) {
+			case 'percent':
+				return number_format_i18n($value, 1) . '%';
+			case 'uptime':
+				return hmib_dashboard_format_uptime((int) $value);
+			default:
+				return number_format_i18n($value, 0);
+		}
+	};
+
+	$head = '<div class="ccBulletHead"><span class="ccBulletLabel">' . html_escape($label) . '</span><span class="ccBulletAvg">' . html_escape($fmt($avg)) . '</span></div>';
+
+	if ($avg === null || $scale <= 0) {
+		return '<div class="ccBullet">' . $head . '<div class="ccBulletTrack"></div></div>';
+	}
+
+	$lo = max(0.0, min($scale, (float) ($min ?? $avg)));
+	$hi = max(0.0, min($scale, (float) ($max ?? $avg)));
+	$av = max(0.0, min($scale, (float) $avg));
+
+	$left  = $lo / $scale * 100;
+	$width = max(0.75, ($hi - $lo) / $scale * 100);
+	$mark  = $av / $scale * 100;
+
+	$sev = hmib_dashboard_severity_class($severity);
+
+	return '<div class="ccBullet">' . $head
+		. '<div class="ccBulletTrack">'
+		. '<div class="ccBulletRange ccBulletRange--' . $sev . '" style="left:' . number_format($left, 2, '.', '') . '%;width:' . number_format($width, 2, '.', '') . '%"></div>'
+		. '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>'
+		. '</div>'
+		. '<div class="ccBulletScale"><span>' . html_escape($fmt($min)) . '</span><span>' . html_escape($fmt($max)) . '</span></div>'
+		. '</div>';
+}
+
+/**
+ * The header severity accent for a Fleet Dashboard card, or '' for neutral.
+ *
+ * @param string $key    The card identifier.
+ * @param int    $ostype The host_type scope.
+ * @param int[]  $sites  The Cacti sites to scope to; empty for all.
+ *
+ * @return string One of 'up', 'recovering', 'down' or ''.
+ */
+function hmib_summary_card_state(string $key, int $ostype, array $sites = []): string {
+	$stats = hmib_summary_stats($ostype, $sites);
+
+	if (!cacti_sizeof($stats)) {
+		return '';
+	}
+
+	switch ($key) {
+		case 'utilization':
+			return $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu']) : '';
+		case 'storage':
+			$storage = hmib_summary_storage_stats($ostype, $sites);
+
+			return isset($storage['avgPct']) && $storage['avgPct'] !== null ? hmib_dashboard_severity((float) $storage['avgPct']) : '';
+		case 'status':
+			if ((int) $stats['down'] > 0) {
+				return 'down';
+			}
+
+			if ((int) $stats['recovering'] > 0) {
+				return 'recovering';
+			}
+
+			return (int) $stats['up'] > 0 ? 'up' : '';
+	}
+
+	return '';
+}
+
+/**
+ * How many of a card's items fit a row budget. When they do not all fit,
+ * one row is kept for the "+N more" line, and at least one row of items is
+ * shown.
+ *
+ * @param int      $count   The number of items.
+ * @param int|null $rows    The rows the items may use, or null for no limit.
+ * @param int      $per_row How many items share a row.
+ *
+ * @return int The number of items to show.
+ */
+function hmib_summary_fit(int $count, ?int $rows, int $per_row = 1): int {
+	if ($rows === null || $count <= $rows * $per_row) {
+		return $count;
+	}
+
+	return min($count, max(1, $rows - 1) * $per_row);
+}
+
+/**
+ * The muted "+N more" line that ends a card cut to its row budget, linking
+ * to the Fleet Dashboard.
+ *
+ * @param int $hidden The number of items left out.
+ *
+ * @return string The line, or '' when nothing was left out.
+ */
+function hmib_summary_more(int $hidden): string {
+	global $config;
+
+	if ($hidden <= 0) {
+		return '';
+	}
+
+	return '<div class="ccEmpty"><a class="linkEditMain" href="' . html_escape(($config['url_path'] ?? '/') . 'plugins/hmib/hmib.php?action=summary_dashboard') . '">'
+		. html_escape(sprintf(__('+%s more', 'hmib'), number_format_i18n($hidden, 0))) . '</a></div>';
+}
+
+/**
+ * Render the inner body HTML of a single Fleet Dashboard card.
+ *
+ * With a row budget (the Intropage panels) every table, list or bar row,
+ * every line of two tiles and the "+N more" line counts as one row, and the
+ * card is cut to fit; without one (the dashboard) the card is complete.
+ *
+ * @param string   $key    The card identifier.
+ * @param int      $ostype The host_type scope (-1 = all types).
+ * @param int[]    $sites  The Cacti sites to scope to; empty for all.
+ * @param int|null $rows   The rows the body may use, or null for no limit.
+ *
+ * @return string The card body HTML.
+ */
+function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?int $rows = null): string {
+	$stats = hmib_summary_stats($ostype, $sites);
+
+	ob_start();
+
+	if (!cacti_sizeof($stats) || (int) $stats['devices'] === 0) {
+		print '<p class="ccEmpty">' . __esc('No Host MIB devices in this scope yet.', 'hmib') . '</p>';
+
+		return (string) ob_get_clean();
+	}
+
+	switch ($key) {
+		case 'overview':
+			$tiles = [
+				['', number_format_i18n((int) $stats['devices'], 0), __('Devices', 'hmib')],
+				['up', number_format_i18n((int) $stats['up'], 0), __('Up', 'hmib')],
+				['rec', number_format_i18n((int) $stats['recovering'], 0), __('Recovering', 'hmib')],
+				['down', number_format_i18n((int) $stats['down'], 0), __('Down', 'hmib')],
+				['', number_format_i18n((int) $stats['disabled'], 0), __('Disabled', 'hmib')],
+				['', number_format_i18n((int) $stats['cpus'], 0), __('CPUs', 'hmib')],
+				['', number_format_i18n((int) $stats['users'], 0), __('Logins', 'hmib')],
+				['', number_format_i18n((int) $stats['processes'], 0), __('Processes', 'hmib')],
+				['', hmib_memory((float) $stats['memTotal']), __('Total RAM', 'hmib')]
+			];
+
+			$shown = hmib_summary_fit(cacti_sizeof($tiles), $rows, 2);
+
+			print '<div class="ccTiles">';
+			foreach (array_slice($tiles, 0, $shown) as $tile) {
+				$mod = $tile[0] !== '' ? ' ccTile--' . hmib_dashboard_severity_class($tile[0]) : '';
+				print '<div class="ccTile' . $mod . '"><span class="ccTileValue">' . html_escape($tile[1]) . '</span><span class="ccTileLabel">' . html_escape($tile[2]) . '</span></div>';
+			}
+			print '</div>';
+			print hmib_summary_more(cacti_sizeof($tiles) - $shown);
+
+			break;
+		case 'utilization':
+			$cpu_sev  = $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu']) : 'none';
+			$mem_sev  = $stats['avgMem'] !== null ? hmib_dashboard_severity((float) $stats['avgMem']) : 'none';
+			$swap_sev = $stats['avgSwap'] !== null ? hmib_dashboard_severity((float) $stats['avgSwap']) : 'none';
+
+			$bullets   = [];
+			$bullets[] = hmib_summary_bullet(__('CPU %', 'hmib'), $stats['minCpu'], $stats['avgCpu'], $stats['maxCpu'], 100.0, $cpu_sev, 'percent');
+			$bullets[] = hmib_summary_bullet(__('Memory %', 'hmib'), $stats['minMem'], $stats['avgMem'], $stats['maxMem'], 100.0, $mem_sev, 'percent');
+
+			if ($stats['avgSwap'] !== null) {
+				$bullets[] = hmib_summary_bullet(__('Swap %', 'hmib'), $stats['minSwap'], $stats['avgSwap'], $stats['maxSwap'], 100.0, $swap_sev, 'percent');
+			}
+
+			$proc_scale = max(1.0, (float) ($stats['maxProc'] ?? 1));
+			$bullets[]  = hmib_summary_bullet(__('Processes / host', 'hmib'), $stats['minProc'], $stats['avgProc'], $stats['maxProc'], $proc_scale, 'none', 'number');
+
+			$shown = hmib_summary_fit(cacti_sizeof($bullets), $rows);
+
+			print implode('', array_slice($bullets, 0, $shown));
+			print hmib_summary_more(cacti_sizeof($bullets) - $shown);
+
+			break;
+		case 'status':
+			$total = max(1, (int) $stats['devices']);
+			$segs  = [
+				['up', (int) $stats['up'], __('Up', 'hmib')],
+				['rec', (int) $stats['recovering'], __('Recovering', 'hmib')],
+				['down', (int) $stats['down'], __('Down', 'hmib')],
+				['dis', (int) $stats['disabled'], __('Disabled', 'hmib')]
+			];
+
+			print '<div class="ccStack">';
+			foreach ($segs as $seg) {
+				if ($seg[1] > 0) {
+					print '<div class="ccStackSeg ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '" style="width:' . number_format($seg[1] / $total * 100, 2, '.', '') . '%" title="' . html_escape($seg[2] . ': ' . $seg[1]) . '"></div>';
+				}
+			}
+			print '</div>';
+
+			// The legend is the first thing to go in a panel too short for it.
+			if ($rows === null || $rows >= 2) {
+				print '<div class="ccStackLegend">';
+				foreach ($segs as $seg) {
+					print '<span><span class="ccStackChip ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '"></span>' . html_escape($seg[2]) . ' ' . number_format_i18n($seg[1], 0) . '</span>';
+				}
+				print '</div>';
+			}
+
+			break;
+		case 'storage':
+			$storage = hmib_summary_storage_stats($ostype, $sites);
+
+			if (!cacti_sizeof($storage) || (int) $storage['volumes'] === 0) {
+				print '<p class="ccEmpty">' . __esc('No storage volumes detected in this scope.', 'hmib') . '</p>';
+
+				break;
+			}
+
+			$storage_sev = $storage['avgPct'] !== null ? hmib_dashboard_severity((float) $storage['avgPct']) : 'none';
+			print hmib_summary_bullet(__('Used %', 'hmib'), $storage['minPct'], $storage['avgPct'], $storage['maxPct'], 100.0, $storage_sev, 'percent');
+
+			$kv = [
+				'<tr><th>' . __esc('Volumes', 'hmib') . '</th><td>' . number_format_i18n((int) $storage['volumes'], 0) . '</td></tr>',
+				'<tr><th>' . __esc('Total Capacity', 'hmib') . '</th><td>' . html_escape(hmib_memory((float) $storage['totalBytes'])) . '</td></tr>',
+				'<tr><th>' . __esc('Used', 'hmib') . '</th><td>' . html_escape(hmib_memory((float) $storage['usedBytes'])) . '</td></tr>',
+			];
+
+			// The bullet above uses one row of the budget.
+			$shown = hmib_summary_fit(cacti_sizeof($kv), $rows === null ? null : $rows - 1);
+
+			print '<table class="hmibDashTable hmibDashKv"><tbody>';
+			print implode('', array_slice($kv, 0, $shown));
+			print '</tbody></table>';
+			print hmib_summary_more(cacti_sizeof($kv) - $shown);
+
+			break;
+		case 'uptime':
+			$up_scale = max(1.0, (float) ($stats['maxUptime'] ?? 1));
+			print hmib_summary_bullet(__('Uptime', 'hmib'), $stats['minUptime'], $stats['avgUptime'], $stats['maxUptime'], $up_scale, 'none', 'uptime');
+
+			break;
+		case 'ostypes':
+			$unknown_label = __('Unknown', 'hmib');
+			$type_where    = $ostype >= 0 ? 'WHERE hrs.host_type = ?' : '';
+			$type_where   .= hmib_host_filter_sql('hrs.host_id', $type_where != '' ? ' AND ' : ' WHERE ');
+			$type_params   = [$unknown_label];
+
+			if ($ostype >= 0) {
+				$type_params[] = $ostype;
+			}
+
+			$type_where .= hmib_summary_site_sql($sites, 'hrs.host_id', $type_params, $type_where != '' ? ' AND ' : ' WHERE ');
+
+			$types = db_fetch_assoc_prepared("SELECT
+				CONCAT_WS('', IF(hrst.name = '' OR hrst.name IS NULL, ?, hrst.name), IF(hrst.version = '' OR hrst.version IS NULL, '', CONCAT(' ', hrst.version))) AS name,
+				COUNT(*) AS devices
+				FROM plugin_hmib_hrSystem AS hrs
+				LEFT JOIN plugin_hmib_hrSystemTypes AS hrst ON hrs.host_type = hrst.id
+				$type_where
+				GROUP BY hrs.host_type
+				ORDER BY devices DESC", $type_params);
+
+			if (!cacti_sizeof($types)) {
+				// @codeCoverageIgnoreStart -- unreachable: a scope with devices
+				// always has at least one OS-type group to list here.
+				print '<p class="ccEmpty">' . __esc('No OS types recorded.', 'hmib') . '</p>';
+
+				break;
+				// @codeCoverageIgnoreEnd
+			}
+
+			$peak = 1;
+			foreach ($types as $type) {
+				$peak = max($peak, (int) $type['devices']);
+			}
+
+			$shown = hmib_summary_fit(cacti_sizeof($types), $rows);
+
+			foreach (array_slice($types, 0, $shown) as $type) {
+				$width = (int) $type['devices'] / $peak * 100;
+				print '<div class="ccDistRow">'
+					. '<span class="ccDistLabel" title="' . html_escape($type['name']) . '">' . html_escape($type['name']) . '</span>'
+					. '<span class="ccDistTrack"><span class="ccDistFill" style="width:' . number_format($width, 2, '.', '') . '%"></span></span>'
+					. '<span class="ccDistValue">' . number_format_i18n((int) $type['devices'], 0) . '</span>'
+					. '</div>';
+			}
+
+			print hmib_summary_more(cacti_sizeof($types) - $shown);
+
+			break;
+		case 'top_cpu':
+		case 'top_memory':
+			$by_cpu = ($key === 'top_cpu');
+			$where  = ($ostype >= 0 ? 'AND hrs.host_type = ?' : '') . hmib_host_filter_sql('hrswr.host_id');
+			$params = $ostype >= 0 ? [$ostype] : [];
+			$where .= hmib_summary_site_sql($sites, 'hrswr.host_id', $params);
+
+			$processes = db_fetch_assoc_prepared("SELECT hrswr.name AS name,
+				COUNT(DISTINCT hrswr.host_id) AS hosts,
+				AVG(hrswr.perfCPU) AS avgCpu, MAX(hrswr.perfCPU) AS maxCpu,
+				AVG(hrswr.perfMemory) AS avgMem, MAX(hrswr.perfMemory) AS maxMem
+				FROM plugin_hmib_hrSWRun AS hrswr
+				INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = hrswr.host_id
+				WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process' AND hrs.host_status >= 2 $where
+				GROUP BY hrswr.name
+				ORDER BY " . ($by_cpu ? 'maxCpu' : 'maxMem') . " DESC
+				LIMIT 15", $params);
+
+			$metric_head = $by_cpu ? __esc('Max CPU (s)', 'hmib') : __esc('Max Memory', 'hmib');
+
+			print '<table class="hmibDashTable"><thead><tr>'
+				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('Hosts', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . $metric_head . '</th>'
+				. '<th>' . __esc('Relative', 'hmib') . '</th>'
+				. '</tr></thead><tbody>';
+
+			$shown = 0;
+
+			if (cacti_sizeof($processes)) {
+				$peak = 1.0;
+				foreach ($processes as $process) {
+					$peak = max($peak, (float) ($by_cpu ? $process['maxCpu'] : $process['maxMem']));
+				}
+
+				// The header row uses one row of the budget.
+				$shown = hmib_summary_fit(cacti_sizeof($processes), $rows === null ? null : $rows - 1);
+
+				foreach (array_slice($processes, 0, $shown) as $process) {
+					if ($by_cpu) {
+						$raw     = (float) $process['maxCpu'];
+						$display = number_format_i18n($raw / 100, 0);
+					} else {
+						$raw     = (float) $process['maxMem'];
+						$display = hmib_memory($raw * 1024);
+					}
+
+					$width = $raw / $peak * 100;
+
+					print '<tr>'
+						. '<td>' . html_escape($process['name']) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . (int) $process['hosts'] . '">' . number_format_i18n((int) $process['hosts'], 0) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . $raw . '">' . html_escape($display) . '</td>'
+						. '<td><span class="ccMiniBar"><span class="ccMiniBarFill" style="width:' . number_format($width, 2, '.', '') . '%"></span></span></td>'
+						. '</tr>';
+				}
+			} else {
+				print '<tr class="hmibDashEmptyRow"><td colspan="4" class="ccEmpty">' . __esc('No process statistics recorded.', 'hmib') . '</td></tr>';
+			}
+
+			print '</tbody></table>';
+			print hmib_summary_more(cacti_sizeof($processes) - $shown);
+
+			break;
+	}
+
+	return (string) ob_get_clean();
+}

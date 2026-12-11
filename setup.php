@@ -68,16 +68,22 @@ function plugin_hmib_install(): void {
 	api_plugin_register_realm('hmib', 'hmib_types.php', __('Host MIB Admin', 'hmib'), 1);
 
 	hmib_setup_table();
+
+	include_once(__DIR__ . '/includes/intropage.php');
+	hmib_intropage_sync(true);
 }
 
 /**
- * Plugin uninstall hook: drops all of this plugin's database tables.
- * Called by Cacti's plugin architecture when the plugin is
- * uninstalled.
+ * Plugin uninstall hook: removes this plugin's Intropage panels and drops
+ * all of its database tables. Called by Cacti's plugin architecture when
+ * the plugin is uninstalled.
  *
  * @return void
  */
 function plugin_hmib_uninstall(): void {
+	include_once(__DIR__ . '/includes/intropage.php');
+	hmib_intropage_unregister();
+
 	// Do any extra Uninstall stuff here
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrDevices`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWInstalled`');
@@ -222,8 +228,8 @@ function hmib_check_dependencies(): bool {
 /**
  * Poller_bottom hook: launches the main Host MIB poller process
  * (poller_hmib.php -M) as a background process at the end of each
- * Cacti polling cycle. Called by Cacti's poller via the
- * 'poller_bottom' hook.
+ * Cacti polling cycle, then keeps the Intropage panels in sync. Called
+ * by Cacti's poller via the 'poller_bottom' hook.
  *
  * @return void
  *
@@ -236,6 +242,9 @@ function hmib_poller_bottom(): void {
 	include_once($config['base_path'] . '/lib/poller.php');
 
 	exec_background(read_config_option('path_php_binary'), ' -q ' . $config['base_path'] . '/plugins/hmib/poller_hmib.php -M');
+
+	include_once(__DIR__ . '/includes/intropage.php');
+	hmib_intropage_sync();
 }
 
 /**

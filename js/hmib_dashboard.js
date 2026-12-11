@@ -191,6 +191,7 @@ function hmibDashGuardPageTimer(grid, gridSelector, match) {
  *   refreshReload                                                - URL to reload on interval change
  *   refreshMatch                                                 - RegExp for Cacti's refreshPage while this dashboard owns it
  *   scopeName, scopeAttr                                         - POST param name + grid.dataset key
+ *   siteAttr                                                     - optional grid data attribute holding the Site filter
  *   catalogVar                                                   - global catalogue object name
  *   onPickerChange(el)                                           - scope picker handler
  */
@@ -241,6 +242,10 @@ function hmibDashInit(opts) {
 		function fetchCard(id, expanded) {
 			var data = {action: opts.cardAction, card: id, expanded: expanded ? '1' : '0', __csrf_magic: csrfMagicToken};
 			data[opts.scopeName] = grid.dataset[opts.scopeAttr];
+
+			if (opts.siteAttr) {
+				data.site = $(grid).attr('data-' + opts.siteAttr) || '-1';
+			}
 
 			return $.post('hmib.php', data, null, 'json').then(function(d) {
 				return d && d.html ? d.html : null;
@@ -571,8 +576,125 @@ function initHmibDashboard() {
 	});
 }
 
+/* The Site filter value: the selected site ids joined by ',', or -1 (All Sites)
+ * when nothing but All Sites is selected. */
+function hmibSiteFilterValue(values) {
+	var sites = (values || []).map(String).filter(function(value) {
+		return value !== '-1';
+	});
+
+	return sites.length ? sites.join(',') : '-1';
+}
+
+/* The options that stay selected after the user picked one (picked is its
+ * value) or unpicked one (picked is null): All Sites (-1) deselects every
+ * site, a site deselects All Sites, and nothing selected becomes All Sites. */
+function hmibSiteFilterResolve(values, picked) {
+	var kept = (values || []).map(String);
+
+	if (picked === '-1') {
+		return ['-1'];
+	}
+
+	if (picked !== null) {
+		kept = kept.filter(function(value) {
+			return value !== '-1';
+		});
+	}
+
+	return kept.length ? kept : ['-1'];
+}
+
+/* Wire the multi-select Site filter (#site.hmibSiteFilter). With the class
+ * select2-multi-count Cacti core turns it into its "N Selected" select2 and
+ * this only adds the All Sites rules; otherwise jquery.multiselect is used when
+ * loaded, else the native multiple select. onChange(value) runs once per
+ * change, when the menu closes. */
+function hmibSiteFilterInit(onChange) {
+	var select = $('#site.hmibSiteFilter');
+
+	if (!select.length) {
+		return;
+	}
+
+	var current = hmibSiteFilterValue(select.val());
+
+	function apply(picked) {
+		var values = hmibSiteFilterResolve(select.val(), picked);
+
+		select.find('option').each(function() {
+			$(this).prop('selected', values.indexOf(String(this.value)) > -1);
+		});
+	}
+
+	function changed() {
+		var value = hmibSiteFilterValue(select.val());
+
+		if (value !== current) {
+			current = value;
+			onChange(value);
+		}
+	}
+
+	select.off('.hmibSite');
+
+	if (select.hasClass('select2-multi-count')) {
+		var redraw = function() {
+			var instance = select.data('select2');
+
+			// Core's "N Selected" label and select2's own selection follow 'change'.
+			select.trigger('change');
+
+			if (instance && instance.results && instance.results.setClasses) {
+				instance.results.setClasses();
+			}
+		};
+
+		select.on('select2:select.hmibSite', function(event) {
+			apply(String(event.params.data.id));
+			redraw();
+		}).on('select2:unselect.hmibSite', function() {
+			apply(null);
+			redraw();
+		}).on('select2:close.hmibSite', function() {
+			// After select2's own close teardown.
+			setTimeout(changed, 0);
+		});
+	} else if (typeof $.fn.multiselect === 'function') {
+		select.multiselect({
+			noneSelectedText: select.data('noneText'),
+			selectedText:     select.data('selectedText'),
+			selectedList:     2,
+			header:           false,
+			click:            function(event, ui) {
+				// The widget updates the <option>s after this event.
+				setTimeout(function() {
+					apply(ui.checked ? String(ui.value) : null);
+					select.multiselect('refresh');
+				}, 0);
+			},
+			close:            changed
+		});
+	} else {
+		var last = select.val() || [];
+
+		select.on('change.hmibSite', function() {
+			var now = select.val() || [];
+
+			// All Sites added to a selection (Ctrl/Cmd-click) clears the sites.
+			apply(now.indexOf('-1') > -1 && last.indexOf('-1') < 0 ? '-1' : '');
+			last = select.val() || [];
+			changed();
+		});
+	}
+}
+
 /* OS-type-scoped Fleet (Summary) Dashboard. */
 function initHmibSummaryDashboard() {
+	hmibSiteFilterInit(function(value) {
+		window.location = 'hmib.php?action=summary_dashboard&site=' + encodeURIComponent(value);
+	});
+
 	hmibDashInit({
 		gridId:        'hmib_summary_dashboard',
 		addId:         'hmib_summary_add',
@@ -587,6 +709,7 @@ function initHmibSummaryDashboard() {
 		refreshMatch:  /plugins\/hmib\/hmib\.php\?action=summary_dashboard\b/,
 		scopeName:     'ostype',
 		scopeAttr:     'ostype',
+		siteAttr:      'site',
 		catalogVar:    'hmibSummaryCatalog',
 		onPickerChange: function(el) {
 			window.location = 'hmib.php?action=summary_dashboard&ostype=' + encodeURIComponent(el.value);
@@ -596,5 +719,10 @@ function initHmibSummaryDashboard() {
 
 /* Lets the Node regression test (tests/js/page_timer_guard.cjs) load the guard. */
 if (typeof module !== 'undefined' && module.exports) {
-	module.exports = {hmibDashGuardPageTimer: hmibDashGuardPageTimer};
+	module.exports = {
+		hmibDashGuardPageTimer: hmibDashGuardPageTimer,
+		hmibSiteFilterValue:    hmibSiteFilterValue,
+		hmibSiteFilterResolve:  hmibSiteFilterResolve,
+		hmibSiteFilterInit:     hmibSiteFilterInit
+	};
 }
