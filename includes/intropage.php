@@ -182,17 +182,35 @@ function hmib_intropage_alarm(string $state): string {
 }
 
 /**
+ * The stylesheet link every panel starts with. The card bodies use the Card
+ * API classes, which Intropage loads, plus hmib's own table classes
+ * (hmibDashTable, hmibDashKv, hmibDashNum, hmibDashSortable) from
+ * css/hmib.css, whose selectors are all scoped to hmib classes and ids.
+ *
+ * @return string The <link> tag, with the plugin version as a cache buster.
+ */
+function hmib_intropage_css_link(): string {
+	global $config;
+
+	$info = function_exists('plugin_hmib_version') ? plugin_hmib_version() : [];
+	$href = ($config['url_path'] ?? '/') . 'plugins/hmib/css/hmib.css?v=' . rawurlencode((string) ($info['version'] ?? ''));
+
+	return "<link rel='stylesheet' href='" . html_escape($href) . "'>";
+}
+
+/**
  * Keep a panel's HTML within what Intropage can store; a body that is too
  * large is replaced by a notice that links to the Fleet Dashboard.
  *
- * @param string $html The card body.
+ * @param string $html    The card body.
+ * @param int    $reserve Bytes kept free for what precedes the body.
  *
  * @return string The HTML to store.
  */
-function hmib_intropage_fit(string $html): string {
+function hmib_intropage_fit(string $html, int $reserve = 0): string {
 	global $config;
 
-	if (strlen($html) <= HMIB_INTROPAGE_MAX_HTML) {
+	if (strlen($html) <= HMIB_INTROPAGE_MAX_HTML - $reserve) {
 		return $html;
 	}
 
@@ -216,6 +234,8 @@ function hmib_intropage_update(array $panel, int $user_id): void {
 	$key      = strncmp($panel_id, 'hmib_fleet_', 11) === 0 ? substr($panel_id, 11) : '';
 	$cards    = hmib_summary_card_meta();
 
+	$link = hmib_intropage_css_link();
+
 	$panel['alarm'] = 'grey';
 
 	if (!isset($cards[$key])) {
@@ -229,12 +249,14 @@ function hmib_intropage_update(array $panel, int $user_id): void {
 		hmib_set_permission_user($user_id);
 
 		try {
-			$panel['data']  = hmib_intropage_fit(hmib_summary_card_body($key, -1, $sites));
+			$panel['data']  = hmib_intropage_fit(hmib_summary_card_body($key, -1, $sites), strlen($link));
 			$panel['alarm'] = hmib_intropage_alarm(hmib_summary_card_state($key, -1, $sites));
 		} finally {
 			hmib_set_permission_user($previous);
 		}
 	}
+
+	$panel['data'] = $link . $panel['data'];
 
 	save_panel_result($panel, $user_id);
 }

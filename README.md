@@ -426,7 +426,10 @@ uninstalled.  They are per-user panels (PANEL_USER) refreshed every 5 minutes:
 each shows the card for all OS Types and only the Devices the user may see,
 and a user without the 'Host MIB Viewer' realm sees a notice instead.  The
 panel's alarm follows the card: red for a Down state, yellow for a warning,
-green when all is well and grey when the card has no severity.
+green when all is well and grey when the card has no severity.  Each panel
+starts with a link to the plugin's css/hmib.css, whose rules are all scoped to
+hmib classes, for the card tables that the Card API stylesheet Intropage loads
+does not style.
 
 Each panel declares a `site` request variable (type `string`, default `-1`).
 Its value is a comma separated list, or an array, of Cacti site ids: `-1` or

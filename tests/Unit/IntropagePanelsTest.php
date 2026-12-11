@@ -259,11 +259,28 @@ it('replaces a card too large for Intropage with a link to the Fleet Dashboard',
 	$small = str_repeat('a', HMIB_INTROPAGE_MAX_HTML);
 
 	expect(hmib_intropage_fit($small))->toBe($small);
+	expect(hmib_intropage_fit($small, 10))->toContain('This card is too large to show here.');
 
 	$notice = hmib_intropage_fit($small . 'a');
 
 	expect($notice)->toContain('This card is too large to show here.');
 	expect($notice)->toContain('href="/cacti/plugins/hmib/hmib.php?action=summary_dashboard"');
+});
+
+it('links the scoped hmib stylesheet with the url_path and the plugin version', function () {
+	$version = plugin_hmib_version()['version'];
+	$restore = $GLOBALS['config']['url_path'];
+
+	expect($version)->not->toBe('');
+	expect(hmib_intropage_css_link())->toBe("<link rel='stylesheet' href='/cacti/plugins/hmib/css/hmib.css?v=" . $version . "'>");
+
+	$GLOBALS['config']['url_path'] = '/';
+
+	try {
+		expect(hmib_intropage_css_link())->toBe("<link rel='stylesheet' href='/plugins/hmib/css/hmib.css?v=" . $version . "'>");
+	} finally {
+		$GLOBALS['config']['url_path'] = $restore;
+	}
 });
 
 it('renders a panel\'s card for the user and the requested sites', function () {
@@ -287,6 +304,8 @@ it('renders a panel\'s card for the user and the requested sites', function () {
 	expect($panel['alarm'])->toBe('red');
 	expect($panel['data'])->toContain('ccStack');
 	expect($panel['data'])->not->toContain('ccCardHeader');
+	expect(strpos($panel['data'], hmib_intropage_css_link()))->toBe(0);
+	expect(substr_count($panel['data'], '<link '))->toBe(1);
 	expect($seen)->toBe(array(array(7, array(31))));
 	expect(hmib_permission_user())->toBe(2);
 
@@ -311,4 +330,8 @@ it('saves a notice for a user without the Host MIB Viewer realm or an unknown pa
 	expect($saved[1][0]['data'])->toContain('This Host MIB panel no longer exists.');
 	expect($saved[2][0]['data'])->toContain('This Host MIB panel no longer exists.');
 	expect(array_column(array_column($saved, 0), 'alarm'))->toBe(array('grey', 'grey', 'grey'));
+
+	foreach ($saved as $save) {
+		expect(substr_count($save[0]['data'], '<link '))->toBe(1);
+	}
 });
