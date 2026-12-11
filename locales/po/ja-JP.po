@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Japanese <https://translate.cacti.net/projects/cacti/hmib/ja/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "エラー"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "不明"
 
@@ -66,7 +66,7 @@ msgstr "警告"
 msgid "Testing"
 msgstr "テスト"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "ダウン"
 
@@ -102,7 +102,7 @@ msgstr "クリア"
 msgid "Search"
 msgstr "検索"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "プロセス"
 
@@ -166,7 +166,7 @@ msgstr "タイプ"
 msgid "Status"
 msgstr "状態"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "プロセッサー"
 
@@ -206,7 +206,7 @@ msgstr "ハードウェアの種類"
 msgid "Errors"
 msgstr "エラー"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "デバイス"
 
@@ -222,7 +222,7 @@ msgstr "クリックしてこのステータスでフィルタリングします
 msgid "Storage Inventory"
 msgstr "保管在庫"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "ボリューム"
 
@@ -258,15 +258,15 @@ msgstr "ストレージデバイスが見つかりません"
 msgid "Device Filter"
 msgstr "デバイスフィルタ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "復元中"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "上"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "無効"
 
@@ -298,7 +298,7 @@ msgstr "ユーザー"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU"
 
@@ -346,7 +346,7 @@ msgstr "グラフを表示する"
 msgid "No Graphs Defined"
 msgstr "グラフが定義されていません"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "該当なし"
 
@@ -451,7 +451,7 @@ msgstr "装置タイプ要約統計"
 msgid "Version"
 msgstr "バージョン"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "ログイン"
 
@@ -515,7 +515,7 @@ msgstr "プロセス名"
 msgid "Num Paths"
 msgstr "パス数"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "ホスト"
 
@@ -523,7 +523,7 @@ msgstr "ホスト"
 msgid "Avg Memory"
 msgstr "平均メモリ"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "最大メモリ"
 
@@ -625,7 +625,7 @@ msgstr "お問い合わせ"
 msgid "Location"
 msgstr "場所"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "稼働時間"
 
@@ -696,7 +696,7 @@ msgstr "プロセッサごとの負荷は報告されていません。"
 msgid "Volume"
 msgstr "ボリューム"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "使用済み"
 
@@ -704,7 +704,7 @@ msgstr "使用済み"
 msgid "Total"
 msgstr "合計"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "使用率 (%)"
 
@@ -927,84 +927,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "フリート概要"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "リソース使用率"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "すべてのタイプ"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "デバイスステータス"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "ストレージ使用率"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "稼働時間の分布"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "OS 種別の分布"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "CPU別上位プロセス"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "メモリ別上位プロセス"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "この範囲には Host MIB デバイスがまだありません。"
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "合計RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "メモリ %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "スワップ %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "プロセス数 / ホスト"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "この範囲ではストレージボリュームが検出されませんでした。"
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "総容量"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "OS タイプが記録されていません。"
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "最大 CPU (秒)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "相対"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "プロセス統計が記録されていません。"
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1275,6 +1222,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "フリートダッシュボードを表示"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "フリート概要"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "リソース使用率"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "デバイスステータス"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "ストレージ使用率"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "稼働時間の分布"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "OS 種別の分布"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "CPU別上位プロセス"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "メモリ別上位プロセス"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "この範囲には Host MIB デバイスがまだありません。"
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "合計RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "メモリ %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "スワップ %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "プロセス数 / ホスト"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "この範囲ではストレージボリュームが検出されませんでした。"
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "総容量"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "OS タイプが記録されていません。"
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "最大 CPU (秒)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "相対"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "プロセス統計が記録されていません。"
 
 #: setup.php
 msgid "Host MIB Viewer"
