@@ -1,5 +1,8 @@
 ChangeLog
 
+--- develop ---
+* issue: Show the OS type CSV import results again after an import instead of returning to the OS type list
+
 --- 4.0 ---
 * security: Bind the process name and OS type id in the data query scripts of the Host MIB packages instead of pasting them into the SQL; a process name comes from the monitored host, so a crafted name could run SQL on every poller cycle once a graph existed for it
 * security: Restrict the sort column on the Devices, Storage, Hardware, Processes, Use History and Inventory tabs and on the OS type list to the columns each table shows, bind the OS type id on the edit form and the values of the OS type CSV import, and cast the remaining numeric filter option values
