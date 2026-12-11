@@ -406,18 +406,19 @@ the agent's SNMP view hides that part of the Host Resources MIB; see
 ### Intropage integration
 
 When the Intropage plugin is installed, every Fleet Dashboard card is also an
-Intropage panel that users can add to their dashboards:
+Intropage panel that users can add to their dashboards.  Every panel is one
+Intropage column wide (quarter-panel):
 
-| Panel id | Title | Width |
-|----------|-------|-------|
-| hmib_fleet_overview | Fleet Overview | half-panel |
-| hmib_fleet_utilization | Resource Utilization | half-panel |
-| hmib_fleet_status | Device Status | quarter-panel |
-| hmib_fleet_storage | Storage Utilization | quarter-panel |
-| hmib_fleet_uptime | Uptime Distribution | quarter-panel |
-| hmib_fleet_ostypes | OS Type Distribution | half-panel, double height |
-| hmib_fleet_top_cpu | Top Processes by CPU | half-panel, double height |
-| hmib_fleet_top_memory | Top Processes by Memory | half-panel, double height |
+| Panel id | Title | Height |
+|----------|-------|--------|
+| hmib_fleet_overview | Fleet Overview | normal |
+| hmib_fleet_utilization | Resource Utilization | normal |
+| hmib_fleet_status | Device Status | normal |
+| hmib_fleet_storage | Storage Utilization | normal |
+| hmib_fleet_uptime | Uptime Distribution | normal |
+| hmib_fleet_ostypes | OS Type Distribution | double |
+| hmib_fleet_top_cpu | Top Processes by CPU | double |
+| hmib_fleet_top_memory | Top Processes by Memory | double |
 
 The panels are registered when the plugin is installed, checked on every poller
 run (they are registered again only when their definitions or the plugin

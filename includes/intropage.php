@@ -38,21 +38,6 @@ require_once(__DIR__ . '/summary.php');
 const HMIB_INTROPAGE_MAX_HTML = 60000;
 
 /**
- * The Intropage panel width for a Fleet Dashboard card span (out of 8).
- *
- * @param int $span The card's column span.
- *
- * @return string quarter-panel, half-panel or full-panel.
- */
-function hmib_intropage_width(int $span): string {
-	if ($span <= 2) {
-		return 'quarter-panel';
-	}
-
-	return $span >= 6 ? 'full-panel' : 'half-panel';
-}
-
-/**
  * Shorten a (translated) text to the bytes an Intropage column holds without
  * splitting a multibyte character.
  *
@@ -93,7 +78,7 @@ function hmib_intropage_panels(): array {
 			'description'  => hmib_intropage_clip(__('The %s card of the Host MIB Fleet Dashboard for the Devices you may see.', $card['title'], 'hmib'), 200),
 			'class'        => 'hmib',
 			'level'        => defined('PANEL_USER') ? PANEL_USER : 1,
-			'width'        => hmib_intropage_width((int) $card['span']),
+			'width'        => 'quarter-panel',
 			'height'       => $card['expandable'] ? 'double' : 'normal',
 			'refresh'      => 300,
 			'trefresh'     => 0,

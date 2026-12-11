@@ -160,22 +160,10 @@ it('defines one panel per Fleet card within Intropage\'s limits', function () {
 
 	$by_id = array_column($panels, null, 'panel_id');
 
-	expect($by_id['hmib_fleet_overview']['width'])->toBe('half-panel');
-	expect($by_id['hmib_fleet_status']['width'])->toBe('quarter-panel');
+	expect(array_unique(array_column($panels, 'width')))->toBe(array('quarter-panel'));
 	expect($by_id['hmib_fleet_status']['height'])->toBe('normal');
 	expect($by_id['hmib_fleet_top_cpu']['height'])->toBe('double');
 });
-
-it('maps a card span to an Intropage width', function (int $span, string $width) {
-	expect(hmib_intropage_width($span))->toBe($width);
-})->with(array(
-	array(1, 'quarter-panel'),
-	array(2, 'quarter-panel'),
-	array(3, 'half-panel'),
-	array(5, 'half-panel'),
-	array(6, 'full-panel'),
-	array(8, 'full-panel'),
-));
 
 it('clips a translated text without splitting a character', function () {
 	$clipped = hmib_intropage_clip(str_repeat('é', 20), 31);
