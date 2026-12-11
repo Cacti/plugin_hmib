@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Kinyarwanda\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Ikosa"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Ntibizwi"
 
@@ -65,7 +65,7 @@ msgstr "Iburira"
 msgid "Testing"
 msgstr "Mu isuzuma"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Ntigikora"
 
@@ -101,7 +101,7 @@ msgstr "Siba"
 msgid "Search"
 msgstr "Shakisha"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Igikorwa"
 
@@ -165,7 +165,7 @@ msgstr "Ubwoko"
 msgid "Status"
 msgstr "Imiterere"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Porosesi"
 
@@ -205,7 +205,7 @@ msgstr "Ubwoko bw'ibikoresho fatizo"
 msgid "Errors"
 msgstr "Amakosa"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Ibikoresho"
 
@@ -221,7 +221,7 @@ msgstr "Kanda kugira ngo uyungurure ukurikije iyi miterere"
 msgid "Storage Inventory"
 msgstr "Urutonde rw'ububiko"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Ibice by'ububiko"
 
@@ -257,15 +257,15 @@ msgstr "Nta bikoresho by'ububiko byabonetse"
 msgid "Device Filter"
 msgstr "Akayunguruzo k'Igikoresho"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Kirimo gusubira mu buryo"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Kirakora"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Byahagaritswe"
 
@@ -297,7 +297,7 @@ msgstr "Abakoresha"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "Ama-CPU"
 
@@ -345,7 +345,7 @@ msgstr "Kureba Ibishushanyo"
 msgid "No Graphs Defined"
 msgstr "Nta bishushanyo byashyizweho"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Ntibihari"
 
@@ -450,7 +450,7 @@ msgstr "Imibare y'Incamake y'Ubwoko bw'Igikoresho"
 msgid "Version"
 msgstr "Verisiyo"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Kwinjira"
 
@@ -514,7 +514,7 @@ msgstr "Izina ry'igikorwa"
 msgid "Num Paths"
 msgstr "Umubare w'inzira"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Ba Mwakirizi"
 
@@ -522,7 +522,7 @@ msgstr "Ba Mwakirizi"
 msgid "Avg Memory"
 msgstr "Impuzandengo y'Ububiko"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Ububiko ntarengwa"
 
@@ -624,7 +624,7 @@ msgstr "Uwo kuvugana na we"
 msgid "Location"
 msgstr "Ahantu"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Igihe kimaze gikora"
 
@@ -695,7 +695,7 @@ msgstr "Nta mutwaro kuri buri poroseseri watanzwe."
 msgid "Volume"
 msgstr "Igice cy'ububiko"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Byakoreshejwe"
 
@@ -703,7 +703,7 @@ msgstr "Byakoreshejwe"
 msgid "Total"
 msgstr "Igiteranyo"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Byakoreshejwe %"
 
@@ -926,84 +926,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Incamake y'Itsinda"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Imikoreshereze y'ubushobozi"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Ubwoko bwose"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Imimerere y'igikoresho"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Ikoreshwa ry'ububiko"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Ikwirakwizwa ry'igihe bikora"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Ikwirakwizwa ry'ubwoko bwa OS"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Ibikorwa bya mbere hakurikijwe CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Ibikorwa bya mbere hakurikijwe Ububiko"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Nta bikoresho bya Mwakirizi MIB biraboneka muri uru rwego kugeza ubu."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "RAM yose"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Ububiko %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Swap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Ibikorwa / mwakirizi"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Nta bice by'ububiko byabonetse muri iki gice."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Ubushobozi bwose"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Nta moko ya sisitemu y'imikorere yanditswe."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "CPU ntarengwa (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Bigendanye"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Nta mibare y'ibikorwa yanditswe."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1274,6 +1221,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Reba imbonerahamwe y'ibikoresho byose"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Incamake y'Itsinda"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Imikoreshereze y'ubushobozi"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Imimerere y'igikoresho"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Ikoreshwa ry'ububiko"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Ikwirakwizwa ry'igihe bikora"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Ikwirakwizwa ry'ubwoko bwa OS"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Ibikorwa bya mbere hakurikijwe CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Ibikorwa bya mbere hakurikijwe Ububiko"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Nta bikoresho bya Mwakirizi MIB biraboneka muri uru rwego kugeza ubu."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "RAM yose"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Ububiko %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Swap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Ibikorwa / mwakirizi"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Nta bice by'ububiko byabonetse muri iki gice."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Ubushobozi bwose"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Nta moko ya sisitemu y'imikorere yanditswe."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "CPU ntarengwa (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Bigendanye"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Nta mibare y'ibikorwa yanditswe."
 
 #: setup.php
 msgid "Host MIB Viewer"
