@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-26 05:52+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Turkish <https://translate.cacti.net/projects/cacti/hmib/tr/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "Hata"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Bilinmeyen"
 
@@ -66,7 +66,7 @@ msgstr "Uyarı"
 msgid "Testing"
 msgstr "Test"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Aşağı"
 
@@ -102,7 +102,7 @@ msgstr "Temizle"
 msgid "Search"
 msgstr "Ara"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "İşle"
 
@@ -166,7 +166,7 @@ msgstr "Tip"
 msgid "Status"
 msgstr "Durum"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Süreçler"
 
@@ -206,7 +206,7 @@ msgstr "Donanım türü"
 msgid "Errors"
 msgstr "Hatalar"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Cihazlar"
 
@@ -222,7 +222,7 @@ msgstr "Bu duruma göre filtrelemek için tıklayın"
 msgid "Storage Inventory"
 msgstr "Depolama Envanteri"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Birimler"
 
@@ -258,15 +258,15 @@ msgstr "Depolama Aygıtı Bulunamadı"
 msgid "Device Filter"
 msgstr "Cihaz filtresi"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "kurtarma"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Yukarı"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Devre dışı"
 
@@ -298,7 +298,7 @@ msgstr "Kullanıcılar"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU'lar"
 
@@ -346,7 +346,7 @@ msgstr "Grafikleri Görüntüle"
 msgid "No Graphs Defined"
 msgstr "Grafik Tanımlanmamış"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Geçerli Değil"
 
@@ -451,7 +451,7 @@ msgstr "Cihaz Türü Özet İstatistikleri"
 msgid "Version"
 msgstr "Versiyon"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Oturumlar"
 
@@ -515,7 +515,7 @@ msgstr "İşlem adı"
 msgid "Num Paths"
 msgstr "Num Yolları"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Sunucular"
 
@@ -523,7 +523,7 @@ msgstr "Sunucular"
 msgid "Avg Memory"
 msgstr "Ort. Hafıza"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Maksimum bellek"
 
@@ -625,7 +625,7 @@ msgstr "İletişim"
 msgid "Location"
 msgstr "Konum"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Çalışma Süresi"
 
@@ -696,7 +696,7 @@ msgstr "İşlemci başına yük bildirilmedi."
 msgid "Volume"
 msgstr "Birim"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Kullanılan"
 
@@ -704,7 +704,7 @@ msgstr "Kullanılan"
 msgid "Total"
 msgstr "Toplam"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Kullanılan %"
 
@@ -927,84 +927,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Filo Genel Görünümü"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Kaynak Kullanımı"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Tüm Türler"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Cihaz durumu"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Depolama Kullanımı"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Çalışma Süresi Dağılımı"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "İşletim Sistemi Türü Dağılımı"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "CPU'ya Göre En Yoğun İşlemler"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Belleğe Göre En Yoğun İşlemler"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Bu kapsamda henüz Host MIB cihazı yok."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Toplam RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Bellek %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Takas %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "İşlem / cihaz"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Bu kapsamda depolama birimi algılanmadı."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Toplam Kapasite"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Kayıtlı işletim sistemi türü yok."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "Maks. CPU (sn)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Göreli"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Kayıtlı işlem istatistiği yok."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1275,6 +1222,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Filo Panosunu Görüntüle"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Filo Genel Görünümü"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Kaynak Kullanımı"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Cihaz durumu"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Depolama Kullanımı"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Çalışma Süresi Dağılımı"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "İşletim Sistemi Türü Dağılımı"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "CPU'ya Göre En Yoğun İşlemler"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Belleğe Göre En Yoğun İşlemler"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Bu kapsamda henüz Host MIB cihazı yok."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Toplam RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Bellek %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Takas %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "İşlem / cihaz"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Bu kapsamda depolama birimi algılanmadı."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Toplam Kapasite"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Kayıtlı işletim sistemi türü yok."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "Maks. CPU (sn)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Göreli"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Kayıtlı işlem istatistiği yok."
 
 #: setup.php
 msgid "Host MIB Viewer"
