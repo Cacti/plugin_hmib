@@ -190,6 +190,75 @@ it('derives the card severity the Intropage alarm follows', function () {
 	expect(hmib_summary_card_state('status', 209))->toBe('');
 });
 
+it('cuts every Fleet card to a row budget and leaves the dashboard card whole', function () {
+	$processes = array();
+
+	for ($i = 1; $i <= 15; $i++) {
+		$processes[] = array('name' => 'proc' . $i, 'hosts' => '1', 'avgCpu' => '1', 'maxCpu' => (string) (100 - $i), 'avgMem' => '1', 'maxMem' => '10');
+	}
+
+	hmib_summary_test_mock(
+		hmib_summary_test_stats(array('minSwap' => '1', 'avgSwap' => '20', 'maxSwap' => '30')),
+		array('minPct' => '10', 'avgPct' => '50', 'maxPct' => '80', 'totalBytes' => '1024', 'usedBytes' => '512', 'volumes' => '2'),
+		array(array('name' => 'Linux 5', 'devices' => '4'), array('name' => 'BSD 14', 'devices' => '1')),
+		$processes
+	);
+
+	$dashboard = hmib_summary_card_body('top_cpu', 211);
+
+	expect(substr_count($dashboard, '<tr>'))->toBe(16);
+	expect($dashboard)->not->toContain('more</a>');
+
+	$panel = hmib_summary_card_body('top_cpu', 211, array(), 5);
+
+	expect(substr_count($panel, '<tr>'))->toBe(4);
+	expect($panel)->toContain('proc3</td>')->not->toContain('proc4</td>');
+	expect($panel)->toContain('href="/cacti/plugins/hmib/hmib.php?action=summary_dashboard">+12 more</a>');
+
+	expect(substr_count(hmib_summary_card_body('top_cpu', 211, array(), 20), '<tr>'))->toBe(16);
+
+	$overview = hmib_summary_card_body('overview', 211, array(), 3);
+
+	expect(substr_count($overview, 'ccTileValue'))->toBe(4);
+	expect($overview)->toContain('+5 more');
+	expect(hmib_summary_card_body('overview', 211, array(), 5))->not->toContain('more</a>');
+	expect(substr_count(hmib_summary_card_body('overview', 211), 'ccTileValue'))->toBe(9);
+
+	$utilization = hmib_summary_card_body('utilization', 211, array(), 2);
+
+	expect(substr_count($utilization, 'class="ccBullet"'))->toBe(1);
+	expect($utilization)->toContain('+3 more');
+	expect(substr_count(hmib_summary_card_body('utilization', 211, array(), 4), 'class="ccBullet"'))->toBe(4);
+
+	expect(hmib_summary_card_body('status', 211, array(), 1))->not->toContain('ccStackLegend');
+	expect(hmib_summary_card_body('status', 211, array(), 2))->toContain('ccStackLegend');
+	expect(hmib_summary_card_body('status', 211))->toContain('ccStackLegend');
+
+	$storage = hmib_summary_card_body('storage', 211, array(), 3);
+
+	expect(substr_count($storage, '<tr>'))->toBe(1);
+	expect($storage)->toContain('+2 more');
+	expect(substr_count(hmib_summary_card_body('storage', 211), '<tr>'))->toBe(3);
+
+	$types = hmib_summary_card_body('ostypes', 211, array(), 1);
+
+	expect(substr_count($types, 'ccDistRow'))->toBe(1);
+	expect($types)->toContain('+1 more');
+	expect(substr_count(hmib_summary_card_body('ostypes', 211), 'ccDistRow'))->toBe(2);
+});
+
+it('fits items to a row budget, keeping a row for the more line', function (int $count, ?int $rows, int $per_row, int $shown) {
+	expect(hmib_summary_fit($count, $rows, $per_row))->toBe($shown);
+})->with(array(
+	'no budget'       => array(15, null, 1, 15),
+	'fits'            => array(5, 5, 1, 5),
+	'cut'             => array(15, 5, 1, 4),
+	'one row'         => array(15, 1, 1, 1),
+	'no rows'         => array(3, 0, 1, 1),
+	'tiles fit'       => array(9, 5, 2, 9),
+	'tiles cut'       => array(9, 3, 2, 4),
+));
+
 it('formats sizes, uptimes and bullets', function () {
 	expect(hmib_memory(512))->toBe('512B');
 	expect(hmib_memory(2048))->toBe('2.00K');

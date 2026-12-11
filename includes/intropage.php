@@ -79,7 +79,7 @@ function hmib_intropage_panels(): array {
 			'class'        => 'hmib',
 			'level'        => defined('PANEL_USER') ? PANEL_USER : 1,
 			'width'        => 'quarter-panel',
-			'height'       => $card['expandable'] ? 'double' : 'normal',
+			'height'       => 'normal',
 			'refresh'      => 300,
 			'trefresh'     => 0,
 			'update_func'  => 'hmib_intropage_update',
@@ -217,6 +217,20 @@ function hmib_intropage_fit(string $html, int $reserve = 0): string {
 }
 
 /**
+ * The rows a panel may use, the way Intropage sizes its own panels: the
+ * user's "Number of lines" for a normal panel, twice that for double and
+ * three times for triple height.
+ *
+ * @param array $panel   The Intropage panel (its height).
+ * @param int   $user_id The user the panel is rendered for.
+ *
+ * @return int The row budget.
+ */
+function hmib_intropage_lines(array $panel, int $user_id): int {
+	return function_exists('get_panel_lines_count') ? (int) get_panel_lines_count((string) ($panel['height'] ?? 'normal'), $user_id) : 5;
+}
+
+/**
  * Intropage update function shared by every panel: renders the body of the
  * panel's Fleet Dashboard card for the Devices $user_id may see in the
  * requested sites and saves it with the card's severity as the alarm.
@@ -246,7 +260,7 @@ function hmib_intropage_update(array $panel, int $user_id): void {
 		hmib_set_permission_user($user_id);
 
 		try {
-			$panel['data']  = hmib_intropage_fit(hmib_summary_card_body($key, -1, $sites), strlen($link));
+			$panel['data']  = hmib_intropage_fit(hmib_summary_card_body($key, -1, $sites, hmib_intropage_lines($panel, $user_id)), strlen($link));
 			$panel['alarm'] = hmib_intropage_alarm(hmib_summary_card_state($key, -1, $sites));
 		} finally {
 			hmib_set_permission_user($previous);

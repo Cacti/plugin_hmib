@@ -407,18 +407,24 @@ the agent's SNMP view hides that part of the Host Resources MIB; see
 
 When the Intropage plugin is installed, every Fleet Dashboard card is also an
 Intropage panel that users can add to their dashboards.  Every panel is one
-Intropage column wide (quarter-panel):
+Intropage column wide (quarter-panel) and starts at the normal height:
 
-| Panel id | Title | Height |
-|----------|-------|--------|
-| hmib_fleet_overview | Fleet Overview | normal |
-| hmib_fleet_utilization | Resource Utilization | normal |
-| hmib_fleet_status | Device Status | normal |
-| hmib_fleet_storage | Storage Utilization | normal |
-| hmib_fleet_uptime | Uptime Distribution | normal |
-| hmib_fleet_ostypes | OS Type Distribution | double |
-| hmib_fleet_top_cpu | Top Processes by CPU | double |
-| hmib_fleet_top_memory | Top Processes by Memory | double |
+| Panel id | Title |
+|----------|-------|
+| hmib_fleet_overview | Fleet Overview |
+| hmib_fleet_utilization | Resource Utilization |
+| hmib_fleet_status | Device Status |
+| hmib_fleet_storage | Storage Utilization |
+| hmib_fleet_uptime | Uptime Distribution |
+| hmib_fleet_ostypes | OS Type Distribution |
+| hmib_fleet_top_cpu | Top Processes by CPU |
+| hmib_fleet_top_memory | Top Processes by Memory |
+
+Like Intropage's own panels, a panel shows as many rows as the user's
+Intropage 'Number of lines' allows (twice as many at double height, three
+times at triple).  Every table, list or bar row, and every line of two
+summary tiles, counts as one row.  When a card has more, the panel ends with
+a '+N more' line that opens the Fleet Dashboard.
 
 The panels are registered when the plugin is installed, checked on every poller
 run (they are registered again only when their definitions or the plugin

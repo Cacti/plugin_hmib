@@ -71,6 +71,15 @@ function hmib_intropage_test_stubs() {
 			$GLOBALS['__test_intropage']['saved'][] = array($panel, $user_id);
 		}
 
+		// Like Intropage: the user's number of lines, x2 for double, x3 for triple.
+		function get_panel_lines_count(string $height, int $user_id): int {
+			$GLOBALS['__test_intropage']['lines_for'][] = $user_id;
+
+			$lines = $GLOBALS['__test_intropage']['lines'] ?? 5;
+
+			return $lines * (array('double' => 2, 'triple' => 3)[$height] ?? 1);
+		}
+
 		function intropage_registration_request_var_types(): array {
 			$types = array('integer' => 1, 'numeric' => 1, 'boolean' => 1, 'alphanumeric' => 1, 'string' => 1);
 
@@ -105,7 +114,22 @@ it('does nothing when Intropage is not installed', function () {
 
 	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_intropage_sync');
 	expect(hmib_intropage_site_var_type())->toBe('string');
+	expect(hmib_intropage_lines(array('height' => 'triple'), 1))->toBe(5);
 });
+
+it('sizes a panel like Intropage\'s own panels', function (array $panel, int $lines, int $rows) {
+	hmib_intropage_test_stubs();
+
+	$GLOBALS['__test_intropage']['lines'] = $lines;
+
+	expect(hmib_intropage_lines($panel, 6))->toBe($rows);
+	expect($GLOBALS['__test_intropage']['lines_for'])->toBe(array(6));
+})->with(array(
+	'normal'          => array(array('height' => 'normal'), 5, 5),
+	'double'          => array(array('height' => 'double'), 5, 10),
+	'triple'          => array(array('height' => 'triple'), 4, 12),
+	'no height given' => array(array(), 7, 7),
+));
 
 it('declares the site variable as numeric_list only when Intropage supports it', function () {
 	hmib_intropage_test_stubs();
@@ -158,11 +182,8 @@ it('defines one panel per Fleet card within Intropage\'s limits', function () {
 
 	expect(is_readable(__DIR__ . '/../../includes/intropage.php'))->toBeTrue();
 
-	$by_id = array_column($panels, null, 'panel_id');
-
 	expect(array_unique(array_column($panels, 'width')))->toBe(array('quarter-panel'));
-	expect($by_id['hmib_fleet_status']['height'])->toBe('normal');
-	expect($by_id['hmib_fleet_top_cpu']['height'])->toBe('double');
+	expect(array_unique(array_column($panels, 'height')))->toBe(array('normal'));
 });
 
 it('clips a translated text without splitting a character', function () {
@@ -357,6 +378,29 @@ it('reads the site variable as an array of ints or as a comma separated string',
 })->with(array(
 	'numeric_list array' => array(array(41, 0, 42), array(41, 42)),
 	'string list'        => array('43, 0,44', array(43, 44)),
+));
+
+it('cuts a table panel to the rows of its height and links the rest', function (string $height, int $rows, string $more) {
+	hmib_intropage_test_stubs();
+
+	$processes = array();
+
+	for ($i = 1; $i <= 15; $i++) {
+		$processes[] = array('name' => 'proc' . $i, 'hosts' => '1', 'avgCpu' => '1', 'maxCpu' => (string) (100 - $i), 'avgMem' => '1', 'maxMem' => '10');
+	}
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM plugin_hmib_hrSystem AS hrs', array('devices' => '1', 'up' => '1', 'recovering' => '0', 'down' => '0', 'disabled' => '0'));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun', $processes);
+
+	hmib_intropage_update(array('id' => 17, 'panel_id' => 'hmib_fleet_top_cpu', 'height' => $height, 'vars' => array('site' => '61')), 7);
+
+	$data = $GLOBALS['__test_intropage']['saved'][0][0]['data'];
+
+	expect(substr_count($data, '<tr>'))->toBe($rows);
+	expect($data)->toContain('>' . $more . '</a></div>');
+})->with(array(
+	'normal' => array('normal', 4, '+12 more'),
+	'double' => array('double', 9, '+7 more'),
 ));
 
 it('saves a notice for a user without the Host MIB Viewer realm or an unknown panel', function () {

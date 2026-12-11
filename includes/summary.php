@@ -457,15 +457,58 @@ function hmib_summary_card_state(string $key, int $ostype, array $sites = []): s
 }
 
 /**
+ * How many of a card's items fit a row budget. When they do not all fit,
+ * one row is kept for the "+N more" line, and at least one row of items is
+ * shown.
+ *
+ * @param int      $count   The number of items.
+ * @param int|null $rows    The rows the items may use, or null for no limit.
+ * @param int      $per_row How many items share a row.
+ *
+ * @return int The number of items to show.
+ */
+function hmib_summary_fit(int $count, ?int $rows, int $per_row = 1): int {
+	if ($rows === null || $count <= $rows * $per_row) {
+		return $count;
+	}
+
+	return min($count, max(1, $rows - 1) * $per_row);
+}
+
+/**
+ * The muted "+N more" line that ends a card cut to its row budget, linking
+ * to the Fleet Dashboard.
+ *
+ * @param int $hidden The number of items left out.
+ *
+ * @return string The line, or '' when nothing was left out.
+ */
+function hmib_summary_more(int $hidden): string {
+	global $config;
+
+	if ($hidden <= 0) {
+		return '';
+	}
+
+	return '<div class="ccEmpty"><a class="linkEditMain" href="' . html_escape(($config['url_path'] ?? '/') . 'plugins/hmib/hmib.php?action=summary_dashboard') . '">'
+		. html_escape(sprintf(__('+%s more', 'hmib'), number_format_i18n($hidden, 0))) . '</a></div>';
+}
+
+/**
  * Render the inner body HTML of a single Fleet Dashboard card.
  *
- * @param string $key    The card identifier.
- * @param int    $ostype The host_type scope (-1 = all types).
- * @param int[]  $sites  The Cacti sites to scope to; empty for all.
+ * With a row budget (the Intropage panels) every table, list or bar row,
+ * every line of two tiles and the "+N more" line counts as one row, and the
+ * card is cut to fit; without one (the dashboard) the card is complete.
+ *
+ * @param string   $key    The card identifier.
+ * @param int      $ostype The host_type scope (-1 = all types).
+ * @param int[]    $sites  The Cacti sites to scope to; empty for all.
+ * @param int|null $rows   The rows the body may use, or null for no limit.
  *
  * @return string The card body HTML.
  */
-function hmib_summary_card_body(string $key, int $ostype, array $sites = []): string {
+function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?int $rows = null): string {
 	$stats = hmib_summary_stats($ostype, $sites);
 
 	ob_start();
@@ -490,12 +533,15 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 				['', hmib_memory((float) $stats['memTotal']), __('Total RAM', 'hmib')]
 			];
 
+			$shown = hmib_summary_fit(cacti_sizeof($tiles), $rows, 2);
+
 			print '<div class="ccTiles">';
-			foreach ($tiles as $tile) {
+			foreach (array_slice($tiles, 0, $shown) as $tile) {
 				$mod = $tile[0] !== '' ? ' ccTile--' . hmib_dashboard_severity_class($tile[0]) : '';
 				print '<div class="ccTile' . $mod . '"><span class="ccTileValue">' . html_escape($tile[1]) . '</span><span class="ccTileLabel">' . html_escape($tile[2]) . '</span></div>';
 			}
 			print '</div>';
+			print hmib_summary_more(cacti_sizeof($tiles) - $shown);
 
 			break;
 		case 'utilization':
@@ -503,15 +549,21 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 			$mem_sev  = $stats['avgMem'] !== null ? hmib_dashboard_severity((float) $stats['avgMem']) : 'none';
 			$swap_sev = $stats['avgSwap'] !== null ? hmib_dashboard_severity((float) $stats['avgSwap']) : 'none';
 
-			print hmib_summary_bullet(__('CPU %', 'hmib'), $stats['minCpu'], $stats['avgCpu'], $stats['maxCpu'], 100.0, $cpu_sev, 'percent');
-			print hmib_summary_bullet(__('Memory %', 'hmib'), $stats['minMem'], $stats['avgMem'], $stats['maxMem'], 100.0, $mem_sev, 'percent');
+			$bullets   = [];
+			$bullets[] = hmib_summary_bullet(__('CPU %', 'hmib'), $stats['minCpu'], $stats['avgCpu'], $stats['maxCpu'], 100.0, $cpu_sev, 'percent');
+			$bullets[] = hmib_summary_bullet(__('Memory %', 'hmib'), $stats['minMem'], $stats['avgMem'], $stats['maxMem'], 100.0, $mem_sev, 'percent');
 
 			if ($stats['avgSwap'] !== null) {
-				print hmib_summary_bullet(__('Swap %', 'hmib'), $stats['minSwap'], $stats['avgSwap'], $stats['maxSwap'], 100.0, $swap_sev, 'percent');
+				$bullets[] = hmib_summary_bullet(__('Swap %', 'hmib'), $stats['minSwap'], $stats['avgSwap'], $stats['maxSwap'], 100.0, $swap_sev, 'percent');
 			}
 
 			$proc_scale = max(1.0, (float) ($stats['maxProc'] ?? 1));
-			print hmib_summary_bullet(__('Processes / host', 'hmib'), $stats['minProc'], $stats['avgProc'], $stats['maxProc'], $proc_scale, 'none', 'number');
+			$bullets[]  = hmib_summary_bullet(__('Processes / host', 'hmib'), $stats['minProc'], $stats['avgProc'], $stats['maxProc'], $proc_scale, 'none', 'number');
+
+			$shown = hmib_summary_fit(cacti_sizeof($bullets), $rows);
+
+			print implode('', array_slice($bullets, 0, $shown));
+			print hmib_summary_more(cacti_sizeof($bullets) - $shown);
 
 			break;
 		case 'status':
@@ -531,11 +583,14 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 			}
 			print '</div>';
 
-			print '<div class="ccStackLegend">';
-			foreach ($segs as $seg) {
-				print '<span><span class="ccStackChip ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '"></span>' . html_escape($seg[2]) . ' ' . number_format_i18n($seg[1], 0) . '</span>';
+			// The legend is the first thing to go in a panel too short for it.
+			if ($rows === null || $rows >= 2) {
+				print '<div class="ccStackLegend">';
+				foreach ($segs as $seg) {
+					print '<span><span class="ccStackChip ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '"></span>' . html_escape($seg[2]) . ' ' . number_format_i18n($seg[1], 0) . '</span>';
+				}
+				print '</div>';
 			}
-			print '</div>';
 
 			break;
 		case 'storage':
@@ -550,11 +605,19 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 			$storage_sev = $storage['avgPct'] !== null ? hmib_dashboard_severity((float) $storage['avgPct']) : 'none';
 			print hmib_summary_bullet(__('Used %', 'hmib'), $storage['minPct'], $storage['avgPct'], $storage['maxPct'], 100.0, $storage_sev, 'percent');
 
+			$kv = [
+				'<tr><th>' . __esc('Volumes', 'hmib') . '</th><td>' . number_format_i18n((int) $storage['volumes'], 0) . '</td></tr>',
+				'<tr><th>' . __esc('Total Capacity', 'hmib') . '</th><td>' . html_escape(hmib_memory((float) $storage['totalBytes'])) . '</td></tr>',
+				'<tr><th>' . __esc('Used', 'hmib') . '</th><td>' . html_escape(hmib_memory((float) $storage['usedBytes'])) . '</td></tr>',
+			];
+
+			// The bullet above uses one row of the budget.
+			$shown = hmib_summary_fit(cacti_sizeof($kv), $rows === null ? null : $rows - 1);
+
 			print '<table class="hmibDashTable hmibDashKv"><tbody>';
-			print '<tr><th>' . __esc('Volumes', 'hmib') . '</th><td>' . number_format_i18n((int) $storage['volumes'], 0) . '</td></tr>';
-			print '<tr><th>' . __esc('Total Capacity', 'hmib') . '</th><td>' . html_escape(hmib_memory((float) $storage['totalBytes'])) . '</td></tr>';
-			print '<tr><th>' . __esc('Used', 'hmib') . '</th><td>' . html_escape(hmib_memory((float) $storage['usedBytes'])) . '</td></tr>';
+			print implode('', array_slice($kv, 0, $shown));
 			print '</tbody></table>';
+			print hmib_summary_more(cacti_sizeof($kv) - $shown);
 
 			break;
 		case 'uptime':
@@ -597,7 +660,9 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 				$peak = max($peak, (int) $type['devices']);
 			}
 
-			foreach ($types as $type) {
+			$shown = hmib_summary_fit(cacti_sizeof($types), $rows);
+
+			foreach (array_slice($types, 0, $shown) as $type) {
 				$width = (int) $type['devices'] / $peak * 100;
 				print '<div class="ccDistRow">'
 					. '<span class="ccDistLabel" title="' . html_escape($type['name']) . '">' . html_escape($type['name']) . '</span>'
@@ -605,6 +670,8 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 					. '<span class="ccDistValue">' . number_format_i18n((int) $type['devices'], 0) . '</span>'
 					. '</div>';
 			}
+
+			print hmib_summary_more(cacti_sizeof($types) - $shown);
 
 			break;
 		case 'top_cpu':
@@ -634,13 +701,18 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 				. '<th>' . __esc('Relative', 'hmib') . '</th>'
 				. '</tr></thead><tbody>';
 
+			$shown = 0;
+
 			if (cacti_sizeof($processes)) {
 				$peak = 1.0;
 				foreach ($processes as $process) {
 					$peak = max($peak, (float) ($by_cpu ? $process['maxCpu'] : $process['maxMem']));
 				}
 
-				foreach ($processes as $process) {
+				// The header row uses one row of the budget.
+				$shown = hmib_summary_fit(cacti_sizeof($processes), $rows === null ? null : $rows - 1);
+
+				foreach (array_slice($processes, 0, $shown) as $process) {
 					if ($by_cpu) {
 						$raw     = (float) $process['maxCpu'];
 						$display = number_format_i18n($raw / 100, 0);
@@ -663,6 +735,7 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = []): st
 			}
 
 			print '</tbody></table>';
+			print hmib_summary_more(cacti_sizeof($processes) - $shown);
 
 			break;
 	}
