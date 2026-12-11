@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Somali\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Cilad"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Aan la aqoon"
 
@@ -65,7 +65,7 @@ msgstr "Digniin"
 msgid "Testing"
 msgstr "Tijaabin"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Ma shaqeynayo"
 
@@ -101,7 +101,7 @@ msgstr "Nadiifi"
 msgid "Search"
 msgstr "Raadi"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Habka"
 
@@ -165,7 +165,7 @@ msgstr "Nooca"
 msgid "Status"
 msgstr "Xaaladda"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Geeddi-socodyada"
 
@@ -205,7 +205,7 @@ msgstr "Nooca Qalabka adag"
 msgid "Errors"
 msgstr "Khaladaadka"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Aaladaha"
 
@@ -221,7 +221,7 @@ msgstr "Guji si aad ugu shaandheyso xaaladdan"
 msgid "Storage Inventory"
 msgstr "Liiska Kaydinta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Mugagga"
 
@@ -257,15 +257,15 @@ msgstr "Aaladaha Kaydinta Lama Helin"
 msgid "Device Filter"
 msgstr "Shaandheeyaha Qalabka"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Soo Kabanaysa"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Shaqeynaya"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "La joojiyay"
 
@@ -297,7 +297,7 @@ msgstr "Isticmaalayaasha"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU-yada"
 
@@ -345,7 +345,7 @@ msgstr "Eeg Jaantusyada"
 msgid "No Graphs Defined"
 msgstr "Ma Jiraan Jaantusyada La Qeexay"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Ma khuseyso"
 
@@ -450,7 +450,7 @@ msgstr "Tirakoobka Soo Koobidda Nooca Qalabka"
 msgid "Version"
 msgstr "Nooca"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Soo gelitaannada"
 
@@ -514,7 +514,7 @@ msgstr "Magaca Habka"
 msgid "Num Paths"
 msgstr "Tirada Wadooyinka"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Martigeliyayaasha"
 
@@ -522,7 +522,7 @@ msgstr "Martigeliyayaasha"
 msgid "Avg Memory"
 msgstr "Celceliska Xusuusta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Xusuusta Ugu Badan"
 
@@ -624,7 +624,7 @@ msgstr "Xiriirka"
 msgid "Location"
 msgstr "Goobta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Waqtiga Shaqeynta"
 
@@ -695,7 +695,7 @@ msgstr "Wax culays processor kasta ah lama soo sheegin."
 msgid "Volume"
 msgstr "Mugga"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "La isticmaalay"
 
@@ -703,7 +703,7 @@ msgstr "La isticmaalay"
 msgid "Total"
 msgstr "Wadarta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "La isticmaalay %"
 
@@ -926,84 +926,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Dulmarka Raxanta"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Isticmaalka Khayraadka"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Dhammaan Noocyada"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Xaaladda Aaladda"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Isticmaalka Kaydinta"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Qaybinta Waqtiga Shaqaynta"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Qaybinta Nooca OS"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Hawlaha Ugu Sarreeya ee CPU-ga"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Hawlaha Ugu Sarreeya ee Xusuusta"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Weli ma jiraan aaladaha Martigeliye MIB ee baaxaddan ku jira."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Wadarta RAM-ka"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Xusuusta %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Xusuusta Swap %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Hababka / martigeliyaha"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Wax mug kaydin ah lagama ogaan baaxaddan gudaheeda."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Wadarta Awoodda"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Ma jiraan noocyo OS ah oo la diiwaangeliyay."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "CPU-ga Ugu Badan (ilbiriqsi)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Ku-xiran"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Wax tirakoob geeddi-socod ah lama diiwaangelin."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1274,6 +1221,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Eeg Guddi-hawleedka Kooxda Aaladaha"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Dulmarka Raxanta"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Isticmaalka Khayraadka"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Xaaladda Aaladda"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Isticmaalka Kaydinta"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Qaybinta Waqtiga Shaqaynta"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Qaybinta Nooca OS"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Hawlaha Ugu Sarreeya ee CPU-ga"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Hawlaha Ugu Sarreeya ee Xusuusta"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Weli ma jiraan aaladaha Martigeliye MIB ee baaxaddan ku jira."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Wadarta RAM-ka"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Xusuusta %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Xusuusta Swap %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Hababka / martigeliyaha"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Wax mug kaydin ah lagama ogaan baaxaddan gudaheeda."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Wadarta Awoodda"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Ma jiraan noocyo OS ah oo la diiwaangeliyay."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "CPU-ga Ugu Badan (ilbiriqsi)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Ku-xiran"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Wax tirakoob geeddi-socod ah lama diiwaangelin."
 
 #: setup.php
 msgid "Host MIB Viewer"
