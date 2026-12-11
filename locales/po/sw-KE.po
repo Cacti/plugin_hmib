@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Swahili\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Hitilafu"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Haijulikani"
 
@@ -65,7 +65,7 @@ msgstr "Onyo"
 msgid "Testing"
 msgstr "Inajaribu"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Chini"
 
@@ -101,7 +101,7 @@ msgstr "Futa"
 msgid "Search"
 msgstr "Tafuta"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Mchakato"
 
@@ -165,7 +165,7 @@ msgstr "Aina"
 msgid "Status"
 msgstr "Hali"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Michakato"
 
@@ -205,7 +205,7 @@ msgstr "Aina ya Maunzi"
 msgid "Errors"
 msgstr "Hitilafu"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Vifaa"
 
@@ -221,7 +221,7 @@ msgstr "Bofya ili kuchuja kwa hali hii"
 msgid "Storage Inventory"
 msgstr "Orodha ya Hifadhi"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Ujazo"
 
@@ -257,15 +257,15 @@ msgstr "Hakuna Vifaa vya Uhifadhi Vilivyopatikana"
 msgid "Device Filter"
 msgstr "Kichujio cha Kifaa"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Inarejea"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Juu"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Imezimwa"
 
@@ -297,7 +297,7 @@ msgstr "Watumiaji"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU"
 
@@ -345,7 +345,7 @@ msgstr "Tazama Grafu"
 msgid "No Graphs Defined"
 msgstr "Hakuna Grafu Zilizofafanuliwa"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Haipatikani"
 
@@ -450,7 +450,7 @@ msgstr "Takwimu za Muhtasari wa Aina ya Kifaa"
 msgid "Version"
 msgstr "Toleo"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Uingiaji"
 
@@ -514,7 +514,7 @@ msgstr "Jina la Mchakato"
 msgid "Num Paths"
 msgstr "Idadi ya Njia"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Vipangishi"
 
@@ -522,7 +522,7 @@ msgstr "Vipangishi"
 msgid "Avg Memory"
 msgstr "Wastani wa Kumbukumbu"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Upeo wa Kumbukumbu"
 
@@ -624,7 +624,7 @@ msgstr "Mawasiliano"
 msgid "Location"
 msgstr "Mahali"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Muda wa Kufanya Kazi"
 
@@ -695,7 +695,7 @@ msgstr "Hakuna mzigo wa kila kichakataji ulioripotiwa."
 msgid "Volume"
 msgstr "Ujazo"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Imetumika"
 
@@ -703,7 +703,7 @@ msgstr "Imetumika"
 msgid "Total"
 msgstr "Jumla"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Imetumika %"
 
@@ -926,84 +926,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Muhtasari wa Kundi"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Matumizi ya Rasilimali"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Aina Zote"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Hali ya Kifaa"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Matumizi ya Hifadhi"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Usambazaji wa Muda wa Kufanya Kazi"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Usambazaji wa Aina za OS"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Michakato ya Juu kwa CPU"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Michakato ya Juu kwa Kumbukumbu"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Hakuna vifaa vya MIB ya Kipangishi katika upeo huu bado."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Jumla ya RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Kumbukumbu %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Asilimia ya Swap (%)"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Michakato / kipangishi"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Hakuna juzuu za hifadhi zilizogunduliwa katika wigo huu."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Jumla ya Uwezo"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Hakuna aina za OS zilizorekodiwa."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "Upeo wa CPU (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Kiwiano"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Hakuna takwimu za mchakato zilizorekodiwa."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1274,6 +1221,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Tazama Dashibodi ya Kundi"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Muhtasari wa Kundi"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Matumizi ya Rasilimali"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Hali ya Kifaa"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Matumizi ya Hifadhi"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Usambazaji wa Muda wa Kufanya Kazi"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Usambazaji wa Aina za OS"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Michakato ya Juu kwa CPU"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Michakato ya Juu kwa Kumbukumbu"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Hakuna vifaa vya MIB ya Kipangishi katika upeo huu bado."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Jumla ya RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Kumbukumbu %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Asilimia ya Swap (%)"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Michakato / kipangishi"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Hakuna juzuu za hifadhi zilizogunduliwa katika wigo huu."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Jumla ya Uwezo"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Hakuna aina za OS zilizorekodiwa."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "Upeo wa CPU (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Kiwiano"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Hakuna takwimu za mchakato zilizorekodiwa."
 
 #: setup.php
 msgid "Host MIB Viewer"
