@@ -1,6 +1,7 @@
 ChangeLog
 
 --- develop ---
+* feature: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
 * feature: Register the Fleet Dashboard cards as Intropage panels (one per card, per user, scoped to the Devices the user may see) when Intropage is installed; they are kept in sync from the poller and removed on uninstall
 * feature: Add a multi-select Sites filter to the Fleet Dashboard that limits the cards to the Devices of the chosen Cacti sites, including No Site, and is remembered per user
 * issue: Show the OS type CSV import results again after an import instead of returning to the OS type list

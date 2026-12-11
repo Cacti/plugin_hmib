@@ -45,7 +45,7 @@
 /*
  * Base (light-theme) action-glyph colours for the Host MIB views. Each core
  * theme that needs different (brighter) values ships a same-named override
- * file in this directory (dark.css, deepness.css, midwinter.css,
+ * file in this directory (dark.css, deepness.css, emerald.css, midwinter.css,
  * paper-plane.css, sunrise.css); light themes inherit these defaults.
  */
 

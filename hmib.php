@@ -146,7 +146,7 @@ print get_md5_include_css('plugins/hmib/css/hmib.css');
 // Cacti releases, which must not reach the filesystem/URL unchecked.
 $hmib_theme = get_selected_theme();
 
-if (in_array($hmib_theme, ['dark', 'deepness', 'midwinter', 'paper-plane', 'sunrise'], true)) {
+if (in_array($hmib_theme, ['dark', 'deepness', 'emerald', 'midwinter', 'paper-plane', 'sunrise'], true)) {
 	$hmib_theme_css = 'plugins/hmib/css/' . $hmib_theme . '.css';
 
 	if (file_exists($config['base_path'] . '/' . $hmib_theme_css)) {
