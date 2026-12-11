@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-30 23:26-0500\n"
+"POT-Creation-Date: 2026-12-11 13:57-0500\n"
 "PO-Revision-Date: 2026-11-25 00:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "Fel"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Unknown"
 msgstr "Okänd"
 
@@ -66,7 +66,7 @@ msgstr "Varning"
 msgid "Testing"
 msgstr "Testar"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Down"
 msgstr "Nere"
 
@@ -102,7 +102,7 @@ msgstr "Rensa"
 msgid "Search"
 msgstr "Sök"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Process"
 
@@ -166,7 +166,7 @@ msgstr "Typ"
 msgid "Status"
 msgstr "Status"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Processes"
 msgstr "Processer"
 
@@ -206,7 +206,7 @@ msgstr "Hårdvarutyp"
 msgid "Errors"
 msgstr "Fel"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Devices"
 msgstr "Enheter"
 
@@ -222,7 +222,7 @@ msgstr "Klicka för att filtrera efter denna status"
 msgid "Storage Inventory"
 msgstr "Lagringsutrymme"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Volumes"
 msgstr "Volymer"
 
@@ -258,15 +258,15 @@ msgstr "Inga lagringsenheter hittades"
 msgid "Device Filter"
 msgstr "Enhetsfilter"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Recovering"
 msgstr "Återhämtar sig"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Up"
 msgstr "Uppe"
 
-#: hmib.php setup.php
+#: hmib.php includes/summary.php setup.php
 msgid "Disabled"
 msgstr "Inaktiverad"
 
@@ -298,7 +298,7 @@ msgstr "Användare"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "CPUs"
 msgstr "Processorer"
 
@@ -346,7 +346,7 @@ msgstr "Visa grafer"
 msgid "No Graphs Defined"
 msgstr "Inga grafer definierade"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "N/A"
 msgstr "Inte tillämpligt"
 
@@ -451,7 +451,7 @@ msgstr "Sammanfattande statistik för enhetstyp"
 msgid "Version"
 msgstr "Version"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Logins"
 msgstr "Inloggningar"
 
@@ -515,7 +515,7 @@ msgstr "Process namn"
 msgid "Num Paths"
 msgstr "Num vägar"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php includes/summary.php
 msgid "Hosts"
 msgstr "Värdar"
 
@@ -523,7 +523,7 @@ msgstr "Värdar"
 msgid "Avg Memory"
 msgstr "Gemminne"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Max Memory"
 msgstr "Max minne"
 
@@ -625,7 +625,7 @@ msgstr "Kontakt"
 msgid "Location"
 msgstr "Placering"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Uptime"
 msgstr "Drifttid"
 
@@ -696,7 +696,7 @@ msgstr "Ingen belastning har rapporterats per processor."
 msgid "Volume"
 msgstr "Volym"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used"
 msgstr "Använt"
 
@@ -704,7 +704,7 @@ msgstr "Använt"
 msgid "Total"
 msgstr "Totalt"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Used %"
 msgstr "Använt minne %"
 
@@ -927,84 +927,31 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Fleet Overview"
-msgstr "Flottöversikt"
+msgid "Sites"
+msgstr ""
 
 #: hmib.php
-msgid "Resource Utilization"
-msgstr "Resursanvändning"
+#, fuzzy
+#| msgid "All Types"
+msgid "All Sites"
+msgstr "Alla typer"
 
 #: hmib.php
-msgid "Device Status"
-msgstr "Enhetsstatus"
+msgid "Selected"
+msgstr ""
 
 #: hmib.php
-msgid "Storage Utilization"
-msgstr "Lagringsanvändning"
+msgid "No Site"
+msgstr ""
 
 #: hmib.php
-msgid "Uptime Distribution"
-msgstr "Fördelning av drifttid"
+msgid "# Selected"
+msgstr ""
 
 #: hmib.php
-msgid "OS Type Distribution"
-msgstr "Fördelning av operativsystemtyper"
-
-#: hmib.php
-msgid "Top Processes by CPU"
-msgstr "Mest aktiva processer efter processoranvändning"
-
-#: hmib.php
-msgid "Top Processes by Memory"
-msgstr "Mest aktiva processer efter minnesanvändning"
-
-#: hmib.php
-msgid "No Host MIB devices in this scope yet."
-msgstr "Det finns ännu inga värd-MIB-enheter i det här omfånget."
-
-#: hmib.php
-msgid "Total RAM"
-msgstr "Totalt RAM"
-
-#: hmib.php
-msgid "CPU %"
-msgstr "Processor %"
-
-#: hmib.php
-msgid "Memory %"
-msgstr "Minne %"
-
-#: hmib.php
-msgid "Swap %"
-msgstr "Växlingsutrymme %"
-
-#: hmib.php
-msgid "Processes / host"
-msgstr "Processer per värd"
-
-#: hmib.php
-msgid "No storage volumes detected in this scope."
-msgstr "Inga lagringsvolymer har identifierats i det här omfånget."
-
-#: hmib.php
-msgid "Total Capacity"
-msgstr "Total kapacitet"
-
-#: hmib.php
-msgid "No OS types recorded."
-msgstr "Inga operativsystemtyper har registrerats."
-
-#: hmib.php
-msgid "Max CPU (s)"
-msgstr "Högsta processortid (s)"
-
-#: hmib.php
-msgid "Relative"
-msgstr "Relativ"
-
-#: hmib.php
-msgid "No process statistics recorded."
-msgstr "Ingen processstatistik har registrerats."
+#, php-format
+msgid "Site %s (deleted)"
+msgstr ""
 
 #: hmib.php
 msgid "Scope"
@@ -1275,6 +1222,114 @@ msgstr ""
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
 msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
+msgid "This card is too large to show here."
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Fleet Dashboard"
+msgid "Open the Fleet Dashboard"
+msgstr "Visa instrumentpanelen för flottan"
+
+#: includes/intropage.php
+msgid "This Host MIB panel no longer exists."
+msgstr ""
+
+#: includes/intropage.php
+msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/summary.php
+msgid "Fleet Overview"
+msgstr "Flottöversikt"
+
+#: includes/summary.php
+msgid "Resource Utilization"
+msgstr "Resursanvändning"
+
+#: includes/summary.php
+msgid "Device Status"
+msgstr "Enhetsstatus"
+
+#: includes/summary.php
+msgid "Storage Utilization"
+msgstr "Lagringsanvändning"
+
+#: includes/summary.php
+msgid "Uptime Distribution"
+msgstr "Fördelning av drifttid"
+
+#: includes/summary.php
+msgid "OS Type Distribution"
+msgstr "Fördelning av operativsystemtyper"
+
+#: includes/summary.php
+msgid "Top Processes by CPU"
+msgstr "Mest aktiva processer efter processoranvändning"
+
+#: includes/summary.php
+msgid "Top Processes by Memory"
+msgstr "Mest aktiva processer efter minnesanvändning"
+
+#: includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/summary.php
+msgid "No Host MIB devices in this scope yet."
+msgstr "Det finns ännu inga värd-MIB-enheter i det här omfånget."
+
+#: includes/summary.php
+msgid "Total RAM"
+msgstr "Totalt RAM"
+
+#: includes/summary.php
+msgid "CPU %"
+msgstr "Processor %"
+
+#: includes/summary.php
+msgid "Memory %"
+msgstr "Minne %"
+
+#: includes/summary.php
+msgid "Swap %"
+msgstr "Växlingsutrymme %"
+
+#: includes/summary.php
+msgid "Processes / host"
+msgstr "Processer per värd"
+
+#: includes/summary.php
+msgid "No storage volumes detected in this scope."
+msgstr "Inga lagringsvolymer har identifierats i det här omfånget."
+
+#: includes/summary.php
+msgid "Total Capacity"
+msgstr "Total kapacitet"
+
+#: includes/summary.php
+msgid "No OS types recorded."
+msgstr "Inga operativsystemtyper har registrerats."
+
+#: includes/summary.php
+msgid "Max CPU (s)"
+msgstr "Högsta processortid (s)"
+
+#: includes/summary.php
+msgid "Relative"
+msgstr "Relativ"
+
+#: includes/summary.php
+msgid "No process statistics recorded."
+msgstr "Ingen processstatistik har registrerats."
 
 #: setup.php
 msgid "Host MIB Viewer"
