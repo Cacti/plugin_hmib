@@ -4979,6 +4979,42 @@ function hmib_summary_site_options(array $sites): array {
 }
 
 /**
+ * The Fleet Dashboard Sites filter: a multiple select whose first option is
+ * All Sites (-1), selected when no site is, followed by No Site (0) and the
+ * sites from hmib_summary_site_options(). Where Cacti core ships select2 the
+ * select gets core's "N Selected" select2 (class select2-multi-count, which
+ * core initializes); older Cacti releases get jquery.multiselect.
+ *
+ * @param int[] $sites The selected site ids; empty for All Sites.
+ *
+ * @return string The label and select HTML.
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function hmib_summary_site_filter(array $sites): string {
+	global $config;
+
+	$widget = file_exists($config['base_path'] . '/include/js/select2.js') ? 'select2-multi-count' : 'multiselect';
+	$html   = '<label class="ccToolbarLabel" for="site">' . __esc('Sites', 'hmib') . '</label>'
+		. '<select id="site" class="hmibSiteFilter ' . $widget . '" multiple="multiple"'
+		. ' data-select-all-value="-1"'
+		. ' data-select-all-text="' . __esc('All Sites', 'hmib') . '"'
+		. ' data-select-count-text="' . __esc('Selected', 'hmib') . '"'
+		. ' data-select-zero-value="0"'
+		. ' data-select-zero-text="' . __esc('No Site', 'hmib') . '"'
+		. ' data-none-text="' . __esc('All Sites', 'hmib') . '"'
+		. ' data-selected-text="' . __esc('# Selected', 'hmib') . '">'
+		. '<option value="-1"' . (cacti_sizeof($sites) ? '' : ' selected') . '>' . __esc('All Sites', 'hmib') . '</option>'
+		. '<option value="0"' . (in_array(0, $sites, true) ? ' selected' : '') . '>' . __esc('No Site', 'hmib') . '</option>';
+
+	foreach (hmib_summary_site_options($sites) as $site) {
+		$html .= '<option value="' . (int) $site['id'] . '"' . (in_array((int) $site['id'], $sites, true) ? ' selected' : '') . '>' . html_escape($site['name']) . '</option>';
+	}
+
+	return $html . '</select>';
+}
+
+/**
  * The Fleet Dashboard card keys available in this scope, in default order.
  *
  * @param int $ostype The host_type scope (reserved for future per-scope rules).
@@ -5241,19 +5277,7 @@ function hmib_summary_dashboard(): void {
 
 	print '</select>';
 
-	print '<label class="ccToolbarLabel" for="site">' . __esc('Sites', 'hmib') . '</label>';
-	print '<select id="site" class="hmibSiteFilter" multiple="multiple"'
-		. ' data-none-text="' . __esc('All Sites', 'hmib') . '"'
-		. ' data-selected-text="' . __esc('# Selected', 'hmib') . '"'
-		. ' data-check-all-text="' . __esc('Check All', 'hmib') . '"'
-		. ' data-uncheck-all-text="' . __esc('Uncheck All', 'hmib') . '">';
-	print '<option value="0"' . (in_array(0, $sites, true) ? ' selected' : '') . '>' . __esc('No Site', 'hmib') . '</option>';
-
-	foreach (hmib_summary_site_options($sites) as $site) {
-		print '<option value="' . (int) $site['id'] . '"' . (in_array((int) $site['id'], $sites, true) ? ' selected' : '') . '>' . html_escape($site['name']) . '</option>';
-	}
-
-	print '</select>';
+	print hmib_summary_site_filter($sites);
 
 	print '<label class="ccToolbarLabel" for="hmib_summary_add">' . __esc('Add card', 'hmib') . '</label>';
 	print '<select id="hmib_summary_add" class="ccAdd"><option value="">' . __esc('Add a card…', 'hmib') . '</option>';

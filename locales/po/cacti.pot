@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-11 12:07-0500\n"
+"POT-Creation-Date: 2026-12-11 12:24-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -917,14 +917,6 @@ msgid "The poll could not be started. Check the Cacti log."
 msgstr ""
 
 #: hmib.php
-msgid "Scope"
-msgstr ""
-
-#: hmib.php
-msgid "All Types"
-msgstr ""
-
-#: hmib.php
 msgid "Sites"
 msgstr ""
 
@@ -933,19 +925,23 @@ msgid "All Sites"
 msgstr ""
 
 #: hmib.php
-msgid "# Selected"
-msgstr ""
-
-#: hmib.php
-msgid "Check All"
-msgstr ""
-
-#: hmib.php
-msgid "Uncheck All"
+msgid "Selected"
 msgstr ""
 
 #: hmib.php
 msgid "No Site"
+msgstr ""
+
+#: hmib.php
+msgid "# Selected"
+msgstr ""
+
+#: hmib.php
+msgid "Scope"
+msgstr ""
+
+#: hmib.php
+msgid "All Types"
 msgstr ""
 
 #: hmib_types.php

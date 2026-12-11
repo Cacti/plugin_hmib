@@ -184,8 +184,9 @@ it('offers the Cacti sites in a multi-select Site filter and remembers the selec
 		$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_dashboard&header=false&ostype=-1&site=9802,0');
 
 		hmib_e2e_assert_clean($page);
-		expect($page['body'])->toContain('<select id="site" class="hmibSiteFilter" multiple="multiple"');
-		expect($page['body'])->toContain('data-none-text="All Sites"');
+		expect($page['body'])->toContain('<select id="site" class="hmibSiteFilter ');
+		expect($page['body'])->toContain('data-select-all-value="-1"');
+		expect($page['body'])->toContain('<option value="-1">All Sites</option><option value="0" selected>No Site</option>');
 		expect($page['body'])->toContain('<option value="0" selected>No Site</option>');
 		expect($page['body'])->toContain('<option value="9801">North &lt;b&gt;</option>');
 		expect($page['body'])->toContain('<option value="9802" selected>South</option>');
@@ -200,5 +201,5 @@ it('offers the Cacti sites in a multi-select Site filter and remembers the selec
 	}
 
 	expect($reset['body'])->toContain('data-site="-1"');
-	expect($reset['body'])->toContain('<option value="0">No Site</option>');
+	expect($reset['body'])->toContain('<option value="-1" selected>All Sites</option><option value="0">No Site</option>');
 });

@@ -21,6 +21,7 @@ beforeAll(function () {
 	hmib_test_define_function('hmib.php', 'hmib_summary_resolve_sites');
 	hmib_test_define_function('hmib.php', 'hmib_summary_site_options');
 	hmib_test_define_function('hmib.php', 'hmib_summary_render_card');
+	hmib_test_define_function('hmib.php', 'hmib_summary_site_filter');
 });
 
 beforeEach(function () {
@@ -305,4 +306,53 @@ it('passes the selected sites to the card body and severity', function () {
 
 	expect($card)->toContain('data-severity="warn"')->toContain('ccStack');
 	expect(hmib_summary_render_card('nope', 210))->toBe('');
+});
+
+it('renders the Sites filter with All Sites first and core\'s select2 where Cacti ships it', function (bool $select2, string $widget) {
+	$base = sys_get_temp_dir() . '/hmib-sites-' . uniqid();
+	mkdir($base . '/include/js', 0777, true);
+
+	if ($select2) {
+		touch($base . '/include/js/select2.js');
+	}
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM sites AS s', array(array('id' => '7', 'name' => 'North <b>'), array('id' => '9', 'name' => 'South')));
+
+	$restore = $GLOBALS['config']['base_path'];
+	$GLOBALS['config']['base_path'] = $base;
+
+	try {
+		$all      = hmib_summary_site_filter(array());
+		$selected = hmib_summary_site_filter(array(0, 9));
+	} finally {
+		$GLOBALS['config']['base_path'] = $restore;
+
+		if ($select2) {
+			unlink($base . '/include/js/select2.js');
+		}
+
+		rmdir($base . '/include/js');
+		rmdir($base . '/include');
+		rmdir($base);
+	}
+
+	expect($all)->toContain('<select id="site" class="hmibSiteFilter ' . $widget . '" multiple="multiple"');
+	expect($all)->toContain('data-select-all-value="-1"');
+	expect($all)->toContain('<option value="-1" selected>All Sites</option><option value="0">No Site</option><option value="7">North &lt;b&gt;</option><option value="9">South</option></select>');
+	expect($selected)->toContain('<option value="-1">All Sites</option><option value="0" selected>No Site</option><option value="7">North &lt;b&gt;</option><option value="9" selected>South</option>');
+})->with(array(
+	'Cacti with select2'    => array(true, 'select2-multi-count'),
+	'Cacti without select2' => array(false, 'multiselect'),
+));
+
+it('keeps All Sites exclusive in the Sites filter script', function () {
+	$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+
+	if ($node === '') {
+		$this->markTestSkipped('Node.js is not installed');
+	}
+
+	exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../js/site_filter.cjs') . ' 2>&1', $output, $status);
+
+	expect($status)->toBe(0, implode("\n", $output));
 });

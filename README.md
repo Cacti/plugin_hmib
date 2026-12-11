@@ -281,8 +281,11 @@ The Host MIB tab has these pages:
 
 * Fleet Dashboard: cards for all Devices, or for one OS Type.  The Sites filter
   limits the cards to the Devices of the Cacti sites you select; 'No Site' is
-  the Devices without a site (or whose site was deleted).  With nothing
-  selected the cards show All Sites.  The OS Type and the sites are remembered
+  the Devices without a site (or whose site was deleted).  'All Sites', the
+  first option, clears the other choices, choosing a site clears 'All Sites',
+  and clearing every choice selects 'All Sites' again.  On Cacti releases that
+  ship select2 the filter is Cacti's own 'N Selected' list, otherwise a
+  jquery.multiselect list.  The OS Type and the sites are remembered
   for each user.
 
 * Summary: statistics by OS Type, and by process name.
