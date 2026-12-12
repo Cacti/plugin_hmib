@@ -45,6 +45,7 @@ This README describes the `develop` source branch.
 | --- | --- | --- |
 | [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.0.1 | 1.2.25 |
 | [Published v4.0.1](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.1) | 4.0.1 | 1.2.25 |
+| [Published v4.0](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0) | 4.0 | 1.2.25 |
 
 Use the published release’s assets and tagged documentation when installing that
 package. Branch code can include later changes, even when its version number
