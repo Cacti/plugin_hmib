@@ -1,10 +1,10 @@
 ChangeLog
 
---- develop ---
-* feature: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
-* feature: Register the Fleet Dashboard cards as Intropage panels (one per card, per user, scoped to the Devices the user may see) when Intropage is installed; they are kept in sync from the poller and removed on uninstall
-* feature: Add a multi-select Sites filter to the Fleet Dashboard that limits the cards to the Devices of the chosen Cacti sites, including No Site, and is remembered per user
-* issue: Show the OS type CSV import results again after an import instead of returning to the OS type list
+--- 4.0.1 ---
+* issue#119: Show the OS type CSV import results again after an import instead of returning to the OS type list
+* feature#121: Share the Host MIB Fleet Dashboard cards with Intropage: register them as Intropage panels (one per card, per user, checked against the Host MIB Viewer realm and scoped to the Devices the user may see) when Intropage is installed; they are kept in sync from the poller and removed on uninstall
+* feature#121: Add a multi-select Sites filter to the Fleet Dashboard that limits the cards to the Devices of the chosen Cacti sites, including No Site, and is remembered per user
+* feature#123: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
 
 --- 4.0 ---
 * security: Bind the process name and OS type id in the data query scripts of the Host MIB packages instead of pasting them into the SQL; a process name comes from the monitored host, so a crafted name could run SQL on every poller cycle once a graph existed for it
