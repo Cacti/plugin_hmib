@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-11 13:57-0500\n"
+"POT-Creation-Date: 2026-12-12 18:15-0500\n"
 "PO-Revision-Date: 2026-11-25 00:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
@@ -954,6 +954,18 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
+#, fuzzy
+#| msgid "All Types"
+msgid "Site"
+msgstr "Alla typer"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "No device selected."
+msgid "%d Selected"
+msgstr "Ingen enhet har valts."
+
+#: hmib.php
 msgid "Scope"
 msgstr "Omfång"
 
@@ -1286,6 +1298,12 @@ msgstr ""
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
 msgstr "Det finns ännu inga värd-MIB-enheter i det här omfånget."
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "View Devices"
+msgid "List these Devices"
+msgstr "Visa enheter"
 
 #: includes/summary.php
 msgid "Total RAM"
