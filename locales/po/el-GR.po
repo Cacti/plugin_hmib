@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-11 13:57-0500\n"
+"POT-Creation-Date: 2026-12-12 18:15-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Greek <https://translate.cacti.net/projects/cacti/hmib/el/>\n"
@@ -954,6 +954,18 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
+#, fuzzy
+#| msgid "All Types"
+msgid "Site"
+msgstr "Όλοι οι τύποι"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "No device selected."
+msgid "%d Selected"
+msgstr "Δεν επιλέχθηκε συσκευή."
+
+#: hmib.php
 msgid "Scope"
 msgstr "Εύρος"
 
@@ -1286,6 +1298,12 @@ msgstr ""
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
 msgstr "Δεν υπάρχουν ακόμη συσκευές Host MIB σε αυτό το εύρος."
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "View Devices"
+msgid "List these Devices"
+msgstr "Προβολή συσκευών"
 
 #: includes/summary.php
 msgid "Total RAM"
