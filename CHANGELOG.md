@@ -1,5 +1,8 @@
 ChangeLog
 
+--- 4.0.2 ---
+* feature#126: Open the matching Devices list from each Fleet Overview status tile (Devices, Up, Recovering, Down, Disabled), keeping the dashboard OS type and Sites; the Devices tab gains a Site filter that takes the same Sites as the Fleet Dashboard, including No Site
+
 --- 4.0.1 ---
 * issue#119: Show the OS type CSV import results again after an import instead of returning to the OS type list
 * feature#121: Share the Host MIB Fleet Dashboard cards with Intropage: register them as Intropage panels (one per card, per user, checked against the Host MIB Viewer realm and scoped to the Devices the user may see) when Intropage is installed; they are kept in sync from the poller and removed on uninstall

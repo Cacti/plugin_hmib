@@ -43,7 +43,8 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.0.1 | 1.2.25 |
+| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.0.2 | 1.2.25 |
+| [Published v4.0.2](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.2) | 4.0.2 | 1.2.25 |
 | [Published v4.0.1](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.1) | 4.0.1 | 1.2.25 |
 | [Published v4.0](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0) | 4.0 | 1.2.25 |
 
