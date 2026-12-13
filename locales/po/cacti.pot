@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-11 13:57-0500\n"
+"POT-Creation-Date: 2026-12-12 18:15-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -942,6 +942,15 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
+msgid "Site"
+msgstr ""
+
+#: hmib.php
+#, php-format
+msgid "%d Selected"
+msgstr ""
+
+#: hmib.php
 msgid "Scope"
 msgstr ""
 
@@ -1265,6 +1274,10 @@ msgstr ""
 
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
+msgstr ""
+
+#: includes/summary.php
+msgid "List these Devices"
 msgstr ""
 
 #: includes/summary.php

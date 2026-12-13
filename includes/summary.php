@@ -476,6 +476,59 @@ function hmib_summary_fit(int $count, ?int $rows, int $per_row = 1): int {
 }
 
 /**
+ * Render Card API stat tiles. Each tile has a 'value' and a 'label' and
+ * optionally a 'severity' (an hmib severity token), a 'title' (the tooltip)
+ * and an 'href'; a tile with an href is a link to the list behind its number.
+ *
+ * @param array $tiles The tiles.
+ *
+ * @return string The tiles HTML.
+ */
+function hmib_dashboard_tiles(array $tiles): string {
+	$html = '<div class="ccTiles">';
+
+	foreach ($tiles as $tile) {
+		$class = 'ccTile' . (!empty($tile['severity']) ? ' ccTile--' . hmib_dashboard_severity_class($tile['severity']) : '');
+		$title = !empty($tile['title']) ? ' title="' . html_escape($tile['title']) . '"' : '';
+		$inner = '<span class="ccTileValue">' . html_escape($tile['value']) . '</span><span class="ccTileLabel">' . html_escape($tile['label']) . '</span>';
+
+		if (!empty($tile['href'])) {
+			$html .= '<a class="' . $class . ' hmibDashTileLink" href="' . html_escape($tile['href']) . '"' . $title . '>' . $inner . '</a>';
+		} else {
+			$html .= '<div class="' . $class . '"' . $title . '>' . $inner . '</div>';
+		}
+	}
+
+	return $html . '</div>';
+}
+
+/**
+ * The Devices tab URL that lists the Devices of a Fleet Dashboard scope in
+ * one status. Every filter of the tab is set, so a filter the user left on
+ * the tab cannot hide Devices the tile counts.
+ *
+ * @param int   $ostype The host_type scope (-1 = all types).
+ * @param int[] $sites  The selected site ids; empty for all.
+ * @param int   $status The host status, or -1 for every status.
+ *
+ * @return string The URL.
+ */
+function hmib_summary_devices_url(int $ostype, array $sites, int $status): string {
+	global $config;
+
+	return ($config['url_path'] ?? '/') . 'plugins/hmib/hmib.php?' . http_build_query([
+		'action'   => 'devices',
+		'ostype'   => $ostype,
+		'site'     => cacti_sizeof($sites) ? implode(',', $sites) : '-1',
+		'status'   => $status,
+		'template' => -1,
+		'process'  => -1,
+		'filter'   => '',
+		'page'     => 1,
+	]);
+}
+
+/**
  * The muted "+N more" line that ends a card cut to its row budget, linking
  * to the Fleet Dashboard.
  *
@@ -521,26 +574,34 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 	switch ($key) {
 		case 'overview':
-			$tiles = [
-				['', number_format_i18n((int) $stats['devices'], 0), __('Devices', 'hmib')],
-				['up', number_format_i18n((int) $stats['up'], 0), __('Up', 'hmib')],
-				['rec', number_format_i18n((int) $stats['recovering'], 0), __('Recovering', 'hmib')],
-				['down', number_format_i18n((int) $stats['down'], 0), __('Down', 'hmib')],
-				['', number_format_i18n((int) $stats['disabled'], 0), __('Disabled', 'hmib')],
-				['', number_format_i18n((int) $stats['cpus'], 0), __('CPUs', 'hmib')],
-				['', number_format_i18n((int) $stats['users'], 0), __('Logins', 'hmib')],
-				['', number_format_i18n((int) $stats['processes'], 0), __('Processes', 'hmib')],
-				['', hmib_memory((float) $stats['memTotal']), __('Total RAM', 'hmib')]
-			];
+			$linked = hmib_user_realm_allowed(hmib_permission_user());
+			$tiles  = [];
+
+			// Each status tile lists its Devices on the Devices tab, whose Status filter matches hrSystem.host_status.
+			foreach ([
+				[-1, '', $stats['devices'], __('Devices', 'hmib')],
+				[3, 'up', $stats['up'], __('Up', 'hmib')],
+				[2, 'rec', $stats['recovering'], __('Recovering', 'hmib')],
+				[1, 'down', $stats['down'], __('Down', 'hmib')],
+				[0, '', $stats['disabled'], __('Disabled', 'hmib')],
+			] as $status_tile) {
+				$tiles[] = [
+					'value'    => number_format_i18n((int) $status_tile[2], 0),
+					'label'    => $status_tile[3],
+					'severity' => $status_tile[1],
+					'title'    => $linked ? __('List these Devices', 'hmib') : '',
+					'href'     => $linked ? hmib_summary_devices_url($ostype, $sites, $status_tile[0]) : '',
+				];
+			}
+
+			$tiles[] = ['value' => number_format_i18n((int) $stats['cpus'], 0), 'label' => __('CPUs', 'hmib')];
+			$tiles[] = ['value' => number_format_i18n((int) $stats['users'], 0), 'label' => __('Logins', 'hmib')];
+			$tiles[] = ['value' => number_format_i18n((int) $stats['processes'], 0), 'label' => __('Processes', 'hmib')];
+			$tiles[] = ['value' => hmib_memory((float) $stats['memTotal']), 'label' => __('Total RAM', 'hmib')];
 
 			$shown = hmib_summary_fit(cacti_sizeof($tiles), $rows, 2);
 
-			print '<div class="ccTiles">';
-			foreach (array_slice($tiles, 0, $shown) as $tile) {
-				$mod = $tile[0] !== '' ? ' ccTile--' . hmib_dashboard_severity_class($tile[0]) : '';
-				print '<div class="ccTile' . $mod . '"><span class="ccTileValue">' . html_escape($tile[1]) . '</span><span class="ccTileLabel">' . html_escape($tile[2]) . '</span></div>';
-			}
-			print '</div>';
+			print hmib_dashboard_tiles(array_slice($tiles, 0, $shown));
 			print hmib_summary_more(cacti_sizeof($tiles) - $shown);
 
 			break;

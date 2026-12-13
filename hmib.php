@@ -1866,6 +1866,11 @@ function hmib_devices(): void {
 			'pageset' => true,
 			'default' => '-1',
 		],
+		'site' => [
+			'filter'  => FILTER_VALIDATE_IS_NUMERIC_LIST,
+			'pageset' => true,
+			'default' => '-1',
+		],
 		'filter' => [
 			'filter'  => FILTER_CALLBACK,
 			'pageset' => true,
@@ -1886,6 +1891,8 @@ function hmib_devices(): void {
 
 	validate_store_request_vars($filters, 'sess_hmib_devices');
 	// ================= input validation =================
+
+	$sites = hmib_summary_site_list(get_request_var('site'));
 
 	html_start_box(__('Device Filter', 'hmib'), '100%', false, 3, 'center', '');
 
@@ -1978,6 +1985,7 @@ function hmib_devices(): void {
 	?>
 							</select>
 						</td>
+						<?php print hmib_devices_site_filter($sites); ?>
 						<td>
 							<?php print __('Devices', 'hmib'); ?>
 						</td>
@@ -2001,6 +2009,7 @@ function hmib_devices(): void {
 				var strURL  = 'hmib.php?action=devices';
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&status='   + $('#status').val();
+				strURL += '&site='     + $('#device_site').val();
 				strURL += '&process='  + $('#process').val();
 				strURL += '&template=' + $('#template').val();
 				strURL += '&filter='   + $('#filter').val();
@@ -2015,7 +2024,7 @@ function hmib_devices(): void {
 			}
 
 			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #rows').change(function() {
+				$('#ostype, #device, #template, #process, #type, #status, #device_site, #rows').change(function() {
 					applyFilter();
 				});
 
@@ -2066,6 +2075,8 @@ function hmib_devices(): void {
 	} elseif (get_request_var('ostype') == 0) {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
 	}
+
+	$sql_where .= hmib_summary_site_sql($sites, 'hrs.host_id', $sql_params, $sql_where != '' ? ' AND ' : 'WHERE ');
 
 	if (get_request_var('process') != '' && get_request_var('process') != '-1') {
 		$sql_join = 'INNER JOIN plugin_hmib_hrSWRun AS hrswr ON host.id=hrswr.host_id';
@@ -5022,6 +5033,31 @@ function hmib_summary_site_filter(array $sites): string {
 	}
 
 	return $html . '</select>';
+}
+
+/**
+ * The Site filter of the Devices tab: All, No Site and the sites from
+ * hmib_summary_site_options(). A list of several sites, which a Fleet
+ * Dashboard tile passes on, is offered as one "N Selected" choice.
+ *
+ * @param int[] $sites The selected site ids; empty for All Sites.
+ *
+ * @return string The label and select cells.
+ */
+function hmib_devices_site_filter(array $sites): string {
+	$html = '<td><label for="device_site">' . __esc('Site', 'hmib') . '</label></td><td><select id="device_site">'
+		. '<option value="-1"' . (cacti_sizeof($sites) ? '' : ' selected') . '>' . __esc('All', 'hmib') . '</option>'
+		. '<option value="0"' . ($sites === [0] ? ' selected' : '') . '>' . __esc('No Site', 'hmib') . '</option>';
+
+	foreach (hmib_summary_site_options($sites) as $site) {
+		$html .= '<option value="' . (int) $site['id'] . '"' . ($sites === [(int) $site['id']] ? ' selected' : '') . '>' . html_escape($site['name']) . '</option>';
+	}
+
+	if (cacti_sizeof($sites) > 1) {
+		$html .= '<option value="' . implode(',', $sites) . '" selected>' . __esc('%d Selected', cacti_sizeof($sites), 'hmib') . '</option>';
+	}
+
+	return $html . '</select></td>';
 }
 
 /**

@@ -161,6 +161,45 @@ it('renders the empty states of the Fleet cards', function () {
 	expect(hmib_summary_card_body('overview', 204))->toContain('No Host MIB devices in this scope yet.');
 });
 
+it('renders stat tiles as links to their list when they have one', function () {
+	$html = hmib_dashboard_tiles(array(
+		array('value' => '3', 'label' => 'Up', 'severity' => 'up', 'title' => 'List <these>', 'href' => '/cacti/plugins/hmib/hmib.php?action=devices&status=3'),
+		array('value' => '<1>', 'label' => 'CPUs'),
+	));
+
+	expect($html)->toBe('<div class="ccTiles">'
+		. '<a class="ccTile ccTile--up hmibDashTileLink" href="/cacti/plugins/hmib/hmib.php?action=devices&amp;status=3" title="List &lt;these&gt;"><span class="ccTileValue">3</span><span class="ccTileLabel">Up</span></a>'
+		. '<div class="ccTile"><span class="ccTileValue">&lt;1&gt;</span><span class="ccTileLabel">CPUs</span></div>'
+		. '</div>');
+});
+
+it('links the Fleet Overview status tiles to the Devices tab of the same scope', function () {
+	hmib_summary_test_mock(hmib_summary_test_stats());
+
+	$html = hmib_summary_card_body('overview', 210, array(0, 3));
+
+	foreach (array(-1 => 'Devices', 3 => 'Up', 2 => 'Recovering', 1 => 'Down', 0 => 'Disabled') as $status => $label) {
+		expect($html)->toContain('href="/cacti/plugins/hmib/hmib.php?action=devices&amp;ostype=210&amp;site=0%2C3&amp;status=' . $status . '&amp;template=-1&amp;process=-1&amp;filter=&amp;page=1" title="List these Devices"><span class="ccTileValue">');
+		expect($html)->toContain('<span class="ccTileLabel">' . $label . '</span></a>');
+	}
+
+	expect(substr_count($html, 'hmibDashTileLink'))->toBe(5);
+	expect($html)->toContain('<div class="ccTile"><span class="ccTileValue">8</span><span class="ccTileLabel">CPUs</span></div>');
+	expect(hmib_summary_devices_url(-1, array(), 3))->toBe('/cacti/plugins/hmib/hmib.php?action=devices&ostype=-1&site=-1&status=3&template=-1&process=-1&filter=&page=1');
+});
+
+it('leaves the Fleet Overview tiles unlinked for a user without the Host MIB Viewer realm', function () {
+	$GLOBALS['__test_config'] = array('auth_method' => '1');
+
+	hmib_summary_test_mock(hmib_summary_test_stats());
+
+	$html = hmib_summary_card_body('overview', 211);
+
+	expect($html)->not->toContain('hmibDashTileLink');
+	expect($html)->not->toContain('title=');
+	expect($html)->toContain('<div class="ccTile ccTile--up"><span class="ccTileValue">3</span><span class="ccTileLabel">Up</span></div>');
+});
+
 it('derives the card severity the Intropage alarm follows', function () {
 	hmib_summary_test_mock(hmib_summary_test_stats(array('down' => '2')), array('avgPct' => '95'));
 

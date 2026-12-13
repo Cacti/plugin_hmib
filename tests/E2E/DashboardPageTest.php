@@ -203,3 +203,72 @@ it('offers the Cacti sites in a multi-select Site filter and remembers the selec
 	expect($reset['body'])->toContain('data-site="-1"');
 	expect($reset['body'])->toContain('<option value="-1" selected>All Sites</option><option value="0">No Site</option>');
 });
+
+it('opens the Devices behind each Fleet Overview status tile on the Devices tab', function (string $site, array $expected) {
+	hmib_fx_host(9105, 'rec-host', 2);
+	hmib_fx_system(9105, 1, 'Recovering', '.1.3.6', array('status' => 2));
+	hmib_fx_host(9106, 'off-host', 0);
+	hmib_fx_system(9106, 2, 'Off', '.1.3.5', array('status' => 0));
+	hmib_fx_site(9801, 'North', array(9101, 9105));
+	hmib_fx_site(9802, 'South', array(9102));
+	hmib_test_sql('UPDATE host SET site_id = 0 WHERE id IN (9104, 9106)');
+
+	// A filter left on the Devices tab must not hide Devices a tile counts.
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=devices&header=false&filter=rich&template=-1&status=3');
+
+	$json = hmib_dash_card('hmib.php?action=summary_card', array('ostype' => -1, 'site' => $site, 'card' => 'overview'));
+
+	preg_match_all('#<a class="ccTile[^"]*hmibDashTileLink" href="([^"]+)" title="List these Devices"><span class="ccTileValue">(\d+)</span><span class="ccTileLabel">([^<]+)</span></a>#', $json['html'], $tiles, PREG_SET_ORDER);
+
+	expect(array_column($tiles, 3))->toBe(array_keys($expected));
+	expect($json['html'])->toContain('<div class="ccTile"><span class="ccTileValue">');
+
+	foreach ($tiles as $tile) {
+		$href = html_entity_decode($tile[1]);
+
+		expect($href)->toStartWith('/cacti/plugins/hmib/hmib.php?action=devices&');
+
+		$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], substr($href, strlen('/cacti/plugins/hmib/')) . '&header=false');
+
+		hmib_e2e_assert_clean($page);
+		preg_match_all("/href='[^']*action=dashboard&amp;reset=1&amp;device=(\\d+)'/", $page['body'], $rows);
+
+		$listed = array_map('intval', $rows[1]);
+		sort($listed);
+
+		expect($listed)->toBe($expected[$tile[3]]);
+		expect((int) $tile[2])->toBe(count($listed));
+	}
+})->with(array(
+	'all sites' => array('-1', array('Devices' => array(9101, 9102, 9104, 9105, 9106), 'Up' => array(9101, 9102), 'Recovering' => array(9105), 'Down' => array(9104), 'Disabled' => array(9106))),
+	'one site'  => array('9801', array('Devices' => array(9101, 9105), 'Up' => array(9101), 'Recovering' => array(9105), 'Down' => array(), 'Disabled' => array())),
+	'sites'     => array('9802,0', array('Devices' => array(9102, 9104, 9106), 'Up' => array(9102), 'Recovering' => array(), 'Down' => array(9104), 'Disabled' => array(9106))),
+));
+
+it('offers the Fleet Dashboard sites in the Devices tab Site filter', function () {
+	hmib_fx_site(9801, 'North <b>', array(9101));
+	hmib_fx_site(9802, 'South', array(9102));
+	hmib_test_sql('UPDATE host SET site_id = 0 WHERE id = 9104');
+
+	$base    = 'hmib.php?action=devices&header=false&status=-1&ostype=-1&template=-1&process=-1&filter=&site=';
+	$several = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '9802,0');
+
+	hmib_e2e_assert_clean($several);
+	expect($several['body'])->toContain('<option value="9801">North &lt;b&gt;</option>');
+	expect($several['body'])->toContain('<option value="0,9802" selected>2 Selected</option>');
+
+	$one = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '9801');
+
+	expect($one['body'])->toContain('<option value="9801" selected>North &lt;b&gt;</option>');
+	expect($one['body'])->not->toContain(' Selected</option>');
+
+	$none = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '0');
+
+	expect($none['body'])->toContain('<option value="0" selected>No Site</option>');
+	expect($none['text'])->toContain('down-host');
+	expect($none['text'])->not->toContain('rich-host');
+
+	$all = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '-1');
+
+	expect($all['body'])->toContain('<option value="-1" selected>All</option>');
+});
