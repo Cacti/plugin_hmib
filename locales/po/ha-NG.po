@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-11 13:57-0500\n"
+"POT-Creation-Date: 2026-12-12 18:15-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hausa\n"
@@ -953,6 +953,18 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
+#, fuzzy
+#| msgid "All Types"
+msgid "Site"
+msgstr "Duk Nau'o'in"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "No device selected."
+msgid "%d Selected"
+msgstr "Ba a zaɓi wata na'ura ba."
+
+#: hmib.php
 msgid "Scope"
 msgstr "Fage"
 
@@ -1285,6 +1297,12 @@ msgstr ""
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
 msgstr "Babu na'urorin Host MIB a wannan fannin tukuna."
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "View Devices"
+msgid "List these Devices"
+msgstr "Duba Na'urori"
 
 #: includes/summary.php
 msgid "Total RAM"
