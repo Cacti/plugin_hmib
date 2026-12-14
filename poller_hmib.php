@@ -333,7 +333,7 @@ function autoDiscoverHosts(): bool {
 		AND disabled!='on'
 		AND status!=1");
 
-	debug("Starting AutoDiscovery for '" . sizeof($hosts) . "' Hosts");
+	debug("Starting AutoDiscovery for '" . cacti_sizeof($hosts) . "' Hosts");
 
 	// set a process lock
 	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, 0)', [getmypid()]);
@@ -653,7 +653,7 @@ function process_hosts(): void {
 		'Hosts:%s',
 		round($end - $start,2),
 		$concurrent_processes,
-		sizeof($hosts));
+		cacti_sizeof($hosts));
 
 	// log to the database
 	set_config_option('stats_hmib', $cacti_stats);
@@ -1472,7 +1472,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 										$snmp_errors++;
 									}
 
-									if (is_numeric($user) && is_numeric($system) && sizeof($mib)) {
+									if (is_numeric($user) && is_numeric($system) && cacti_sizeof($mib)) {
 										$effective = (($user + $system) * 2) / (cacti_sizeof($mib));
 									} else {
 										$effective = 0;

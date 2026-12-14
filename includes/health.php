@@ -183,7 +183,7 @@ function hmib_get_collection_summaries(array $host_ids): array {
 
 	$rows = db_fetch_assoc_prepared('SELECT host_id, collector, status, row_count, message, last_attempt, last_success
 		FROM plugin_hmib_collector_status
-		WHERE host_id IN (' . implode(', ', array_fill(0, count($host_ids), '?')) . ')',
+		WHERE host_id IN (' . implode(', ', array_fill(0, cacti_count($host_ids), '?')) . ')',
 		$host_ids);
 
 	$by_host = array_fill_keys($host_ids, []);
