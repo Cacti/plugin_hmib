@@ -172,6 +172,33 @@ it('asks once per device whether it runs Linux, not once per processor row', fun
 	expect($GLOBALS['__linux_checks'])->toBe(1);
 });
 
+it('stores the processor load from the UCD CPU counters when a Linux agent has no hrProcessorLoad', function ($user, $system, $load) {
+	$host = hmib_test_storage_host();
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'Linux', function ($sql, $params) {
+		return '1';
+	});
+
+	$GLOBALS['__gets']['.1.3.6.1.4.1.2021.11.9.0']  = $user;
+	$GLOBALS['__gets']['.1.3.6.1.4.1.2021.11.10.0'] = $system;
+
+	foreach (range(1, 2) as $cpu) {
+		$GLOBALS['__walks']['.1.3.6.1.2.1.25.3.3.1'][] = array('oid' => '.1.3.6.1.2.1.25.3.3.1.1.' . $cpu, 'value' => '.0.0');
+	}
+
+	collectHostIndexedOid($host, array('baseOID' => '.1.3.6.1.2.1.25.3.3.1', 'load' => '.1.3.6.1.2.1.25.3.3.1.2'), 'plugin_hmib_hrProcessor', 'hrProcessor');
+
+	$inserts = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'INSERT INTO plugin_hmib_hrProcessor') !== false;
+	}));
+
+	expect($inserts)->toHaveCount(1);
+	expect($inserts[0]['params'])->toBe(array(7, 1, $load, 7, 2, $load));
+})->with(array(
+	'numeric counters'  => array('12', '8', 20),
+	'counters unknown'  => array('U', 'U', 0),
+));
+
 it('records a failed collection with the SNMP error when a walk fails', function () {
 	$host = hmib_test_storage_host();
 

@@ -575,7 +575,7 @@ function hmib_history(): void {
 		]
 	];
 
-	$nav = html_nav_bar('hmib.php?action=history', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, sizeof($display_text), __('History', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib.php?action=history', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('History', 'hmib'), 'page', 'main');
 
 	print $nav;
 
@@ -952,7 +952,7 @@ function hmib_running(): void {
 		]
 	];
 
-	$nav = html_nav_bar('hmib.php?action=running', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, sizeof($display_text), __('Processes', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib.php?action=running', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('Processes', 'hmib'), 'page', 'main');
 
 	print $nav;
 
@@ -1342,7 +1342,7 @@ function hmib_hardware(): void {
 		]
 	];
 
-	$nav = html_nav_bar('hmib.php?action=hardware', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, sizeof($display_text), __('Devices', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib.php?action=hardware', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('Devices', 'hmib'), 'page', 'main');
 
 	print $nav;
 
@@ -1771,7 +1771,7 @@ function hmib_storage(): void {
 		]
 	];
 
-	$nav = html_nav_bar('hmib.php?action=storage', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, sizeof($display_text), __('Volumes', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib.php?action=storage', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('Volumes', 'hmib'), 'page', 'main');
 
 	print $nav;
 
@@ -2183,7 +2183,7 @@ function hmib_devices(): void {
 		]
 	];
 
-	$nav = html_nav_bar('hmib.php?action=devices', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, sizeof($display_text), __('Devices', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib.php?action=devices', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('Devices', 'hmib'), 'page', 'main');
 
 	print $nav;
 
@@ -2637,7 +2637,7 @@ function hmib_software(): void {
 		]
 	];
 
-	$nav = html_nav_bar('hmib.php?action=software', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, sizeof($display_text), __('Applications', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib.php?action=software', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('Applications', 'hmib'), 'page', 'main');
 
 	print $nav;
 
@@ -3373,7 +3373,7 @@ function hmib_summary(): void {
 		]
 	];
 
-	$nav = html_nav_bar('hmib.php?action=summary', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, sizeof($display_text), __('Summary Stats', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib.php?action=summary', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('Summary Stats', 'hmib'), 'page', 'main');
 
 	print $nav;
 

@@ -1,5 +1,8 @@
 ChangeLog
 
+--- develop ---
+* issue: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result; use Cacti's cacti_sizeof()/cacti_count() wrappers instead of the raw sizeof()/count() builtins
+
 --- 4.0.2 ---
 * feature#126: Open the matching Devices list from each Fleet Overview status tile (Devices, Up, Recovering, Down, Disabled), keeping the dashboard OS type and Sites; the Devices tab gains a Site filter that takes the same Sites as the Fleet Dashboard, including No Site
 

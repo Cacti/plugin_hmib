@@ -394,6 +394,12 @@ if (!function_exists('cacti_sizeof')) {
 	}
 }
 
+if (!function_exists('cacti_count')) {
+	function cacti_count($array) {
+		return is_array($array) || $array instanceof Countable ? count($array) : 0;
+	}
+}
+
 if (!function_exists('is_realm_allowed')) {
 	// Same parameters as core; every realm is allowed in the unit tests.
 	function is_realm_allowed($realm, $check_user = false) {
