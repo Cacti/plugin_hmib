@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: Cacti\n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 18:15-0500\n"
-"PO-Revision-Date: 2026-11-26 01:18+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
-"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\n"
-"Language: ka-GE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-12 18:15-0500\nPO-Revision-Date: 2026-12-15 08:18+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -120,7 +108,7 @@ msgstr "ჰოსტის სახელი"
 
 #: hmib.php
 msgid "Last Seen"
-msgstr "ბოლოს ნანახია"
+msgstr "ბოლოს ნანახი"
 
 #: hmib.php
 msgid "Use Time (d:h:m)"
@@ -275,10 +263,8 @@ msgid "Actions"
 msgstr "ქმედებები"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Location"
 msgid "Collection"
-msgstr "მდებარეობა"
+msgstr "კოლექცია"
 
 #: hmib.php
 msgid "Whether the Host MIB collectors got data from this Device on their last run. Open the Device Dashboard for the details."
@@ -391,7 +377,7 @@ msgstr "პარკის დაფა"
 
 #: hmib.php
 msgid "Summary"
-msgstr "ჯამში"
+msgstr "შეჯამება"
 
 #: hmib.php includes/health.php
 msgid "Storage"
@@ -751,7 +737,7 @@ msgstr ""
 
 #: hmib.php includes/health.php
 msgid "OK"
-msgstr ""
+msgstr "კარგი"
 
 #: hmib.php
 msgid "No Data"
@@ -759,7 +745,7 @@ msgstr ""
 
 #: hmib.php
 msgid "Failed"
-msgstr ""
+msgstr "ჩავარდა"
 
 #: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
@@ -767,27 +753,23 @@ msgstr ""
 
 #: hmib.php
 msgid "Collector"
-msgstr ""
+msgstr "მომგროვებელი"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
 msgid "Last Run"
-msgstr "ბოლოს ნანახია"
+msgstr "ბოლო გაშვება"
 
 #: hmib.php
 msgid "Rows"
-msgstr ""
+msgstr "მწკრივები"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
 msgid "Last Success"
-msgstr "ბოლოს ნანახია"
+msgstr "ბოლო წარამატებული"
 
 #: hmib.php includes/health.php
 msgid "Pending"
-msgstr ""
+msgstr "რიგში"
 
 #: hmib.php setup.php
 msgid "Never"
@@ -803,7 +785,7 @@ msgstr "ნაკლების ჩვენება"
 
 #: hmib.php
 msgid "Open in a dialog"
-msgstr "დიალოგურ ფანჯარაში გახსნა"
+msgstr "გახსნა დიალოგურ ფანჯარაში"
 
 #: hmib.php
 msgid "Refresh"
@@ -815,19 +797,19 @@ msgstr "გვერდიდან წაშლა"
 
 #: hmib.php
 msgid "Drag to reorder card"
-msgstr "გადაათრიეთ ბარათის თანმიმდევრობის შესაცვლელად"
+msgstr "გადაათრიეთ ბარათის მიმდევრობის შესაცვლელად"
 
 #: hmib.php
 msgid "Invalid request. Please try again."
-msgstr "არასწორი მოთხოვნა. გთხოვთ, სცადოთ ხელახლა."
+msgstr "არასწორი მოთხოვნა. კიდევ სცადეთ."
 
 #: hmib.php
 msgid "Invalid refresh interval."
-msgstr "განახლების არასწორი ინტერვალი."
+msgstr "არასწორი განახლების ინტერვალი."
 
 #: hmib.php
 msgid "No device selected."
-msgstr "მოწყობილობა არ არის არჩეული."
+msgstr "მოწყობილობა არჩეული არაა."
 
 #: hmib.php
 msgid "Unknown card."
@@ -928,17 +910,15 @@ msgstr ""
 
 #: hmib.php
 msgid "Sites"
-msgstr ""
+msgstr "საიტები"
 
 #: hmib.php
-#, fuzzy
-#| msgid "All Types"
 msgid "All Sites"
-msgstr "ყველა ტიპი"
+msgstr "ყველა საიტი"
 
 #: hmib.php
 msgid "Selected"
-msgstr ""
+msgstr "მონიშნულია"
 
 #: hmib.php
 msgid "No Site"
@@ -946,7 +926,7 @@ msgstr ""
 
 #: hmib.php
 msgid "# Selected"
-msgstr ""
+msgstr "მონიშნული #"
 
 #: hmib.php
 #, php-format
@@ -954,16 +934,13 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
-#, fuzzy
-#| msgid "All Types"
 msgid "Site"
-msgstr "ყველა ტიპი"
+msgstr "საიტი"
 
 #: hmib.php
-#, fuzzy, php-format
-#| msgid "No device selected."
+#, php-format
 msgid "%d Selected"
-msgstr "მოწყობილობა არ არის არჩეული."
+msgstr "მონიშნულია %d"
 
 #: hmib.php
 msgid "Scope"
@@ -1170,17 +1147,15 @@ msgstr "ჰოსტის ტიპების შემოტანა CSV �
 
 #: hmib_types.php
 msgid "Export"
-msgstr "გატანa"
+msgstr "გატანა"
 
 #: hmib_types.php
 msgid "Export Host Types to Share with Others"
 msgstr "ჰოსტის ტიპების გატანა სხვებისთვის გასაზიარებლად"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "System Name"
 msgid "System"
-msgstr "სისტემის სახელი"
+msgstr "სისტემა"
 
 #: includes/health.php
 #, fuzzy
@@ -1189,18 +1164,16 @@ msgid "Process CPU and Memory"
 msgstr "ტოპ პროცესები მეხსიერების მიხედვით"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "Processes"
 msgid "Processors"
-msgstr "პროცესები"
+msgstr "პროცესორები"
 
 #: includes/health.php
 msgid "Incomplete"
-msgstr ""
+msgstr "დაუსრულებელი"
 
 #: includes/health.php
 msgid "Failing"
-msgstr ""
+msgstr "ჩავარდება"
 
 #: includes/health.php
 msgid "Not collected yet. Each collector runs at its own frequency (Settings > Host MIB); use Poll Now on the Device Dashboard to collect everything now."
@@ -1245,10 +1218,8 @@ msgid "This card is too large to show here."
 msgstr ""
 
 #: includes/intropage.php
-#, fuzzy
-#| msgid "View Fleet Dashboard"
 msgid "Open the Fleet Dashboard"
-msgstr "პარკის დაფის ნახვა"
+msgstr "პარკის დაფის გახსნა"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
