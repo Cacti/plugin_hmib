@@ -12,7 +12,7 @@
  * hmib_get_cpu_indexes() and hmib_get_disk()) take the device id and index
  * from the data input arguments. They have to reach the database as bound
  * values; the statements themselves run against MariaDB in
- * tests/Integration/BoundValuesDbTest.php.
+ * tests/integration/bound_values_db_test.php.
  */
 
 beforeAll(function () {

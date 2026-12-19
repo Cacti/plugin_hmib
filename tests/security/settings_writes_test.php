@@ -11,7 +11,7 @@
  * The pollers store their run times and statistics through Cacti's
  * set_config_option(), which binds the value and keeps the process's settings
  * cache current. The rows they leave are checked end to end in
- * tests/E2E/PollersTest.php. The Poll Now state rows in includes/health.php
+ * tests/e2e/pollers_test.php. The Poll Now state rows in includes/health.php
  * are written directly on purpose: they pass between processes and must be
  * read from the table, not from a settings cache.
  */

@@ -15,7 +15,7 @@
  * built from a validated filter whose parts are escaped with db_qstr() or
  * checked against the sortable columns. A new entry here needs the same
  * justification. The statements themselves run against MariaDB in
- * tests/Integration/BoundValuesDbTest.php.
+ * tests/integration/bound_values_db_test.php.
  */
 
 const HMIB_UNPREPARED_SQL_ALLOWED = array(
