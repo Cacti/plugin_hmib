@@ -17,7 +17,7 @@
  * collapse duplicates (plugin_hmib_hrSystemTypes is keyed on sysObjectID and
  * sysDescrMatch), truncate to the column width and skip devices that have not
  * reported a description yet; the statement is executed against MariaDB in
- * tests/Integration/HmibSqlDbTest.php.
+ * tests/integration/hmib_sql_db_test.php.
  *
  * hmib_types.php dispatches on ?action at the top level and cannot be
  * included, so the function is cut out of the source and defined here.

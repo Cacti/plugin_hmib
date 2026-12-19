@@ -29,7 +29,7 @@ if (!function_exists('debug')) {
 }
 
 // Same parameters as Cacti core's lib/snmp.php. The walks answer from
-// $GLOBALS['__walks'], keyed by OID, as in tests/Unit/PollerHmibIndexedOidTest.php.
+// $GLOBALS['__walks'], keyed by OID, as in tests/unit/poller_hmib_indexed_oid_test.php.
 if (!function_exists('cacti_snmp_walk')) {
 	function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
 		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
@@ -72,7 +72,7 @@ beforeAll(function () {
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
 	hmib_test_define_function('poller_hmib.php', 'hmib_dateParse');
 
-	// tests/Unit/PollerHmibCheckHostTest.php replaces collect_hrSystem() with a recorder.
+	// tests/unit/poller_hmib_check_host_test.php replaces collect_hrSystem() with a recorder.
 	hmib_test_define_function('poller_hmib.php', 'collect_hrSystem', 'hmib_test_collect_hrSystem');
 });
 

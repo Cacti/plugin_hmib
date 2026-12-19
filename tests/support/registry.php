@@ -8,7 +8,7 @@
 */
 
 /*
- * A fake processes table for tests/Unit/TaskLockTest.php. Set as
+ * A fake processes table for tests/unit/task_lock_test.php. Set as
  * $GLOBALS['__test_pdo'], it receives the statements of includes/locks.php
  * from the db_* stubs of tests/bootstrap-unit.php and answers them.
  */

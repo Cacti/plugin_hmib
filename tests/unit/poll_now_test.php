@@ -11,7 +11,7 @@
  * Unit coverage for Poll Now: the Dashboard endpoints in hmib.php that start a
  * forced collection of one Device and report on it, and the per-Device summary
  * update in poller_hmib.php that a manual poll runs afterwards. The functions
- * are cut out of their source files as in PollerHmibCheckHostTest.php.
+ * are cut out of their source files as in poller_hmib_check_host_test.php.
  */
 
 if (!defined('POLLER_VERBOSITY_MEDIUM')) {

@@ -11,7 +11,7 @@
  * The Summary Processes filter is appended to the row query as "AND (...)"
  * after a fixed WHERE clause. The count query reuses the same fragment, so it
  * needs the same base WHERE and the alias the fragment refers to. The SQL is
- * executed against MariaDB in tests/Integration/HmibSqlDbTest.php.
+ * executed against MariaDB in tests/integration/hmib_sql_db_test.php.
  */
 
 it('gives the process count query the base WHERE the filter fragment extends', function () {
