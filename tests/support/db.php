@@ -9,7 +9,7 @@
 
 /*
  * Database helpers for the tests that need a real Cacti schema
- * (tests/Integration/HmibSqlDbTest.php and tests/E2E).
+ * (tests/integration/hmib_sql_db_test.php and tests/E2E).
  *
  * This file only declares functions. tests/ can end up in the web root on a
  * git-clone install, so it does nothing when a web server executes it.

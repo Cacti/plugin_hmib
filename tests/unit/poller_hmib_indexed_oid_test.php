@@ -9,7 +9,7 @@
 
 /*
  * Unit coverage for the table collector collectHostIndexedOid() in
- * poller_hmib.php, cut out of the source as in PollerHmibCheckHostTest.php.
+ * poller_hmib.php, cut out of the source as in poller_hmib_check_host_test.php.
  * The SNMP walks answer from $GLOBALS['__walks'], keyed by OID.
  */
 

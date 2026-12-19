@@ -53,7 +53,7 @@ beforeAll(function () {
 	hmib_test_define_function('poller_hmib.php', 'hmib_dateParse');
 	hmib_test_define_function('poller_hmib.php', 'hmib_update_summaries');
 
-	// tests/Unit/PollerHmibCheckHostTest.php replaces collect_hrSystem() with a recorder.
+	// tests/unit/poller_hmib_check_host_test.php replaces collect_hrSystem() with a recorder.
 	hmib_test_define_function('poller_hmib.php', 'collect_hrSystem', 'hmib_test_collect_hrSystem');
 });
 

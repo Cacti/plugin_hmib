@@ -143,7 +143,7 @@ if (!function_exists('hmib_test_db_result')) {
 }
 
 /*
- * Database-backed tests (tests/Integration/HmibSqlDbTest.php) set
+ * Database-backed tests (tests/integration/hmib_sql_db_test.php) set
  * $GLOBALS['__test_pdo'] to a PDO connection. While it is set, the db_*
  * stubs below run their SQL against it instead of returning canned values,
  * unless a hmib_test_mock_db() fixture matches first.

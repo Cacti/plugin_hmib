@@ -11,7 +11,7 @@
  * hmib_assign_host_types() classifies the devices that have no host type with
  * one UPDATE per stored type, in id order, instead of one per stored type and
  * per distinct reported pair. The statements run against MariaDB in
- * tests/Integration/AssignHostTypesDbTest.php; these tests check how many are
+ * tests/integration/assign_host_types_db_test.php; these tests check how many are
  * issued and what is bound.
  */
 
