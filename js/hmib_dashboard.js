@@ -94,7 +94,7 @@ function hmibDashSortTable(th) {
 		if (numeric) {
 			var raw = cell.dataset.sortValue !== undefined ? cell.dataset.sortValue : cell.textContent;
 			var num = Number.parseFloat(String(raw).replace(/[^0-9.\-]/g, ''));
-			return isNaN(num) ? 0 : num;
+			return Number.isNaN(num) ? 0 : num;
 		}
 		return cell.textContent.trim().toLowerCase();
 	};
