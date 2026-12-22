@@ -207,13 +207,12 @@ it('adds the performance interval to the stored time seen only when it was colle
 	$GLOBALS['seed']  = 77;
 	$GLOBALS['key']   = '';
 
-	$due     = array('hmib_hrSWRunPerf_freq' => '300', 'hmib_hrSWRunPerf_lastrun' => '0');
-	$not_due = array('hmib_hrSWRunPerf_freq' => '3600', 'hmib_hrSWRunPerf_lastrun' => '999900');
+	$due     = array('hmib_hrSWRunPerf_freq' => '300');
+	$not_due = array('hmib_hrSWRunPerf_freq' => '-1');
 	$zero    = array();
 
 	foreach (array('hrDevices', 'hrSWRun', 'hrSWInstalled', 'hrStorage', 'hrProcessor') as $name) {
-		$zero['hmib_' . $name . '_freq']    = '0';
-		$zero['hmib_' . $name . '_lastrun'] = '0';
+		$zero['hmib_' . $name . '_freq'] = '0';
 	}
 
 	$total = function () {

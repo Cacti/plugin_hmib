@@ -102,6 +102,10 @@ function form_save(): void {
 		$host_type_id = hmib_host_type_save(get_filter_request_var('id'), get_nfilter_request_var('name'),
 			get_nfilter_request_var('version'), get_nfilter_request_var('sysDescrMatch'), get_nfilter_request_var('sysObjectID'));
 
+		if (!empty($host_type_id)) {
+			hmib_host_type_save_frequencies($host_type_id);
+		}
+
 		header('Location: hmib_types.php?header=false&action=edit&id=' . (empty($host_type_id) ? get_request_var('id') : $host_type_id));
 		exit;
 	}
@@ -195,6 +199,51 @@ function hmib_host_type_save(int $host_type_id, string $name, string $version, s
 }
 
 /**
+ * Saves the collection frequencies posted with the host type edit form. An
+ * empty value goes back to the global setting; a field that is absent or not
+ * one of the offered values leaves the stored one.
+ *
+ * @param int $host_type_id The plugin_hmib_hrSystemTypes id.
+ *
+ * @return void
+ *
+ * @global array $hmib_frequencies The offered frequencies (seconds => label).
+ */
+function hmib_host_type_save_frequencies(int $host_type_id): void {
+	global $hmib_frequencies;
+
+	foreach (array_keys(hmib_type_frequency_fields()) as $field) {
+		if (!isset_request_var($field)) {
+			continue;
+		}
+
+		$value = get_nfilter_request_var($field);
+
+		if (is_string($value) && ($value === '' || isset($hmib_frequencies[$value]))) {
+			db_execute_prepared("UPDATE plugin_hmib_hrSystemTypes SET `$field` = ? WHERE id = ?",
+				[$value === '' ? null : (int) $value, $host_type_id]);
+		}
+	}
+}
+
+/**
+ * The frequency columns of a host type, with the labels of the matching global
+ * settings.
+ *
+ * @return array<string, string> column => label.
+ */
+function hmib_type_frequency_fields(): array {
+	return [
+		'hrSWRun_freq'       => __('Running Programs Frequency', 'hmib'),
+		'hrSWRunPerf_freq'   => __('Running Programs CPU/Memory Frequency', 'hmib'),
+		'hrSWInstalled_freq' => __('Installed Software Frequency', 'hmib'),
+		'hrStorage_freq'     => __('Storage Frequency', 'hmib'),
+		'hrDevices_freq'     => __('Device Frequency', 'hmib'),
+		'hrProcessor_freq'   => __('Processor Frequency', 'hmib'),
+	];
+}
+
+/**
  * Duplicates an existing host type as a new entry, substituting a
  * '<description>' placeholder in the given title format with the
  * original's name (or appending a numeric suffix), and prefixing the
@@ -238,6 +287,13 @@ function hmib_duplicate_host_type(int $host_type_id, int $dup_id, string $host_t
 		$save['version']       = $host_type['version'];
 		$save['sysDescrMatch'] = '--dup--' . $host_type['sysDescrMatch'];
 		$save['sysObjectID']   = '--dup--' . $host_type['sysObjectID'];
+
+		foreach (array_keys(hmib_type_frequency_fields()) as $field) {
+			// sql_save() would store a null as an empty string
+			if (($host_type[$field] ?? null) !== null) {
+				$save[$field] = $host_type[$field];
+			}
+		}
 
 		$host_type_id = sql_save($save, 'plugin_hmib_hrSystemTypes');
 	}
@@ -920,7 +976,7 @@ function hmib_host_type_import_processor(array &$host_types): array {
  *                       here.
  */
 function hmib_host_type_edit(): void {
-	global $config;
+	global $config, $hmib_frequencies;
 
 	// ================= input validation =================
 	input_validate_input_number(get_request_var('id'));
@@ -976,6 +1032,23 @@ function hmib_host_type_edit(): void {
 		'value'  => '1'
 		]
 	];
+
+	$fields_host_type_edit['spacer1'] = [
+		'method'        => 'spacer',
+		'friendly_name' => __('Collection Frequencies', 'hmib')
+	];
+
+	foreach (hmib_type_frequency_fields() as $field => $label) {
+		$fields_host_type_edit[$field] = [
+			'method'        => 'drop_array',
+			'friendly_name' => $label,
+			'description'   => __('How often to collect this table from Devices of this type.', 'hmib'),
+			'value'         => '|arg1:' . $field . '|',
+			'default'       => '',
+			// + keeps the numeric keys
+			'array'         => ['' => __('Use global setting', 'hmib')] + $hmib_frequencies
+		];
+	}
 
 	if (!isempty_request_var('id')) {
 		$host_type    = db_fetch_row_prepared('SELECT * FROM plugin_hmib_hrSystemTypes WHERE id = ?', [get_filter_request_var('id')]);

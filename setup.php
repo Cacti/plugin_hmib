@@ -100,6 +100,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
+	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` = 'plugin_hmib_hrSystemTypes'");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_processes`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_types`');
 }
@@ -219,6 +220,12 @@ function hmib_check_upgrade(): void {
 		hmib_collector_status_setup();
 		hmib_process_events_setup();
 		hmib_convert_innodb();
+		hmib_type_frequency_setup();
+
+		// Due checks use each Device's last attempt, so these are unused.
+		foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
+			db_execute_prepared('DELETE FROM settings WHERE name = ?', ['hmib_' . $collector . '_lastrun']);
+		}
 	}
 }
 

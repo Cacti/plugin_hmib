@@ -342,3 +342,35 @@ it('deletes types only from a POST request, which carries the CSRF token', funct
 
 	expect(hmib_e2e_types())->toBe(array());
 });
+
+it('saves and clears a per-type frequency', function () {
+	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
+
+	$save = function (array $frequencies) {
+		hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array_merge(array('action' => 'save', 'save_component_host_type' => '1', 'id' => '20', 'name' => 'Windows', 'version' => '1', 'sysDescrMatch' => 'Windows', 'sysObjectID' => '.1.3.5'), $frequencies));
+
+		return hmib_test_sql('SELECT hrStorage_freq, hrSWRun_freq FROM plugin_hmib_hrSystemTypes WHERE id = 20')->fetch(PDO::FETCH_NUM);
+	};
+
+	expect($save(array('hrStorage_freq' => '86400', 'hrSWRun_freq' => '-1')))->toEqual(array(86400, -1));
+
+	$form = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?action=edit&header=false&id=20');
+
+	// The form's own help text says "SQL", which hmib_e2e_assert_clean() takes for an error.
+	expect($form['status'])->toBe(200);
+	expect($form['text'])->toContain('Collection Frequencies')->toContain('Use global setting');
+	expect($form['body'])->toMatch('/<option value=.86400.[^>]*selected/');
+
+	// A value the list does not offer leaves the stored one alone.
+	expect($save(array('hrStorage_freq' => '7')))->toEqual(array(86400, -1));
+	expect($save(array('hrStorage_freq' => '', 'hrSWRun_freq' => '')))->toBe(array(null, null));
+});
+
+it('copies the frequencies when it duplicates a type', function () {
+	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
+	hmib_test_sql('UPDATE plugin_hmib_hrSystemTypes SET hrStorage_freq = 7200 WHERE id = 20');
+
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array('action' => 'actions', 'drp_action' => '2', 'selected_items' => serialize(array('20')), 'title_format' => '<description> (copy)'));
+
+	expect(hmib_test_sql('SELECT hrStorage_freq FROM plugin_hmib_hrSystemTypes ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toEqual(array(7200, 7200));
+});

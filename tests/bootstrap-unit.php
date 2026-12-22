@@ -280,6 +280,8 @@ if (!function_exists('db_table_exists')) {
 
 if (!function_exists('api_plugin_db_add_column')) {
 	function api_plugin_db_add_column($plugin, $table, $data) {
+		$GLOBALS['__test_added_columns'][] = array($table, $data);
+
 		return true;
 	}
 }

@@ -163,7 +163,8 @@ function hmib_test_sql($sql, $params = array()) {
  * @return void
  */
 function hmib_test_create_plugin_tables() {
-	$GLOBALS['__test_db_calls'] = array();
+	$GLOBALS['__test_db_calls']     = array();
+	$GLOBALS['__test_added_columns'] = array();
 
 	hmib_setup_table();
 
@@ -171,6 +172,11 @@ function hmib_test_create_plugin_tables() {
 		if (strpos($call['sql'], 'CREATE TABLE') === 0) {
 			hmib_test_connect()->exec(preg_replace('/^CREATE TABLE (?!IF NOT EXISTS)/', 'CREATE TABLE IF NOT EXISTS ', $call['sql']));
 		}
+	}
+
+	// A table from an earlier run needs the columns added since.
+	foreach ($GLOBALS['__test_added_columns'] as list($table, $column)) {
+		hmib_test_connect()->exec("ALTER TABLE `$table` ADD COLUMN IF NOT EXISTS `{$column['name']}` {$column['type']}");
 	}
 }
 

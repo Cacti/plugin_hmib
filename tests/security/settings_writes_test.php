@@ -26,8 +26,7 @@ it('writes the poller settings through set_config_option()', function (string $f
 	}
 })->with(array(
 	'main run' => array('poller_hmib.php', array(
-		'hmib_hrDevices_lastrun', 'hmib_hrSWRun_lastrun', 'hmib_hrSWRunPerf_lastrun', 'hmib_hrSWInstalled_lastrun',
-		'hmib_hrStorage_lastrun', 'hmib_hrProcessor_lastrun', 'hmib_autodiscovery_lastrun', 'stats_hmib',
+		'hmib_autodiscovery_lastrun', 'stats_hmib',
 	)),
 	'graph automation' => array('poller_graphs.php', array('hmib_automation_lastrun')),
 ));

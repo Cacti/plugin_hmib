@@ -32,6 +32,7 @@ include_once('./lib/poller.php');
 include_once('./lib/snmp.php');
 include_once('./lib/ping.php');
 
+require_once(__DIR__ . '/includes/database.php');
 require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
@@ -432,6 +433,7 @@ function process_hosts(): void {
 	// A source update that keeps the version number skips the upgrade code.
 	hmib_collector_status_setup();
 	hmib_process_events_setup();
+	hmib_type_frequency_setup();
 
 	hmib_poll_runs_prune();
 
@@ -566,51 +568,6 @@ function process_hosts(): void {
 			print "NOTE: Waiting on '$processes_left' Processes\n";
 			sleep(2);
 		}
-	}
-
-	print "NOTE: Updating Last Run Statistics\n";
-
-	// Update the last runtimes
-	// All time/dates will be stored in timestamps;
-	// Get Collector Lastrun Information
-	$hrDevices_lastrun     = read_config_option('hmib_hrDevices_lastrun');
-	$hrSWRun_lastrun       = read_config_option('hmib_hrSWRun_lastrun');
-	$hrSWRunPerf_lastrun   = read_config_option('hmib_hrSWRunPerf_lastrun');
-	$hrSWInstalled_lastrun = read_config_option('hmib_hrSWInstalled_lastrun');
-	$hrStorage_lastrun     = read_config_option('hmib_hrStorage_lastrun');
-	$hrProcessor_lastrun   = read_config_option('hmib_hrProcessor_lastrun');
-
-	// Get Collection Frequencies (in seconds)
-	$hrDevices_freq        = read_config_option('hmib_hrDevices_freq');
-	$hrSWRun_freq          = read_config_option('hmib_hrSWRun_freq');
-	$hrSWRunPerf_freq      = read_config_option('hmib_hrSWRunPerf_freq');
-	$hrSWInstalled_freq    = read_config_option('hmib_hrSWInstalled_freq');
-	$hrStorage_freq        = read_config_option('hmib_hrStorage_freq');
-	$hrProcessor_freq      = read_config_option('hmib_hrProcessor_freq');
-
-	// set the collector statistics
-	if (runCollector($start, $hrDevices_lastrun, $hrDevices_freq)) {
-		set_config_option('hmib_hrDevices_lastrun', $start);
-	}
-
-	if (runCollector($start, $hrSWRun_lastrun, $hrSWRun_freq)) {
-		set_config_option('hmib_hrSWRun_lastrun', $start);
-	}
-
-	if (runCollector($start, $hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
-		set_config_option('hmib_hrSWRunPerf_lastrun', $start);
-	}
-
-	if (runCollector($start, $hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
-		set_config_option('hmib_hrSWInstalled_lastrun', $start);
-	}
-
-	if (runCollector($start, $hrStorage_lastrun, $hrStorage_freq)) {
-		set_config_option('hmib_hrStorage_lastrun', $start);
-	}
-
-	if (runCollector($start, $hrProcessor_lastrun, $hrProcessor_freq)) {
-		set_config_option('hmib_hrProcessor_lastrun', $start);
 	}
 
 	if (read_config_option('hmib_autopurge') == 'on') {
@@ -980,23 +937,6 @@ function checkHost(int $host_id): bool {
 
 	$snmp_errors = 0;
 
-	// All time/dates will be stored in timestamps;
-	// Get Collector Lastrun Information
-	$hrDevices_lastrun     = read_config_option('hmib_hrDevices_lastrun');
-	$hrSWRun_lastrun       = read_config_option('hmib_hrSWRun_lastrun');
-	$hrSWRunPerf_lastrun   = read_config_option('hmib_hrSWRunPerf_lastrun');
-	$hrSWInstalled_lastrun = read_config_option('hmib_hrSWInstalled_lastrun');
-	$hrStorage_lastrun     = read_config_option('hmib_hrStorage_lastrun');
-	$hrProcessor_lastrun   = read_config_option('hmib_hrProcessor_lastrun');
-
-	// Get Collection Frequencies (in seconds)
-	$hrDevices_freq        = read_config_option('hmib_hrDevices_freq');
-	$hrSWRun_freq          = read_config_option('hmib_hrSWRun_freq');
-	$hrSWRunPerf_freq      = read_config_option('hmib_hrSWRunPerf_freq');
-	$hrSWInstalled_freq    = read_config_option('hmib_hrSWInstalled_freq');
-	$hrStorage_freq        = read_config_option('hmib_hrStorage_freq');
-	$hrProcessor_freq      = read_config_option('hmib_hrProcessor_freq');
-
 	// remove the key process and insert the set a process lock
 	if ($key != '') {
 		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
@@ -1009,18 +949,7 @@ function checkHost(int $host_id): bool {
 		FROM host WHERE id = ?',
 		[$host_id]);
 
-	// A collection can outlast its Device's lease: renew it before each due
-	// collector, and stop once it is lost to another worker.
 	$lost = false;
-	$due  = function (?float $lastrun, ?int $frequency) use ($start, $host_id, &$lost): bool {
-		if ($lost || !runCollector($start, $lastrun, $frequency)) {
-			return false;
-		}
-
-		$lost = !hmib_host_lock_renew($host_id);
-
-		return !$lost;
-	};
 
 	if (is_array($host) && cacti_sizeof($host)) {
 		// Run the collectors
@@ -1036,12 +965,35 @@ function checkHost(int $host_id): bool {
 			return true;
 		}
 
-		if ($due($hrDevices_lastrun, $hrDevices_freq)) {
+		// Read after the system collection; the OS type may override the frequencies.
+		$type_row = db_fetch_row_prepared('SELECT hrst.*
+			FROM plugin_hmib_hrSystem AS hrs
+			INNER JOIN plugin_hmib_hrSystemTypes AS hrst ON hrs.host_type = hrst.id
+			WHERE hrs.host_id = ?',
+			[$host_id]) ?: null;
+
+		$attempts = hmib_collector_last_attempts($host_id);
+
+		// A collection can outlast its Device's lease: renew it before each due
+		// collector, and stop once it is lost to another worker.
+		$due = function (string $collector) use ($host_id, $type_row, $attempts, &$lost): bool {
+			global $forcerun;
+
+			if ($lost || !hmib_collector_due($attempts[$collector] ?? null, hmib_collector_frequency($collector, $type_row), time(), (bool) $forcerun)) {
+				return false;
+			}
+
+			$lost = !hmib_host_lock_renew($host_id);
+
+			return !$lost;
+		};
+
+		if ($due('hrDevices')) {
 			cacti_log(sprintf('Running Device Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrDevices($host);
 		}
 
-		if ($due($hrSWRun_lastrun, $hrSWRun_freq)) {
+		if ($due('hrSWRun')) {
 			cacti_log(sprintf('Running Running Process Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 
 			// Compare with the previous collection before the performance
@@ -1053,27 +1005,27 @@ function checkHost(int $host_id): bool {
 
 		$perf_seconds = 0;
 
-		if ($due($hrSWRunPerf_lastrun, $hrSWRunPerf_freq)) {
+		if ($due('hrSWRunPerf')) {
 			cacti_log(sprintf('Running Running Process Performance Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWRunPerf($host);
 
 			// Each scheduled collection stands for one collection interval of
 			// use. A Poll Now is extra, so it only refreshes last_seen: counting
 			// the interval again would add use time for every click.
-			$perf_seconds = empty($manual) ? (int) $hrSWRunPerf_freq : 0;
+			$perf_seconds = empty($manual) ? max(0, hmib_collector_frequency('hrSWRunPerf', $type_row)) : 0;
 		}
 
-		if ($due($hrSWInstalled_lastrun, $hrSWInstalled_freq)) {
+		if ($due('hrSWInstalled')) {
 			cacti_log(sprintf('Running Software Install Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrSWInstalled($host);
 		}
 
-		if ($due($hrStorage_lastrun, $hrStorage_freq)) {
+		if ($due('hrStorage')) {
 			cacti_log(sprintf('Running Storage Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrStorage($host);
 		}
 
-		if ($due($hrProcessor_lastrun, $hrProcessor_freq)) {
+		if ($due('hrProcessor')) {
 			cacti_log(sprintf('Running Processor Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			collect_hrProcessor($host);
 		}

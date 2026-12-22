@@ -37,6 +37,7 @@ const HMIB_E2E_POLLER_TABLES = array(
 	'plugin_hmib_hrStorage',
 	'plugin_hmib_hrProcessor',
 	'plugin_hmib_processes',
+	'plugin_hmib_collector_status',
 );
 
 beforeEach(function () {
@@ -247,7 +248,11 @@ function hmib_e2e_worker($perf_due, $swrun_due = false) {
 	foreach (array('hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor') as $name) {
 		$due = ($perf_due && $name === 'hrSWRunPerf') || ($swrun_due && $name === 'hrSWRun');
 
-		hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?)', array('hmib_' . $name . '_freq', $due ? '300' : '3600', 'hmib_' . $name . '_lastrun', $due ? '0' : (string) $now));
+		hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_' . $name . '_freq', $due ? '300' : '3600'));
+
+		if (!$due) {
+			hmib_test_sql("REPLACE INTO plugin_hmib_collector_status (host_id, collector, status, last_attempt) VALUES (9001, ?, 'ok', NOW())", array($name));
+		}
 	}
 
 	return hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('--host-id=9001', '--start=' . $now, '--seed=4242', '--key=4243'));
@@ -668,7 +673,7 @@ it('hands the summary device and graph ids to the core CLI scripts as single arg
 	expect($calls['add_graphs.php'][0] ?? array())->toBe(array('-q', $root . '/cli/add_graphs.php', '--graph-template-id=' . $ids['users_gt'], '--graph-type=cg', '--host-id=9001'));
 });
 
-it('records each collector run time and the run statistics in the settings', function () {
+it('records the discovery time and the run statistics in the settings, and no collector run times', function () {
 	hmib_e2e_worker_fixture();
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_autodiscovery', 'on'));
 
@@ -680,9 +685,10 @@ it('records each collector run time and the run statistics in the settings', fun
 
 	$settings = hmib_test_sql("SELECT name, value FROM settings WHERE name LIKE 'hmib\\_%\\_lastrun' OR name = 'stats_hmib'")->fetchAll(PDO::FETCH_KEY_PAIR);
 
-	foreach (array('hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor', 'autodiscovery') as $name) {
-		expect($settings)->toHaveKey('hmib_' . $name . '_lastrun');
-		expect((float) $settings['hmib_' . $name . '_lastrun'])->toBeGreaterThanOrEqual($before)->toBeLessThanOrEqual($after);
+	expect((float) $settings['hmib_autodiscovery_lastrun'])->toBeGreaterThanOrEqual($before)->toBeLessThanOrEqual($after);
+
+	foreach (array('hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor') as $name) {
+		expect($settings)->not->toHaveKey('hmib_' . $name . '_lastrun');
 	}
 
 	expect($settings['stats_hmib'])->toMatch('/^Time:[0-9.]+ Processes:[0-9]+ Hosts:1$/');

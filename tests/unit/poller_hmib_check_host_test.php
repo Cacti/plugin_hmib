@@ -66,11 +66,17 @@ function hmib_test_collector_defaults() {
 	$defaults = array();
 
 	foreach (array('hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor') as $name) {
-		$defaults['hmib_' . $name . '_freq']    = '0';
-		$defaults['hmib_' . $name . '_lastrun'] = '0';
+		$defaults['hmib_' . $name . '_freq'] = '0';
 	}
 
 	return $defaults;
+}
+
+/** Gives the Device a last attempt of now for each of the collectors. */
+function hmib_test_just_attempted(string ...$collectors) {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'UNIX_TIMESTAMP(last_attempt)', array_map(function ($collector) {
+		return array('collector' => $collector, 'attempted' => (string) time());
+	}, $collectors));
 }
 
 beforeAll(function () {
@@ -216,7 +222,7 @@ it('treats a missing last run or frequency as not due unless the run is forced',
 });
 
 it('adds the performance interval to the time seen total when the performance collector ran', function () {
-	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300', 'hmib_hrSWRunPerf_lastrun' => '0'));
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
 
 	checkHost(5);
 
@@ -225,7 +231,8 @@ it('adds the performance interval to the time seen total when the performance co
 });
 
 it('refreshes the time seen of every process on a Poll Now without adding use time, poll after poll', function () {
-	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300', 'hmib_hrSWRunPerf_lastrun' => '999900'));
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
+	hmib_test_just_attempted('hrSWRunPerf');
 	$GLOBALS['forcerun']      = true;
 	$GLOBALS['manual']        = true;
 
@@ -247,7 +254,8 @@ it('refreshes the time seen of every process on a Poll Now without adding use ti
 });
 
 it('adds nothing to the time seen total when the performance collector was not due', function () {
-	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '3600', 'hmib_hrSWRunPerf_lastrun' => '999900'));
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '3600'));
+	hmib_test_just_attempted('hrSWRunPerf');
 
 	checkHost(5);
 
@@ -257,11 +265,10 @@ it('adds nothing to the time seen total when the performance collector was not d
 
 it('runs each collector only when its own interval is due', function () {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array(
-		'hmib_hrDevices_freq'   => '60',
-		'hmib_hrDevices_lastrun' => '0',
-		'hmib_hrStorage_freq'   => '3600',
-		'hmib_hrStorage_lastrun' => '999900',
+		'hmib_hrDevices_freq' => '60',
+		'hmib_hrStorage_freq' => '3600',
 	));
+	hmib_test_just_attempted('hrStorage');
 
 	checkHost(5);
 
@@ -356,4 +363,14 @@ it('records no process events when the running-process collection failed or was 
 
 	expect(hmib_test_event_inserts())->toBe(array());
 	unset($GLOBALS['__hrswrun_status']);
+});
+
+it('collects at the frequency of the Device OS type, and adds that interval to the time seen', function () {
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRunPerf_freq' => '300'));
+	hmib_test_mock_db('db_fetch_row_prepared', 'plugin_hmib_hrSystemTypes', array('hrDevices_freq' => '-1', 'hrSWRunPerf_freq' => '3600', 'hrStorage_freq' => '60'));
+
+	checkHost(5);
+
+	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrSWRunPerf', 'hrStorage'));
+	expect(hmib_test_last_seen_call()['params'])->toBe(array(3600, '5', hmib_test_batch_prefix()));
 });

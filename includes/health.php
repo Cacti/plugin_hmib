@@ -103,6 +103,62 @@ function hmib_record_collector_status(int $host_id, string $collector, string $s
 }
 
 /**
+ * The collection frequency of one collector for a Device: the override of its
+ * OS type when set, otherwise the global setting.
+ *
+ * @param string     $collector A key of hmib_collectors().
+ * @param array|null $type_row  The Device's plugin_hmib_hrSystemTypes row, or null.
+ *
+ * @return int Seconds; 0 or less means the collector is disabled.
+ */
+function hmib_collector_frequency(string $collector, ?array $type_row): int {
+	return (int) ($type_row[$collector . '_freq'] ?? read_config_option('hmib_' . $collector . '_freq'));
+}
+
+/**
+ * Whether a collector should run now, judged from its last attempt, so a
+ * failing table keeps its own pace.
+ *
+ * @param string|null $last_attempt When it last ran, or null when never.
+ * @param int         $frequency    Seconds; 0 or less means disabled.
+ * @param int         $now          The current Unix time.
+ * @param bool        $force        Whether to run regardless, as with --force.
+ *
+ * @return bool
+ */
+function hmib_collector_due(?string $last_attempt, int $frequency, int $now, bool $force): bool {
+	if ($force) {
+		return true;
+	}
+
+	// 30 seconds of slack: a run starting slightly early must not skip a whole interval.
+	return $frequency > 0 && ($last_attempt === null || $now - strtotime($last_attempt) >= $frequency - 30);
+}
+
+/**
+ * When each collector of a Device last ran.
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return array<string, string> collector => ISO 8601 time.
+ */
+function hmib_collector_last_attempts(int $host_id): array {
+	$rows = db_fetch_assoc_prepared('SELECT collector, UNIX_TIMESTAMP(last_attempt) AS attempted
+		FROM plugin_hmib_collector_status
+		WHERE host_id = ?',
+		[$host_id]);
+
+	$attempts = [];
+
+	foreach ((array) $rows as $row) {
+		// With the offset, so the database and PHP time zones need not match.
+		$attempts[$row['collector']] = date('c', (int) $row['attempted']);
+	}
+
+	return $attempts;
+}
+
+/**
  * Whether the status table exists yet. The poller creates it on its next run
  * after an update, and the pages must work before that.
  *

@@ -219,6 +219,8 @@ function hmib_setup_table(): void {
 		(28,'.1.3.6.1.4.1.2.3.1.2.1.1.3', 'IBM%AIX%06.01%','AIX','6.1'),
 		(29,'', 'VMware ESXi','VMware ESXi','ESXi');");
 
+	hmib_type_frequency_setup();
+
 	db_execute("INSERT INTO `plugin_hmib_types` VALUES
 		(1,'.1.3.6.1.2.1.25.3.1.12','Co-Processor'),
 		(2,'.1.3.6.1.2.1.25.3.1.11','Audio'),
@@ -324,4 +326,16 @@ function hmib_convert_innodb(): array {
 	}
 
 	return $converted;
+}
+
+/**
+ * Adds the per OS type collection frequency columns when they are missing.
+ * NULL means the global setting applies. Signed, as Disabled is -1.
+ *
+ * @return void
+ */
+function hmib_type_frequency_setup(): void {
+	foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
+		api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystemTypes', ['name' => $collector . '_freq', 'type' => 'int(10)', 'NULL' => true]);
+	}
 }
