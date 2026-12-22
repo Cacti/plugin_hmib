@@ -122,3 +122,19 @@ it('converts only validly named MyISAM tables when the version drifts', function
 
 	expect(array_values($alters))->toBe(array('ALTER TABLE `plugin_hmib_hrSWRun` ENGINE=InnoDB'));
 });
+
+it('adds the frequency columns and drops the global last run settings on upgrade', function () {
+	$GLOBALS['__test_added_columns'] = array();
+	hmib_test_mock_db('db_fetch_cell', 'plugin_config', '0.0.0');
+
+	hmib_check_upgrade();
+
+	$collectors = array('hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor');
+
+	$deleted = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return $call['sql'] === 'DELETE FROM settings WHERE name = ?';
+	}));
+
+	expect(array_column(array_column($deleted, 'params'), 0))->toBe(array_map(fn ($name) => 'hmib_' . $name . '_lastrun', $collectors));
+	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_map(fn ($name) => $name . '_freq', $collectors));
+});

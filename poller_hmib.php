@@ -162,7 +162,9 @@ if ($seed == '') {
 	$seed = rand();
 }
 
-if ($start == '') {
+// A worker without the master's --start keeps it empty; checkHost() then times
+// the run from its own start.
+if ($start == '' && $mainrun) {
 	$start = microtime(true);
 }
 
@@ -919,8 +921,10 @@ function hmib_update_summaries(int $host_id = 0): void {
  *
  * @global array $config      Cacti global configuration array (declared
  *                            but not directly used here).
- * @global float $start       The current run's start time, used to
- *                            decide which sub-collectors are due.
+ * @global float $start       The master run's start time, used to decide
+ *                            which sub-collectors are due and recorded as
+ *                            their last attempt; empty in a worker without
+ *                            one, which then uses the time it gets here.
  * @global mixed $seed        The current run's seed value, used to
  *                            register this worker's process lock.
  * @global mixed $key         The placeholder process-lock key from the
@@ -952,8 +956,11 @@ function checkHost(int $host_id): bool {
 	$lost = false;
 
 	if (is_array($host) && cacti_sizeof($host)) {
-		// Recorded as the last attempt of every collector of this run.
-		$host['hmib_attempt_start'] = time();
+		// One reference time, both for the due checks and as the last attempt, so
+		// tables are timed from run start to run start, whatever the Device's
+		// place in the queue or the length of the earlier walks.
+		$run_start                  = (int) ($start ?: time());
+		$host['hmib_attempt_start'] = $run_start;
 
 		// Run the collectors
 		cacti_log(sprintf('Running Device System Info Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
@@ -979,10 +986,10 @@ function checkHost(int $host_id): bool {
 
 		// A collection can outlast its Device's lease: renew it before each due
 		// collector, and stop once it is lost to another worker.
-		$due = function (string $collector) use ($host_id, $type_row, $attempts, &$lost): bool {
+		$due = function (string $collector) use ($host_id, $type_row, $attempts, $run_start, &$lost): bool {
 			global $forcerun;
 
-			if ($lost || !hmib_collector_due($attempts[$collector] ?? null, hmib_collector_frequency($collector, $type_row), time(), (bool) $forcerun)) {
+			if ($lost || !hmib_collector_due($attempts[$collector] ?? null, hmib_collector_frequency($collector, $type_row), $run_start, (bool) $forcerun)) {
 				return false;
 			}
 

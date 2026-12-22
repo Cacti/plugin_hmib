@@ -76,7 +76,7 @@ function hmib_test_collector_defaults() {
 /** Gives the Device a last attempt of now for each of the collectors. */
 function hmib_test_just_attempted(string ...$collectors) {
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'UNIX_TIMESTAMP(last_attempt)', array_map(function ($collector) {
-		return array('collector' => $collector, 'attempted' => (string) time());
+		return array('collector' => $collector, 'attempted' => (string) (int) $GLOBALS['start']);
 	}, $collectors));
 }
 
@@ -376,12 +376,52 @@ it('collects at the frequency of the Device OS type, and adds that interval to t
 	expect(hmib_test_last_seen_call()['params'])->toBe(array(3600, '5', hmib_test_batch_prefix()));
 });
 
-it('hands every collector the time the Device run started', function () {
+it('stamps a scheduled worker with the master run start', function () {
 	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
+
+	checkHost(5);
+
+	expect($GLOBALS['__attempt_start'])->toBe(1000000);
+});
+
+it('stamps a worker without a master start with the Device run start', function () {
+	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
+	$GLOBALS['start']                              = '';
 
 	$before = time();
 
 	checkHost(5);
 
 	expect($GLOBALS['__attempt_start'])->toBeGreaterThanOrEqual($before)->toBeLessThanOrEqual(time());
+});
+
+it('measures due time from run start to run start', function () {
+	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
+
+	// This run started 100 seconds before the check, and 240 after the last one.
+	$GLOBALS['start'] = (float) (time() - 100);
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'UNIX_TIMESTAMP(last_attempt)', array(array('collector' => 'hrDevices', 'attempted' => (string) (time() - 340))));
+
+	checkHost(5);
+
+	expect($GLOBALS['__collected'])->not->toContain('hrDevices');
+});
+
+it('keeps a table on pace when the device moves in the queue', function () {
+	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '60';
+
+	// Late in the queue of the first run, early in the queue of the next.
+	$first            = time() - 100;
+	$GLOBALS['start'] = (float) $first;
+
+	checkHost(5);
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'UNIX_TIMESTAMP(last_attempt)', array(array('collector' => 'hrDevices', 'attempted' => (string) $GLOBALS['__attempt_start'])));
+	$GLOBALS['start']       = (float) ($first + 60);
+	$GLOBALS['__collected'] = array();
+
+	checkHost(5);
+
+	expect($GLOBALS['__collected'])->toContain('hrDevices');
 });
