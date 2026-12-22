@@ -1,0 +1,140 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Warning/critical levels shared by the dashboard colours and the threshold
+ * alarms, the memory calculation, and the storage ignore pattern.
+ */
+
+const HMIB_STORAGE_IGNORE_DEFAULT = '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmpfs|devfs';
+
+/**
+ * The configured warning and critical percentages of one metric.
+ *
+ * @param string $metric One of 'cpu', 'memory' or 'storage'.
+ *
+ * @return array{warning: float, critical: float} The levels, 70 and 90 when unset.
+ */
+function hmib_threshold_levels(string $metric): array {
+	$levels = ['warning' => 70.0, 'critical' => 90.0];
+
+	foreach ($levels as $level => $default) {
+		$value = read_config_option('hmib_alert_' . $metric . '_' . $level);
+
+		if (is_numeric($value)) {
+			$levels[$level] = (float) $value;
+		}
+	}
+
+	return $levels;
+}
+
+/**
+ * The level a utilization percentage has reached.
+ *
+ * @param float  $percent The utilization percentage.
+ * @param string $metric  One of 'cpu', 'memory' or 'storage'.
+ *
+ * @return string|null 'warning', 'critical', or null below both.
+ */
+function hmib_threshold_severity(float $percent, string $metric): ?string {
+	$levels = hmib_threshold_levels($metric);
+
+	if ($percent >= $levels['critical']) {
+		return 'critical';
+	}
+
+	return $percent >= $levels['warning'] ? 'warning' : null;
+}
+
+/**
+ * RAM in use on one Device, not counting buffers and cached memory. RAM is the
+ * largest type 12 row: net-snmp also reports many small allocator rows as RAM.
+ *
+ * @param array $rows The Device's plugin_hmib_hrStorage rows (type, description,
+ *                    size, used, allocationUnits).
+ *
+ * @return float|null The percentage (0-100, 2 decimals), or null without a sized RAM row.
+ */
+function hmib_memory_used_percent(array $rows): ?float {
+	$ram         = null;
+	$reclaimable = 0.0;
+
+	foreach ($rows as $row) {
+		if (in_array($row['description'], ['Memory buffers', 'Cached memory'], true)) {
+			$reclaimable += (float) $row['used'] * (float) $row['allocationUnits'];
+		} elseif ((int) $row['type'] === 12 && ($ram === null || (float) $row['size'] > (float) $ram['size'])) {
+			$ram = $row;
+		}
+	}
+
+	$total = $ram === null ? 0.0 : (float) $ram['size'] * (float) $ram['allocationUnits'];
+
+	if ($total <= 0) {
+		return null;
+	}
+
+	$used = (float) $ram['used'] * (float) $ram['allocationUnits'] - $reclaimable;
+
+	return round(max(0.0, min(100.0, $used / $total * 100)), 2);
+}
+
+/**
+ * A bare pattern as a delimited regex. The delimiter is a control character, so
+ * that '/' and '#' need no escaping.
+ *
+ * @param string $pattern The pattern without delimiters.
+ *
+ * @return string|null The regex, or null when empty or it does not compile.
+ */
+function hmib_storage_regex(string $pattern): ?string {
+	$regex = "\x01" . $pattern . "\x01";
+
+	return $pattern !== '' && @preg_match($regex, '') !== false ? $regex : null;
+}
+
+/**
+ * The regex matching storage volumes that are never alerted on.
+ *
+ * @return string|null The regex, or null when the setting is empty or invalid.
+ */
+function hmib_storage_ignore_pattern(): ?string {
+	$pattern = read_config_option('hmib_alert_storage_ignore');
+
+	// null or false: never saved, and the settings defaults are not loaded
+	if ($pattern === null || $pattern === false) {
+		$pattern = HMIB_STORAGE_IGNORE_DEFAULT;
+	}
+
+	return hmib_storage_regex((string) $pattern);
+}
+
+/**
+ * Who raises threshold alarms: thold when it is enabled, otherwise hmib.
+ *
+ * @return string 'thold' or 'native'.
+ */
+function hmib_threshold_mode(): string {
+	return api_plugin_is_enabled('thold') ? 'thold' : 'native';
+}

@@ -43,7 +43,7 @@ it('registers every hook hmib depends on, its realms, and provisions its tables'
 		$hooks[$registered['hook']] = $registered;
 	}
 
-	foreach (array('config_arrays', 'config_settings', 'draw_navigation_text', 'poller_bottom', 'top_header_tabs', 'top_graph_header_tabs') as $expected) {
+	foreach (array('config_arrays', 'config_settings', 'draw_navigation_text', 'poller_bottom', 'top_header_tabs', 'top_graph_header_tabs', 'global_settings_update') as $expected) {
 		expect($hooks)->toHaveKey($expected);
 		expect($hooks[$expected]['name'])->toBe('hmib');
 		expect($hooks[$expected]['file'])->toBe('setup.php');

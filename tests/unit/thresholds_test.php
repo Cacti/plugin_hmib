@@ -1,0 +1,209 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Unit coverage for includes/thresholds.php: warning/critical levels, the
+ * memory calculation, the storage ignore pattern and its settings.
+ */
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../setup.php';
+	require_once __DIR__ . '/../../includes/summary.php';
+});
+
+beforeEach(function () {
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_config']        = array();
+	$GLOBALS['__test_config_writes'] = array();
+	$GLOBALS['__test_request']       = array();
+});
+
+afterEach(function () {
+	$GLOBALS['__test_config']  = array();
+	$GLOBALS['__test_request'] = array();
+});
+
+/** A plugin_hmib_hrStorage row. */
+function hmib_test_storage_row(int $type, string $description, int $size, int $used, int $units = 1024): array {
+	return array('type' => $type, 'description' => $description, 'size' => $size, 'used' => $used, 'allocationUnits' => $units);
+}
+
+it('defaults every metric to 70 and 90', function (string $metric) {
+	expect(hmib_threshold_levels($metric))->toBe(array('warning' => 70.0, 'critical' => 90.0));
+})->with(array('cpu', 'memory', 'storage'));
+
+it('reads the configured levels and ignores values that are not numbers', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_cpu_warning' => '50', 'hmib_alert_cpu_critical' => 'abc');
+
+	expect(hmib_threshold_levels('cpu'))->toBe(array('warning' => 50.0, 'critical' => 90.0));
+});
+
+it('maps percent to warning and critical at the boundaries', function () {
+	expect(hmib_threshold_severity(69.9, 'cpu'))->toBeNull();
+	expect(hmib_threshold_severity(70, 'cpu'))->toBe('warning');
+	expect(hmib_threshold_severity(89.9, 'cpu'))->toBe('warning');
+	expect(hmib_threshold_severity(90, 'cpu'))->toBe('critical');
+});
+
+it('keeps dashboard colours identical at default settings', function () {
+	foreach (array(0 => 'up', 69 => 'up', 70 => 'recovering', 89 => 'recovering', 90 => 'down', 100 => 'down') as $percent => $expected) {
+		foreach (array('cpu', 'memory', 'storage') as $metric) {
+			expect(hmib_dashboard_severity($percent, $metric))->toBe($expected);
+		}
+
+		expect(hmib_dashboard_severity($percent))->toBe($expected);
+	}
+});
+
+it('colours each metric by its own levels', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_memory_warning' => '95', 'hmib_alert_memory_critical' => '99');
+
+	expect(hmib_dashboard_severity(92, 'memory'))->toBe('up');
+	expect(hmib_dashboard_severity(92, 'cpu'))->toBe('down');
+});
+
+it('uses the largest RAM row', function () {
+	$rows = array(hmib_test_storage_row(12, 'Real Memory Metrics', 208003, 205230));
+
+	for ($i = 0; $i < 50; $i++) {
+		$rows[] = hmib_test_storage_row(12, 'MALLOC ' . $i, 100, 1);
+	}
+
+	expect(hmib_memory_used_percent($rows))->toBe(98.67);
+});
+
+it('subtracts buffers and cached memory', function () {
+	expect(hmib_memory_used_percent(array(
+		hmib_test_storage_row(12, 'Physical memory', 9216000, 1293584),
+		hmib_test_storage_row(11, 'Cached memory', 575569, 575569),
+		hmib_test_storage_row(11, 'Memory buffers', 9216000, 0),
+	)))->toBe(7.79);
+});
+
+it('ignores buffer rows that are absent', function () {
+	expect(hmib_memory_used_percent(array(hmib_test_storage_row(12, 'Physical Memory', 1000, 250, 65536))))->toBe(25.0);
+});
+
+it('keeps the memory percentage between 0 and 100', function () {
+	expect(hmib_memory_used_percent(array(
+		hmib_test_storage_row(12, 'Physical memory', 100, 10),
+		hmib_test_storage_row(11, 'Cached memory', 100, 50),
+	)))->toBe(0.0);
+	expect(hmib_memory_used_percent(array(hmib_test_storage_row(12, 'Physical memory', 100, 150))))->toBe(100.0);
+});
+
+it('returns null without a RAM row or with size 0', function () {
+	expect(hmib_memory_used_percent(array()))->toBeNull();
+	expect(hmib_memory_used_percent(array(hmib_test_storage_row(13, 'Swap space', 100, 50))))->toBeNull();
+	expect(hmib_memory_used_percent(array(hmib_test_storage_row(12, 'Physical memory', 0, 0))))->toBeNull();
+});
+
+it('delimits the configured ignore pattern so slashes and hashes work', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_storage_ignore' => HMIB_STORAGE_IGNORE_DEFAULT);
+
+	$pattern = hmib_storage_ignore_pattern();
+
+	expect(preg_match($pattern, '/snap/core/1'))->toBe(1);
+	expect(preg_match($pattern, '/run'))->toBe(1);
+	expect(preg_match($pattern, '/runtime'))->toBe(0);
+	expect(preg_match($pattern, '/var'))->toBe(0);
+
+	$GLOBALS['__test_config'] = array('hmib_alert_storage_ignore' => '^#tmp');
+
+	expect(preg_match(hmib_storage_ignore_pattern(), '#tmp'))->toBe(1);
+});
+
+it('ignores nothing when the pattern was cleared', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_storage_ignore' => '');
+
+	expect(hmib_storage_ignore_pattern())->toBeNull();
+});
+
+it('rejects an invalid ignore pattern', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_storage_ignore' => '([');
+
+	$warnings = array();
+	set_error_handler(function ($errno, $message) use (&$warnings) {
+		if (error_reporting() & $errno) {
+			$warnings[] = $message;
+		}
+
+		return true;
+	});
+
+	$pattern = hmib_storage_ignore_pattern();
+
+	restore_error_handler();
+
+	expect($pattern)->toBeNull();
+	expect($warnings)->toBe(array());
+});
+
+it('leaves the alarms to thold when it is enabled', function () {
+	expect(hmib_threshold_mode())->toBe('thold');
+});
+
+it('registers the alerting settings with their defaults', function () {
+	$GLOBALS['settings']  = array();
+	$GLOBALS['item_rows'] = array();
+
+	hmib_config_settings();
+
+	$defaults = array(
+		'hmib_alert_cpu_warning'         => '70',
+		'hmib_alert_cpu_critical'        => '90',
+		'hmib_alert_memory_warning'      => '70',
+		'hmib_alert_memory_critical'     => '90',
+		'hmib_alert_storage_warning'     => '70',
+		'hmib_alert_storage_critical'    => '90',
+		'hmib_alert_storage_ignore'      => '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmpfs|devfs',
+		'hmib_alert_collection_failures' => '3',
+	);
+
+	foreach ($defaults as $name => $default) {
+		$field = $GLOBALS['settings']['hmib'][$name];
+
+		expect($field['method'])->toBe('textbox');
+		expect($field['default'])->toBe($default);
+	}
+
+	expect($GLOBALS['settings']['hmib']['hmib_alert_header']['method'])->toBe('spacer');
+});
+
+it('remembers a saved ignore pattern that compiles', function () {
+	$GLOBALS['__test_request'] = array('hmib_alert_storage_ignore' => '^/mnt');
+
+	hmib_global_settings_update();
+
+	expect($GLOBALS['__test_config_writes'])->toBe(array(array('hmib_alert_storage_ignore_valid', '^/mnt')));
+});
+
+it('puts the previous ignore pattern back when the saved one does not compile', function (array $row, string $previous) {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM settings', $row);
+	$GLOBALS['__test_request'] = array('hmib_alert_storage_ignore' => '([');
+
+	// PHPUnit counts even an @-suppressed warning against the test
+	set_error_handler(function () {
+		return true;
+	});
+	hmib_global_settings_update();
+	restore_error_handler();
+
+	expect($GLOBALS['__test_config_writes'])->toBe(array(array('hmib_alert_storage_ignore', $previous)));
+})->with(array(
+	'a saved one'         => array(array('value' => '^/mnt'), '^/mnt'),
+	'a saved empty one'   => array(array('value' => ''), ''),
+	'never saved: default' => array(array(), '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmpfs|devfs'),
+));
+
+it('leaves the pattern alone when another settings tab is saved', function () {
+	hmib_global_settings_update();
+
+	expect($GLOBALS['__test_config_writes'])->toBe(array());
+});

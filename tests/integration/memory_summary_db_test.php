@@ -1,0 +1,78 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * hmib_update_summaries() against a real schema: RAM use excludes buffers and
+ * cache, and swap is summed as before.
+ */
+
+require_once __DIR__ . '/../support/db.php';
+
+const HMIB_MEMORY_TEST_TABLES = array(
+	'host',
+	'plugin_hmib_hrSystem',
+	'plugin_hmib_hrSystemTypes',
+	'plugin_hmib_hrStorage',
+	'plugin_hmib_hrProcessor',
+);
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../setup.php';
+
+	hmib_test_define_function('poller_hmib.php', 'hmib_update_summaries');
+});
+
+beforeEach(function () {
+	if (hmib_test_connect() === null) {
+		$this->markTestSkipped('No MariaDB with a Cacti schema is reachable (see tests/support/db.php).');
+	}
+
+	hmib_test_reset_db_mocks();
+	hmib_test_create_plugin_tables();
+	hmib_test_snapshot(HMIB_MEMORY_TEST_TABLES);
+
+	$GLOBALS['__test_pdo'] = hmib_test_connect();
+});
+
+afterEach(function () {
+	unset($GLOBALS['__test_pdo']);
+
+	if (hmib_test_connect() !== null) {
+		hmib_test_restore(HMIB_MEMORY_TEST_TABLES);
+	}
+});
+
+it('stores corrected memory for a Linux-like host', function () {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'Linux', '.1.3.6');
+
+	$rows = array(
+		array(1, 12, 'Physical memory', 9216000, 1293584),
+		array(2, 12, 'MALLOC', 100, 90),
+		array(3, 11, 'Cached memory', 575569, 575569),
+		array(4, 11, 'Memory buffers', 9216000, 0),
+		array(5, 13, 'Swap space', 200, 50),
+	);
+
+	foreach ($rows as $row) {
+		hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, allocationUnits, size, used)
+			VALUES (9001, ?, ?, ?, 1024, ?, ?)', $row);
+	}
+
+	ob_start();
+	hmib_update_summaries(9001);
+	ob_end_clean();
+
+	$system = hmib_test_sql('SELECT memSize, memUsed, swapSize, swapUsed FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetch();
+
+	expect((float) $system['memUsed'])->toEqualWithDelta(7.79, 0.001);
+	expect((float) $system['memSize'])->toEqual(9216000 * 1024);
+	expect((float) $system['swapSize'])->toEqual(200 * 1024);
+	expect((float) $system['swapUsed'])->toEqual(25);
+});

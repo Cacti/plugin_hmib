@@ -89,9 +89,12 @@ it('skips the version check on pages that do not need it', function () {
 it('re-enables hooks and updates plugin_config when the version drifts', function () {
 	hmib_test_mock_db('db_fetch_cell', 'plugin_config', '0.0.0');
 
+	$GLOBALS['__test_registered_hooks'] = array();
+
 	hmib_check_upgrade();
 
 	expect($GLOBALS['__test_enabled_hooks_calls'])->toBe(array('hmib'));
+	expect(array_column($GLOBALS['__test_registered_hooks'], 'hook'))->toBe(array('global_settings_update'));
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
 		return $call['fn'] === 'db_execute_prepared' && stripos($call['sql'], 'UPDATE plugin_config') !== false;

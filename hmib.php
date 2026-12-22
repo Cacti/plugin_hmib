@@ -4357,11 +4357,11 @@ function hmib_dashboard_card_state(string $key, int $host_id): string {
 
 	switch ($key) {
 		case 'cpu':
-			return hmib_dashboard_severity((float) $system['cpuPercent']);
+			return hmib_dashboard_severity((float) $system['cpuPercent'], 'cpu');
 		case 'memory':
-			return hmib_dashboard_severity((float) $system['memUsed']);
+			return hmib_dashboard_severity((float) $system['memUsed'], 'memory');
 		case 'swap':
-			return (float) $system['swapSize'] > 0 ? hmib_dashboard_severity((float) $system['swapUsed']) : '';
+			return (float) $system['swapSize'] > 0 ? hmib_dashboard_severity((float) $system['swapUsed'], 'memory') : '';
 	}
 
 	return '';
@@ -4374,12 +4374,13 @@ function hmib_dashboard_card_state(string $key, int $host_id): string {
  * @param float  $percent      The fill percentage (0-100).
  * @param string $center_label The large centre label (already human readable).
  * @param string $sub_label    Optional smaller label beneath the centre value.
+ * @param string $metric       Whose levels colour it: 'cpu', 'memory' or 'storage'.
  *
  * @return string The gauge HTML.
  */
-function hmib_dashboard_gauge(float $percent, string $center_label, string $sub_label = ''): string {
+function hmib_dashboard_gauge(float $percent, string $center_label, string $sub_label = '', string $metric = 'storage'): string {
 	$percent = max(0.0, min(100.0, $percent));
-	$severity = hmib_dashboard_severity($percent);
+	$severity = hmib_dashboard_severity($percent, $metric);
 	$color    = $severity === 'down' ? '#cc0000' : ($severity === 'recovering' ? '#d9830f' : '#3c9a5f');
 	$dash     = number_format($percent, 2, '.', '');
 
@@ -4397,13 +4398,14 @@ function hmib_dashboard_gauge(float $percent, string $center_label, string $sub_
 /**
  * Render a horizontal usage bar coloured by severity.
  *
- * @param float $percent The fill percentage (0-100).
+ * @param float  $percent The fill percentage (0-100).
+ * @param string $metric  Whose levels colour it: 'cpu', 'memory' or 'storage'.
  *
  * @return string The bar HTML.
  */
-function hmib_dashboard_bar(float $percent): string {
+function hmib_dashboard_bar(float $percent, string $metric = 'storage'): string {
 	$percent  = max(0.0, min(100.0, $percent));
-	$severity = hmib_dashboard_severity($percent);
+	$severity = hmib_dashboard_severity($percent, $metric);
 
 	return '<div class="ccBar"><div class="ccBarFill ccBarFill--' . hmib_dashboard_severity_class($severity) . '" style="width:' . number_format($percent, 1, '.', '') . '%"></div></div>';
 }
@@ -4513,7 +4515,7 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 			$cpu = (float) $system['cpuPercent'];
 			$sub = __('%d CPU(s)', (int) $system['numCpus'], 'hmib');
 
-			print hmib_dashboard_gauge($up ? $cpu : 0.0, $up ? round($cpu) . '%' : __('N/A', 'hmib'), $sub);
+			print hmib_dashboard_gauge($up ? $cpu : 0.0, $up ? round($cpu) . '%' : __('N/A', 'hmib'), $sub, 'cpu');
 
 			break;
 		case 'memory':
@@ -4526,7 +4528,7 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 			$mem = (float) $system['memUsed'];
 			$sub = __('%s total', hmib_memory((float) $system['memSize']), 'hmib');
 
-			print hmib_dashboard_gauge($up ? $mem : 0.0, $up ? number_format_i18n($mem, 1) . '%' : __('N/A', 'hmib'), $sub);
+			print hmib_dashboard_gauge($up ? $mem : 0.0, $up ? number_format_i18n($mem, 1) . '%' : __('N/A', 'hmib'), $sub, 'memory');
 
 			break;
 		case 'swap':
@@ -4539,7 +4541,7 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 			$swap = (float) $system['swapUsed'];
 			$sub  = __('%s total', hmib_memory((float) $system['swapSize']), 'hmib');
 
-			print hmib_dashboard_gauge($up ? $swap : 0.0, $up ? number_format_i18n($swap, 1) . '%' : __('N/A', 'hmib'), $sub);
+			print hmib_dashboard_gauge($up ? $swap : 0.0, $up ? number_format_i18n($swap, 1) . '%' : __('N/A', 'hmib'), $sub, 'memory');
 
 			break;
 		case 'logins':
@@ -4575,7 +4577,7 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 					print '<tr>'
 						. '<td data-sort-value="' . (int) $cpu['index'] . '">' . __('CPU %d', $index + 1, 'hmib') . '</td>'
 						. '<td class="hmibDashNum" data-sort-value="' . $load . '">' . number_format_i18n($load, 0) . '%</td>'
-						. '<td>' . hmib_dashboard_bar($load) . '</td>'
+						. '<td>' . hmib_dashboard_bar($load, 'cpu') . '</td>'
 						. '</tr>';
 				}
 			} else {

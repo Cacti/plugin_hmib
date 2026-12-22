@@ -35,6 +35,7 @@ include_once('./lib/ping.php');
 require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
+require_once(__DIR__ . '/includes/thresholds.php');
 
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
@@ -885,12 +886,11 @@ function hmib_update_summaries(int $host_id = 0): void {
 		}
 	}
 
-	// update the memory information
+	// update the memory information; memUsed follows below
 	db_execute_prepared('INSERT INTO plugin_hmib_hrSystem
-		(host_id, memSize, memUsed, swapSize, swapUsed)
+		(host_id, memSize, swapSize, swapUsed)
 		SELECT host_id,
-		SUM(CASE WHEN type=12 THEN size * allocationUnits ELSE 0 END) AS memSize,
-		SUM(CASE WHEN type=12 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS memUsed,
+		MAX(CASE WHEN type=12 THEN size * allocationUnits ELSE 0 END) AS memSize,
 		SUM(CASE WHEN type=13 THEN size * allocationUnits ELSE 0 END) AS swapSize,
 		SUM(CASE WHEN type=13 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS swapUsed
 		FROM plugin_hmib_hrStorage
@@ -898,10 +898,33 @@ function hmib_update_summaries(int $host_id = 0): void {
 		GROUP BY host_id
 		ON DUPLICATE KEY UPDATE
 			memSize=VALUES(memSize),
-			memUsed=VALUES(memUsed),
 			swapSize=VALUES(swapSize),
 			swapUsed=VALUES(swapUsed)',
 		$host_params);
+
+	$rows = db_fetch_assoc_prepared('SELECT host_id, type, description, size, used, allocationUnits
+		FROM plugin_hmib_hrStorage
+		WHERE (type IN(12,13) OR description IN (\'Memory buffers\', \'Cached memory\'))' . ($host_id > 0 ? ' AND host_id = ?' : ''),
+		$host_params);
+
+	$storage = [];
+
+	foreach ($rows as $row) {
+		$storage[$row['host_id']][] = $row;
+	}
+
+	foreach (array_chunk($storage, 200, true) as $chunk) {
+		$params = [];
+
+		foreach ($chunk as $id => $host_rows) {
+			array_push($params, $id, hmib_memory_used_percent($host_rows) ?? 0);
+		}
+
+		db_execute_prepared('INSERT INTO plugin_hmib_hrSystem (host_id, memUsed) VALUES ' .
+			implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?)')) . '
+			ON DUPLICATE KEY UPDATE memUsed=VALUES(memUsed)',
+			$params);
+	}
 
 	print "NOTE: Detecting Host Types Based Upon Host Types Table\n";
 

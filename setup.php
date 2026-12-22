@@ -26,6 +26,7 @@ require_once(__DIR__ . '/includes/database.php');
 require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
+require_once(__DIR__ . '/includes/thresholds.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -64,6 +65,7 @@ function plugin_hmib_install(): void {
 	api_plugin_register_hook('hmib', 'hmib_get_cpu',          'hmib_get_cpu',               'setup.php');
 	api_plugin_register_hook('hmib', 'hmib_get_cpu_indexes',  'hmib_get_cpu_indexes',       'setup.php');
 	api_plugin_register_hook('hmib', 'hmib_get_disk',         'hmib_get_disk',              'setup.php');
+	api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
 
 	api_plugin_register_realm('hmib', 'hmib.php', __('Host MIB Viewer', 'hmib'), 1);
 	api_plugin_register_realm('hmib', 'hmib_types.php', __('Host MIB Admin', 'hmib'), 1);
@@ -187,6 +189,9 @@ function hmib_check_upgrade(): void {
 	$old     = db_fetch_cell("SELECT version FROM plugin_config WHERE directory='hmib'");
 
 	if ($current != $old) {
+		// hooks added since the installed version; registered before they are enabled below
+		api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
+
 		if (api_plugin_is_enabled('hmib')) {
 			// may sound ridiculous, but enables new hooks
 			api_plugin_enable_hooks('hmib');
@@ -250,6 +255,34 @@ function hmib_poller_bottom(): void {
 
 	include_once(__DIR__ . '/includes/intropage.php');
 	hmib_intropage_sync();
+}
+
+/**
+ * Global_settings_update hook: keeps the previous storage ignore pattern when the
+ * one just saved does not compile. Core has already stored the new value here, so
+ * the last good one is kept in a second setting.
+ *
+ * @return void
+ */
+function hmib_global_settings_update(): void {
+	if (!isset_request_var('hmib_alert_storage_ignore')) {
+		return;
+	}
+
+	$pattern = (string) get_nfilter_request_var('hmib_alert_storage_ignore');
+
+	if ($pattern === '' || hmib_storage_regex($pattern) !== null) {
+		set_config_option('hmib_alert_storage_ignore_valid', $pattern);
+
+		return;
+	}
+
+	// read as a row: a saved empty pattern differs from one never saved
+	$previous = db_fetch_row_prepared('SELECT value FROM settings WHERE name = ?', ['hmib_alert_storage_ignore_valid']);
+
+	set_config_option('hmib_alert_storage_ignore', $previous['value'] ?? HMIB_STORAGE_IGNORE_DEFAULT);
+
+	raise_message('hmib_alert_storage_ignore', __('The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept.', 'hmib'), MESSAGE_LEVEL_ERROR);
 }
 
 /**
@@ -370,6 +403,88 @@ function hmib_config_settings(): void {
 				30 => __('%d Processes', 30, 'hmib'),
 				40 => __('%d Processes', 40, 'hmib'),
 				50 => __('%d Processes', 50, 'hmib')]
+			],
+		'hmib_alert_header' => [
+			'friendly_name' => __('Alerting', 'hmib'),
+			'method'        => 'spacer',
+			],
+		'hmib_alert_cpu_warning' => [
+			'friendly_name' => __('CPU Warning Level (%)', 'hmib'),
+			'description'   => __('CPU use at or above this percentage is a warning.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '70',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_FLOAT,
+			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			],
+		'hmib_alert_cpu_critical' => [
+			'friendly_name' => __('CPU Critical Level (%)', 'hmib'),
+			'description'   => __('CPU use at or above this percentage is critical.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '90',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_FLOAT,
+			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			],
+		'hmib_alert_memory_warning' => [
+			'friendly_name' => __('Memory Warning Level (%)', 'hmib'),
+			'description'   => __('Memory use at or above this percentage is a warning.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '70',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_FLOAT,
+			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			],
+		'hmib_alert_memory_critical' => [
+			'friendly_name' => __('Memory Critical Level (%)', 'hmib'),
+			'description'   => __('Memory use at or above this percentage is critical.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '90',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_FLOAT,
+			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			],
+		'hmib_alert_storage_warning' => [
+			'friendly_name' => __('Storage Warning Level (%)', 'hmib'),
+			'description'   => __('Storage use at or above this percentage is a warning.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '70',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_FLOAT,
+			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			],
+		'hmib_alert_storage_critical' => [
+			'friendly_name' => __('Storage Critical Level (%)', 'hmib'),
+			'description'   => __('Storage use at or above this percentage is critical.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '90',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_FLOAT,
+			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			],
+		'hmib_alert_storage_ignore' => [
+			'friendly_name' => __('Ignored Storage Volumes', 'hmib'),
+			'description'   => __('Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => HMIB_STORAGE_IGNORE_DEFAULT,
+			'max_length'    => '255',
+			'size'          => '60'
+			],
+		'hmib_alert_collection_failures' => [
+			'friendly_name' => __('Collection Failures Before Alerting', 'hmib'),
+			'description'   => __('How many collections in a row must fail before an alert is raised?', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '3',
+			'max_length'    => '3',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_INT,
+			'options'       => ['options' => ['min_range' => 1]]
 			],
 		'hmib_autodiscovery_header' => [
 			'friendly_name' => __('Host Auto Discovery Frequency', 'hmib'),

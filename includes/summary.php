@@ -29,6 +29,8 @@
  * card bodies without the dashboard page.
  */
 
+require_once(__DIR__ . '/thresholds.php');
+
 /**
  * Normalize a Site filter value to the list of Cacti site ids it selects.
  * The value is a comma separated string or an array; -1 or an empty value
@@ -184,20 +186,20 @@ function hmib_format_uptime(int $d, int $h, int $m): string {
  * Map a utilization percentage to a severity token (up/recovering/down) used to
  * colour gauges, bars and card headers.
  *
- * @param float $percent The utilization percentage (0-100).
+ * @param float  $percent The utilization percentage (0-100).
+ * @param string $metric  Whose levels apply: 'cpu', 'memory' or 'storage'.
  *
  * @return string One of 'up', 'recovering' or 'down'.
  */
-function hmib_dashboard_severity(float $percent): string {
-	if ($percent >= 90) {
-		return 'down';
+function hmib_dashboard_severity(float $percent, string $metric = 'storage'): string {
+	switch (hmib_threshold_severity($percent, $metric)) {
+		case 'critical':
+			return 'down';
+		case 'warning':
+			return 'recovering';
+		default:
+			return 'up';
 	}
-
-	if ($percent >= 70) {
-		return 'recovering';
-	}
-
-	return 'up';
 }
 
 /**
@@ -436,7 +438,7 @@ function hmib_summary_card_state(string $key, int $ostype, array $sites = []): s
 
 	switch ($key) {
 		case 'utilization':
-			return $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu']) : '';
+			return $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu'], 'cpu') : '';
 		case 'storage':
 			$storage = hmib_summary_storage_stats($ostype, $sites);
 
@@ -606,9 +608,9 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 			break;
 		case 'utilization':
-			$cpu_sev  = $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu']) : 'none';
-			$mem_sev  = $stats['avgMem'] !== null ? hmib_dashboard_severity((float) $stats['avgMem']) : 'none';
-			$swap_sev = $stats['avgSwap'] !== null ? hmib_dashboard_severity((float) $stats['avgSwap']) : 'none';
+			$cpu_sev  = $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu'], 'cpu') : 'none';
+			$mem_sev  = $stats['avgMem'] !== null ? hmib_dashboard_severity((float) $stats['avgMem'], 'memory') : 'none';
+			$swap_sev = $stats['avgSwap'] !== null ? hmib_dashboard_severity((float) $stats['avgSwap'], 'memory') : 'none';
 
 			$bullets   = [];
 			$bullets[] = hmib_summary_bullet(__('CPU %', 'hmib'), $stats['minCpu'], $stats['avgCpu'], $stats['maxCpu'], 100.0, $cpu_sev, 'percent');
