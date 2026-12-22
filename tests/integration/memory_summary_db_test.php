@@ -26,6 +26,17 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
 
 	hmib_test_define_function('poller_hmib.php', 'hmib_update_summaries');
+
+	// hmib_setup_table() include_once()s core's database.php.
+	$stub = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
+
+	if (!is_dir($stub)) {
+		mkdir($stub, 0777, true);
+	}
+
+	file_put_contents($stub . '/database.php', "<?php\n");
+
+	$GLOBALS['config']['library_path'] = $stub;
 });
 
 beforeEach(function () {

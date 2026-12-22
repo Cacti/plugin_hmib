@@ -70,7 +70,8 @@ function hmib_threshold_severity(float $percent, string $metric): ?string {
 
 /**
  * RAM in use on one Device, not counting buffers and cached memory. RAM is the
- * largest type 12 row: net-snmp also reports many small allocator rows as RAM.
+ * largest type 12 row in bytes: net-snmp also reports many small allocator rows
+ * as RAM, with their own allocation units.
  *
  * @param array $rows The Device's plugin_hmib_hrStorage rows (type, description,
  *                    size, used, allocationUnits).
@@ -79,19 +80,19 @@ function hmib_threshold_severity(float $percent, string $metric): ?string {
  */
 function hmib_memory_used_percent(array $rows): ?float {
 	$ram         = null;
+	$total       = 0.0;
 	$reclaimable = 0.0;
 
 	foreach ($rows as $row) {
 		if (in_array($row['description'], ['Memory buffers', 'Cached memory'], true)) {
 			$reclaimable += (float) $row['used'] * (float) $row['allocationUnits'];
-		} elseif ((int) $row['type'] === 12 && ($ram === null || (float) $row['size'] > (float) $ram['size'])) {
-			$ram = $row;
+		} elseif ((int) $row['type'] === 12 && (float) $row['size'] * (float) $row['allocationUnits'] > $total) {
+			$ram   = $row;
+			$total = (float) $row['size'] * (float) $row['allocationUnits'];
 		}
 	}
 
-	$total = $ram === null ? 0.0 : (float) $ram['size'] * (float) $ram['allocationUnits'];
-
-	if ($total <= 0) {
+	if ($ram === null) {
 		return null;
 	}
 

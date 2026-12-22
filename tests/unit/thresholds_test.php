@@ -22,11 +22,13 @@ beforeEach(function () {
 	$GLOBALS['__test_config']        = array();
 	$GLOBALS['__test_config_writes'] = array();
 	$GLOBALS['__test_request']       = array();
+	$GLOBALS['__test_disabled_plugins'] = array();
 });
 
 afterEach(function () {
-	$GLOBALS['__test_config']  = array();
-	$GLOBALS['__test_request'] = array();
+	$GLOBALS['__test_config']           = array();
+	$GLOBALS['__test_request']          = array();
+	$GLOBALS['__test_disabled_plugins'] = array();
 });
 
 /** A plugin_hmib_hrStorage row. */
@@ -76,6 +78,20 @@ it('uses the largest RAM row', function () {
 	}
 
 	expect(hmib_memory_used_percent($rows))->toBe(98.67);
+});
+
+it('picks the largest RAM row by bytes when allocation units differ', function () {
+	expect(hmib_memory_used_percent(array(
+		hmib_test_storage_row(12, 'Real', 208003, 104000, 4096),
+		hmib_test_storage_row(12, 'Pool', 500000, 500000, 16),
+	)))->toBe(50.0);
+});
+
+it('subtracts buffers and cached memory in bytes when their units differ', function () {
+	expect(hmib_memory_used_percent(array(
+		hmib_test_storage_row(12, 'Physical memory', 1000, 500, 4096),
+		hmib_test_storage_row(11, 'Cached memory', 4000, 400, 1024),
+	)))->toBe(40.0);
 });
 
 it('subtracts buffers and cached memory', function () {
@@ -147,6 +163,12 @@ it('rejects an invalid ignore pattern', function () {
 
 it('leaves the alarms to thold when it is enabled', function () {
 	expect(hmib_threshold_mode())->toBe('thold');
+});
+
+it('uses native thresholds when thold is not enabled', function () {
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+
+	expect(hmib_threshold_mode())->toBe('native');
 });
 
 it('registers the alerting settings with their defaults', function () {

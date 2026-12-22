@@ -321,8 +321,9 @@ if (!function_exists('api_plugin_register_realm')) {
 }
 
 if (!function_exists('api_plugin_is_enabled')) {
+	// A test lists plugins in $GLOBALS['__test_disabled_plugins'] to turn them off.
 	function api_plugin_is_enabled($plugin) {
-		return true;
+		return !in_array($plugin, $GLOBALS['__test_disabled_plugins'] ?? array(), true);
 	}
 }
 
