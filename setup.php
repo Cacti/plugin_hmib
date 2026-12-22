@@ -25,6 +25,7 @@
 require_once(__DIR__ . '/includes/database.php');
 require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
+require_once(__DIR__ . '/includes/events.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -92,6 +93,8 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_ignore`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_collector_status`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_state`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
@@ -209,6 +212,7 @@ function hmib_check_upgrade(): void {
 		db_execute('DELETE FROM plugin_hooks WHERE name="hmib" AND hook="config_form"');
 
 		hmib_collector_status_setup();
+		hmib_process_events_setup();
 	}
 }
 
@@ -306,6 +310,19 @@ function hmib_config_settings(): void {
 				180 => __('%d Days', 180, 'hmib'),
 				365 => __('%d Year', 1, 'hmib'),
 				730 => __('%d Years', 2, 'hmib')]
+			],
+		'hmib_events_retention_days' => [
+			'friendly_name' => __('Process Event Retention', 'hmib'),
+			'description'   => __('How long should the Process Events tab keep the start, stop, restart and reboot events of a process?', 'hmib'),
+			'method'        => 'drop_array',
+			'default'       => '30',
+			'array'         => [
+				0   => __('Never Purge', 'hmib'),
+				7   => __('%d Days', 7, 'hmib'),
+				30  => __('%d Days', 30, 'hmib'),
+				90  => __('%d Days', 90, 'hmib'),
+				180 => __('%d Days', 180, 'hmib'),
+				365 => __('%d Year', 1, 'hmib')]
 			],
 		'hmib_os_type_rows' => [
 			'friendly_name' => __('Default Row Count', 'hmib'),

@@ -32,6 +32,8 @@ if (!function_exists('collect_hrDevices')) {
 if (!function_exists('collect_hrSWRun')) {
 	function collect_hrSWRun(array &$host) {
 		$GLOBALS['__collected'][] = 'hrSWRun';
+
+		return $GLOBALS['__hrswrun_status'] ?? 'failed';
 	}
 }
 
@@ -74,6 +76,7 @@ function hmib_test_collector_defaults() {
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
+	require_once __DIR__ . '/../../includes/events.php';
 
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
@@ -310,4 +313,47 @@ it('binds the batch job prefix when it removes the odd process history entries',
 	expect($deletes[0]['fn'])->toBe('db_execute_prepared');
 	expect($deletes[0]['sql'])->toBe("DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE name='' OR name LIKE ?");
 	expect($deletes[0]['params'])->toBe(array(hmib_test_batch_prefix()));
+});
+
+function hmib_test_event_inserts() {
+	return array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'INSERT INTO plugin_hmib_hrSWRun_events') !== false;
+	}));
+}
+
+function hmib_test_mock_stopped_nginx() {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_state', array(
+		array('name' => 'sshd', 'pids' => '100', 'up' => '1', 'since' => '1', 'is_new' => '0'),
+		array('name' => 'nginx', 'pids' => '300', 'up' => '1', 'since' => '1', 'is_new' => '0'),
+	));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'System Idle Process', array(
+		array('name' => 'sshd', 'index' => '100'),
+	));
+}
+
+it('records process events after a running-process collection that returned rows', function () {
+	$GLOBALS['__test_config']   = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRun_freq' => '60'));
+	$GLOBALS['__hrswrun_status'] = 'ok';
+	hmib_test_mock_stopped_nginx();
+
+	checkHost(5);
+
+	$inserts = hmib_test_event_inserts();
+
+	expect($inserts)->toHaveCount(1);
+	expect(array_slice($inserts[0]['params'], 0, 3))->toBe(array(5, 'nginx', 'stop'));
+});
+
+it('records no process events when the running-process collection failed or was empty', function () {
+	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRun_freq' => '60'));
+	hmib_test_mock_stopped_nginx();
+
+	foreach (array('failed', 'empty') as $status) {
+		$GLOBALS['__hrswrun_status'] = $status;
+
+		checkHost(5);
+	}
+
+	expect(hmib_test_event_inserts())->toBe(array());
+	unset($GLOBALS['__hrswrun_status']);
 });

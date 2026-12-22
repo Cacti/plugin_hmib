@@ -1,5 +1,8 @@
 ChangeLog
 
+--- develop ---
+* feature: Record when long-running processes start, stop or restart, and when a Device reboots, by comparing each running-process collection with the one before. Short-lived processes are left out: a process is only followed once one of its process ids was seen in two collections in a row. A new Process Events tab lists the events or, in its Stability view, ranks processes by restarts and stops with their average up time; the Device Dashboard has a Process Events card; 'Process Event Retention' (30 days by default) purges old events
+
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result
 

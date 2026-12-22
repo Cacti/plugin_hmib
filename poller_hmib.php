@@ -34,6 +34,7 @@ include_once('./lib/ping.php');
 
 require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
+require_once(__DIR__ . '/includes/events.php');
 
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
@@ -429,6 +430,7 @@ function process_hosts(): void {
 
 	// A source update that keeps the version number skips the upgrade code.
 	hmib_collector_status_setup();
+	hmib_process_events_setup();
 
 	hmib_poll_runs_prune();
 
@@ -624,7 +626,7 @@ function process_hosts(): void {
 			}
 
 			// one statement per table covers every removed device
-			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSystem'] as $table) {
+			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_hrSystem'] as $table) {
 				db_execute("DELETE hr FROM $table AS hr
 					LEFT JOIN host
 					ON host.id=hr.host_id
@@ -638,6 +640,14 @@ function process_hosts(): void {
 
 	if ($history_days > 0) {
 		db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE last_seen < NOW() - INTERVAL ? DAY', [$history_days]);
+	}
+
+	// Process events are kept 30 days unless set otherwise; 0 keeps them all.
+	$events_days = read_config_option('hmib_events_retention_days');
+	$events_days = $events_days === '' || $events_days === false || $events_days === null ? 30 : (int) $events_days;
+
+	if ($events_days > 0) {
+		db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_events WHERE time < NOW() - INTERVAL ? DAY', [$events_days]);
 	}
 
 	print "NOTE: Updating Summary Statistics for Each Host\n";
@@ -1010,7 +1020,12 @@ function checkHost(int $host_id): bool {
 
 		if ($due($hrSWRun_lastrun, $hrSWRun_freq)) {
 			cacti_log(sprintf('Running Running Process Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
-			collect_hrSWRun($host);
+
+			// Compare with the previous collection before the performance
+			// collector rewrites the same rows.
+			if (collect_hrSWRun($host) === 'ok') {
+				hmib_track_process_events((int) $host['id']);
+			}
 		}
 
 		$perf_seconds = 0;
@@ -1309,13 +1324,14 @@ function hmib_splitBaseIndex(string $oid): array {
  * @param string $name  A display name for this table, used in debug/log
  *                      messages.
  *
- * @return void
+ * @return string The outcome recorded for collection health: 'ok', 'empty'
+ *                or 'failed'.
  *
  * @global mixed $cnn_id Reserved/declared for parity with other
  *                       collector functions in this file; not used
  *                       directly here.
  */
-function collectHostIndexedOid(array &$host, array $tree, string $table, string $name): void {
+function collectHostIndexedOid(array &$host, array $tree, string $table, string $name): string {
 	global $cnn_id, $snmp_errors;
 	static $types;
 
@@ -1381,7 +1397,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $walk_error);
 
-			return;
+			return 'failed';
 		}
 
 		// mark for deletion
@@ -1632,8 +1648,14 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		// remove old records
 		db_execute_prepared("DELETE FROM $table WHERE present = 0 AND host_id = ?", [$host['id']]);
 
-		hmib_record_collector_status((int) $host['id'], $name, cacti_sizeof($new_array) ? 'ok' : 'empty', cacti_sizeof($new_array));
+		$status = cacti_sizeof($new_array) ? 'ok' : 'empty';
+
+		hmib_record_collector_status((int) $host['id'], $name, $status, cacti_sizeof($new_array));
+
+		return $status;
 	}
+
+	return 'failed';
 }
 
 /**
@@ -1643,13 +1665,13 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
  *
  * @param array $host Reference, the Cacti host row to collect data for.
  *
- * @return void
+ * @return string The collection outcome, as collectHostIndexedOid().
  *
  * @global array $hrSWRun The hrSWRun SNMP tree map (column => OID).
  */
-function collect_hrSWRun(array &$host): void {
+function collect_hrSWRun(array &$host): string {
 	global $hrSWRun;
-	collectHostIndexedOid($host, $hrSWRun, 'plugin_hmib_hrSWRun', 'hrSWRun');
+	return collectHostIndexedOid($host, $hrSWRun, 'plugin_hmib_hrSWRun', 'hrSWRun');
 }
 
 /**

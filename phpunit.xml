@@ -30,6 +30,7 @@
         <include>
             <file>setup.php</file>
             <file>includes/database.php</file>
+            <file>includes/events.php</file>
             <file>includes/compat.php</file>
             <file>includes/intropage.php</file>
             <file>includes/locks.php</file>

@@ -807,3 +807,11 @@ a.hmibDashTileLink:focus-visible {
 	outline: 2px solid color-mix(in srgb, currentColor 40%, transparent);
 	outline-offset: 1px;
 }
+
+/* The restart and stop counters at the top of the Process Events card. */
+.hmibEventStats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px;
+	margin-bottom: 6px;
+}

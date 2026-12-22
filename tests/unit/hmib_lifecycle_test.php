@@ -72,8 +72,10 @@ it('drops every table it owns on uninstall', function () {
 		return $call['fn'] === 'db_execute' && stripos($call['sql'], 'DROP TABLE') !== false;
 	});
 
-	expect(count($drops))->toBe(12);
+	expect(count($drops))->toBe(14);
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_collector_status');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_events');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_state');
 });
 
 it('skips the version check on pages that do not need it', function () {

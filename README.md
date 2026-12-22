@@ -305,6 +305,9 @@ The Host MIB tab has these pages:
   and for how long (days:hours:minutes) it has been seen running.  'Process
   History Retention' deletes the rows of processes not seen for that long.
 
+* Process Events: when long-running processes started, stopped or restarted,
+  and when a Device rebooted; see 'Process events'.
+
 * Graphs: Graphs of the Host MIB Devices.
 
 ### Operating system types
@@ -347,6 +350,7 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | hmib_autodiscovery | Automatically Discover Cacti Devices | on | on, off |
 | hmib_autopurge | Automatically Purge Devices | on | on, off |
 | hmib_history_retention_days | Process History Retention | Never Purge | Never Purge, 30, 90 or 180 days, 1 or 2 years |
+| hmib_events_retention_days | Process Event Retention | 30 days | Never Purge, 7, 30, 90 or 180 days, 1 year |
 | hmib_os_type_rows | Default Row Count | 10 | Cacti's row counts, or Default |
 | hmib_top_types | Default Top Host Types | 10 | 5, 8, 10, 15 |
 | hmib_top_processes | Default Top Processes | 10 | 5, 10, 20, 30 |
@@ -408,6 +412,41 @@ collector shows how old its data is.
 No Data on a Device that certainly has processes or storage nearly always means
 the agent's SNMP view hides that part of the Host Resources MIB; see
 'Configuring the SNMP agent'.
+
+### Process events
+
+After each running-process collection the poller compares the processes of the
+Device with the previous collection, by process name and process id, and
+records events in plugin_hmib_hrSWRun_events.
+
+A Device runs many short-lived processes, such as cron jobs, shells and the
+Cacti poller's own children, that come and go between two collections.  To
+keep them out, a process name is only followed once it is up: one of its
+process ids was seen in two collections in a row.  Then:
+
+* Stop: an up process has no instance left.
+* Restart: an up process still runs, but none of its process ids survived, so
+  every instance was replaced between two collections.  A worker pool whose
+  workers change while its parent keeps running is not a restart.
+* Start: a process becomes up after not being up, such as a new service or a
+  stopped one that came back.  The processes already running when hmib first
+  collects a Device are not reported as started.
+* Reboot: at least 5 processes were up and 80% or more of them stopped or
+  restarted at once.  This is recorded as one event without a process name.
+
+Stop and restart events record how long the process had been up.  Events are
+only as fine as the 'Running Programs Frequency': a process that stops and
+starts again between two collections shows as a restart, and a process that
+lives shorter than one collection interval is never followed.  Nothing is
+compared when a collection fails or returns no processes.
+
+The Process Events tab lists the events (the Events view) or, in the Stability
+view, one row per Device and process with its restarts, stops and starts in the
+chosen range, its last event and how long it ran on average before stopping or
+restarting, most restarts first.  The Device Dashboard has a Process Events
+card with the restarts and stops of the last 7 days and the latest events; its
+header turns amber when a process stopped or restarted in the last day.
+'Process Event Retention' deletes older events.
 
 ### Intropage integration
 
@@ -526,9 +565,11 @@ plugin_hmib_hrProcessor, plugin_hmib_hrSWInstalled, plugin_hmib_hrSWRun,
 plugin_hmib_hrSWRun_ignore, plugin_hmib_hrSWRun_last_seen,
 plugin_hmib_hrStorage, plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes,
 plugin_hmib_types and plugin_hmib_collector_status are MyISAM tables;
-plugin_hmib_processes, which locks the collector processes, is a MEMORY table.
-plugin_hmib_collector_status is also created by the first main poller run
-after an update, and its rows are purged with the Device's other rows.
+plugin_hmib_hrSWRun_events and plugin_hmib_hrSWRun_state are InnoDB tables;
+plugin_hmib_processes, which locks the collector processes, is a MEMORY
+table.  plugin_hmib_collector_status, plugin_hmib_hrSWRun_events and
+plugin_hmib_hrSWRun_state are also created by the first main poller run after
+an update, and their rows are purged with the Device's other rows.
 
 ### Command line
 

@@ -219,6 +219,20 @@ function hmib_fx_history($host_id, $name, $total_time) {
 }
 
 /**
+ * One process event row for a device.
+ *
+ * @param int    $host_id Device id.
+ * @param string $name    Process name; '' for a Device reboot.
+ * @param string $event   start, stop, restart or reboot.
+ * @param int    $ago     Seconds before now the event happened.
+ *
+ * @return void
+ */
+function hmib_fx_event($host_id, $name, $event, $ago = 60) {
+	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun_events (host_id, name, event, instances_before, instances_after, up_seconds, time) VALUES (?, ?, ?, 1, 0, 3600, NOW() - INTERVAL ? SECOND)', array($host_id, $name, $event, $ago));
+}
+
+/**
  * Many running-process rows for one device, to exercise paging.
  *
  * @param int $host_id Device id.

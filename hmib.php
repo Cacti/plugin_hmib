@@ -189,6 +189,10 @@ switch(get_nfilter_request_var('action')) {
 		hmib_history();
 
 		break;
+	case 'events':
+		hmib_events();
+
+		break;
 	case 'software':
 		hmib_software();
 
@@ -297,6 +301,405 @@ function hmib_filter_type_device_template(bool $device = true): void {
 		</select>
 	</td>
 	<?php
+}
+
+/**
+ * Renders the Process Events tab: the start, stop, restart and reboot events
+ * of long-running processes (see includes/events.php), either one row per
+ * event or, in the Stability view, one row per Device and process with its
+ * counts, so the services that restart or stop most come first. Called from
+ * this script's main request-dispatch switch when action=events.
+ *
+ * @return void
+ *
+ * @global array $config    Cacti global configuration array; used to build
+ *                          the Device edit links.
+ * @global array $item_rows Cacti's standard row-count option list.
+ */
+function hmib_events(): void {
+	global $config, $item_rows;
+
+	// ================= input validation and session storage =================
+	$filters = [
+		'rows' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'page' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'default' => '1'
+		],
+		'template' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1',
+		],
+		'device' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1',
+		],
+		'ostype' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1',
+		],
+		'process' => [
+			'filter'  => FILTER_CALLBACK,
+			'pageset' => true,
+			'default' => '-1',
+			'options' => ['options' => 'sanitize_search_string']
+		],
+		'event' => [
+			'filter'  => FILTER_VALIDATE_REGEXP,
+			'options' => ['options' => ['regexp' => '/^(-1|start|stop|restart|reboot)$/']],
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'range' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '7'
+		],
+		'view' => [
+			'filter'  => FILTER_VALIDATE_REGEXP,
+			'options' => ['options' => ['regexp' => '/^(events|stability)$/']],
+			'pageset' => true,
+			'default' => 'events'
+		],
+		'filter' => [
+			'filter'  => FILTER_DEFAULT,
+			'pageset' => true,
+			'default' => ''
+		],
+		'sort_column' => [
+			'filter'  => FILTER_CALLBACK,
+			'default' => 'time',
+			'options' => ['options' => 'sanitize_search_string']
+		],
+		'sort_direction' => [
+			'filter'  => FILTER_CALLBACK,
+			'default' => 'DESC',
+			'options' => ['options' => 'sanitize_search_string']
+		]
+	];
+
+	validate_store_request_vars($filters, 'sess_hmib_evt');
+	// ================= input validation =================
+
+	$view   = get_request_var('view') == 'stability' ? 'stability' : 'events';
+	$ranges = [
+		1   => __('Last 24 Hours', 'hmib'),
+		7   => __('Last %d Days', 7, 'hmib'),
+		30  => __('Last %d Days', 30, 'hmib'),
+		90  => __('Last %d Days', 90, 'hmib'),
+		0   => __('All', 'hmib'),
+	];
+	$range  = array_key_exists((int) get_request_var('range'), $ranges) ? (int) get_request_var('range') : 7;
+	$types  = hmib_process_event_types();
+
+	html_start_box(__('Process Events', 'hmib'), '100%', false, 3, 'center', '');
+
+	?>
+	<tr class='even'>
+		<td>
+			<form id='events' method='get' action='hmib.php?action=events'>
+				<table class='filterTable'>
+					<tr>
+						<?php hmib_filter_type_device_template(); ?>
+						<td>
+							<span>
+								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
+								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
+							</span>
+						</td>
+					</tr>
+				</table>
+				<table class='filterTable'>
+					<tr>
+						<td>
+							<?php print __('Search', 'hmib'); ?>
+						</td>
+						<td>
+							<input type='text' size='25' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
+						</td>
+						<td>
+							<?php print __('View', 'hmib'); ?>
+						</td>
+						<td>
+							<select id='view'>
+								<option value='events'<?php print $view == 'events' ? ' selected' : ''; ?>><?php print __('Events', 'hmib'); ?></option>
+								<option value='stability'<?php print $view == 'stability' ? ' selected' : ''; ?>><?php print __('Stability', 'hmib'); ?></option>
+							</select>
+						</td>
+						<td>
+							<?php print __('Process', 'hmib'); ?>
+						</td>
+						<td>
+							<select id='process'>
+								<option value='-1'<?php print get_request_var('process') == '-1' ? ' selected' : ''; ?>><?php print __('All', 'hmib'); ?></option>
+								<?php
+	$procs = db_fetch_assoc("SELECT DISTINCT name
+		FROM plugin_hmib_hrSWRun_events
+		WHERE name != ''" . hmib_host_filter_sql('host_id') . '
+		ORDER BY name');
+
+	foreach ((array) $procs as $p) {
+		print "<option value='" . html_escape($p['name']) . "'" . (get_request_var('process') == $p['name'] ? ' selected' : '') . '>' . html_escape($p['name']) . '</option>';
+	}
+	?>
+							</select>
+						</td>
+						<td>
+							<?php print __('Event', 'hmib'); ?>
+						</td>
+						<td>
+							<select id='event'>
+								<option value='-1'<?php print get_request_var('event') == '-1' ? ' selected' : ''; ?>><?php print __('All', 'hmib'); ?></option>
+								<?php
+	foreach ($types as $key => $type) {
+		print "<option value='" . $key . "'" . (get_request_var('event') == $key ? ' selected' : '') . '>' . html_escape($type['label']) . '</option>';
+	}
+	?>
+							</select>
+						</td>
+						<td>
+							<?php print __('Range', 'hmib'); ?>
+						</td>
+						<td>
+							<select id='range'>
+								<?php
+	foreach ($ranges as $days => $label) {
+		print "<option value='" . (int) $days . "'" . ($range == $days ? ' selected' : '') . '>' . html_escape($label) . '</option>';
+	}
+	?>
+							</select>
+						</td>
+						<td>
+							<?php print __('Entries', 'hmib'); ?>
+						</td>
+						<td>
+							<select id='rows'>
+								<option value='-1'<?php print get_request_var('rows') == '-1' ? ' selected' : ''; ?>><?php print __('Default', 'hmib'); ?></option>
+								<?php
+	foreach ((array) $item_rows as $key => $name) {
+		print "<option value='" . (int) $key . "'" . (get_request_var('rows') == $key ? ' selected' : '') . '>' . html_escape($name) . '</option>';
+	}
+	?>
+							</select>
+						</td>
+					</tr>
+				</table>
+			</form>
+			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
+			function applyFilter() {
+				var strURL = 'hmib.php?action=events';
+				strURL += '&template=' + $('#template').val();
+				strURL += '&filter='   + encodeURIComponent($('#filter').val());
+				strURL += '&rows='     + $('#rows').val();
+				strURL += '&device='   + $('#device').val();
+				strURL += '&process='  + encodeURIComponent($('#process').val());
+				strURL += '&ostype='   + $('#ostype').val();
+				strURL += '&event='    + $('#event').val();
+				strURL += '&range='    + $('#range').val();
+				strURL += '&view='     + $('#view').val();
+				strURL += '&header=false';
+				loadPageNoHeader(strURL);
+			}
+
+			function clearFilter() {
+				loadPageNoHeader('hmib.php?action=events&clear=true&header=false');
+			}
+
+			$(function() {
+				$('#ostype, #device, #template, #process, #event, #range, #view, #rows').change(function() {
+					applyFilter();
+				});
+
+				$('#refresh').click(function() {
+					applyFilter();
+				});
+
+				$('#clear').click(function() {
+					clearFilter();
+				});
+
+				$('#events').submit(function(event) {
+					event.preventDefault();
+					applyFilter();
+				});
+			});
+			</script>
+		</td>
+	</tr>
+	<?php
+
+	html_end_box();
+
+	$num_rows   = get_request_var('rows') == '-1' ? (int) read_config_option('num_rows_table') : (int) get_request_var('rows');
+	$num_rows   = $num_rows > 0 ? $num_rows : 30;
+	$sql_limit  = ' LIMIT ' . ($num_rows * (max(1, (int) get_request_var('page')) - 1)) . ',' . $num_rows;
+	$sql_where  = 'WHERE 1=1' . hmib_host_filter_sql('ev.host_id');
+	$sql_params = [];
+
+	if ($range > 0) {
+		$sql_where   .= ' AND ev.time >= NOW() - INTERVAL ? DAY';
+		$sql_params[] = $range;
+	}
+
+	if (get_request_var('template') != '-1') {
+		$sql_where   .= ' AND host.host_template_id = ?';
+		$sql_params[] = get_request_var('template');
+	}
+
+	if (get_request_var('device') != '-1') {
+		$sql_where   .= ' AND host.id = ?';
+		$sql_params[] = get_request_var('device');
+	}
+
+	if (get_request_var('ostype') > 0) {
+		$sql_where   .= ' AND hrs.host_type = ?';
+		$sql_params[] = get_request_var('ostype');
+	} elseif (get_request_var('ostype') == 0) {
+		$sql_where .= ' AND hrst.id IS NULL';
+	}
+
+	if (get_request_var('process') != '-1') {
+		$sql_where   .= ' AND ev.name = ?';
+		$sql_params[] = get_request_var('process');
+	}
+
+	if (get_request_var('event') != '-1') {
+		$sql_where   .= ' AND ev.event = ?';
+		$sql_params[] = get_request_var('event');
+	}
+
+	if (get_request_var('filter') != '') {
+		$sql_where   .= ' AND (host.description LIKE ? OR ev.name LIKE ? OR host.hostname LIKE ?)';
+		$sql_params[] = '%' . get_request_var('filter') . '%';
+		$sql_params[] = '%' . get_request_var('filter') . '%';
+		$sql_params[] = '%' . get_request_var('filter') . '%';
+	}
+
+	$sql_from = "FROM plugin_hmib_hrSWRun_events AS ev
+		INNER JOIN host
+		ON host.id = ev.host_id
+		INNER JOIN plugin_hmib_hrSystem AS hrs
+		ON hrs.host_id = host.id
+		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
+		ON hrst.id = hrs.host_type";
+
+	if ($view == 'stability') {
+		$sql_order = hmib_summary_order_by('evt', ['restarts', 'stops', 'starts', 'events', 'last_event', 'avg_up', 'description', 'ev.name'], 'restarts');
+
+		$rows = db_fetch_assoc_prepared("SELECT ev.host_id, ev.name, host.description,
+			SUM(ev.event = 'restart') AS restarts,
+			SUM(ev.event = 'stop') AS stops,
+			SUM(ev.event = 'start') AS starts,
+			COUNT(*) AS events,
+			MAX(ev.time) AS last_event,
+			AVG(CASE WHEN ev.event IN ('restart', 'stop') THEN ev.up_seconds END) AS avg_up
+			$sql_from
+			$sql_where
+			GROUP BY ev.host_id, ev.name, host.description
+			$sql_order
+			$sql_limit", $sql_params);
+
+		$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) FROM (
+			SELECT ev.host_id, ev.name
+			$sql_from
+			$sql_where
+			GROUP BY ev.host_id, ev.name) AS grouped", $sql_params);
+
+		$display_text = [
+			'description' => ['display' => __('Hostname', 'hmib'),     'sort' => 'ASC',  'align' => 'left'],
+			'ev.name'     => ['display' => __('Process', 'hmib'),      'sort' => 'ASC',  'align' => 'left'],
+			'restarts'    => ['display' => __('Restarts', 'hmib'),     'sort' => 'DESC', 'align' => 'right'],
+			'stops'       => ['display' => __('Stops', 'hmib'),        'sort' => 'DESC', 'align' => 'right'],
+			'starts'      => ['display' => __('Starts', 'hmib'),       'sort' => 'DESC', 'align' => 'right'],
+			'avg_up'      => ['display' => __('Average Up Time', 'hmib'), 'sort' => 'ASC', 'align' => 'right', 'tip' => __('How long the process ran, on average, before it stopped or restarted.', 'hmib')],
+			'last_event'  => ['display' => __('Last Event', 'hmib'),   'sort' => 'DESC', 'align' => 'right'],
+		];
+	} else {
+		$sql_order = hmib_summary_order_by('evt', ['time', 'description', 'ev.name', 'event', 'up_seconds'], 'time');
+
+		$rows = db_fetch_assoc_prepared("SELECT ev.*, host.description
+			$sql_from
+			$sql_where
+			$sql_order
+			$sql_limit", $sql_params);
+
+		$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
+			$sql_from
+			$sql_where", $sql_params);
+
+		$display_text = [
+			'time'        => ['display' => __('Time', 'hmib'),     'sort' => 'DESC', 'align' => 'left'],
+			'description' => ['display' => __('Hostname', 'hmib'), 'sort' => 'ASC',  'align' => 'left'],
+			'ev.name'     => ['display' => __('Process', 'hmib'),  'sort' => 'ASC',  'align' => 'left'],
+			'event'       => ['display' => __('Event', 'hmib'),    'sort' => 'ASC',  'align' => 'center'],
+			'up_seconds'  => ['display' => __('Was Up For', 'hmib'), 'sort' => 'ASC', 'align' => 'right', 'tip' => __('How long the process had been running when it stopped or restarted.', 'hmib')],
+			'nosort_inst' => ['display' => __('Instances', 'hmib'), 'align' => 'right', 'tip' => __('The number of processes of this name before and after the event.', 'hmib')],
+		];
+	}
+
+	$nav = html_nav_bar('hmib.php?action=events', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, (int) $total_rows, cacti_sizeof($display_text), __('Events', 'hmib'), 'page', 'main');
+
+	print $nav;
+
+	html_start_box('', '100%', false, 3, 'center', '');
+
+	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=events');
+
+	if (cacti_sizeof($rows)) {
+		$id = 0;
+
+		foreach ($rows as $row) {
+			form_alternate_row();
+
+			$name = $row['name'] !== '' ? $row['name'] : __('(Device reboot)', 'hmib');
+
+			if ($view == 'events') {
+				form_selectable_cell(html_escape((string) $row['time']), $id);
+			}
+
+			if (api_plugin_user_realm_auth('host.php')) {
+				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+
+				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+			} else {
+				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
+			}
+
+			form_selectable_cell(filter_value($name, get_request_var('filter')), $id);
+
+			if ($view == 'stability') {
+				form_selectable_cell(number_format_i18n((int) $row['restarts'], 0), $id, '', 'right');
+				form_selectable_cell(number_format_i18n((int) $row['stops'], 0), $id, '', 'right');
+				form_selectable_cell(number_format_i18n((int) $row['starts'], 0), $id, '', 'right');
+				form_selectable_cell(hmib_process_event_duration($row['avg_up'] !== null ? (int) round((float) $row['avg_up']) : null), $id, '', 'right');
+				form_selectable_cell(html_escape((string) $row['last_event']), $id, '', 'right');
+			} else {
+				form_selectable_cell(hmib_process_event_pill((string) $row['event']), $id, '', 'center');
+				form_selectable_cell(hmib_process_event_duration($row['up_seconds'] !== null ? (int) $row['up_seconds'] : null), $id, '', 'right');
+				form_selectable_cell((int) $row['instances_before'] . ' &rarr; ' . (int) $row['instances_after'], $id, '', 'right');
+			}
+
+			$id++;
+
+			form_end_row();
+		}
+	} else {
+		print '<tr><td colspan="' . cacti_sizeof($display_text) . '"><em>' . __esc('No Process Events Found', 'hmib') . '</em><br>'
+			. '<span class="hmibCollectionReason">' . __esc('Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added.', 'hmib') . '</span></td></tr>';
+	}
+
+	html_end_box(false);
+
+	if (cacti_sizeof($rows)) {
+		print $nav;
+	}
 }
 
 /**
@@ -2702,6 +3105,7 @@ function hmib_tabs(): void {
 		'hardware' => __esc('Hardware', 'hmib'),
 		'running'  => __esc('Processes', 'hmib'),
 		'history'  => __esc('Use History', 'hmib'),
+		'events'   => __esc('Process Events', 'hmib'),
 		'software' => __esc('Inventory', 'hmib'),
 		'graphs'   => __esc('Graphs', 'hmib')
 	];
@@ -3895,6 +4299,7 @@ function hmib_dashboard_card_meta(): array {
 		'storage'    => ['title' => __('Storage Volumes', 'hmib'),     'span' => 4, 'expandable' => true],
 		'processes'  => ['title' => __('Top Processes', 'hmib'),       'span' => 4, 'expandable' => true],
 		'use_history' => ['title' => __('Process Use History', 'hmib'), 'span' => 4, 'expandable' => true],
+		'process_events' => ['title' => __('Process Events', 'hmib'), 'span' => 4, 'expandable' => true],
 		'hardware'   => ['title' => __('Hardware Devices', 'hmib'),    'span' => 2, 'expandable' => true],
 		'software'   => ['title' => __('Installed Software', 'hmib'),  'span' => 2, 'expandable' => true],
 	];
@@ -3924,6 +4329,15 @@ function hmib_dashboard_available_cards(int $host_id): array {
  * @return string One of 'up', 'recovering', 'down' or '' (neutral).
  */
 function hmib_dashboard_card_state(string $key, int $host_id): string {
+	if ($key === 'process_events') {
+		return db_fetch_cell_prepared("SELECT COUNT(*)
+			FROM plugin_hmib_hrSWRun_events
+			WHERE host_id = ?
+			AND event IN ('stop', 'restart')
+			AND time >= NOW() - INTERVAL 1 DAY",
+			[$host_id]) > 0 ? 'recovering' : '';
+	}
+
 	if ($key === 'collection') {
 		switch (hmib_collection_summary(hmib_get_collector_status($host_id))) {
 			case 'failing':
@@ -4017,6 +4431,52 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 	switch ($key) {
 		case 'collection':
 			hmib_dashboard_collection_body($host_id);
+
+			break;
+		case 'process_events':
+			$counts = db_fetch_row_prepared("SELECT
+				SUM(event = 'restart') AS restarts,
+				SUM(event = 'stop') AS stops
+				FROM plugin_hmib_hrSWRun_events
+				WHERE host_id = ?
+				AND time >= NOW() - INTERVAL 7 DAY",
+				[$host_id]);
+
+			$events = db_fetch_assoc_prepared('SELECT name, event, up_seconds, time
+				FROM plugin_hmib_hrSWRun_events
+				WHERE host_id = ?
+				ORDER BY time DESC, id DESC
+				LIMIT 20',
+				[$host_id]);
+
+			print '<div class="hmibEventStats">'
+				. '<div class="ccStat"><span class="ccStatValue">' . number_format_i18n((int) ($counts['restarts'] ?? 0), 0) . '</span><span class="ccStatLabel">' . __esc('Restarts (7 days)', 'hmib') . '</span></div>'
+				. '<div class="ccStat"><span class="ccStatValue">' . number_format_i18n((int) ($counts['stops'] ?? 0), 0) . '</span><span class="ccStatLabel">' . __esc('Stops (7 days)', 'hmib') . '</span></div>'
+				. '</div>';
+
+			print '<table class="hmibDashTable"><thead><tr>'
+				. '<th class="hmibDashSortable">' . __esc('Time', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Event', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('Was Up For', 'hmib') . '</th>'
+				. '</tr></thead><tbody>';
+
+			if (cacti_sizeof($events)) {
+				foreach ($events as $event) {
+					$up = $event['up_seconds'] !== null ? (int) $event['up_seconds'] : null;
+
+					print '<tr>'
+						. '<td>' . html_escape((string) $event['time']) . '</td>'
+						. '<td>' . html_escape($event['name'] !== '' ? $event['name'] : __('(Device reboot)', 'hmib')) . '</td>'
+						. '<td>' . hmib_process_event_pill((string) $event['event']) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . ($up ?? -1) . '">' . html_escape(hmib_process_event_duration($up)) . '</td>'
+						. '</tr>';
+				}
+			} else {
+				print '<tr class="hmibDashEmptyRow"><td colspan="4" class="ccEmpty">' . __esc('No long-running process has started, stopped or restarted.', 'hmib') . '</td></tr>';
+			}
+
+			print '</tbody></table>';
 
 			break;
 		case 'system':
