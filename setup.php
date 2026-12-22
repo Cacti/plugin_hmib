@@ -427,6 +427,19 @@ function hmib_config_settings(): void {
 			'friendly_name' => __('Alerting', 'hmib'),
 			'method'        => 'spacer',
 			],
+		// Read-only notes. Spacers, because settings.php overwrites the value of any other field type.
+		'hmib_alert_note_thresholds' => [
+			'friendly_name' => hmib_threshold_mode() === 'thold' ? __('thold is handling threshold alerts', 'hmib') : __('hmib is handling threshold alerts', 'hmib'),
+			'method'        => 'spacer',
+			],
+		'hmib_alert_note_alarmmanager' => [
+			'friendly_name' => api_plugin_is_enabled('alarmmanager') ? __('Alarm Manager: delivering', 'hmib') : __('Alarm Manager: not installed', 'hmib'),
+			'method'        => 'spacer',
+			],
+		'hmib_alert_note_maint' => [
+			'friendly_name' => api_plugin_is_enabled('maint') ? __('maint: suppressing in maintenance windows', 'hmib') : __('maint: not installed', 'hmib'),
+			'method'        => 'spacer',
+			],
 		'hmib_alert_cpu_warning' => [
 			'friendly_name' => __('CPU Warning Level (%)', 'hmib'),
 			'description'   => __('CPU use at or above this percentage is a warning.', 'hmib'),

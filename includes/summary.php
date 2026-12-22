@@ -805,3 +805,102 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 	return (string) ob_get_clean();
 }
+
+/**
+ * The translated name of an alarm kind.
+ *
+ * @param string $kind One of HMIB_ALARM_KINDS.
+ *
+ * @return string The name, or the kind itself when unknown.
+ */
+function hmib_alarm_kind_label(string $kind): string {
+	$labels = [
+		'process_missing'   => __('Process Missing', 'hmib'),
+		'device_reboot'     => __('Device Reboot', 'hmib'),
+		'collection_failed' => __('Collection Failed', 'hmib'),
+		'cpu'               => __('CPU', 'hmib'),
+		'memory'            => __('Memory', 'hmib'),
+		'storage'           => __('Storage', 'hmib'),
+	];
+
+	return $labels[$kind] ?? $kind;
+}
+
+/**
+ * The card colour an alarm severity stands for.
+ *
+ * @param string $severity One of HMIB_ALARM_SEVERITIES, or '' for none.
+ *
+ * @return string 'down', 'recovering' or '' (neutral).
+ */
+function hmib_alarm_state(string $severity): string {
+	switch ($severity) {
+		case 'critical':
+		case 'major':
+			return 'down';
+		case 'minor':
+		case 'warning':
+			return 'recovering';
+	}
+
+	return '';
+}
+
+/**
+ * The pill HTML of an alarm severity.
+ *
+ * @param string $severity One of HMIB_ALARM_SEVERITIES.
+ *
+ * @return string
+ */
+function hmib_alarm_severity_pill(string $severity): string {
+	$labels = [
+		'critical' => __('Critical', 'hmib'),
+		'major'    => __('Major', 'hmib'),
+		'minor'    => __('Minor', 'hmib'),
+		'warning'  => __('Warning', 'hmib'),
+		'info'     => __('Info', 'hmib'),
+	];
+	$classes = ['down' => 'ccPill--down', 'recovering' => 'ccPill--warn', '' => 'ccPill--none'];
+
+	return '<span class="ccPill ' . $classes[hmib_alarm_state($severity)] . '">' . html_escape($labels[$severity] ?? $severity) . '</span>';
+}
+
+/**
+ * An alarm's subject with its summary below it, as escaped HTML.
+ *
+ * @param array $alarm A row with subject and summary.
+ *
+ * @return string
+ */
+function hmib_alarm_subject_html(array $alarm): string {
+	return html_escape($alarm['subject'] !== '' ? $alarm['subject'] : '-')
+		. ($alarm['summary'] !== '' ? '<br><span class="hmibCollectionReason">' . html_escape($alarm['summary']) . '</span>' : '');
+}
+
+/**
+ * The open alarms of the Devices the user may see, most severe first.
+ *
+ * @param string $sql_where More conditions on the alarm alias al, starting with AND.
+ * @param array  $params    Their bound values.
+ * @param int    $limit     The most rows returned.
+ *
+ * @return array{rows: array, total: int}
+ */
+function hmib_open_alarms(string $sql_where, array $params, int $limit): array {
+	$sql_from = "FROM plugin_hmib_alarms AS al
+		INNER JOIN host
+		ON host.id = al.host_id
+		WHERE al.status = 'raised'" . hmib_host_filter_sql('al.host_id') . $sql_where;
+
+	$rows = db_fetch_assoc_prepared("SELECT al.host_id, al.kind, al.subject, al.severity, al.summary, al.first_raised, host.description
+		$sql_from
+		ORDER BY FIELD(al.severity, 'critical', 'major', 'minor', 'warning', 'info'), al.first_raised DESC, al.id DESC
+		LIMIT " . $limit, $params);
+
+	$rows  = cacti_sizeof($rows) ? $rows : [];
+	$total = cacti_sizeof($rows) < $limit ? cacti_sizeof($rows) : (int) db_fetch_cell_prepared("SELECT COUNT(*) $sql_from", $params);
+
+	return ['rows' => $rows, 'total' => $total];
+}
+

@@ -364,7 +364,7 @@ function hmib_events(): void {
 		],
 		'view' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
-			'options' => ['options' => ['regexp' => '/^(events|stability)$/']],
+			'options' => ['options' => ['regexp' => '/^(events|stability|alarms)$/']],
 			'pageset' => true,
 			'default' => 'events'
 		],
@@ -388,7 +388,7 @@ function hmib_events(): void {
 	validate_store_request_vars($filters, 'sess_hmib_evt');
 	// ================= input validation =================
 
-	$view   = get_request_var('view') == 'stability' ? 'stability' : 'events';
+	$view   = in_array(get_request_var('view'), ['stability', 'alarms'], true) ? get_request_var('view') : 'events';
 	$ranges = [
 		1   => __('Last 24 Hours', 'hmib'),
 		7   => __('Last %d Days', 7, 'hmib'),
@@ -399,7 +399,7 @@ function hmib_events(): void {
 	$range  = array_key_exists((int) get_request_var('range'), $ranges) ? (int) get_request_var('range') : 7;
 	$types  = hmib_process_event_types();
 
-	html_start_box(__('Process Events', 'hmib'), '100%', false, 3, 'center', '');
+	html_start_box($view == 'alarms' ? __('Alarms', 'hmib') : __('Process Events', 'hmib'), '100%', false, 3, 'center', '');
 
 	?>
 	<tr class='even'>
@@ -431,8 +431,10 @@ function hmib_events(): void {
 							<select id='view'>
 								<option value='events'<?php print $view == 'events' ? ' selected' : ''; ?>><?php print __('Events', 'hmib'); ?></option>
 								<option value='stability'<?php print $view == 'stability' ? ' selected' : ''; ?>><?php print __('Stability', 'hmib'); ?></option>
+								<option value='alarms'<?php print $view == 'alarms' ? ' selected' : ''; ?>><?php print __('Alarms', 'hmib'); ?></option>
 							</select>
 						</td>
+						<?php if ($view != 'alarms') { ?>
 						<td>
 							<?php print __('Process', 'hmib'); ?>
 						</td>
@@ -476,6 +478,7 @@ function hmib_events(): void {
 	?>
 							</select>
 						</td>
+						<?php } ?>
 						<td>
 							<?php print __('Entries', 'hmib'); ?>
 						</td>
@@ -499,10 +502,11 @@ function hmib_events(): void {
 				strURL += '&filter='   + encodeURIComponent($('#filter').val());
 				strURL += '&rows='     + $('#rows').val();
 				strURL += '&device='   + $('#device').val();
-				strURL += '&process='  + encodeURIComponent($('#process').val());
+				// Not every view has these filters.
+				$('#process, #event, #range').each(function() {
+					strURL += '&' + this.id + '=' + encodeURIComponent($(this).val());
+				});
 				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&event='    + $('#event').val();
-				strURL += '&range='    + $('#range').val();
 				strURL += '&view='     + $('#view').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
@@ -539,6 +543,13 @@ function hmib_events(): void {
 
 	$num_rows   = get_request_var('rows') == '-1' ? (int) read_config_option('num_rows_table') : (int) get_request_var('rows');
 	$num_rows   = $num_rows > 0 ? $num_rows : 30;
+
+	if ($view == 'alarms') {
+		hmib_alarms_list($num_rows);
+
+		return;
+	}
+
 	$sql_limit  = ' LIMIT ' . ($num_rows * (max(1, (int) get_request_var('page')) - 1)) . ',' . $num_rows;
 	$sql_where  = 'WHERE 1=1' . hmib_host_filter_sql('ev.host_id');
 	$sql_params = [];
@@ -693,6 +704,160 @@ function hmib_events(): void {
 	} else {
 		print '<tr><td colspan="' . cacti_sizeof($display_text) . '"><em>' . __esc('No Process Events Found', 'hmib') . '</em><br>'
 			. '<span class="hmibCollectionReason">' . __esc('Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added.', 'hmib') . '</span></td></tr>';
+	}
+
+	html_end_box(false);
+
+	if (cacti_sizeof($rows)) {
+		print $nav;
+	}
+}
+
+/**
+ * Renders the Alarms view of the Process Events tab: the open alarms first,
+ * then those that closed in the last 7 days, each with the delivery state of
+ * its latest outbox row. The request variables were validated by hmib_events().
+ *
+ * @param int $num_rows Rows per page.
+ *
+ * @return void
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function hmib_alarms_list(int $num_rows): void {
+	global $config;
+
+	// A row with no sequence only counts a streak: nothing was ever raised.
+	$sql_where  = "WHERE (al.status = 'raised' OR (al.sequence > 0 AND al.last_changed >= NOW() - INTERVAL 7 DAY))" . hmib_host_filter_sql('al.host_id');
+	$sql_params = [];
+
+	if (get_request_var('template') != '-1') {
+		$sql_where   .= ' AND host.host_template_id = ?';
+		$sql_params[] = get_request_var('template');
+	}
+
+	if (get_request_var('device') != '-1') {
+		$sql_where   .= ' AND host.id = ?';
+		$sql_params[] = get_request_var('device');
+	}
+
+	if (get_request_var('ostype') > 0) {
+		$sql_where   .= ' AND hrs.host_type = ?';
+		$sql_params[] = get_request_var('ostype');
+	} elseif (get_request_var('ostype') == 0) {
+		$sql_where .= ' AND hrst.id IS NULL';
+	}
+
+	if (get_request_var('filter') != '') {
+		$sql_where .= ' AND (host.description LIKE ? OR host.hostname LIKE ? OR al.summary LIKE ? OR CONVERT(al.subject USING utf8mb4) LIKE ?)';
+		array_push($sql_params, ...array_fill(0, 4, '%' . get_request_var('filter') . '%'));
+	}
+
+	// LEFT JOIN: a Device whose SNMP never answered has alarms but no hrSystem row.
+	$sql_from = 'FROM plugin_hmib_alarms AS al
+		INNER JOIN host
+		ON host.id = al.host_id
+		LEFT JOIN plugin_hmib_hrSystem AS hrs
+		ON hrs.host_id = host.id
+		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
+		ON hrst.id = hrs.host_type';
+
+	$rows = db_fetch_assoc_prepared("SELECT al.*, host.description
+		$sql_from
+		$sql_where
+		ORDER BY al.status = 'raised' DESC, al.last_changed DESC, al.id DESC
+		LIMIT " . ($num_rows * (max(1, (int) get_request_var('page')) - 1)) . ',' . $num_rows, $sql_params);
+
+	$total_rows = (int) db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
+
+	$delivery = [];
+
+	if (cacti_sizeof($rows)) {
+		$ids = array_column($rows, 'id');
+
+		$delivery = array_column((array) db_fetch_assoc_prepared('SELECT alarm_id, state
+			FROM plugin_hmib_alarm_outbox
+			WHERE id IN (
+				SELECT MAX(id)
+				FROM plugin_hmib_alarm_outbox
+				WHERE alarm_id IN (' . implode(', ', array_fill(0, cacti_count($ids), '?')) . ')
+				GROUP BY alarm_id)', $ids), 'state', 'alarm_id');
+	}
+
+	$states = [
+		'pending'    => __('Pending', 'hmib'),
+		'delivered'  => __('Delivered', 'hmib'),
+		'suppressed' => __('Suppressed', 'hmib'),
+		'skipped'    => __('Skipped', 'hmib'),
+		'failed'     => __('Failed', 'hmib'),
+	];
+
+	$number = function ($value): string {
+		return $value === null ? '-' : number_format_i18n((float) $value, floor((float) $value) == $value ? 0 : 1);
+	};
+
+	$display_text = [
+		'nosort_device'     => ['display' => __('Device', 'hmib'),            'align' => 'left'],
+		'nosort_kind'       => ['display' => __('Kind', 'hmib'),              'align' => 'left'],
+		'nosort_subject'    => ['display' => __('Subject', 'hmib'),           'align' => 'left'],
+		'nosort_severity'   => ['display' => __('Severity', 'hmib'),          'align' => 'center'],
+		'nosort_status'     => ['display' => __('Status', 'hmib'),            'align' => 'center'],
+		'nosort_since'      => ['display' => __('Since', 'hmib'),             'align' => 'left'],
+		'nosort_value'      => ['display' => __('Value / Threshold', 'hmib'), 'align' => 'right'],
+		'nosort_suppressed' => ['display' => __('Suppressed', 'hmib'),        'align' => 'center'],
+		'nosort_delivery'   => ['display' => __('Delivery', 'hmib'),          'align' => 'left'],
+	];
+
+	$nav = html_nav_bar('hmib.php?action=events', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, $total_rows, cacti_sizeof($display_text), __('Alarms', 'hmib'), 'page', 'main');
+
+	print $nav;
+
+	html_start_box('', '100%', false, 3, 'center', '');
+
+	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=events');
+
+	if (cacti_sizeof($rows)) {
+		$id = 0;
+
+		foreach ($rows as $row) {
+			form_alternate_row();
+
+			$open = $row['status'] === 'raised';
+
+			if (api_plugin_user_realm_auth('host.php')) {
+				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+
+				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+			} else {
+				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
+			}
+
+			if ($open) {
+				$status = '<span class="ccPill ccPill--warn">' . __esc('Open', 'hmib') . '</span>';
+			} elseif ((int) $row['episode'] === 0) {
+				// An occurrence, such as a reboot, is never open.
+				$status = '<span class="ccPill ccPill--none">' . __esc('Event', 'hmib') . '</span>';
+			} else {
+				$status = '<span class="ccPill ccPill--up">' . __esc('Recovered', 'hmib') . '</span>';
+			}
+
+			$state = $delivery[$row['id']] ?? '';
+
+			form_selectable_cell(html_escape(hmib_alarm_kind_label($row['kind'])), $id);
+			form_selectable_cell(hmib_alarm_subject_html($row), $id);
+			form_selectable_cell(hmib_alarm_severity_pill($row['severity']), $id, '', 'center');
+			form_selectable_cell($status, $id, '', 'center');
+			form_selectable_cell(html_escape((string) ($open ? $row['first_raised'] : $row['last_changed'])), $id);
+			form_selectable_cell($row['value'] === null && $row['threshold'] === null ? '-' : $number($row['value']) . ' / ' . $number($row['threshold']), $id, '', 'right');
+			form_selectable_cell($row['suppressed'] ? '<span class="ccPill ccPill--none">' . __esc('Suppressed', 'hmib') . '</span>' : '-', $id, '', 'center');
+			form_selectable_cell($state === '' ? '-' : html_escape($states[$state] ?? $state), $id);
+
+			$id++;
+
+			form_end_row();
+		}
+	} else {
+		print '<tr><td colspan="' . cacti_sizeof($display_text) . '"><em>' . __esc('No Alarms Found', 'hmib') . '</em></td></tr>';
 	}
 
 	html_end_box(false);
@@ -4299,6 +4464,7 @@ function hmib_dashboard_card_meta(): array {
 		'storage'    => ['title' => __('Storage Volumes', 'hmib'),     'span' => 4, 'expandable' => true],
 		'processes'  => ['title' => __('Top Processes', 'hmib'),       'span' => 4, 'expandable' => true],
 		'use_history' => ['title' => __('Process Use History', 'hmib'), 'span' => 4, 'expandable' => true],
+		'alarms'         => ['title' => __('Open Alarms', 'hmib'), 'span' => 4, 'expandable' => true],
 		'process_events' => ['title' => __('Process Events', 'hmib'), 'span' => 4, 'expandable' => true],
 		'hardware'   => ['title' => __('Hardware Devices', 'hmib'),    'span' => 2, 'expandable' => true],
 		'software'   => ['title' => __('Installed Software', 'hmib'),  'span' => 2, 'expandable' => true],
@@ -4329,6 +4495,12 @@ function hmib_dashboard_available_cards(int $host_id): array {
  * @return string One of 'up', 'recovering', 'down' or '' (neutral).
  */
 function hmib_dashboard_card_state(string $key, int $host_id): string {
+	if ($key === 'alarms') {
+		$alarms = hmib_open_alarms(' AND al.host_id = ?', [$host_id], 1);
+
+		return hmib_alarm_state($alarms['rows'][0]['severity'] ?? '');
+	}
+
 	if ($key === 'process_events') {
 		return db_fetch_cell_prepared("SELECT COUNT(*)
 			FROM plugin_hmib_hrSWRun_events
@@ -4433,6 +4605,34 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 	switch ($key) {
 		case 'collection':
 			hmib_dashboard_collection_body($host_id);
+
+			break;
+		case 'alarms':
+			$alarms = hmib_open_alarms(' AND al.host_id = ?', [$host_id], 10)['rows'];
+
+			if (!cacti_sizeof($alarms)) {
+				print '<p class="ccEmpty">' . __esc('No open alarms', 'hmib') . '</p>';
+
+				break;
+			}
+
+			print '<table class="hmibDashTable"><thead><tr>'
+				. '<th class="hmibDashSortable">' . __esc('Kind', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Subject', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Severity', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Since', 'hmib') . '</th>'
+				. '</tr></thead><tbody>';
+
+			foreach ($alarms as $alarm) {
+				print '<tr>'
+					. '<td>' . html_escape(hmib_alarm_kind_label($alarm['kind'])) . '</td>'
+					. '<td>' . hmib_alarm_subject_html($alarm) . '</td>'
+					. '<td>' . hmib_alarm_severity_pill($alarm['severity']) . '</td>'
+					. '<td>' . html_escape((string) $alarm['first_raised']) . '</td>'
+					. '</tr>';
+			}
+
+			print '</tbody></table>';
 
 			break;
 		case 'process_events':

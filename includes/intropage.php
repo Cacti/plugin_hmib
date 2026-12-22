@@ -23,8 +23,8 @@
 */
 
 /*
- * Intropage integration: every Fleet Dashboard card is registered as an
- * Intropage panel. Intropage includes this file before it calls
+ * Intropage integration: every Fleet Dashboard card, and the open alarms, are
+ * registered as Intropage panels. Intropage includes this file before it calls
  * hmib_intropage_update(), and setup.php includes it to register the panels
  * on install, keep them in sync from the poller and remove them on
  * uninstall. Every call into Intropage is guarded, so nothing changes when
@@ -62,7 +62,7 @@ function hmib_intropage_site_var_type(): string {
 }
 
 /**
- * The Intropage panel definitions, one per Fleet Dashboard card.
+ * The Intropage panel definitions: one per Fleet Dashboard card, and the alarms.
  *
  * @return array[] The registrations for intropage_register_panel().
  */
@@ -70,12 +70,20 @@ function hmib_intropage_panels(): array {
 	$panels   = [];
 	$var_type = hmib_intropage_site_var_type();
 
+	$texts = [];
+
 	foreach (hmib_summary_card_meta() as $key => $card) {
+		$texts['hmib_fleet_' . $key] = [$card['title'], __('The %s card of the Host MIB Fleet Dashboard for the Devices you may see.', $card['title'], 'hmib')];
+	}
+
+	$texts['hmib_alarms'] = [__('Host MIB alarms', 'hmib'), __('The open Host MIB alarms of the Devices you may see.', 'hmib')];
+
+	foreach ($texts as $panel_id => [$name, $description]) {
 		$panels[] = [
-			'panel_id'     => 'hmib_fleet_' . $key,
+			'panel_id'     => $panel_id,
 			'plugin'       => 'hmib',
-			'name'         => hmib_intropage_clip($card['title'], 30),
-			'description'  => hmib_intropage_clip(__('The %s card of the Host MIB Fleet Dashboard for the Devices you may see.', $card['title'], 'hmib'), 200),
+			'name'         => hmib_intropage_clip($name, 30),
+			'description'  => hmib_intropage_clip($description, 200),
 			'class'        => 'hmib',
 			'level'        => defined('PANEL_USER') ? PANEL_USER : 1,
 			'width'        => 'quarter-panel',
@@ -236,8 +244,48 @@ function hmib_intropage_lines(array $panel, int $user_id): int {
 }
 
 /**
- * Intropage update function shared by every panel: renders the body of the
- * panel's Fleet Dashboard card for the Devices $user_id may see in the
+ * The body and colour of the alarms panel, for the permission user in effect:
+ * red for any open critical or major alarm, yellow for any minor or warning
+ * one, otherwise green.
+ *
+ * @param int[] $sites The Cacti sites to scope to; empty for all.
+ * @param int   $lines The panel's row budget.
+ *
+ * @return array{data: string, alarm: string}
+ */
+function hmib_intropage_alarms_body(array $sites, int $lines): array {
+	global $config;
+
+	$params = [];
+	$where  = hmib_summary_site_sql($sites, 'al.host_id', $params);
+	// The header and the "+N more" line take a row each.
+	$alarms = hmib_open_alarms($where, $params, max(1, $lines - 2));
+
+	if (!cacti_sizeof($alarms['rows'])) {
+		return ['data' => '<p class="ccEmpty">' . __esc('No open alarms', 'hmib') . '</p>', 'alarm' => 'green'];
+	}
+
+	$data = '<table class="hmibDashTable"><thead><tr><th>' . __esc('Device', 'hmib') . '</th><th>' . __esc('Kind', 'hmib') . '</th><th>' . __esc('Severity', 'hmib') . '</th></tr></thead><tbody>';
+
+	foreach ($alarms['rows'] as $row) {
+		$data .= '<tr><td>' . html_escape($row['description']) . '</td>'
+			. '<td title="' . html_escape($row['summary']) . '">' . html_escape(hmib_alarm_kind_label($row['kind'])) . '</td>'
+			. '<td>' . hmib_alarm_severity_pill($row['severity']) . '</td></tr>';
+	}
+
+	$hidden = $alarms['total'] - cacti_sizeof($alarms['rows']);
+	$link   = $hidden > 0 ? sprintf(__('+%s more', 'hmib'), number_format_i18n($hidden, 0)) : __('View alarms', 'hmib');
+
+	$data .= '</tbody></table><div class="ccEmpty"><a class="linkEditMain" href="'
+		. html_escape(($config['url_path'] ?? '/') . 'plugins/hmib/hmib.php?action=events&view=alarms&reset=1') . '">' . html_escape($link) . '</a></div>';
+
+	// The rows are ordered by severity, so the first one decides.
+	return ['data' => $data, 'alarm' => hmib_intropage_alarm(hmib_alarm_state($alarms['rows'][0]['severity']) ?: 'ok')];
+}
+
+/**
+ * Intropage update function shared by every panel: renders the alarms panel or
+ * the body of the panel's Fleet Dashboard card for the Devices $user_id may see in the
  * requested sites and saves it with the card's severity as the alarm. A
  * site-filtered render is saved too: Intropage marks it transient and keeps
  * it out of the shared stored row (Cacti/plugin_intropage#512).
@@ -257,7 +305,9 @@ function hmib_intropage_update(array $panel, int $user_id): void {
 
 	$panel['alarm'] = 'grey';
 
-	if (!isset($cards[$key])) {
+	$alarms = $panel_id === 'hmib_alarms';
+
+	if (!$alarms && !isset($cards[$key])) {
 		$panel['data'] = '<p class="ccEmpty">' . __esc('This Host MIB panel no longer exists.', 'hmib') . '</p>';
 	} elseif (!hmib_user_realm_allowed($user_id)) {
 		$panel['data'] = '<p class="ccEmpty">' . __esc('You do not have permission to view the Host MIB Fleet Dashboard.', 'hmib') . '</p>';
@@ -267,8 +317,14 @@ function hmib_intropage_update(array $panel, int $user_id): void {
 		hmib_set_permission_user($user_id);
 
 		try {
-			$panel['data']  = hmib_intropage_fit(hmib_summary_card_body($key, -1, $sites, hmib_intropage_lines($panel, $user_id)), strlen($link));
-			$panel['alarm'] = hmib_intropage_alarm(hmib_summary_card_state($key, -1, $sites));
+			if ($alarms) {
+				$body           = hmib_intropage_alarms_body($sites, hmib_intropage_lines($panel, $user_id));
+				$panel['data']  = hmib_intropage_fit($body['data'], strlen($link));
+				$panel['alarm'] = $body['alarm'];
+			} else {
+				$panel['data']  = hmib_intropage_fit(hmib_summary_card_body($key, -1, $sites, hmib_intropage_lines($panel, $user_id)), strlen($link));
+				$panel['alarm'] = hmib_intropage_alarm(hmib_summary_card_state($key, -1, $sites));
+			}
 		} finally {
 			hmib_set_permission_user($previous);
 		}

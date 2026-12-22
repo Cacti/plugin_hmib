@@ -153,7 +153,7 @@ it('declares the site variable as numeric_list only when Intropage supports it',
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
 	expect($GLOBALS['__test_config']['hmib_intropage_sync'])->not->toBe($old_hash);
 });
 
@@ -161,10 +161,10 @@ it('defines one panel per Fleet card within Intropage\'s limits', function () {
 	$panels = hmib_intropage_panels();
 	$ids    = array_column($panels, 'panel_id');
 
-	expect($ids)->toBe(array_map(function ($key) {
+	expect($ids)->toBe(array_merge(array_map(function ($key) {
 		return 'hmib_fleet_' . $key;
-	}, array_keys(hmib_summary_card_meta())));
-	expect(array_unique($ids))->toHaveCount(8);
+	}, array_keys(hmib_summary_card_meta())), array('hmib_alarms')));
+	expect(array_unique($ids))->toHaveCount(9);
 
 	foreach ($panels as $panel) {
 		expect(preg_match('/^[a-z0-9_]{1,50}$/', $panel['panel_id']))->toBe(1);
@@ -201,7 +201,7 @@ it('registers every panel on a forced sync and withdraws panels of removed cards
 
 	hmib_intropage_sync(true);
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
 	expect($GLOBALS['__test_intropage']['unregistered'])->toBe(array('hmib_fleet_gone'));
 	expect($GLOBALS['__test_config']['hmib_intropage_sync'])->toMatch('/^[0-9a-f]{64}$/');
 });
@@ -223,7 +223,7 @@ it('skips an unchanged sync and repeats one when Intropage lost a panel', functi
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
 
 	$GLOBALS['__test_intropage']['registered']       = array();
 	$GLOBALS['__test_intropage']['existing']         = hmib_intropage_test_existing();
@@ -231,7 +231,7 @@ it('skips an unchanged sync and repeats one when Intropage lost a panel', functi
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
 });
 
 it('syncs when a stale panel stands in for a lost one although the count matches', function () {
@@ -248,7 +248,7 @@ it('syncs when a stale panel stands in for a lost one although the count matches
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
 	expect($GLOBALS['__test_intropage']['unregistered'])->toBe(array('hmib_fleet_gone'));
 });
 
@@ -302,7 +302,7 @@ it('syncs the panels from the poller', function () {
 		rmdir($base);
 	}
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(8);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
 });
 
 it('maps a card severity to an Intropage alarm', function (string $state, string $alarm) {
@@ -444,3 +444,43 @@ it('saves a notice for a user without the Host MIB Viewer realm or an unknown pa
 		expect(substr_count($save[0]['data'], '<link '))->toBe(1);
 	}
 });
+
+it('colours the alarms panel by highest open severity', function (array $severities, string $alarm) {
+	hmib_intropage_test_stubs();
+
+	$seen = array();
+	$rows = array();
+
+	foreach ($severities as $i => $severity) {
+		$rows[] = array('severity' => $severity, 'kind' => 'cpu', 'subject' => '', 'summary' => '<i>load ' . $i . '</i>', 'description' => 'web' . $i, 'first_raised' => '2026-12-01 10:00:00', 'host_id' => 5);
+	}
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_alarms', function ($sql, $params) use (&$seen, $rows) {
+		$seen[] = array($sql, $params);
+
+		return $rows;
+	});
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_hmib_alarms', (string) count($rows));
+
+	hmib_intropage_update(array('id' => 21, 'panel_id' => 'hmib_alarms', 'vars' => array('site' => '31')), 7);
+
+	$panel = $GLOBALS['__test_intropage']['saved'][0][0];
+
+	expect($panel['alarm'])->toBe($alarm);
+	expect($seen[0][1])->toBe(array(31));
+	expect($seen[0][0])->toContain("al.status = 'raised'")->toContain('FIELD(al.severity');
+	expect($panel['data'])->not->toContain('<i>load');
+
+	if ($severities === array()) {
+		expect($panel['data'])->toContain('No open alarms');
+	} else {
+		expect($panel['data'])->toContain('web0')->toContain('action=events&amp;view=alarms');
+	}
+})->with(array(
+	'critical' => array(array('critical', 'warning'), 'red'),
+	'major'    => array(array('major'), 'red'),
+	'minor'    => array(array('minor', 'info'), 'yellow'),
+	'warning'  => array(array('warning'), 'yellow'),
+	'info'     => array(array('info'), 'green'),
+	'none'     => array(array(), 'green'),
+));
