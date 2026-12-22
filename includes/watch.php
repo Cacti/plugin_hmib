@@ -81,10 +81,10 @@ function hmib_watch_matches(string $process, array $rule): bool {
  * @param int $host_id   The Cacti host id.
  * @param int $host_type The Device's OS type id, 0 when unknown.
  *
- * @return array
+ * @return array|false False when the rules cannot be read.
  */
-function hmib_watch_rules_for_host(int $host_id, int $host_type): array {
-	return (array) db_fetch_assoc_prepared("SELECT *
+function hmib_watch_rules_for_host(int $host_id, int $host_type): array|false {
+	return db_fetch_assoc_prepared("SELECT *
 		FROM plugin_hmib_watch
 		WHERE enabled = 'on'
 		AND host_id IN (0, ?)
@@ -110,12 +110,17 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 		return;
 	}
 
-	$host_id   = (int) $host['id'];
-	$host_type = (int) db_fetch_cell_prepared('SELECT host_type FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
+	$host_id = (int) $host['id'];
+
+	// Every read comes before the first write: core returns false for a failed
+	// query, and a failure must neither raise nor recover anything. A row, not a
+	// cell, so that a failure differs from no row.
+	$system    = db_fetch_row_prepared('SELECT host_type FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
+	$host_type = (int) ($system['host_type'] ?? 0);
 
 	// A rule moved to another scope, or a Device to another OS type, would leave
-	// an alarm nothing evaluates again. One query, so an error closes nothing.
-	$orphans = (array) db_fetch_assoc_prepared("SELECT a.subject
+	// an alarm nothing evaluates again.
+	$orphans = is_array($system) ? db_fetch_assoc_prepared("SELECT a.subject
 		FROM plugin_hmib_alarms AS a
 		LEFT JOIN plugin_hmib_watch AS w
 		ON w.id = a.subject AND w.enabled = 'on' AND w.host_id IN (0, ?) AND w.host_type_id IN (0, ?)
@@ -123,21 +128,26 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 		AND a.kind = 'process_missing'
 		AND a.status = 'raised'
 		AND w.id IS NULL",
-		[$host_id, $host_type, $host_id]);
+		[$host_id, $host_type, $host_id]) : false;
+
+	$rules     = is_array($orphans) ? hmib_watch_rules_for_host($host_id, $host_type) : false;
+	$processes = [];
+
+	if (is_array($rules) && cacti_sizeof($rules)) {
+		$processes = db_fetch_assoc_prepared('SELECT name FROM plugin_hmib_hrSWRun WHERE host_id = ?', [$host_id]);
+	}
+
+	if (!is_array($rules) || !is_array($processes)) {
+		cacti_log('WARNING: Watch lists of Device[' . $host_id . '] not evaluated: a database read failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+		return;
+	}
 
 	foreach ($orphans as $orphan) {
 		hmib_alarms_close(['process_missing'], __('rule no longer applies', 'hmib'), $host_id, $orphan['subject']);
 	}
 
-	$rules = hmib_watch_rules_for_host($host_id, $host_type);
-
-	if (!cacti_sizeof($rules)) {
-		return;
-	}
-
-	$processes = (array) db_fetch_assoc_prepared('SELECT name FROM plugin_hmib_hrSWRun WHERE host_id = ?', [$host_id]);
-
-	// An 'ok' walk has rows, so none here is a failed read, not missing processes.
+	// An 'ok' walk has rows, so none here says nothing about missing processes.
 	if (!cacti_sizeof($processes)) {
 		return;
 	}

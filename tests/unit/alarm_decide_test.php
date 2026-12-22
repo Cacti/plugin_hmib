@@ -270,6 +270,13 @@ it('asks for @@in_transaction only on MariaDB', function (string $version, bool 
 	'mariadb' => array('10.11.6-MariaDB-0ubuntu', true),
 ));
 
+it('closes nothing when the open alarms cannot be read', function () {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_alarms', false);
+
+	expect(hmib_alarms_close(array('cpu'), 'gone'))->toBe(0);
+	expect($GLOBALS['__test_db_calls'])->toHaveCount(0);
+});
+
 it('uses the Cacti count wrapper', function () {
 	expect(preg_match('/(?<![\w_])count\(/', plugin_test_read_source('includes/alarms.php')))->toBe(0);
 });

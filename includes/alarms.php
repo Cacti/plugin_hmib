@@ -427,10 +427,17 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 
 	$closed = 0;
 
-	foreach ((array) db_fetch_assoc_prepared("SELECT a.host_id, a.kind, a.subject, a.summary, h.hostname, h.description, h.poller_id
+	$rows = db_fetch_assoc_prepared("SELECT a.host_id, a.kind, a.subject, a.summary, h.hostname, h.description, h.poller_id
 		FROM plugin_hmib_alarms AS a
 		LEFT JOIN host AS h ON h.id = a.host_id
-		$sql_where", $sql_params) as $row) {
+		$sql_where", $sql_params);
+
+	// False is a failed query, not a row.
+	if (!is_array($rows)) {
+		return 0;
+	}
+
+	foreach ($rows as $row) {
 		$host   = ['id' => $row['host_id']] + $row;
 		$detail = ['summary' => $row['summary'], 'details' => $reason];
 

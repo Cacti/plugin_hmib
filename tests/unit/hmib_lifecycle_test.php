@@ -61,6 +61,14 @@ it('reports that an upgrade always succeeds', function () {
 	expect(plugin_hmib_upgrade())->toBeTrue();
 });
 
+it('registers the watch list page in the admin realm on upgrade', function () {
+	$GLOBALS['__test_registered_realms'] = array();
+
+	plugin_hmib_upgrade();
+
+	expect(array_column($GLOBALS['__test_registered_realms'], 'file'))->toContain('hmib_types.php,hmib_watch.php');
+});
+
 it('reports that its dependencies are always satisfied', function () {
 	expect(hmib_check_dependencies())->toBeTrue();
 });

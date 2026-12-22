@@ -42,13 +42,21 @@ beforeAll(function () {
 		$GLOBALS['config']['library_path'] = $stub;
 		hmib_test_create_plugin_tables();
 		$GLOBALS['config'] = $restore;
+		$GLOBALS['__hmib_realm'] = hmib_test_sql("SELECT id, file FROM plugin_realms WHERE plugin = 'hmib' AND FIND_IN_SET('hmib_types.php', file) > 0")->fetch(PDO::FETCH_NUM);
 		hmib_test_sql("UPDATE plugin_realms SET file = 'hmib_types.php,hmib_watch.php' WHERE plugin = 'hmib' AND file = 'hmib_types.php'");
 	}
 
 	hmib_e2e_suite_open();
 });
 
-afterAll(fn () => hmib_e2e_suite_close());
+afterAll(function () {
+	hmib_e2e_suite_close();
+
+	if (!empty($GLOBALS['__hmib_realm'])) {
+		hmib_test_sql('UPDATE plugin_realms SET file = ? WHERE id = ?', array($GLOBALS['__hmib_realm'][1], $GLOBALS['__hmib_realm'][0]));
+		unset($GLOBALS['__hmib_realm']);
+	}
+});
 
 beforeEach(function () {
 	hmib_e2e_test_start($this, HMIB_E2E_WATCH_TABLES, true);
@@ -197,3 +205,28 @@ it('hides the rules of a Device the admin may not see and refuses changes to the
 	expect($edit['body'])->not->toContain('hiddenproc');
 	expect(array_column(hmib_e2e_watch_rules(), 'name'))->toBe(array('hiddenproc'));
 });
+
+it('keeps the deleted OS type of a rule instead of widening it to Any', function () {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, host_type_id) VALUES (60, 'nginx', 9999)");
+
+	$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=60');
+
+	hmib_e2e_assert_clean($edit);
+	expect($edit['body'])->toMatch('/value=.9999.[^>]*selected/');
+
+	// what saving the form as shown posts
+	hmib_e2e_watch_save(array('id' => '60', 'host_type_id' => '9999', 'description' => 'edited'));
+
+	expect(array((int) hmib_e2e_watch_rules()[0]['host_type_id'], hmib_e2e_watch_rules()[0]['description']))->toBe(array(9999, ''));
+});
+
+it('rejects a name with a slash, which no stored process name has', function (string $match) {
+	hmib_e2e_watch_save(array('name' => '/usr/sbin/nginx', 'match_type' => $match));
+
+	expect(hmib_e2e_watch_rules())->toBe(array());
+
+	$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false');
+
+	hmib_e2e_assert_clean($edit);
+	expect($edit['body'])->toContain('cannot contain');
+})->with(array('exact', 'wildcard'));

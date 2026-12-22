@@ -124,7 +124,7 @@ function hmib_watch_form_save(): void {
 	];
 
 	$valid = [
-		'name'         => $save['name'] !== '' && mb_strlen($save['name']) <= 64,
+		'name'         => $save['name'] !== '' && mb_strlen($save['name']) <= 64 && !str_contains($save['name'], '/'),
 		'match_type'   => in_array($save['match_type'], HMIB_WATCH_MATCH_TYPES, true),
 		'host_type_id' => $save['host_type_id'] === 0 || ($save['host_type_id'] > 0
 			&& db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE id = ?', [$save['host_type_id']]) > 0),
@@ -145,7 +145,12 @@ function hmib_watch_form_save(): void {
 	}
 
 	if (in_array(false, $valid, true)) {
-		raise_message(3);
+		if (str_contains($save['name'], '/')) {
+			raise_message('hmib_watch_slash', __('A process name cannot contain "/": only the part before the first "/" of a reported name is kept.', 'hmib'), MESSAGE_LEVEL_ERROR);
+		} else {
+			raise_message(3);
+		}
+
 		header('Location: hmib_watch.php?header=false&action=edit&id=' . $id);
 		exit;
 	}
@@ -300,7 +305,12 @@ function hmib_watch_edit(): void {
 		FROM host AS h" . hmib_host_filter_sql('h.id', ' WHERE ') . '
 		ORDER BY h.description'), 'label', 'id');
 
-	// A deleted Device must not silently turn into Any on the next save.
+	// A deleted OS type or Device must not silently turn into Any on the next
+	// save: validation refuses it until another value is chosen.
+	if (!empty($rule['host_type_id']) && !isset($types[$rule['host_type_id']])) {
+		$types[$rule['host_type_id']] = __('Deleted OS Type (%d)', $rule['host_type_id'], 'hmib');
+	}
+
 	if (!empty($rule['host_id']) && !isset($devices[$rule['host_id']])) {
 		$devices[$rule['host_id']] = __('Deleted Device (%d)', $rule['host_id'], 'hmib');
 	}
@@ -309,7 +319,7 @@ function hmib_watch_edit(): void {
 		'name' => [
 			'method'        => 'textbox',
 			'friendly_name' => __('Process Name', 'hmib'),
-			'description'   => __('The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?.', 'hmib'),
+			'description'   => __('The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed.', 'hmib'),
 			'value'         => '|arg1:name|',
 			'max_length'    => '64'
 		],

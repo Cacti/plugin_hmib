@@ -99,7 +99,8 @@ it('matches wildcards and treats regex characters literally', function () {
 	expect(hmib_watch_matches('php-fpm', $wild('php-fpm?')))->toBeFalse();
 	expect(hmib_watch_matches('a.b', $wild('a.b')))->toBeTrue();
 	expect(hmib_watch_matches('axb', $wild('a.b')))->toBeFalse();
-	expect(hmib_watch_matches('/usr/bin/x (1)+', $wild('/usr/*(1)+')))->toBeTrue();
+	expect(hmib_watch_matches('(sd-pam)', $wild('(sd-*)')))->toBeTrue();
+	expect(hmib_watch_matches('g++-13', $wild('g++*')))->toBeTrue();
 	expect(hmib_watch_matches("nginx\n", $wild('nginx')))->toBeFalse();
 });
 
@@ -135,6 +136,41 @@ it('raises after two missed collections and recovers when back', function () {
 	expect($events[0]['context']['metric_value'])->toBe('0');
 	expect($events[0]['context']['rule_name'])->toBe('nginx');
 });
+
+it('does not raise for two misses with a good collection between them', function () {
+	$processes = array('sshd');
+	hmib_test_watch_mocks(hmib_test_watch_rule(), $processes);
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+	$processes = array('sshd', 'nginx');
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+	$processes = array('sshd');
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+
+	expect(hmib_test_watch_events())->toBe(array());
+});
+
+it('writes no alarm when a read fails', function (string $fn, string $match) {
+	$processes = array('sshd');
+	hmib_test_watch_mocks(hmib_test_watch_rule(), $processes);
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'w.id IS NULL', array(array('subject' => '9')));
+	hmib_test_mock_db($fn, $match, false);
+	$GLOBALS['__test_cacti_log'] = array();
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+
+	// no alarm row is locked, created or updated, and nothing is closed
+	expect(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), function ($sql) {
+		return str_contains($sql, 'FOR UPDATE') || str_contains($sql, 'INSERT') || str_starts_with($sql, 'UPDATE') || str_contains($sql, 'LEFT JOIN host AS h');
+	}))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(2);
+})->with(array(
+	'OS type'   => array('db_fetch_row_prepared', 'plugin_hmib_hrSystem'),
+	'orphans'   => array('db_fetch_assoc_prepared', 'w.id IS NULL'),
+	'rules'     => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_watch'),
+	'processes' => array('db_fetch_assoc_prepared', 'SELECT name FROM plugin_hmib_hrSWRun'),
+));
 
 it('counts multiple instances against min_count', function () {
 	$processes = array('nginx', 'nginx');
