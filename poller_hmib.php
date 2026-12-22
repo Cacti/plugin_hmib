@@ -323,8 +323,8 @@ function hmib_snmp_error_text($result): string {
 }
 
 /**
- * Scans every enabled, SNMP-capable Cacti host to detect which ones
- * support the Host Resources MIB, by launching one discovery worker per
+ * Scans the enabled, SNMP-capable Cacti hosts not yet registered to detect
+ * which ones support the Host Resources MIB, by launching one discovery worker per
  * host (hmib_discover_host()) within the configured concurrency limit and
  * waiting for them. Holds a process lock (a plugin_hmib_processes row with
  * taskid 0) for the duration of the scan and records the last-run time when
@@ -342,11 +342,17 @@ function hmib_snmp_error_text($result): string {
 function autoDiscoverHosts(?float $deadline = null): bool {
 	global $start, $seed;
 
-	$hosts = db_fetch_assoc("SELECT id
+	// Only devices not yet registered, newest first: when the time runs out it is
+	// not the newly added devices that are left over.
+	$hosts = db_fetch_assoc("SELECT host.id
 		FROM host
-		WHERE snmp_version>0
-		AND disabled!='on'
-		AND status!=1");
+		LEFT JOIN plugin_hmib_hrSystem AS hs
+		ON hs.host_id=host.id
+		WHERE hs.host_id IS NULL
+		AND host.snmp_version>0
+		AND host.disabled!='on'
+		AND host.status!=1
+		ORDER BY host.id DESC");
 
 	debug("Starting AutoDiscovery for '" . cacti_sizeof($hosts) . "' Hosts");
 
@@ -373,7 +379,8 @@ function autoDiscoverHosts(?float $deadline = null): bool {
 		if (hmib_wait_workers($deadline) > 0) {
 			// Only discovery has launched so far, so every placeholder of this
 			// seed (pid above any real one) is a discovery worker that never started.
-			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE taskid = ? AND pid >= 2147483648', [$seed]);
+			// The youngest may only be starting up, so they are left alone.
+			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE taskid = ? AND pid >= 2147483648 AND started < NOW() - INTERVAL 5 SECOND', [$seed]);
 			$dropped = db_affected_rows();
 
 			if ($dropped > 0) {
@@ -470,14 +477,16 @@ function hmib_discover_host(int $host_id): void {
  * @param string $mode     'host-id' to collect, 'discover-host' to discover.
  * @param int    $limit    How many workers may run at once.
  * @param float  $deadline Unix time after which nothing more is launched.
+ * @param array  $names    Device labels by host id, for the collection NOTE line.
  *
  * @return int How many workers were launched.
  *
  * @global mixed $seed The current run's seed, used to tag its workers.
  */
-function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $deadline): int {
+function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $deadline, array $names = []): int {
 	global $seed;
 
+	// static: discovery and collection both call this, and a placeholder key must not repeat
 	static $i = 0;
 
 	$limit    = max(1, $limit);
@@ -504,8 +513,7 @@ function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $d
 		db_execute_prepared('INSERT INTO plugin_hmib_processes (pid, taskid, started) VALUES (?, ?, NOW())', [$key, $seed]);
 
 		if ($mode == 'host-id') {
-			$host = db_fetch_row_prepared('SELECT description, hostname FROM host WHERE id = ?', [$host_id]);
-			print "NOTE: Launching Host Collector For: '" . ($host['description'] ?? '') . '[' . ($host['hostname'] ?? '') . "]'\n";
+			print "NOTE: Launching Host Collector For: '" . ($names[$host_id] ?? "Device[$host_id]") . "'\n";
 		} else {
 			debug("Launching Discovery Check For Device[$host_id]");
 		}
@@ -663,9 +671,17 @@ function process_hosts(): void {
 	print "NOTE: Launching Collectors Starting\n";
 
 	$deadline = $start + HMIB_MAX_RUNTIME;
-	$host_ids = cacti_sizeof($hosts) ? array_column($hosts, 'host_id') : [];
+	$host_ids = [];
+	$names    = [];
 
-	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline) < cacti_sizeof($host_ids)) {
+	if (cacti_sizeof($hosts)) {
+		foreach ($hosts as $host) {
+			$host_ids[]              = $host['host_id'];
+			$names[$host['host_id']] = $host['description'] . '[' . $host['hostname'] . ']';
+		}
+	}
+
+	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline, $names) < cacti_sizeof($host_ids)) {
 		print 'WARNING: No free collector after ' . HMIB_MAX_RUNTIME . " seconds, not launching the remaining hosts\n";
 	}
 
@@ -747,25 +763,25 @@ function process_hosts(): void {
  * Launches a background poller_hmib.php worker process for a single host.
  * Called from hmib_launch_workers().
  *
- * @param int    $host_id The host id to work on.
- * @param mixed  $seed    The current run's seed value, used to tag the
- *                        launched process.
- * @param mixed  $key     The placeholder process-lock key to pass
- *                        through so the worker can remove it once it
- *                        registers its own lock.
- * @param string $mode    'host-id' to collect, 'discover-host' to discover.
+ * @param int   $host_id The host id to work on.
+ * @param mixed $seed    The current run's seed value, used to tag the
+ *                       launched process.
+ * @param mixed $key     The placeholder process-lock key to pass
+ *                       through so the worker can remove it once it
+ *                       registers its own lock.
+ * @param string $mode   'host-id' to collect, 'discover-host' to discover.
  *
  * @return void
  *
  * @global array $config   Cacti global configuration array; used to
- *                          resolve the PHP binary and this plugin's
- *                          poller script path.
+ *                         resolve the PHP binary and this plugin's
+ *                         poller script path.
  * @global bool  $debug    Whether debug output is enabled, propagated
- *                          to the worker via '--debug'.
+ *                         to the worker via '--debug'.
  * @global float $start    The current run's start time, propagated to
- *                          the worker via '--start'.
+ *                         the worker via '--start'.
  * @global bool  $forcerun Whether this run was forced, propagated to
- *                          the worker via '--force'.
+ *                         the worker via '--force'.
  */
 function process_host(int $host_id, $seed, $key, string $mode = 'host-id'): void {
 	global $config, $debug, $start, $forcerun;

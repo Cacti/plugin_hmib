@@ -49,7 +49,8 @@ if (!function_exists('cacti_snmp_get')) {
 beforeAll(function () {
 	// the functions cut out of poller_hmib.php read its constants
 	defined('HMIB_MAX_RUNTIME') || define('HMIB_MAX_RUNTIME', 600);
-	defined('HMIB_DISCOVERY_TIMEOUT') || define('HMIB_DISCOVERY_TIMEOUT', 45);
+	// short, so the test of the default deadline need not wait 45 seconds
+	defined('HMIB_DISCOVERY_TIMEOUT') || define('HMIB_DISCOVERY_TIMEOUT', 0.4);
 
 	foreach (array('hmib_launch_workers', 'process_host', 'hmib_wait_workers', 'autoDiscoverHosts', 'hmib_snmp_request_failed', 'hmib_discover_host') as $fn) {
 		hmib_test_define_function('poller_hmib.php', $fn);
@@ -78,7 +79,13 @@ afterEach(function () {
 	$GLOBALS['config'] = $GLOBALS['__hmib_config_restore'];
 });
 
-/** Answer the running-worker count with each of $counts in turn, then the last one. */
+/**
+ * Answers the running-worker count with each of $counts in turn, then the last one.
+ *
+ * @param int[] $counts The counts to answer with, in order.
+ *
+ * @return void
+ */
 function hmib_test_running_workers(array $counts) {
 	$GLOBALS['__counts'] = $counts;
 
@@ -195,4 +202,42 @@ it('moves on to collection when a discovery worker never starts', function () {
 	expect(end($GLOBALS['__exec_background']))->toContain('--host-id=9 ');
 
 	unset($GLOBALS['__affected_rows']);
+});
+
+it('names collection workers from the data it is given, without a query per launch', function () {
+	hmib_test_running_workers(array(0));
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', function () {
+		throw new RuntimeException('the launcher queried the host table');
+	});
+
+	ob_start();
+	hmib_launch_workers(array(9, 10), 'host-id', 5, microtime(true) + 60, array(9 => 'alpha[10.0.0.1]'));
+	$output = ob_get_clean();
+
+	expect($output)->toContain("Launching Host Collector For: 'alpha[10.0.0.1]'")
+		->toContain("Launching Host Collector For: 'Device[10]'");
+});
+
+it('does nothing for a discovery worker whose device is gone or disabled', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', array());
+
+	hmib_discover_host(5);
+
+	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
+	expect($GLOBALS['__test_db_calls'][0]['sql'])->toStartWith('REPLACE INTO plugin_hmib_processes');
+});
+
+it('gives discovery HMIB_DISCOVERY_TIMEOUT seconds when no deadline is passed', function () {
+	$GLOBALS['start'] = microtime(true);
+	hmib_test_mock_db('db_fetch_assoc', 'FROM host', array(array('id' => 5)));
+	hmib_test_running_workers(array(0));
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_hmib_processes', 1);
+
+	$began = microtime(true);
+	autoDiscoverHosts();
+	$took = microtime(true) - $began;
+
+	// launched, so the deadline is ahead; over well before the run's 600 seconds
+	expect($GLOBALS['__exec_background'])->toHaveCount(1);
+	expect($took)->toBeGreaterThanOrEqual(HMIB_DISCOVERY_TIMEOUT)->toBeLessThan(HMIB_DISCOVERY_TIMEOUT + 2);
 });

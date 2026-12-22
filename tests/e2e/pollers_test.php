@@ -489,8 +489,8 @@ it('stops launching and waiting on collectors that never finish once the run tim
 	// /bin/true stands in for PHP, so the collector placeholders are never removed.
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?), (?, ?)', array('hmib_concurrent_processes', '1', 'path_php_binary', '/bin/true', 'hmib_autodiscovery', ''));
 
-	// a few seconds short of the run time: the first collector still launches
-	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--start=' . (time() - 595)), 60);
+	// short of the run time by enough for a slow start: the first collector still launches
+	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--start=' . (time() - 585)), 60);
 
 	expect($run['killed'])->toBeFalse();
 	expect($run['out'])->toContain("Launching Host Collector For: 'alpha");
@@ -528,7 +528,7 @@ it('stops autodiscovery once the run time is up', function () {
 });
 
 it('removes the autodiscovery lock when the run is stopped part way', function () {
-	// An agent that never answers keeps the scan inside its first request.
+	// An agent that never answers keeps the discovery worker, and so the waiting master, busy.
 	$agent = stream_socket_server('udp://127.0.0.1:0', $errno, $errstr, STREAM_SERVER_BIND);
 	$name  = stream_socket_get_name($agent, false);
 
@@ -536,22 +536,33 @@ it('removes the autodiscovery lock when the run is stopped part way', function (
 	hmib_test_sql('UPDATE host SET hostname = ?, snmp_community = ?, snmp_port = ?, snmp_timeout = ? WHERE id = ?', array('127.0.0.1', 'public', (int) substr($name, strrpos($name, ':') + 1), 2000, 9001));
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?)', array('hmib_autodiscovery', 'on', 'snmp_retries', '0'));
 
-	$run    = hmib_e2e_spawn('plugins/hmib/poller_hmib.php', array('-M', '--force'));
-	$locked = false;
+	$run     = hmib_e2e_spawn('plugins/hmib/poller_hmib.php', array('-M', '--force'));
+	$started = false;
 
-	for ($i = 0; $i < 400 && !$locked; $i++) {
+	// wait until the worker has registered under its own pid
+	for ($i = 0; $i < 400 && !$started; $i++) {
 		usleep(50000);
 
-		$locked = hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid = 0')->fetchColumn() > 0;
+		$started = hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid != 0 AND pid < 2147483648')->fetchColumn() > 0;
 	}
 
 	proc_terminate($run['process'], 15);
 
 	$result = hmib_e2e_wait($run, 60);
 
+	// the worker outlives the master; its row must be gone before the database is restored
+	$workers = 1;
+
+	for ($i = 0; $i < 600 && $workers > 0; $i++) {
+		usleep(50000);
+
+		$workers = (int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid != 0')->fetchColumn();
+	}
+
 	fclose($agent);
 
-	expect($locked)->toBeTrue();
+	expect($started)->toBeTrue();
+	expect($workers)->toBe(0);
 	expect($result['out'])->not->toContain('Auto Discovery Complete');
 	expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid = 0')->fetchColumn())->toBe(0);
 });
