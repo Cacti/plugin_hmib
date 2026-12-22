@@ -448,3 +448,150 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 
 	return $closed;
 }
+
+/**
+ * Sends this poller's pending outbox rows to Alarm Manager, in order. Rows that
+ * maint suppresses are not sent; a suppressed alarm still open when its
+ * maintenance ends is re-armed so the next evaluation raises it again.
+ *
+ * Alarm Manager refuses submissions made inside a transaction, so this must not
+ * be called inside one.
+ *
+ * @param int           $poller_id This poller; only its rows are sent.
+ * @param callable|null $submit    Given the event, returns Alarm Manager's envelope.
+ * @param callable|null $in_maint  Given a host id, whether it is in maintenance.
+ *
+ * @return array{delivered: int, suppressed: int, skipped: int, failed: int, retry: int}
+ */
+function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callable $in_maint = null): array {
+	global $config;
+
+	$counts = ['delivered' => 0, 'suppressed' => 0, 'skipped' => 0, 'failed' => 0, 'retry' => 0];
+
+	if (hmib_alarm_in_transaction()) {
+		cacti_log('ERROR: Alarms not delivered: called inside a transaction', false, 'HMIB');
+
+		return $counts;
+	}
+
+	$submit = $submit ?? fn (array $event) => api_plugin_hook_function('alarmmanager_submit', ['contract_version' => 1, 'status' => 'unhandled', 'event' => $event]);
+
+	if ($in_maint === null) {
+		// The poller does not load maint's functions by itself.
+		if (api_plugin_is_enabled('maint')) {
+			foreach (['/plugins/maint/includes/functions.php', '/plugins/maint/functions.php'] as $file) {
+				if (is_file($config['base_path'] . $file)) {
+					include_once($config['base_path'] . $file);
+				}
+			}
+		}
+
+		$in_maint = fn (int $host_id) => api_plugin_is_enabled('maint') && function_exists('plugin_maint_check_cacti_host') && plugin_maint_check_cacti_host($host_id);
+	}
+
+	$rows = db_fetch_assoc_prepared("SELECT id, alarm_id, host_id, transition, payload, attempts, UNIX_TIMESTAMP(created) AS created_ts
+		FROM plugin_hmib_alarm_outbox
+		WHERE state = 'pending' AND poller_id = ?
+		ORDER BY id
+		LIMIT 500", [$poller_id]);
+
+	$enabled = api_plugin_is_enabled('alarmmanager');
+	$waiting = [];
+
+	foreach ((array) $rows as $row) {
+		// Alarm Manager drops a sequence at or below the last one it saw for a
+		// key, so nothing may overtake a row that is waiting for a retry.
+		if (isset($waiting[$row['alarm_id']])) {
+			continue;
+		}
+
+		$event    = json_decode($row['payload'], true);
+		$label    = ($event['alarm_key'] ?? 'row ' . $row['id']) . ' ' . $row['transition'];
+		$attempts = (int) $row['attempts'];
+		$error    = '';
+
+		// An update or recovery follows its raise: suppressed only if that was.
+		if ($row['transition'] === 'recovered' || $row['transition'] === 'updated') {
+			$raise = db_fetch_cell_prepared("SELECT state FROM plugin_hmib_alarm_outbox
+				WHERE alarm_id = ? AND transition = 'raised' AND id < ?
+				ORDER BY id DESC
+				LIMIT 1", [$row['alarm_id'], $row['id']]);
+		} else {
+			$raise = '';
+		}
+
+		if ($raise === 'suppressed' || ($row['transition'] !== 'recovered' && $in_maint((int) $row['host_id']))) {
+			$state = 'suppressed';
+		} elseif (!$enabled) {
+			$state = 'skipped';
+			cacti_log('HMIB: Alarm Manager is not enabled, not sending ' . $label, false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+		} else {
+			$attempts++;
+
+			try {
+				$result = is_array($event) ? $submit($event) : ['error' => 'invalid_payload'];
+			} catch (Throwable $e) {
+				$result = ['error' => $e->getMessage()];
+			}
+
+			$status = is_array($result) ? (string) ($result['status'] ?? 'failed') : 'failed';
+
+			if ($status === 'accepted' || $status === 'already_accepted') {
+				$state = 'delivered';
+			} else {
+				$error = mb_strcut((string) ($result['error'] ?? $status), 0, 255);
+				$state = time() - (int) $row['created_ts'] >= 86400 ? 'failed' : 'pending';
+
+				if ($state === 'failed') {
+					cacti_log('HMIB: alarm delivery failed for ' . $label . ' after ' . $attempts . ' attempts: ' . $error, false, 'HMIB');
+				} else {
+					$waiting[$row['alarm_id']] = true;
+				}
+			}
+		}
+
+		$counts[$state === 'pending' ? 'retry' : $state]++;
+
+		db_execute_prepared('UPDATE plugin_hmib_alarm_outbox SET state = ?, attempts = ?, last_error = ?, updated = NOW() WHERE id = ?',
+			[$state, $attempts, $error, $row['id']]);
+
+		// The episode keeps a late row from marking a newer raise of the alarm.
+		$flag = $state === 'suppressed' ? 'suppressed' : ($state === 'delivered' && $row['transition'] !== 'recovered' ? 'raise_delivered' : '');
+
+		if ($flag !== '') {
+			db_execute_prepared("UPDATE plugin_hmib_alarms SET $flag = 1 WHERE id = ? AND episode = ?",
+				[$row['alarm_id'], (int) ($event['episode_id'] ?? 0)]);
+		}
+	}
+
+	// Still failing after maintenance: clear it, unsent, so it raises again.
+	$held = db_fetch_assoc_prepared("SELECT a.id, a.host_id
+		FROM plugin_hmib_alarms AS a
+		INNER JOIN host AS h ON h.id = a.host_id
+		WHERE a.status = 'raised' AND a.suppressed = 1 AND a.raise_delivered = 0 AND h.poller_id = ?", [$poller_id]);
+
+	foreach ((array) $held as $alarm) {
+		if (!$in_maint((int) $alarm['host_id'])) {
+			db_execute_prepared("UPDATE plugin_hmib_alarms SET status = 'cleared'
+				WHERE id = ? AND status = 'raised' AND suppressed = 1 AND raise_delivered = 0", [$alarm['id']]);
+		}
+	}
+
+	return $counts;
+}
+
+/**
+ * Deletes finished outbox rows older than the retention. Alarm rows are never
+ * deleted.
+ *
+ * @param int $days Days to keep; 0 keeps them all.
+ *
+ * @return void
+ */
+function hmib_alarms_prune(int $days): void {
+	if ($days > 0) {
+		db_execute_prepared("DELETE FROM plugin_hmib_alarm_outbox
+			WHERE state IN ('delivered', 'suppressed', 'skipped', 'failed')
+			AND updated < NOW() - INTERVAL ? DAY", [$days]);
+	}
+}

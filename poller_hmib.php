@@ -578,7 +578,7 @@ function hmib_wait_workers(float $deadline): int {
  *                      launches.
  */
 function process_hosts(): void {
-	global $start, $seed;
+	global $config, $start, $seed;
 
 	print "NOTE: Processing Hosts Begins\n";
 
@@ -737,6 +737,10 @@ function process_hosts(): void {
 		db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_events WHERE time < NOW() - INTERVAL ? DAY', [$events_days]);
 	}
 
+	if ((int) ($config['poller_id'] ?? 1) === 1) {
+		hmib_alarms_prune($events_days);
+	}
+
 	print "NOTE: Updating Summary Statistics for Each Host\n";
 
 	hmib_update_summaries();
@@ -761,6 +765,9 @@ function process_hosts(): void {
 
 	// launch the graph creation process
 	process_graphs();
+
+	// each poller sends its own devices' alarms
+	hmib_alarms_dispatch((int) ($config['poller_id'] ?? 1));
 }
 
 /**
