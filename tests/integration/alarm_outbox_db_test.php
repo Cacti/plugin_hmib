@@ -219,3 +219,26 @@ it('closes only the subject with the exact case', function () {
 	$open = hmib_test_sql("SELECT subject FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchAll(PDO::FETCH_COLUMN);
 	expect($open)->toBe(array('/srv/Data'));
 });
+
+it('raises threshold alarms from the stored rows and hands them over to thold', function () {
+	$tables = array('plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor');
+	$host   = hmib_test_alarm_host() + array('status' => 3);
+
+	hmib_test_snapshot($tables);
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+	hmib_test_sql("INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, size, used, allocationUnits) VALUES (9001, 31, 14, '/var', 100, 95, 1024)");
+	hmib_test_sql('INSERT INTO plugin_hmib_hrProcessor (host_id, `index`, `load`) VALUES (9001, 1, 100), (9001, 2, 50)');
+
+	hmib_alarms_evaluate_thresholds($host, array('hrStorage' => 'ok', 'hrProcessor' => 'ok'));
+	$open = hmib_test_sql("SELECT alarm_key FROM plugin_hmib_alarms WHERE status = 'raised' ORDER BY alarm_key")->fetchAll(PDO::FETCH_COLUMN);
+
+	$GLOBALS['__test_disabled_plugins'] = array();
+	hmib_threshold_mode_sync();
+	$left = (int) hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchColumn();
+
+	hmib_test_restore($tables);
+
+	expect($open)->toBe(array('hmib:9001:cpu', 'hmib:9001:storage:31'));
+	expect($left)->toBe(0);
+	expect($GLOBALS['__test_config']['hmib_threshold_mode_last'])->toBe('thold');
+});

@@ -653,6 +653,168 @@ function hmib_alarms_prune(int $days): void {
  */
 function hmib_alarms_after_collection(array $host, array $outcomes): void {
 	hmib_alarms_evaluate_collection($host, $outcomes);
+	hmib_alarms_evaluate_thresholds($host, $outcomes);
+}
+
+/**
+ * Native CPU, memory and storage alarms from the rows just collected, while
+ * thold is not enabled. A metric whose levels are both 0 raises nothing.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @param array                 $host     The host row: id, status, hostname, description, poller_id.
+ * @param array<string, string> $outcomes collector => 'ok'|'empty'|'failed', of the collectors run this cycle.
+ *
+ * @return void
+ */
+function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
+	global $hmib_on_behalf;
+
+	// The same guards as for collection failures.
+	if (!empty($hmib_on_behalf) || (int) ($host['status'] ?? 0) !== 3 || hmib_threshold_mode() !== 'native') {
+		return;
+	}
+
+	$host_id = (int) $host['id'];
+	$failed  = [];
+	$samples = []; // metric => subject => [percent, label]
+
+	$rows = db_fetch_assoc_prepared("SELECT kind, subject
+		FROM plugin_hmib_alarms
+		WHERE host_id = ?
+		AND status = 'raised'
+		AND kind IN ('cpu', 'memory', 'storage')",
+		[$host_id]);
+
+	// Without the open alarms nothing can be recovered.
+	if (!is_array($rows)) {
+		cacti_log('WARNING: Device[' . $host_id . '] thresholds not evaluated: unable to read its open alarms', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+		return;
+	}
+
+	$open = [];
+
+	foreach ($rows as $row) {
+		$open[$row['kind']][] = (string) $row['subject'];
+	}
+
+	if (($outcomes['hrProcessor'] ?? '') === 'ok') {
+		$cpus = db_fetch_assoc_prepared('SELECT `load` FROM plugin_hmib_hrProcessor WHERE host_id = ?', [$host_id]);
+
+		if (is_array($cpus)) {
+			$samples['cpu'] = cacti_sizeof($cpus) ? ['' => [array_sum(array_column($cpus, 'load')) / cacti_sizeof($cpus), __('CPU', 'hmib')]] : [];
+		} else {
+			$failed[] = 'CPU';
+		}
+	}
+
+	if (($outcomes['hrStorage'] ?? '') === 'ok') {
+		$volumes = db_fetch_assoc_prepared('SELECT `index`, type, description, size, used, allocationUnits
+			FROM plugin_hmib_hrStorage
+			WHERE host_id = ?',
+			[$host_id]);
+
+		if (is_array($volumes)) {
+			$memory             = hmib_memory_used_percent($volumes);
+			$samples['memory']  = $memory === null ? [] : ['' => [$memory, __('Memory', 'hmib')]];
+			$samples['storage'] = [];
+
+			foreach (hmib_storage_candidates($volumes, hmib_storage_ignore_pattern()) as $volume) {
+				$percent = hmib_storage_percent($volume);
+
+				if ($percent !== null) {
+					$samples['storage'][$volume['index']] = [$percent, __('Storage %s', $volume['description'], 'hmib')];
+				}
+			}
+		} else {
+			$failed[] = 'storage';
+		}
+	}
+
+	if (cacti_sizeof($failed)) {
+		cacti_log('WARNING: Device[' . $host_id . '] ' . implode(' and ', $failed) . ' thresholds not evaluated: unable to read the collected rows', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+	}
+
+	foreach (['cpu' => 'hrProcessor', 'memory' => 'hrStorage', 'storage' => 'hrStorage'] as $metric => $collector) {
+		$levels = hmib_threshold_levels($metric);
+		$raised = $open[$metric] ?? [];
+
+		if ($levels['warning'] <= 0 && $levels['critical'] <= 0) {
+			if ($raised) {
+				hmib_alarms_close([$metric], __('no threshold is set', 'hmib'), $host_id);
+			}
+
+			continue;
+		}
+
+		if (!isset($samples[$metric])) {
+			// A collector that is disabled would leave its alarms open for good.
+			if ($raised && !isset($outcomes[$collector]) && hmib_alarms_collector_applies($host_id, $collector) === false) {
+				hmib_alarms_close([$metric], __('collector no longer checked', 'hmib'), $host_id);
+			}
+
+			continue;
+		}
+
+		$seen = [];
+
+		foreach ($samples[$metric] as $subject => $sample) {
+			[$percent, $label] = $sample;
+
+			$subject = (string) $subject;
+			$seen[]  = $subject;
+			$want    = hmib_threshold_severity($percent, $metric);
+
+			// Healthy and nothing open: no transaction needed.
+			if ($want === null && !in_array($subject, $raised, true)) {
+				continue;
+			}
+
+			hmib_alarm_apply($host, $metric, $subject, $want, [
+				'summary'   => __('%s at %.1f%% on %s (warning %d%%, critical %d%%)', $label, $percent, $host['description'], $levels['warning'], $levels['critical'], 'hmib'),
+				'metric'    => $metric . '_percent',
+				'value'     => round($percent, 2),
+				'threshold' => $levels[$want ?? 'warning'],
+			]);
+		}
+
+		foreach (array_diff($raised, $seen) as $subject) {
+			hmib_alarms_close([$metric], __('no longer reported or monitored', 'hmib'), $host_id, $subject);
+		}
+	}
+}
+
+/**
+ * Closes the native threshold alarms when thold has been enabled. Called once
+ * per master run of the main poller.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @return void
+ */
+function hmib_threshold_mode_sync(): void {
+	$mode = hmib_threshold_mode();
+
+	if ((string) read_config_option('hmib_threshold_mode_last', true) === $mode) {
+		return;
+	}
+
+	if ($mode === 'thold') {
+		hmib_alarms_close(HMIB_THRESHOLD_KINDS, __('threshold alerting moved to thold', 'hmib'));
+
+		$left = db_fetch_row("SELECT COUNT(*) AS alarms
+			FROM plugin_hmib_alarms
+			WHERE status = 'raised'
+			AND kind IN ('cpu', 'memory', 'storage')");
+
+		// The mode is only stored once nothing is left open, so a failed close is retried.
+		if ((int) ($left['alarms'] ?? 1) > 0) {
+			return;
+		}
+	}
+
+	set_config_option('hmib_threshold_mode_last', $mode);
 }
 
 /**

@@ -61,11 +61,14 @@ function hmib_threshold_levels(string $metric): array {
 function hmib_threshold_severity(float $percent, string $metric): ?string {
 	$levels = hmib_threshold_levels($metric);
 
-	if ($percent >= $levels['critical']) {
-		return 'critical';
+	// A level of 0 is not set: no threshold, no alarm.
+	foreach (['critical', 'warning'] as $level) {
+		if ($levels[$level] > 0 && $percent >= $levels[$level]) {
+			return $level;
+		}
 	}
 
-	return $percent >= $levels['warning'] ? 'warning' : null;
+	return null;
 }
 
 /**
@@ -99,6 +102,45 @@ function hmib_memory_used_percent(array $rows): ?float {
 	$used = (float) $ram['used'] * (float) $ram['allocationUnits'] - $reclaimable;
 
 	return round(max(0.0, min(100.0, $used / $total * 100)), 2);
+}
+
+/**
+ * The storage rows that can be alerted on: fixed disks and filesystem-typed
+ * volumes with a size, not matching the ignore pattern.
+ *
+ * @param array       $rows   plugin_hmib_hrStorage rows (type, description, size).
+ * @param string|null $ignore A delimited regex, or null to ignore nothing.
+ *
+ * @return array The matching rows.
+ */
+function hmib_storage_candidates(array $rows, ?string $ignore): array {
+	return array_values(array_filter($rows, function (array $row) use ($ignore): bool {
+		$type = (int) $row['type'];
+
+		// plugin_hmib_types ids: fixed disk, or a filesystem type
+		return ($type === 14 || ($type >= 29 && $type <= 51))
+			&& (float) $row['size'] != 0
+			&& ($ignore === null || !preg_match($ignore, (string) $row['description']));
+	}));
+}
+
+/**
+ * Used space of one volume. A negative size or used is a signed overflow,
+ * handled as in hmib_get_disk().
+ *
+ * @param array $row A plugin_hmib_hrStorage row (size, used).
+ *
+ * @return float|null The percentage, or null without a size.
+ */
+function hmib_storage_percent(array $row): ?float {
+	$values = [];
+
+	foreach (['size', 'used'] as $column) {
+		$value           = (float) $row[$column];
+		$values[$column] = $value >= 0 ? $value : abs($value) + 2147483647;
+	}
+
+	return $values['size'] > 0 ? $values['used'] / $values['size'] * 100 : null;
 }
 
 /**

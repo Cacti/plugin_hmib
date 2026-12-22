@@ -37,6 +37,7 @@ require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
+require_once(__DIR__ . '/includes/remote.php');
 require_once(__DIR__ . '/includes/alarms.php');
 require_once(__DIR__ . '/includes/watch.php');
 
@@ -593,6 +594,10 @@ function process_hosts(): void {
 	hmib_type_frequency_setup();
 	hmib_alarms_setup();
 	hmib_watch_setup();
+
+	if (hmib_is_main()) {
+		hmib_threshold_mode_sync();
+	}
 
 	hmib_poll_runs_prune();
 
