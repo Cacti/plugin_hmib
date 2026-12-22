@@ -51,7 +51,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY (`host_id`,`index`),
 		INDEX `description` (`description`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Stores Device Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWInstalled` (
@@ -64,7 +64,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `name` (`name`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Catalogue of Installed Software';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrProcessor` (
@@ -74,7 +74,7 @@ function hmib_setup_table(): void {
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Stores Processor Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrStorage` (
@@ -90,7 +90,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `description` (`description`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Stores the Storage Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun` (
@@ -107,7 +107,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY  (`index`,`host_id`),
 		INDEX `name` (`name`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Displays Running Process Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun_last_seen` (
@@ -117,7 +117,7 @@ function hmib_setup_table(): void {
 		`last_seen` timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 		PRIMARY KEY  (`host_id`, `name`),
 		INDEX `name` (`name`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Displays when a binary was last seen running on the host';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSystem` (
@@ -146,7 +146,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY  (`host_id`),
 		INDEX `host_type` (`host_type`),
 		INDEX `host_status` (`host_status`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Contains all Hosts that support hostMib';");
 
 	hmib_collector_status_setup();
@@ -166,7 +166,7 @@ function hmib_setup_table(): void {
 		`description` varchar(30) NOT NULL,
 		PRIMARY KEY (`oid`),
 		INDEX `id`(`id`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='OID Types for the Host MIB Resources';");
 
 	db_execute("CREATE TABLE `plugin_hmib_hrSystemTypes` (
@@ -178,7 +178,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY (`sysObjectID`, `sysDescrMatch`),
 		INDEX `name`(`name`),
 		INDEX `id`(`id`))
-		ENGINE = MyISAM
+		ENGINE=InnoDB
 		COMMENT='Maps OS Names and Versions to Object ID';");
 
 	db_execute("CREATE TABLE `plugin_hmib_hrSWRun_ignore` (
@@ -186,7 +186,7 @@ function hmib_setup_table(): void {
 		`enabled` char(2) NOT NULL default '',
 		`notes` varchar(255) NOT NULL default '',
 		PRIMARY KEY  (`name`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='The process names that we are interested in tracking at the host level';");
 
 	db_execute("INSERT INTO `plugin_hmib_hrSystemTypes` VALUES
@@ -288,4 +288,40 @@ function hmib_setup_table(): void {
 	if (!db_index_exists('snmp_query_graph', 'snmp_query_id')) {
 		db_execute('ALTER TABLE snmp_query_graph ADD INDEX snmp_query_id(snmp_query_id)');
 	}
+}
+
+/**
+ * Converts the plugin tables that older versions created as MyISAM to InnoDB.
+ * Called on upgrade; the MEMORY process table is left alone.
+ *
+ * @return array<int, string> The names of the tables converted.
+ */
+function hmib_convert_innodb(): array {
+	$tables = db_fetch_assoc("SELECT TABLE_NAME AS name
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE 'plugin\_hmib\_%'
+		AND ENGINE = 'MyISAM'");
+
+	$converted = [];
+
+	foreach ($tables as $table) {
+		$name = $table['name'];
+
+		// The name goes into the statement, which cannot bind identifiers.
+		if (!preg_match('/^plugin_hmib_[A-Za-z0-9_]+$/D', $name)) {
+			continue;
+		}
+
+		$start = microtime(true);
+
+		if (db_execute("ALTER TABLE `$name` ENGINE=InnoDB")) {
+			cacti_log(sprintf('NOTE: Converted table %s to InnoDB in %.2f seconds', $name, microtime(true) - $start), false, 'HMIB');
+			$converted[] = $name;
+		} else {
+			cacti_log(sprintf('WARNING: Could not convert table %s to InnoDB', $name), false, 'HMIB');
+		}
+	}
+
+	return $converted;
 }

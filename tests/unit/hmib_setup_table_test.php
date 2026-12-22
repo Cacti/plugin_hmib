@@ -55,3 +55,15 @@ it('creates every table the plugin owns', function () {
 		expect($sql)->toContain($table);
 	}
 });
+
+it('creates InnoDB tables, except the MEMORY process table', function () {
+	hmib_setup_table();
+
+	foreach (array_column($GLOBALS['__test_db_calls'], 'sql') as $sql) {
+		if (preg_match('/^CREATE TABLE (?:IF NOT EXISTS )?`(\w+)`/', $sql, $match)) {
+			$engine = $match[1] === 'plugin_hmib_processes' ? 'MEMORY' : 'InnoDB';
+
+			expect($sql)->toMatch('/ENGINE\s*=\s*' . $engine . '\b/');
+		}
+	}
+});

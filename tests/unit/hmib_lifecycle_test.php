@@ -103,3 +103,19 @@ it('re-enables hooks and updates plugin_config when the version drifts', functio
 	expect($updates[0]['params'])->toBe(array($info['version']));
 	expect($updates[1]['params'])->toBe(array($info['version'], $info['longname'], $info['author'], $info['homepage'], 'hmib'));
 });
+
+it('converts only validly named MyISAM tables when the version drifts', function () {
+	hmib_test_mock_db('db_fetch_cell', 'plugin_config', '0.0.0');
+	hmib_test_mock_db('db_fetch_assoc', 'information_schema', array(
+		array('name' => 'plugin_hmib_hrSWRun'),
+		array('name' => 'plugin_hmib_x` ENGINE=MEMORY; -- '),
+	));
+
+	hmib_check_upgrade();
+
+	$alters = array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), function ($sql) {
+		return strpos($sql, 'ENGINE=InnoDB') !== false && strpos($sql, 'ALTER TABLE') === 0;
+	});
+
+	expect(array_values($alters))->toBe(array('ALTER TABLE `plugin_hmib_hrSWRun` ENGINE=InnoDB'));
+});

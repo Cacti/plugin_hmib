@@ -55,7 +55,7 @@ function hmib_collector_status_setup(): void {
 		`last_success` timestamp NULL default NULL,
 		PRIMARY KEY (`host_id`, `collector`),
 		INDEX `status` (`status`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Outcome of the last run of each Host MIB collector per Device';");
 }
 

@@ -1,0 +1,98 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs hmib_convert_innodb() against MariaDB: the plugin tables of an older
+ * install are MyISAM and are converted on upgrade. See tests/support/db.php
+ * for the connection; the tests skip when no Cacti schema is reachable.
+ */
+
+require_once __DIR__ . '/../support/db.php';
+
+const HMIB_INNODB_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun');
+
+/**
+ * The storage engine of every plugin table.
+ *
+ * @return array<string, string> Engine by table name.
+ */
+function hmib_test_engines(): array {
+	return hmib_test_sql("SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'plugin\\_hmib\\_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../setup.php';
+
+	$stubLibraryPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
+
+	if (!is_dir($stubLibraryPath)) {
+		mkdir($stubLibraryPath, 0777, true);
+	}
+
+	file_put_contents($stubLibraryPath . '/database.php', "<?php\n");
+
+	$GLOBALS['config']['library_path'] = $stubLibraryPath;
+});
+
+beforeEach(function () {
+	if (hmib_test_connect() === null) {
+		$this->markTestSkipped('No MariaDB with a Cacti schema is reachable (see tests/support/db.php).');
+	}
+
+	hmib_test_reset_db_mocks();
+	hmib_test_create_plugin_tables();
+	hmib_test_snapshot(HMIB_INNODB_TEST_TABLES);
+
+	$GLOBALS['__test_pdo']       = hmib_test_connect();
+	$GLOBALS['__test_cacti_log'] = array();
+});
+
+afterEach(function () {
+	unset($GLOBALS['__test_pdo']);
+
+	if (hmib_test_connect() !== null) {
+		hmib_test_restore(HMIB_INNODB_TEST_TABLES);
+	}
+});
+
+it('converts MyISAM plugin tables and leaves the MEMORY table', function () {
+	hmib_test_sql('ALTER TABLE plugin_hmib_hrSystem ENGINE=MyISAM');
+	hmib_test_sql('ALTER TABLE plugin_hmib_hrSWRun ENGINE=MyISAM');
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name) VALUES (9001, 1, 'sshd')");
+
+	$converted = hmib_convert_innodb();
+
+	expect($converted)->toContain('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun')
+		->not->toContain('plugin_hmib_processes');
+
+	$engines = hmib_test_engines();
+
+	expect($engines['plugin_hmib_processes'])->toBe('MEMORY');
+	unset($engines['plugin_hmib_processes']);
+	expect(array_unique(array_values($engines)))->toBe(array('InnoDB'));
+	expect(hmib_test_sql('SELECT name FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetchColumn())->toBe('sshd');
+	expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('plugin_hmib_hrSWRun', 'seconds');
+});
+
+it('is a no-op the second time', function () {
+	hmib_convert_innodb();
+
+	$GLOBALS['__test_db_calls']  = array();
+	$GLOBALS['__test_cacti_log'] = array();
+
+	expect(hmib_convert_innodb())->toBe(array());
+	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
+	expect($GLOBALS['__test_cacti_log'])->toBeEmpty();
+});

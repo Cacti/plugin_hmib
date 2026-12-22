@@ -213,6 +213,7 @@ function hmib_check_upgrade(): void {
 
 		hmib_collector_status_setup();
 		hmib_process_events_setup();
+		hmib_convert_innodb();
 	}
 }
 
