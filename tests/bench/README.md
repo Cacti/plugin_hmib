@@ -71,6 +71,11 @@ php bench_devices.php remove
 them as Host MIB devices. Adding again keeps existing devices as they are, and
 warns when `--target` or `--ports` differ: run `remove` first to change them.
 
+Devices are spread over the ports round-robin, shifted by one each cycle, so
+every simulator agent serves an equal share of Linux and Windows devices (plain
+round-robin would put every Linux device on every second agent).
+`capacity.sh` uses the same mapping.
+
 `bench_run.php` chooses the due tables by setting the last attempt of the
 benchmark devices only (no global setting changes), runs the poller without
 `--force`, and prints

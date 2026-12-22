@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: capacity.sh SIMULATOR_HOST gated|sweep [devices] [parallel] [agents]
 # Times snmpbulkwalk of one benchmark mode's tables from every simulated device
-# (community benchNNNN, ports from 1161 round-robin, 6 agents by default), without hmib.
+# (community benchNNNN, ports from 1161 spread as in bench_devices.php, 6 agents by default), without hmib.
 export HOST=$1
 export AGENTS=${5:-6}
 case $2 in
@@ -11,7 +11,7 @@ case $2 in
 esac
 
 walk() {
-	port=$((1161 + ($1 - 1) % AGENTS)); c=$(printf 'bench%04d' "$1"); total=0
+	port=$((1161 + ($1 - 1 + ($1 - 1) / AGENTS) % AGENTS)); c=$(printf 'bench%04d' "$1"); total=0
 	for o in $OIDS; do
 		out=$(snmpbulkwalk -v2c -c "$c" -On -t 10 -r 2 "$HOST:$port" "$o") || { echo "FAIL $c $o"; return; }
 		total=$((total + $(wc -l <<<"$out")))

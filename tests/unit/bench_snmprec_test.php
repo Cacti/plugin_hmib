@@ -96,14 +96,14 @@ it('produces distinct process and software tables per device', function () {
 	rmdir($dir);
 });
 
-it('spreads benchmark devices round-robin over the simulator ports', function () {
+it('spreads benchmark devices over the simulator ports', function () {
 	$ports = hmib_bench_ports('1161-1164');
 
 	expect($ports)->toBe(array(1161, 1162, 1163, 1164));
 
 	$args = hmib_bench_add_args(6, '192.0.2.1', $ports, 7, 3);
 
-	expect($args)->toContain('--description=hmib-bench-0006', '--community=bench0006', '--port=1162', '--ip=192.0.2.1', '--site=7', '--template=3', '--proxy');
+	expect($args)->toContain('--description=hmib-bench-0006', '--community=bench0006', '--port=1163', '--ip=192.0.2.1', '--site=7', '--template=3', '--proxy');
 });
 
 it('rejects a mistyped or unusable option before changing anything', function (array $args) {
@@ -186,5 +186,23 @@ it('uses all six simulator ports by default', function () {
 	preg_match_all('/--port=(\d+)/', implode("\n", $output), $m);
 
 	expect($status)->toBe(0)
-		->and($m[1])->toBe(array('1161', '1162', '1163', '1164', '1165', '1166', '1161', '1162'));
+		->and($m[1])->toBe(array('1161', '1162', '1163', '1164', '1165', '1166', '1162', '1163'));
+});
+
+it('gives every simulator port its share of both walks', function () {
+	$shares = array();
+
+	foreach (range(1, 500) as $device) {
+		$args = implode(' ', hmib_bench_add_args($device, '192.0.2.1', range(1161, 1166), 1, 1));
+
+		preg_match('/--port=(\d+)/', $args, $m);
+
+		// Even devices replay the Linux walk, odd ones the Windows walk.
+		$shares[$device % 2][$m[1]] = ($shares[$device % 2][$m[1]] ?? 0) + 1;
+	}
+
+	foreach (array(0, 1) as $walk) {
+		expect($shares[$walk])->toHaveCount(6)
+			->and(max($shares[$walk]) - min($shares[$walk]))->toBeLessThanOrEqual(1);
+	}
 });

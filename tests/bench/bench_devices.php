@@ -92,12 +92,26 @@ function hmib_bench_parse_args(array $args, array $allowed): array {
 }
 
 /**
+ * A device's simulator port. Round-robin shifted by one each cycle: plain
+ * round-robin over an even number of ports puts every even (Linux, larger)
+ * device on every second agent. capacity.sh uses the same mapping.
+ *
+ * @param int             $device The device number, from 1.
+ * @param array<int, int> $ports  The simulator's ports.
+ *
+ * @return int
+ */
+function hmib_bench_port(int $device, array $ports): int {
+	return $ports[($device - 1 + intdiv($device - 1, count($ports))) % count($ports)];
+}
+
+/**
  * The add_device.php arguments of one benchmark device. Its community names
  * its snmpsim data file, and --proxy lets all devices share one address.
  *
  * @param int             $device      The device number, from 1.
  * @param string          $target      The simulator's address.
- * @param array<int, int> $ports       The simulator's ports, used round-robin.
+ * @param array<int, int> $ports       The simulator's ports.
  * @param int             $site_id     The benchmark site.
  * @param int             $template_id The benchmark device template.
  *
@@ -107,7 +121,7 @@ function hmib_bench_add_args(int $device, string $target, array $ports, int $sit
 	return [
 		sprintf('--description=hmib-bench-%04d', $device),
 		'--ip=' . $target,
-		'--port=' . $ports[($device - 1) % count($ports)],
+		'--port=' . hmib_bench_port($device, $ports),
 		sprintf('--community=bench%04d', $device),
 		'--version=2',
 		'--avail=none',
@@ -176,7 +190,7 @@ function hmib_bench_add(int $count, string $target, array $ports): int {
 		$host_id = db_fetch_cell_prepared($find, [$site_id, $name]);
 
 		if ($host_id) {
-			$port    = $ports[($device - 1) % count($ports)];
+			$port    = hmib_bench_port($device, $ports);
 			$current = db_fetch_row_prepared('SELECT hostname, snmp_port FROM host WHERE id = ?', [$host_id]);
 
 			if ($current['hostname'] !== $target || (int) $current['snmp_port'] !== $port) {
