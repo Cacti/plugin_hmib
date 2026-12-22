@@ -30,6 +30,8 @@ if (!function_exists('collect_hrDevices')) {
 	function collect_hrDevices(array &$host) {
 		$GLOBALS['__collected'][] = 'hrDevices';
 		$GLOBALS['__attempt_start'] = $host['hmib_attempt_start'] ?? null;
+
+		return 'ok';
 	}
 }
 
@@ -44,23 +46,31 @@ if (!function_exists('collect_hrSWRun')) {
 if (!function_exists('collect_hrSWRunPerf')) {
 	function collect_hrSWRunPerf(array &$host) {
 		$GLOBALS['__collected'][] = 'hrSWRunPerf';
+
+		return 'ok';
 	}
 }
 
 if (!function_exists('collect_hrSWInstalled')) {
 	function collect_hrSWInstalled(array &$host) {
 		$GLOBALS['__collected'][] = 'hrSWInstalled';
+
+		return 'ok';
 	}
 }
 
 if (!function_exists('collect_hrStorage')) {
 	function collect_hrStorage(array &$host) {
 		$GLOBALS['__collected'][] = 'hrStorage';
+
+		return 'failed';
 	}
 }
 
 if (!function_exists('collect_hrProcessor')) {
 	function collect_hrProcessor(array &$host) {
 		$GLOBALS['__collected'][] = 'hrProcessor';
+
+		return 'failed';
 	}
 }

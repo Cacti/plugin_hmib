@@ -198,3 +198,22 @@ it('stores the events and replaces the state of the Device', function () {
 	expect($calls[1]['sql'])->toBe('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = ?');
 	expect($calls[2]['params'])->toBe(array(49, 'sshd', '100', 1, 1796000000, 0));
 });
+
+it('records nothing when the state or the processes cannot be read', function (string $query) {
+	$GLOBALS['__test_cacti_log'] = array();
+
+	// Every tracked process gone: read as data this would be a reboot.
+	$state = array();
+
+	foreach (range(1, 6) as $i) {
+		$state[] = array('name' => 'svc' . $i, 'pids' => (string) $i, 'up' => '1', 'since' => '1796000000', 'is_new' => '0');
+	}
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_state', $state);
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'System Idle Process', array(array('name' => 'other', 'index' => '9')));
+	hmib_test_mock_db('db_fetch_assoc_prepared', $query, false);
+
+	expect(hmib_track_process_events(49, 1796000600))->toBe(array());
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+})->with(array('FROM plugin_hmib_hrSWRun_state', 'System Idle Process'));

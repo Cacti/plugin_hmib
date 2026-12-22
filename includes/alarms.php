@@ -639,3 +639,84 @@ function hmib_alarms_prune(int $days): void {
 			AND a.id IS NULL AND p.id IS NULL", [$days]);
 	}
 }
+
+/**
+ * Everything alarm related that follows one Device's collection, called once at
+ * its end. Not called for a Poll Now.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @param array                 $host     The host row.
+ * @param array<string, string> $outcomes collector => 'ok'|'empty'|'failed', of the collectors run this cycle.
+ *
+ * @return void
+ */
+function hmib_alarms_after_collection(array $host, array $outcomes): void {
+	hmib_alarms_evaluate_collection($host, $outcomes);
+}
+
+/**
+ * Raises 'collection_failed' when a collector an alarm depends on keeps failing
+ * while Cacti shows the Device as up, and recovers it on the next 'ok'.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @param array                 $host     The host row: id, status, hostname, description, poller_id.
+ * @param array<string, string> $outcomes collector => 'ok'|'empty'|'failed', of the collectors run this cycle.
+ *
+ * @return void
+ */
+function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
+	global $hmib_on_behalf;
+
+	// Task 10 sets $hmib_on_behalf; collections made for a remote do not count.
+	// Down Devices are left to thold and monitor.
+	if (!empty($hmib_on_behalf) || (int) ($host['status'] ?? 0) !== 3) {
+		return;
+	}
+
+	$raise_after = read_config_option('hmib_alert_collection_failures');
+	$raise_after = is_numeric($raise_after) && $raise_after >= 1 ? (int) $raise_after : 3;
+	$collectors  = hmib_collectors();
+
+	foreach (array_intersect_key($outcomes, array_flip(['hrSystem', 'hrSWRun', 'hrStorage', 'hrProcessor'])) as $collector => $outcome) {
+		// An empty system group is still an SNMP answer; an empty table is not.
+		$failed = $collector === 'hrSystem' ? $outcome === 'failed' : $outcome !== 'ok';
+
+		if ($failed) {
+			if ($collector === 'hrSWRun' && !hmib_alarms_watch_applies((int) $host['id'])) {
+				continue;
+			}
+
+			if (($collector === 'hrStorage' || $collector === 'hrProcessor') && hmib_threshold_mode() !== 'native') {
+				continue;
+			}
+
+			$summary = __('%s: SNMP collection of %s keeps failing', $host['description'], $collectors[$collector]['label'], 'hmib');
+		} else {
+			$summary = __('%s: SNMP collection of %s succeeded', $host['description'], $collectors[$collector]['label'], 'hmib');
+		}
+
+		hmib_alarm_apply($host, 'collection_failed', $collector, $failed ? 'major' : null, [
+			'summary'   => $summary,
+			'metric'    => 'collection_status',
+			'value'     => $outcome,
+			'threshold' => $raise_after,
+		], $raise_after);
+	}
+}
+
+/**
+ * Whether any watch rule applies to a Device, so that its process table matters.
+ * False when that cannot be read, which writes nothing.
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return bool
+ */
+function hmib_alarms_watch_applies(int $host_id): bool {
+	// A row, not a cell, so that a failure differs from no row.
+	$system = db_fetch_row_prepared('SELECT host_type FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
+
+	return is_array($system) && !empty(hmib_watch_rules_for_host($host_id, (int) ($system['host_type'] ?? 0)));
+}

@@ -1100,8 +1100,24 @@ function checkHost(int $host_id): bool {
 		// Run the collectors
 		cacti_log(sprintf('Running Device System Info Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 
-		if (!collect_hrSystem($host)) {
+		$has_mib  = collect_hrSystem($host);
+		$outcomes = [];
+
+		// collect_hrSystem() only says whether to go on; its status is recorded.
+		if (empty($manual)) {
+			$system = hmib_get_collector_status((int) $host['id'])['hrSystem']['status'] ?? null;
+
+			if ($system !== null) {
+				$outcomes['hrSystem'] = $system === 'failed' ? 'failed' : 'ok';
+			}
+		}
+
+		if (!$has_mib) {
 			cacti_log(sprintf('Device[%s] returned no Host Resources MIB, skipping collection', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+			if (empty($manual)) {
+				hmib_alarms_after_collection($host, $outcomes);
+			}
 
 			db_execute_prepared('DELETE FROM plugin_hmib_processes
 				WHERE pid = ?',
@@ -1135,7 +1151,7 @@ function checkHost(int $host_id): bool {
 
 		if ($due('hrDevices')) {
 			cacti_log(sprintf('Running Device Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
-			collect_hrDevices($host);
+			$outcomes['hrDevices'] = collect_hrDevices($host);
 		}
 
 		if ($due('hrSWRun')) {
@@ -1143,7 +1159,7 @@ function checkHost(int $host_id): bool {
 
 			// Compare with the previous collection before the performance
 			// collector rewrites the same rows.
-			$swrun  = collect_hrSWRun($host);
+			$swrun  = $outcomes['hrSWRun'] = collect_hrSWRun($host);
 			$events = $swrun === 'ok' ? hmib_track_process_events((int) $host['id']) : [];
 
 			// A Poll Now never alarms.
@@ -1164,7 +1180,7 @@ function checkHost(int $host_id): bool {
 
 		if ($due('hrSWRunPerf')) {
 			cacti_log(sprintf('Running Running Process Performance Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
-			collect_hrSWRunPerf($host);
+			$outcomes['hrSWRunPerf'] = collect_hrSWRunPerf($host);
 
 			// Each scheduled collection stands for one collection interval of
 			// use. A Poll Now is extra, so it only refreshes last_seen: counting
@@ -1174,17 +1190,17 @@ function checkHost(int $host_id): bool {
 
 		if ($due('hrSWInstalled')) {
 			cacti_log(sprintf('Running Software Install Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
-			collect_hrSWInstalled($host);
+			$outcomes['hrSWInstalled'] = collect_hrSWInstalled($host);
 		}
 
 		if ($due('hrStorage')) {
 			cacti_log(sprintf('Running Storage Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
-			collect_hrStorage($host);
+			$outcomes['hrStorage'] = collect_hrStorage($host);
 		}
 
 		if ($due('hrProcessor')) {
 			cacti_log(sprintf('Running Processor Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
-			collect_hrProcessor($host);
+			$outcomes['hrProcessor'] = collect_hrProcessor($host);
 		}
 
 		if ($lost) {
@@ -1193,6 +1209,11 @@ function checkHost(int $host_id): bool {
 				[getmypid()]);
 
 			return false;
+		}
+
+		// Once per Device, and before the process lock goes, so the run waits for it.
+		if (empty($manual)) {
+			hmib_alarms_after_collection($host, $outcomes);
 		}
 
 		// compensate for batch systems
@@ -1813,14 +1834,14 @@ function collect_hrSWRun(array &$host): string {
  *
  * @param array $host Reference, the Cacti host row to collect data for.
  *
- * @return void
+ * @return string The collection outcome, as collectHostIndexedOid().
  *
  * @global array $hrSWRunPerf The hrSWRunPerf SNMP tree map (column =>
  *                            OID).
  */
-function collect_hrSWRunPerf(array &$host): void {
+function collect_hrSWRunPerf(array &$host): string {
 	global $hrSWRunPerf;
-	collectHostIndexedOid($host, $hrSWRunPerf, 'plugin_hmib_hrSWRun', 'hrSWRunPerf');
+	return collectHostIndexedOid($host, $hrSWRunPerf, 'plugin_hmib_hrSWRun', 'hrSWRunPerf');
 }
 
 /**
@@ -1830,14 +1851,14 @@ function collect_hrSWRunPerf(array &$host): void {
  *
  * @param array $host Reference, the Cacti host row to collect data for.
  *
- * @return void
+ * @return string The collection outcome, as collectHostIndexedOid().
  *
  * @global array $hrSWInstalled The hrSWInstalled SNMP tree map (column
  *                              => OID).
  */
-function collect_hrSWInstalled(array &$host): void {
+function collect_hrSWInstalled(array &$host): string {
 	global $hrSWInstalled;
-	collectHostIndexedOid($host, $hrSWInstalled, 'plugin_hmib_hrSWInstalled', 'hrSWInstalled');
+	return collectHostIndexedOid($host, $hrSWInstalled, 'plugin_hmib_hrSWInstalled', 'hrSWInstalled');
 }
 
 /**
@@ -1847,13 +1868,13 @@ function collect_hrSWInstalled(array &$host): void {
  *
  * @param array $host Reference, the Cacti host row to collect data for.
  *
- * @return void
+ * @return string The collection outcome, as collectHostIndexedOid().
  *
  * @global array $hrStorage The hrStorage SNMP tree map (column => OID).
  */
-function collect_hrStorage(array &$host): void {
+function collect_hrStorage(array &$host): string {
 	global $hrStorage;
-	collectHostIndexedOid($host, $hrStorage, 'plugin_hmib_hrStorage', 'hrStorage');
+	return collectHostIndexedOid($host, $hrStorage, 'plugin_hmib_hrStorage', 'hrStorage');
 }
 
 /**
@@ -1863,14 +1884,14 @@ function collect_hrStorage(array &$host): void {
  *
  * @param array $host Reference, the Cacti host row to collect data for.
  *
- * @return void
+ * @return string The collection outcome, as collectHostIndexedOid().
  *
  * @global array $hrProcessor The hrProcessor SNMP tree map (column =>
  *                            OID).
  */
-function collect_hrProcessor(array &$host): void {
+function collect_hrProcessor(array &$host): string {
 	global $hrProcessor;
-	collectHostIndexedOid($host, $hrProcessor, 'plugin_hmib_hrProcessor', 'hrProcessor');
+	return collectHostIndexedOid($host, $hrProcessor, 'plugin_hmib_hrProcessor', 'hrProcessor');
 }
 
 /**
@@ -1880,13 +1901,13 @@ function collect_hrProcessor(array &$host): void {
  *
  * @param array $host Reference, the Cacti host row to collect data for.
  *
- * @return void
+ * @return string The collection outcome, as collectHostIndexedOid().
  *
  * @global array $hrDevices The hrDevices SNMP tree map (column => OID).
  */
-function collect_hrDevices(array &$host): void {
+function collect_hrDevices(array &$host): string {
 	global $hrDevices;
-	collectHostIndexedOid($host, $hrDevices, 'plugin_hmib_hrDevices', 'hrDevices');
+	return collectHostIndexedOid($host, $hrDevices, 'plugin_hmib_hrDevices', 'hrDevices');
 }
 
 /**

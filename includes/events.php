@@ -178,12 +178,28 @@ function hmib_process_events_diff(array $state, array $current, int $now): array
 function hmib_track_process_events(int $host_id, ?int $now = null): array {
 	$now = $now ?? time();
 
-	$state = [];
-
-	foreach ((array) db_fetch_assoc_prepared('SELECT name, pids, up, since, is_new
+	$state_rows = db_fetch_assoc_prepared('SELECT name, pids, up, since, is_new
 		FROM plugin_hmib_hrSWRun_state
 		WHERE host_id = ?',
-		[$host_id]) as $row) {
+		[$host_id]);
+
+	$process_rows = db_fetch_assoc_prepared("SELECT name, `index`
+		FROM plugin_hmib_hrSWRun
+		WHERE host_id = ?
+		AND name != ''
+		AND name != 'System Idle Process'",
+		[$host_id]);
+
+	// False is a failed query: read as rows it would fake stops or a reboot.
+	if (!is_array($state_rows) || !is_array($process_rows)) {
+		cacti_log('WARNING: Process events of Device[' . $host_id . '] not recorded: a database read failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+		return [];
+	}
+
+	$state = [];
+
+	foreach ($state_rows as $row) {
 		$state[(string) $row['name']] = [
 			'pids'  => hmib_process_events_pids((string) $row['pids']),
 			'up'    => (bool) $row['up'],
@@ -194,12 +210,7 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 
 	$current = [];
 
-	foreach ((array) db_fetch_assoc_prepared("SELECT name, `index`
-		FROM plugin_hmib_hrSWRun
-		WHERE host_id = ?
-		AND name != ''
-		AND name != 'System Idle Process'",
-		[$host_id]) as $row) {
+	foreach ($process_rows as $row) {
 		$current[(string) $row['name']][] = (int) $row['index'];
 	}
 
