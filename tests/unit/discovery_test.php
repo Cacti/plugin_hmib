@@ -47,7 +47,11 @@ if (!function_exists('cacti_snmp_get')) {
 }
 
 beforeAll(function () {
-	foreach (array('hmib_launch_workers', 'process_host', 'hmib_snmp_request_failed', 'hmib_discover_host') as $fn) {
+	// the functions cut out of poller_hmib.php read its constants
+	defined('HMIB_MAX_RUNTIME') || define('HMIB_MAX_RUNTIME', 600);
+	defined('HMIB_DISCOVERY_TIMEOUT') || define('HMIB_DISCOVERY_TIMEOUT', 45);
+
+	foreach (array('hmib_launch_workers', 'process_host', 'hmib_wait_workers', 'autoDiscoverHosts', 'hmib_snmp_request_failed', 'hmib_discover_host') as $fn) {
 		hmib_test_define_function('poller_hmib.php', $fn);
 	}
 });
@@ -146,4 +150,49 @@ it('registers a discovery worker before dropping its placeholder, and records a 
 	expect($calls[1]['params'])->toBe(array('2147483648'));
 	expect(end($calls)['sql'])->toContain('INSERT INTO plugin_hmib_hrSystem');
 	expect(end($calls)['params'])->toBe(array(5));
+});
+
+it('moves on to collection when a discovery worker never starts', function () {
+	$GLOBALS['start']            = microtime(true);
+	$GLOBALS['__test_cacti_log'] = array();
+
+	// the placeholder rows left in the table, as the statements so far would leave them
+	$placeholders = function () {
+		$rows = 0;
+
+		foreach ($GLOBALS['__test_db_calls'] as $call) {
+			if (strpos($call['sql'], 'INSERT INTO plugin_hmib_processes') === 0) {
+				$rows++;
+			} elseif (strpos($call['sql'], 'pid >= 2147483648') !== false) {
+				$rows = 0;
+			}
+		}
+
+		return $rows;
+	};
+
+	hmib_test_mock_db('db_fetch_assoc', 'FROM host', array(array('id' => 5), array('id' => 6)));
+	hmib_test_mock_db('db_fetch_cell', 'FROM plugin_hmib_processes', $placeholders);
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_hmib_processes', $placeholders);
+	$GLOBALS['__test_config']['hmib_concurrent_processes'] = '1';
+	$GLOBALS['__affected_rows'] = 1;
+
+	// no worker ever registers: the one slot stays taken until discovery gives up
+	autoDiscoverHosts(microtime(true) + 0.3);
+
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return strpos($call['sql'], 'pid >= 2147483648') !== false;
+	}));
+
+	expect($deletes)->toHaveCount(1);
+	expect($deletes[0]['sql'])->toStartWith('DELETE FROM plugin_hmib_processes WHERE taskid = ?');
+	expect($deletes[0]['params'])->toBe(array(77));
+
+	$dropped = preg_grep('/dropped \d+ Host MIB discovery/i', $GLOBALS['__test_cacti_log']);
+	expect($dropped)->toHaveCount(1);
+
+	expect(hmib_launch_workers(array(9), 'host-id', 1, microtime(true) + 0.5))->toBe(1);
+	expect(end($GLOBALS['__exec_background']))->toContain('--host-id=9 ');
+
+	unset($GLOBALS['__affected_rows']);
 });

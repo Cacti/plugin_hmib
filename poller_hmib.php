@@ -42,6 +42,9 @@ require_once(__DIR__ . '/includes/thresholds.php');
 // run stops waiting on its collectors once this long has passed since it began.
 const HMIB_MAX_RUNTIME = 600;
 
+// Discovery runs ahead of collection, so a worker that never reports must not hold it up.
+const HMIB_DISCOVERY_TIMEOUT = 45;
+
 // A registry entry older than this counts as abandoned; well beyond either run.
 const HMIB_TASK_TIMEOUT = 2 * HMIB_MAX_RUNTIME;
 
@@ -327,12 +330,17 @@ function hmib_snmp_error_text($result): string {
  * taskid 0) for the duration of the scan and records the last-run time when
  * finished. Called from process_hosts() when autodiscovery is due to run.
  *
+ * @param float|null $deadline Unix time to give up on discovery; the default
+ *                             is HMIB_DISCOVERY_TIMEOUT seconds from now,
+ *                             and never past the run's own deadline.
+ *
  * @return bool Always true.
  *
- * @global float $start The run's start time, which sets the deadline.
+ * @global float $start The run's start time, which sets the run deadline.
+ * @global mixed $seed  The current run's seed, which tags its placeholders.
  */
-function autoDiscoverHosts(): bool {
-	global $start;
+function autoDiscoverHosts(?float $deadline = null): bool {
+	global $start, $seed;
 
 	$hosts = db_fetch_assoc("SELECT id
 		FROM host
@@ -352,15 +360,26 @@ function autoDiscoverHosts(): bool {
 
 	if (cacti_sizeof($hosts)) {
 		$ids      = array_column($hosts, 'id');
-		$deadline = $start + HMIB_MAX_RUNTIME;
+		$run_end  = $start + HMIB_MAX_RUNTIME;
+		$deadline = min($run_end, $deadline ?? microtime(true) + HMIB_DISCOVERY_TIMEOUT);
+		$seconds  = $deadline < $run_end ? HMIB_DISCOVERY_TIMEOUT : HMIB_MAX_RUNTIME;
 		$launched = hmib_launch_workers($ids, 'discover-host', (int) read_config_option('hmib_concurrent_processes'), $deadline);
 
 		if ($launched < cacti_sizeof($ids)) {
-			print 'WARNING: AutoDiscovery stopped after ' . HMIB_MAX_RUNTIME . " seconds, the remaining hosts wait for its next run\n";
-			cacti_log('WARNING: Host MIB AutoDiscovery stopped after ' . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
+			print 'WARNING: AutoDiscovery stopped after ' . $seconds . " seconds, the remaining hosts wait for its next run\n";
+			cacti_log('WARNING: Host MIB AutoDiscovery stopped after ' . $seconds . ' seconds', false, 'HMIB');
 		}
 
-		hmib_wait_workers($deadline);
+		if (hmib_wait_workers($deadline) > 0) {
+			// Only discovery has launched so far, so every placeholder of this
+			// seed (pid above any real one) is a discovery worker that never started.
+			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE taskid = ? AND pid >= 2147483648', [$seed]);
+			$dropped = db_affected_rows();
+
+			if ($dropped > 0) {
+				cacti_log("WARNING: Dropped $dropped Host MIB discovery workers that never started", false, 'HMIB');
+			}
+		}
 	}
 
 	// remove the process lock
@@ -504,25 +523,22 @@ function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $d
  *
  * @param float $deadline Unix time to stop waiting.
  *
- * @return void
+ * @return int How many workers were still unfinished at the deadline.
  *
  * @global mixed $seed The current run's seed, which tags its workers.
  */
-function hmib_wait_workers(float $deadline): void {
+function hmib_wait_workers(float $deadline): int {
 	global $seed;
 
 	while (true) {
-		$processes_left = db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid = ?', [$seed]);
+		$processes_left = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid = ?', [$seed]);
 
 		if ($processes_left == 0) {
 			print "NOTE: All Processes Complete\n";
 
-			break;
+			return 0;
 		} elseif (microtime(true) > $deadline) {
-			print "WARNING: Stopped waiting on '$processes_left' Processes after " . HMIB_MAX_RUNTIME . " seconds\n";
-			cacti_log("WARNING: Stopped waiting on $processes_left Host MIB collectors after " . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
-
-			break;
+			return $processes_left;
 		}
 
 		debug("Waiting on '$processes_left' Processes");
@@ -656,7 +672,12 @@ function process_hosts(): void {
 	print "NOTE: All Hosts Launched, proceeding to wait for completion\n";
 
 	// wait for all processes to end or max run time
-	hmib_wait_workers($deadline);
+	$processes_left = hmib_wait_workers($deadline);
+
+	if ($processes_left > 0) {
+		print "WARNING: Stopped waiting on '$processes_left' Processes after " . HMIB_MAX_RUNTIME . " seconds\n";
+		cacti_log("WARNING: Stopped waiting on $processes_left Host MIB collectors after " . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
+	}
 
 	if (read_config_option('hmib_autopurge') == 'on') {
 		print "NOTE: Auto Purging Hosts\n";
