@@ -112,7 +112,7 @@ function process_hosts(): void {
 
 	print "NOTE: Processing OS Types Begins\n";
 
-	$types = db_fetch_assoc('SELECT * FROM plugin_hmib_hrSystemTypes');
+	$types = db_fetch_assoc('SELECT * FROM plugin_hmib_hrSystemTypes ORDER BY id');
 
 	if (cacti_sizeof($types)) {
 		foreach ($types as $t) {

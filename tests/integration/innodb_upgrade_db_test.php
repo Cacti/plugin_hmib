@@ -20,7 +20,7 @@
 
 require_once __DIR__ . '/../support/db.php';
 
-const HMIB_INNODB_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun');
+const HMIB_INNODB_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun');
 
 /**
  * The storage engine of every plugin table.
@@ -44,6 +44,9 @@ beforeAll(function () {
 	file_put_contents($stubLibraryPath . '/database.php', "<?php\n");
 
 	$GLOBALS['config']['library_path'] = $stubLibraryPath;
+
+	hmib_test_define_function('poller_hmib.php', 'hmib_update_summaries');
+	hmib_test_define_function('associate_os_type.php', 'process_hosts', 'hmib_test_associate_process_hosts');
 });
 
 beforeEach(function () {
@@ -96,3 +99,20 @@ it('is a no-op the second time', function () {
 	expect($GLOBALS['__test_db_calls'])->toBeEmpty();
 	expect($GLOBALS['__test_cacti_log'])->toBeEmpty();
 });
+
+// InnoDB returns rows in primary key order, so the later rule must win by id.
+it('lets the later of two overlapping host type rules win', function (Closure $classify) {
+	hmib_test_sql('ALTER TABLE plugin_hmib_hrSystemTypes ENGINE=InnoDB');
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSystemTypes (id, sysObjectID, sysDescrMatch, name, version) VALUES
+		(1, '.1.3.9', 'Linux', 'Older', '1'), (2, '.1.3', 'Linux', 'Newer', '1')");
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSystem (host_id, host_status, sysObjectID, sysDescr) VALUES (9001, 3, '.1.3.9.1', 'Linux box')");
+
+	ob_start();
+	$classify();
+	ob_end_clean();
+
+	expect((int) hmib_test_sql('SELECT host_type FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn())->toBe(2);
+})->with(array(
+	'poller summaries'  => array(fn () => hmib_update_summaries(9001)),
+	'associate_os_type' => array(fn () => hmib_test_associate_process_hosts()),
+));

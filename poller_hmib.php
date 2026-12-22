@@ -905,7 +905,7 @@ function hmib_update_summaries(int $host_id = 0): void {
 
 	print "NOTE: Detecting Host Types Based Upon Host Types Table\n";
 
-	$types = db_fetch_assoc('SELECT * FROM plugin_hmib_hrSystemTypes');
+	$types = db_fetch_assoc('SELECT * FROM plugin_hmib_hrSystemTypes ORDER BY id');
 
 	if (cacti_sizeof($types)) {
 		foreach ($types as $t) {
