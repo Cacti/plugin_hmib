@@ -58,6 +58,7 @@ $poll_token     = '';
 $forcediscovery = false;
 $mainrun        = false;
 $host_id        = '';
+$discover_id    = '';
 $start          = '';
 $seed           = '';
 $key            = '';
@@ -79,6 +80,10 @@ if (cacti_sizeof($parms)) {
 				break;
 			case '--host-id':
 				$host_id = $value;
+
+				break;
+			case '--discover-host':
+				$discover_id = $value;
 
 				break;
 			case '--seed':
@@ -135,7 +140,7 @@ if (cacti_sizeof($parms)) {
 }
 
 // Check for mandatory parameters
-if (!$mainrun && $host_id == '') {
+if (!$mainrun && $host_id == '' && $discover_id == '') {
 	print "FATAL: You must specify a Cacti host-id run\n";
 	exit;
 }
@@ -170,6 +175,8 @@ if ($start == '' && $mainrun) {
 
 if ($mainrun) {
 	process_hosts();
+} elseif ($discover_id != '') {
+	hmib_discover_host((int) $discover_id);
 } else {
 	// A Poll Now from the Dashboard and a scheduled run can ask for the same
 	// Device at once; only one of them collects it.
@@ -314,25 +321,20 @@ function hmib_snmp_error_text($result): string {
 
 /**
  * Scans every enabled, SNMP-capable Cacti host to detect which ones
- * support the Host Resources MIB, registering each supported host in
- * plugin_hmib_hrSystem. Acquires a simple process lock (via
- * plugin_hmib_processes) for the duration of the scan and records the
- * last-run time when finished. Called from process_hosts() when
- * autodiscovery is due to run.
+ * support the Host Resources MIB, by launching one discovery worker per
+ * host (hmib_discover_host()) within the configured concurrency limit and
+ * waiting for them. Holds a process lock (a plugin_hmib_processes row with
+ * taskid 0) for the duration of the scan and records the last-run time when
+ * finished. Called from process_hosts() when autodiscovery is due to run.
  *
  * @return bool Always true.
  *
- * @global bool $debug       Whether debug output is enabled (declared
- *                           but not directly used here; debug() reads
- *                           it itself).
- * @global int  $snmp_errors Accumulates the number of SNMP query
- *                           failures encountered during the scan, for
- *                           the summary warning logged at the end.
+ * @global float $start The run's start time, which sets the deadline.
  */
 function autoDiscoverHosts(): bool {
-	global $debug, $snmp_errors, $start;
+	global $start;
 
-	$hosts = db_fetch_assoc("SELECT *
+	$hosts = db_fetch_assoc("SELECT id
 		FROM host
 		WHERE snmp_version>0
 		AND disabled!='on'
@@ -348,50 +350,17 @@ function autoDiscoverHosts(): bool {
 		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND taskid = 0', [getmypid()]);
 	});
 
-	$snmp_errors = 0;
-
 	if (cacti_sizeof($hosts)) {
-		foreach ($hosts as $host) {
-			if (microtime(true) > $start + HMIB_MAX_RUNTIME) {
-				print 'WARNING: AutoDiscovery stopped after ' . HMIB_MAX_RUNTIME . " seconds, the remaining hosts wait for its next run\n";
-				cacti_log('WARNING: Host MIB AutoDiscovery stopped after ' . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
+		$ids      = array_column($hosts, 'id');
+		$deadline = $start + HMIB_MAX_RUNTIME;
+		$launched = hmib_launch_workers($ids, 'discover-host', (int) read_config_option('hmib_concurrent_processes'), $deadline);
 
-				break;
-			}
-
-			debug("AutoDiscovery Check for Host '" . $host['description'] . '[' . $host['hostname'] . "]'");
-			$hostMib   = cacti_snmp_walk($host['hostname'], $host['snmp_community'], '.1.3.6.1.2.1.25.1', $host['snmp_version'],
-				$host['snmp_username'], $host['snmp_password'],
-				$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
-				$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
-				read_config_option('snmp_retries'), $host['max_oids']);
-
-			if (hmib_snmp_request_failed($hostMib)) {
-				$snmp_errors++;
-			}
-
-			$system   = cacti_snmp_get($host['hostname'], $host['snmp_community'], '.1.3.6.1.2.1.1.1.0', $host['snmp_version'],
-				$host['snmp_username'], $host['snmp_password'],
-				$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
-				$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
-				read_config_option('snmp_retries'));
-
-			if (hmib_snmp_request_failed($system)) {
-				$snmp_errors++;
-			}
-
-			if (cacti_sizeof($hostMib)) {
-				debug("Host '" . $host['description'] . '[' . $host['hostname'] . "]' Supports Host MIB Resources");
-				db_execute_prepared('INSERT INTO plugin_hmib_hrSystem
-					(host_id) VALUES (?)
-					ON DUPLICATE KEY UPDATE host_id=VALUES(host_id)',
-					[$host['id']]);
-			}
+		if ($launched < cacti_sizeof($ids)) {
+			print 'WARNING: AutoDiscovery stopped after ' . HMIB_MAX_RUNTIME . " seconds, the remaining hosts wait for its next run\n";
+			cacti_log('WARNING: Host MIB AutoDiscovery stopped after ' . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
 		}
-	}
 
-	if ($snmp_errors > 0) {
-		cacti_log("WARNING: There were $snmp_errors SNMP errors while performing autoDiscover data", false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+		hmib_wait_workers($deadline);
 	}
 
 	// remove the process lock
@@ -399,6 +368,166 @@ function autoDiscoverHosts(): bool {
 	set_config_option('hmib_autodiscovery_lastrun', time());
 
 	return true;
+}
+
+/**
+ * Discovery worker: checks one host for the Host Resources MIB and registers
+ * it in plugin_hmib_hrSystem when it answers. Called from this script's main
+ * flow when run with '--discover-host=N'.
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return void
+ *
+ * @global mixed $seed The launching run's seed, which it waits on.
+ * @global mixed $key  The launch placeholder to remove.
+ */
+function hmib_discover_host(int $host_id): void {
+	global $seed, $key;
+
+	// register before dropping the placeholder, so the main run never sees neither
+	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, ?)', [getmypid(), $seed]);
+
+	if ($key != '') {
+		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
+	}
+
+	register_shutdown_function(function () {
+		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [getmypid()]);
+	});
+
+	$host = db_fetch_row_prepared("SELECT *
+		FROM host
+		WHERE id = ?
+		AND snmp_version>0
+		AND disabled!='on'
+		AND status!=1", [$host_id]);
+
+	if (!cacti_sizeof($host)) {
+		return;
+	}
+
+	$snmp_errors = 0;
+
+	debug("AutoDiscovery Check for Host '" . $host['description'] . '[' . $host['hostname'] . "]'");
+	$hostMib   = cacti_snmp_walk($host['hostname'], $host['snmp_community'], '.1.3.6.1.2.1.25.1', $host['snmp_version'],
+		$host['snmp_username'], $host['snmp_password'],
+		$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
+		$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
+		read_config_option('snmp_retries'), $host['max_oids']);
+
+	if (hmib_snmp_request_failed($hostMib)) {
+		$snmp_errors++;
+	}
+
+	$system   = cacti_snmp_get($host['hostname'], $host['snmp_community'], '.1.3.6.1.2.1.1.1.0', $host['snmp_version'],
+		$host['snmp_username'], $host['snmp_password'],
+		$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
+		$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
+		read_config_option('snmp_retries'));
+
+	if (hmib_snmp_request_failed($system)) {
+		$snmp_errors++;
+	}
+
+	if (cacti_sizeof($hostMib)) {
+		debug("Host '" . $host['description'] . '[' . $host['hostname'] . "]' Supports Host MIB Resources");
+		db_execute_prepared('INSERT INTO plugin_hmib_hrSystem
+			(host_id) VALUES (?)
+			ON DUPLICATE KEY UPDATE host_id=VALUES(host_id)',
+			[$host['id']]);
+	}
+
+	if ($snmp_errors > 0) {
+		cacti_log("WARNING: There were $snmp_errors SNMP errors while performing autoDiscover data for Device[$host_id]", false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+	}
+}
+
+/**
+ * Launches one background worker per host, holding back while $limit worker
+ * rows are in plugin_hmib_processes. Used for both collection and discovery.
+ *
+ * @param int[]  $host_ids The Cacti host ids.
+ * @param string $mode     'host-id' to collect, 'discover-host' to discover.
+ * @param int    $limit    How many workers may run at once.
+ * @param float  $deadline Unix time after which nothing more is launched.
+ *
+ * @return int How many workers were launched.
+ *
+ * @global mixed $seed The current run's seed, used to tag its workers.
+ */
+function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $deadline): int {
+	global $seed;
+
+	static $i = 0;
+
+	$limit    = max(1, $limit);
+	$launched = 0;
+
+	foreach ($host_ids as $host_id) {
+		while (true) {
+			if (microtime(true) > $deadline) {
+				return $launched;
+			}
+
+			// taskid 0 is the discovery lock, not a worker
+			if (db_fetch_cell('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid != 0') < $limit) {
+				break;
+			}
+
+			usleep(100000);
+		}
+
+		// put a placeholder in place to prevent overloads on slow systems;
+		// process ids stay below 2^31, so the key cannot match a worker's own row
+		$key = 2147483648 + $i++;
+
+		db_execute_prepared('INSERT INTO plugin_hmib_processes (pid, taskid, started) VALUES (?, ?, NOW())', [$key, $seed]);
+
+		if ($mode == 'host-id') {
+			$host = db_fetch_row_prepared('SELECT description, hostname FROM host WHERE id = ?', [$host_id]);
+			print "NOTE: Launching Host Collector For: '" . ($host['description'] ?? '') . '[' . ($host['hostname'] ?? '') . "]'\n";
+		} else {
+			debug("Launching Discovery Check For Device[$host_id]");
+		}
+
+		process_host((int) $host_id, $seed, $key, $mode);
+		$launched++;
+		usleep(10000);
+	}
+
+	return $launched;
+}
+
+/**
+ * Waits until the workers of this run have finished, or the deadline passes.
+ *
+ * @param float $deadline Unix time to stop waiting.
+ *
+ * @return void
+ *
+ * @global mixed $seed The current run's seed, which tags its workers.
+ */
+function hmib_wait_workers(float $deadline): void {
+	global $seed;
+
+	while (true) {
+		$processes_left = db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid = ?', [$seed]);
+
+		if ($processes_left == 0) {
+			print "NOTE: All Processes Complete\n";
+
+			break;
+		} elseif (microtime(true) > $deadline) {
+			print "WARNING: Stopped waiting on '$processes_left' Processes after " . HMIB_MAX_RUNTIME . " seconds\n";
+			cacti_log("WARNING: Stopped waiting on $processes_left Host MIB collectors after " . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
+
+			break;
+		}
+
+		debug("Waiting on '$processes_left' Processes");
+		usleep(500000);
+	}
 }
 
 /**
@@ -439,6 +568,15 @@ function process_hosts(): void {
 
 	hmib_poll_runs_prune();
 
+	// Purge collectors that run longer than 10 minutes
+	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE (UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started)) > ?', [HMIB_MAX_RUNTIME]);
+
+	// Do not process collectors are still running
+	if (db_fetch_cell('SELECT count(*) FROM plugin_hmib_processes') > 0) {
+		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
+		exit(0);
+	}
+
 	/* All time/dates will be stored in timestamps
 	 * Get Autodiscovery Lastrun Information
 	 */
@@ -456,15 +594,6 @@ function process_hosts(): void {
 		}
 
 		print "NOTE: Auto Discovery Complete\n";
-	}
-
-	// Purge collectors that run longer than 10 minutes
-	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE (UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started)) > ?', [HMIB_MAX_RUNTIME]);
-
-	// Do not process collectors are still running
-	if (db_fetch_cell('SELECT count(*) FROM plugin_hmib_processes') > 0) {
-		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
-		exit(0);
 	}
 
 	/* The hosts to scan will
@@ -517,60 +646,17 @@ function process_hosts(): void {
 
 	print "NOTE: Launching Collectors Starting\n";
 
-	$i        = 0;
 	$deadline = $start + HMIB_MAX_RUNTIME;
+	$host_ids = cacti_sizeof($hosts) ? array_column($hosts, 'host_id') : [];
 
-	if (cacti_sizeof($hosts)) {
-		foreach ($hosts as $host) {
-			while (true) {
-				$processes = db_fetch_cell('SELECT COUNT(*) FROM plugin_hmib_processes');
-
-				if ($processes < $concurrent_processes) {
-					// put a placeholder in place to prevent overloads on slow systems;
-					// process ids stay below 2^31, so the key cannot match a collector's own row
-					$key = 2147483648 + $i++;
-
-					db_execute_prepared('INSERT INTO plugin_hmib_processes (pid, taskid, started) VALUES (?, ?, NOW())', [$key, $seed]);
-
-					print "NOTE: Launching Host Collector For: '" . $host['description'] . '[' . $host['hostname'] . "]'\n";
-					process_host($host['host_id'], $seed, $key);
-					usleep(10000);
-
-					break;
-				} elseif (microtime(true) > $deadline) {
-					print 'WARNING: No free collector after ' . HMIB_MAX_RUNTIME . " seconds, not launching the remaining hosts\n";
-
-					break 2;
-				} else {
-					sleep(1);
-				}
-			}
-		}
+	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline) < cacti_sizeof($host_ids)) {
+		print 'WARNING: No free collector after ' . HMIB_MAX_RUNTIME . " seconds, not launching the remaining hosts\n";
 	}
-
-	// taking a break cause for slow systems slow
-	sleep(5);
 
 	print "NOTE: All Hosts Launched, proceeding to wait for completion\n";
 
 	// wait for all processes to end or max run time
-	while (true) {
-		$processes_left = db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid = ?', [$seed]);
-
-		if ($processes_left == 0) {
-			print "NOTE: All Processes Complete, Exiting\n";
-
-			break;
-		} elseif (microtime(true) > $deadline) {
-			print "WARNING: Stopped waiting on '$processes_left' Processes after " . HMIB_MAX_RUNTIME . " seconds\n";
-			cacti_log("WARNING: Stopped waiting on $processes_left Host MIB collectors after " . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
-
-			break;
-		} else {
-			print "NOTE: Waiting on '$processes_left' Processes\n";
-			sleep(2);
-		}
-	}
+	hmib_wait_workers($deadline);
 
 	if (read_config_option('hmib_autopurge') == 'on') {
 		print "NOTE: Auto Purging Hosts\n";
@@ -637,35 +723,35 @@ function process_hosts(): void {
 }
 
 /**
- * Launches a background poller_hmib.php worker process to collect data
- * for a single host. Called from process_hosts() for each discovered
- * Host MIB device, respecting the configured concurrency limit.
+ * Launches a background poller_hmib.php worker process for a single host.
+ * Called from hmib_launch_workers().
  *
- * @param int   $host_id The host id to collect data for.
- * @param mixed $seed    The current run's seed value, used to tag the
- *                       launched process.
- * @param mixed $key     The placeholder process-lock key to pass
- *                       through so the worker can remove it once it
- *                       registers its own lock.
+ * @param int    $host_id The host id to work on.
+ * @param mixed  $seed    The current run's seed value, used to tag the
+ *                        launched process.
+ * @param mixed  $key     The placeholder process-lock key to pass
+ *                        through so the worker can remove it once it
+ *                        registers its own lock.
+ * @param string $mode    'host-id' to collect, 'discover-host' to discover.
  *
  * @return void
  *
  * @global array $config   Cacti global configuration array; used to
- *                         resolve the PHP binary and this plugin's
- *                         poller script path.
+ *                          resolve the PHP binary and this plugin's
+ *                          poller script path.
  * @global bool  $debug    Whether debug output is enabled, propagated
- *                         to the worker via '--debug'.
+ *                          to the worker via '--debug'.
  * @global float $start    The current run's start time, propagated to
- *                         the worker via '--start'.
+ *                          the worker via '--start'.
  * @global bool  $forcerun Whether this run was forced, propagated to
- *                         the worker via '--force'.
+ *                          the worker via '--force'.
  */
-function process_host(int $host_id, $seed, $key): void {
+function process_host(int $host_id, $seed, $key, string $mode = 'host-id'): void {
 	global $config, $debug, $start, $forcerun;
 
 	exec_background(read_config_option('path_php_binary'),' -q ' .
 		$config['base_path'] . '/plugins/hmib/poller_hmib.php' .
-		' --host-id=' . $host_id .
+		' --' . $mode . '=' . $host_id .
 		' --start=' . $start .
 		' --seed=' . $seed .
 		' --key=' . $key .
@@ -941,12 +1027,12 @@ function checkHost(int $host_id): bool {
 
 	$snmp_errors = 0;
 
-	// remove the key process and insert the set a process lock
+	// set a process lock, then remove the launch placeholder, so the main run never sees neither
+	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, ?)', [getmypid(), $seed]);
+
 	if ($key != '') {
 		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
 	}
-
-	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, ?)', [getmypid(), $seed]);
 
 	// obtain host information
 	$host = db_fetch_row_prepared('SELECT *
@@ -1776,7 +1862,8 @@ function display_help(): void {
 	print "\nThe main Host MIB poller process script for Cacti.\n\n";
 	print "usage: \n";
 	print "master process: poller_hmib.php [-M] [-f] [-fd] [-d]\n";
-	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [-d]\n\n";
+	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [-d]\n";
+	print "discovery     : poller_hmib.php --discover-host=N [--seed=N] [-d]\n\n";
 	print "--manual  also update the Device's CPU, memory and OS type figures, as Poll Now does\n";
 	print "--poll-token  the Poll Now run to report the progress of (set by the Dashboard)\n\n";
 }

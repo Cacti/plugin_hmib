@@ -487,9 +487,10 @@ it('stops launching and waiting on collectors that never finish once the run tim
 	hmib_fx_system(9002, 1, 'Linux', '.1.3.6');
 
 	// /bin/true stands in for PHP, so the collector placeholders are never removed.
-	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?)', array('hmib_concurrent_processes', '1', 'path_php_binary', '/bin/true'));
+	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?), (?, ?)', array('hmib_concurrent_processes', '1', 'path_php_binary', '/bin/true', 'hmib_autodiscovery', ''));
 
-	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--start=' . (time() - 601)), 60);
+	// a few seconds short of the run time: the first collector still launches
+	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--start=' . (time() - 595)), 60);
 
 	expect($run['killed'])->toBeFalse();
 	expect($run['out'])->toContain("Launching Host Collector For: 'alpha");

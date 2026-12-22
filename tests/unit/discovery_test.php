@@ -1,0 +1,149 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Unit coverage for the worker launcher shared by collection and discovery in
+ * poller_hmib.php. exec_background() is stubbed, so no process is spawned; the
+ * number of running workers comes from the mocked plugin_hmib_processes count.
+ */
+
+if (!function_exists('exec_background')) {
+	function exec_background($filename, $args = '', $redirect_args = '') {
+		$GLOBALS['__exec_background'][] = $filename . $args;
+	}
+}
+
+if (!function_exists('debug')) {
+	function debug($message) {
+		$GLOBALS['__debug_out'][] = (string) $message;
+	}
+}
+
+// Same parameters as Cacti core's lib/snmp.php, so the calls under test match them.
+if (!function_exists('cacti_snmp_walk')) {
+	function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
+		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
+		$port = 161, $timeout_ms = 500, $retries = 0, $bulk_walk_size = 10, $environ = 'SNMP',
+		$engineid = '', $value_output_format = 1) {
+		$GLOBALS['snmp_error'] = $GLOBALS['__walk_error'] ?? '';
+
+		return $GLOBALS['__walks'][$oid] ?? array();
+	}
+}
+
+if (!function_exists('cacti_snmp_get')) {
+	function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
+		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
+		$port = 161, $timeout_ms = 500, $retries = 0, $environ = 'SNMP',
+		$engineid = '', $value_output_format = 1) {
+		return $GLOBALS['__gets'][$oid] ?? 'U';
+	}
+}
+
+beforeAll(function () {
+	foreach (array('hmib_launch_workers', 'process_host', 'hmib_snmp_request_failed', 'hmib_discover_host') as $fn) {
+		hmib_test_define_function('poller_hmib.php', $fn);
+	}
+});
+
+beforeEach(function () {
+	// later tests read the plugin's own files through base_path
+	$GLOBALS['__hmib_config_restore'] = $GLOBALS['config'];
+
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_db_calls']   = array();
+	$GLOBALS['__exec_background'] = array();
+	$GLOBALS['__walks']           = array();
+	$GLOBALS['__gets']            = array();
+	$GLOBALS['__test_config']     = array('path_php_binary' => '/usr/bin/php');
+	$GLOBALS['config']['base_path'] = '/var/www/cacti';
+	$GLOBALS['start']             = 1000000.0;
+	$GLOBALS['seed']              = 77;
+	$GLOBALS['key']               = '';
+	$GLOBALS['forcerun']          = false;
+	$GLOBALS['debug']             = false;
+});
+
+afterEach(function () {
+	$GLOBALS['config'] = $GLOBALS['__hmib_config_restore'];
+});
+
+/** Answer the running-worker count with each of $counts in turn, then the last one. */
+function hmib_test_running_workers(array $counts) {
+	$GLOBALS['__counts'] = $counts;
+
+	hmib_test_mock_db('db_fetch_cell', 'FROM plugin_hmib_processes', function () {
+		return count($GLOBALS['__counts']) > 1 ? array_shift($GLOBALS['__counts']) : $GLOBALS['__counts'][0];
+	});
+}
+
+it('launches discovery workers up to the concurrency limit', function () {
+	// two free slots, then a full pool that frees one slot
+	hmib_test_running_workers(array(0, 1, 2, 1));
+
+	$launched = hmib_launch_workers(array(5, 6, 7), 'discover-host', 2, microtime(true) + 60);
+
+	expect($launched)->toBe(3);
+	expect($GLOBALS['__exec_background'])->toHaveCount(3);
+	expect($GLOBALS['__exec_background'][0])->toContain('/plugins/hmib/poller_hmib.php --discover-host=5 ')->toContain(' --seed=77 ');
+	expect($GLOBALS['__exec_background'][2])->toContain('--discover-host=7 ');
+	expect($GLOBALS['__counts'])->toBe(array(1));
+
+	$keys = array();
+
+	foreach ($GLOBALS['__test_db_calls'] as $call) {
+		if (strpos($call['sql'], 'INSERT INTO plugin_hmib_processes') === 0) {
+			$keys[] = $call['params'][0];
+		}
+	}
+
+	expect(array_unique($keys))->toHaveCount(3);
+});
+
+it('stops launching at the deadline', function () {
+	hmib_test_running_workers(array(0));
+
+	expect(hmib_launch_workers(array(5, 6), 'discover-host', 2, microtime(true) - 1))->toBe(0);
+	expect($GLOBALS['__exec_background'])->toBe(array());
+
+	// a pool that stays full is given up on once the time is up
+	hmib_test_running_workers(array(2));
+
+	expect(hmib_launch_workers(array(5), 'discover-host', 2, microtime(true) + 0.3))->toBe(0);
+	expect($GLOBALS['__exec_background'])->toBe(array());
+});
+
+it('launches collection workers with --host-id', function () {
+	hmib_test_running_workers(array(0));
+
+	expect(hmib_launch_workers(array(9), 'host-id', 1, microtime(true) + 60))->toBe(1);
+	expect($GLOBALS['__exec_background'][0])->toContain('/plugins/hmib/poller_hmib.php --host-id=9 ');
+});
+
+it('registers a discovery worker before dropping its placeholder, and records a Host MIB device', function () {
+	$GLOBALS['key'] = '2147483648';
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'] = array(array('oid' => '.1.3.6.1.2.1.25.1.1.0', 'value' => '1'));
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', array(
+		'id' => 5, 'description' => 'alpha', 'hostname' => 'alpha', 'snmp_community' => 'public',
+		'snmp_version' => 2, 'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '',
+		'snmp_priv_passphrase' => '', 'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161,
+		'snmp_timeout' => 500, 'max_oids' => 10,
+	));
+
+	hmib_discover_host(5);
+
+	$calls = $GLOBALS['__test_db_calls'];
+
+	expect($calls[0]['sql'])->toStartWith('REPLACE INTO plugin_hmib_processes');
+	expect($calls[0]['params'])->toBe(array(getmypid(), 77));
+	expect($calls[1]['params'])->toBe(array('2147483648'));
+	expect(end($calls)['sql'])->toContain('INSERT INTO plugin_hmib_hrSystem');
+	expect(end($calls)['params'])->toBe(array(5));
+});
