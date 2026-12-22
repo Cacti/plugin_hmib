@@ -58,8 +58,11 @@ it('lists open alarms first with delivery state', function () {
 	expect($page['text'])->toContain('opensubj')->toContain('donesubj');
 	expect($page['text'])->not->toContain('oldsubj')->not->toContain('streaksubj');
 	expect(strpos($page['text'], 'opensubj'))->toBeLessThan(strpos($page['text'], 'donesubj'));
-	expect($page['text'])->toContain('Delivered')->toContain('Suppressed')->toContain('Critical')->toContain('Recovered')->toContain('0 / 1');
+	expect($page['text'])->toContain('Delivered')->toContain('Critical')->toContain('Recovered')->toContain('0 / 1');
 	expect($page['body'])->not->toContain('<b>x</b>');
+	// 'Suppressed' is also a column header, so look for the badge; the older outbox row must not win.
+	expect($page['body'])->toContain('<span class="ccPill ccPill--none">Suppressed</span>');
+	expect($page['text'])->not->toContain('Pending');
 
 	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=events&view=alarms&filter=nomatch&header=false');
 

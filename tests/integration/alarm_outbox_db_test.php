@@ -133,6 +133,33 @@ it('keeps the stored instance UUID', function () {
 	expect(hmib_test_sql("SELECT value FROM settings WHERE name = 'hmib_instance_uuid'")->fetchColumn())->toBe('first');
 });
 
+it('keeps a restricted user to their Devices\' alarms on the panel', function () {
+	require_once __DIR__ . '/../../includes/intropage.php';
+
+	hmib_alarm_apply(hmib_test_alarm_host(9001), 'cpu', '', 'warning', array());
+	hmib_alarm_apply(hmib_test_alarm_host(9002), 'cpu', '', 'critical', array());
+
+	$GLOBALS['__test_config']['auth_method'] = '1';
+	hmib_test_mock_db('db_fetch_cell_prepared', 'AS allow_all', '0');
+	hmib_test_mock_db('db_fetch_assoc', 'SELECT DISTINCT h.id', array(array('id' => 9001)));
+	hmib_set_permission_user(7);
+	hmib_allowed_hosts(true);
+
+	try {
+		$alarms = hmib_open_alarms('', array(), 1);
+		$panel  = hmib_intropage_alarms_body(array(), 5);
+	} finally {
+		hmib_set_permission_user(null);
+		hmib_allowed_hosts(true);
+	}
+
+	expect($alarms['total'])->toBe(1);
+	expect(array_column($alarms['rows'], 'description'))->toBe(array('one'));
+	// The hidden Device's critical alarm neither shows nor colours the panel.
+	expect($panel['alarm'])->toBe('yellow');
+	expect($panel['data'])->toContain('one')->not->toContain('two')->not->toContain('+1 more');
+});
+
 it('keeps subjects that differ only in case apart, and closes a hashed one', function () {
 	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', '/srv/Data', 'warning', array());
 	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', '/srv/data', 'warning', array());

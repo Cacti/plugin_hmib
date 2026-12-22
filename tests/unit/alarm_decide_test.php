@@ -280,3 +280,19 @@ it('closes nothing when the open alarms cannot be read', function () {
 it('uses the Cacti count wrapper', function () {
 	expect(preg_match('/(?<![\w_])count\(/', plugin_test_read_source('includes/alarms.php')))->toBe(0);
 });
+
+it('adds the outbox alarm_id index to a table that lacks it, and only then', function (array $indexes, int $alters) {
+	$GLOBALS['__test_indexes'] = $indexes;
+
+	try {
+		hmib_alarms_setup();
+	} finally {
+		unset($GLOBALS['__test_indexes']);
+	}
+
+	expect(hmib_test_alarm_calls('ALTER TABLE `plugin_hmib_alarm_outbox` ADD INDEX `alarm_id` (`alarm_id`, `id`)'))->toHaveCount($alters);
+	expect(hmib_test_alarm_calls('CREATE TABLE IF NOT EXISTS `plugin_hmib_alarm_outbox`')[0]['sql'])->toContain('INDEX `alarm_id` (`alarm_id`, `id`)');
+})->with(array(
+	'missing' => array(array(), 1),
+	'present' => array(array('plugin_hmib_alarm_outbox.alarm_id'), 0),
+));

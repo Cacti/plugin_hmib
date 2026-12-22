@@ -265,7 +265,15 @@ function hmib_intropage_alarms_body(array $sites, int $lines): array {
 		return ['data' => '<p class="ccEmpty">' . __esc('No open alarms', 'hmib') . '</p>', 'alarm' => 'green'];
 	}
 
-	$data = '<table class="hmibDashTable"><thead><tr><th>' . __esc('Device', 'hmib') . '</th><th>' . __esc('Kind', 'hmib') . '</th><th>' . __esc('Severity', 'hmib') . '</th></tr></thead><tbody>';
+	$data = '';
+
+	// The pills' styles: Cacti releases without the card widgets load none (see hmib.php).
+	if (!file_exists(($config['base_path'] ?? '') . '/include/css/card-widgets.css')) {
+		$info = function_exists('plugin_hmib_version') ? plugin_hmib_version() : [];
+		$data = "<link rel='stylesheet' href='" . html_escape(($config['url_path'] ?? '/') . 'plugins/hmib/css/card-widgets.css?v=' . rawurlencode((string) ($info['version'] ?? ''))) . "'>";
+	}
+
+	$data .= '<table class="hmibDashTable"><thead><tr><th>' . __esc('Device', 'hmib') . '</th><th>' . __esc('Kind', 'hmib') . '</th><th>' . __esc('Severity', 'hmib') . '</th></tr></thead><tbody>';
 
 	foreach ($alarms['rows'] as $row) {
 		$data .= '<tr><td>' . html_escape($row['description']) . '</td>'

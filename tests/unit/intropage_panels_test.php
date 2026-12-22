@@ -484,3 +484,45 @@ it('colours the alarms panel by highest open severity', function (array $severit
 	'info'     => array(array('info'), 'green'),
 	'none'     => array(array(), 'green'),
 ));
+
+it('links the pill styles on the alarms panel when Cacti core has none', function (bool $core) {
+	hmib_intropage_test_stubs();
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_alarms', array(
+		array('severity' => 'major', 'kind' => 'cpu', 'subject' => '', 'summary' => '', 'description' => 'web', 'first_raised' => '2026-12-01 10:00:00', 'host_id' => 5),
+	));
+
+	$base = sys_get_temp_dir() . '/hmib-cards-' . uniqid();
+	mkdir($base . '/include/css', 0777, true);
+	mkdir($base . '/plugins/hmib', 0777, true);
+	copy(__DIR__ . '/../../INFO', $base . '/plugins/hmib/INFO');
+
+	if ($core) {
+		touch($base . '/include/css/card-widgets.css');
+	}
+
+	$restore = $GLOBALS['config']['base_path'];
+	$GLOBALS['config']['base_path'] = $base;
+
+	try {
+		hmib_intropage_update(array('id' => 22, 'panel_id' => 'hmib_alarms'), 7);
+	} finally {
+		$GLOBALS['config']['base_path'] = $restore;
+
+		if ($core) {
+			unlink($base . '/include/css/card-widgets.css');
+		}
+
+		unlink($base . '/plugins/hmib/INFO');
+		rmdir($base . '/plugins/hmib');
+		rmdir($base . '/plugins');
+		rmdir($base . '/include/css');
+		rmdir($base . '/include');
+		rmdir($base);
+	}
+
+	$data = $GLOBALS['__test_intropage']['saved'][0][0]['data'];
+
+	expect($data)->toContain('ccPill--down');
+	expect(str_contains($data, "href='/cacti/plugins/hmib/css/card-widgets.css?v="))->toBe(!$core);
+})->with(array('core without card styles' => array(false), 'core with card styles' => array(true)));

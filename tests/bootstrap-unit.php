@@ -262,8 +262,13 @@ if (!function_exists('db_fetch_cell_prepared')) {
 }
 
 if (!function_exists('db_index_exists')) {
+	// A test lists existing indexes as "table.index" in $GLOBALS['__test_indexes'].
 	function db_index_exists($table, $index) {
-		return false;
+		if (isset($GLOBALS['__test_pdo'])) {
+			return hmib_test_pdo_run("SHOW KEYS FROM `$table` WHERE Key_name = ?", array($index))->fetch() !== false;
+		}
+
+		return in_array($table . '.' . $index, $GLOBALS['__test_indexes'] ?? array(), true);
 	}
 }
 

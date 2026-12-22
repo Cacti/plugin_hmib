@@ -81,9 +81,15 @@ function hmib_alarms_setup(): void {
 		`created` timestamp NOT NULL default CURRENT_TIMESTAMP,
 		`updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
 		PRIMARY KEY (`id`),
-		INDEX `state_poller` (`state`, `poller_id`, `id`))
+		INDEX `state_poller` (`state`, `poller_id`, `id`),
+		INDEX `alarm_id` (`alarm_id`, `id`))
 		ENGINE=InnoDB
 		COMMENT='Alarm transitions waiting for or done with delivery';");
+
+	// For tables created before the index existed.
+	if (!db_index_exists('plugin_hmib_alarm_outbox', 'alarm_id')) {
+		db_execute('ALTER TABLE `plugin_hmib_alarm_outbox` ADD INDEX `alarm_id` (`alarm_id`, `id`)');
+	}
 
 	$bytes    = random_bytes(16);
 	$bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
