@@ -147,3 +147,35 @@ it('passes a run only when every device was collected, all ok, inside the limit'
 	'failed table'    => array('gated', 500, 10.0, 1, 0, false),
 	'empty table'     => array('gated', 500, 10.0, 0, 1, false),
 ));
+
+it('writes nothing when there are no benchmark devices', function (int $site_id) {
+	require_once __DIR__ . '/../../includes/health.php';
+
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_db_calls'] = array();
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM sites', $site_id);
+	hmib_test_mock_db('db_fetch_cell_prepared', 'COUNT(*) FROM host', 0);
+
+	// A run that got this far must not find a poller to start.
+	$base = $GLOBALS['config']['base_path'];
+
+	$GLOBALS['config']['base_path'] = '/nonexistent';
+
+	ob_start();
+	$status = hmib_bench_run('gated', 4);
+	$output = ob_get_clean();
+
+	$GLOBALS['config']['base_path'] = $base;
+
+	// Site 0 would match every Device that has no site.
+	$writes = array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return str_starts_with($call['fn'], 'db_execute');
+	});
+
+	expect($writes)->toBe(array())
+		->and($status)->toBe(1)
+		->and($output)->toStartWith('ERROR: There are no benchmark devices');
+})->with(array(
+	'no hmib-bench site'  => array(0),
+	'site without device' => array(7),
+));

@@ -114,15 +114,24 @@ function hmib_bench_run(string $mode, int $count): int {
 	global $config;
 
 	$site_id = hmib_bench_row_id('sites');
+
+	// Site 0 is every Device without a site: never write for it.
+	if (!$site_id || !db_fetch_cell_prepared('SELECT COUNT(*) FROM host WHERE site_id = ?', [$site_id])) {
+		print "ERROR: There are no benchmark devices, run 'bench_devices.php add' first\n";
+
+		return 1;
+	}
+
 	$all     = array_keys(hmib_collectors());
 	$due     = hmib_bench_due($mode, $all);
 	$command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($config['base_path'] . '/plugins/hmib/poller_hmib.php') . ' -M 2>&1';
 
-	hmib_bench_wait_for_discovery();
-
 	// The scheduled run may hold the poller lock; wait for it, up to ten
 	// minutes, and set the due tables again, as it may have collected them.
 	for ($attempt = 0; $attempt < 300; $attempt++) {
+		// Here, as discovery can fall due while the lock is held.
+		hmib_bench_wait_for_discovery();
+
 		foreach ($all as $collector) {
 			// A day ahead is never due, however long the run waits.
 			$when = in_array($collector, $due, true) ? "'2000-01-01'" : 'NOW() + INTERVAL 1 DAY';
