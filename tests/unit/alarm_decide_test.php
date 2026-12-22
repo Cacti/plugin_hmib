@@ -89,6 +89,16 @@ it('records a reboot as a single occurrence', function () {
 	$update = hmib_test_alarm_calls('UPDATE plugin_hmib_alarms');
 	expect($update[0]['params'][0])->toBe('cleared');
 	expect($update[0]['params'][3])->toBe(5);
+	expect($update[0]['params'][2])->toBe(4);
+});
+
+it('records occurrences for reboots only', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row());
+
+	hmib_alarm_occurrence(array('id' => 3), 'cpu', 'warning', array());
+
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
 });
 
 it('builds an event Alarm Manager accepts', function () {
@@ -125,7 +135,9 @@ it('sends on behalf of a remote without advancing counters', function () {
 	expect(hmib_test_alarm_calls('plugin_hmib_alarm_outbox'))->toBe(array());
 
 	expect(hmib_alarm_apply($host, 'cpu', '', 'major', array()))->toBe('raised');
-	expect(hmib_test_alarm_calls('INSERT INTO plugin_hmib_alarm_outbox')[0]['params'][2])->toBe(1);
+	$outbox = hmib_test_alarm_calls('INSERT INTO plugin_hmib_alarm_outbox')[0];
+	expect($outbox['params'][2])->toBe(1);
+	expect(json_decode($outbox['params'][4], true)['collector_id'])->toBe(1);
 });
 
 it('rolls back and logs once when the row cannot be locked or written', function () {
@@ -144,13 +156,85 @@ it('writes nothing for a clear sample of an alarm never seen', function () {
 	expect($GLOBALS['__test_cacti_log'])->toBe(array());
 });
 
-it('generates the instance UUID once', function () {
-	$GLOBALS['__test_config'] = array();
+it('creates the instance UUID without ever overwriting one', function () {
+	$GLOBALS['__test_config']        = array();
+	$GLOBALS['__test_config_writes'] = array();
 
 	hmib_alarms_setup();
-	$uuid = read_config_option('hmib_instance_uuid');
-	hmib_alarms_setup();
 
-	expect($uuid)->toMatch('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/');
-	expect(read_config_option('hmib_instance_uuid'))->toBe($uuid);
+	$insert = hmib_test_alarm_calls('INSERT IGNORE INTO settings');
+	expect($insert)->toHaveCount(1);
+	expect($insert[0]['params'][0])->toMatch('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/');
+	expect($GLOBALS['__test_config_writes'])->toBe(array());
+});
+
+it('puts the stored summary in a recovery that brings none', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row(array('status' => 'raised', 'severity' => 'major', 'summary' => 'CPU high on h3')));
+
+	expect(hmib_alarm_apply(array('id' => 3), 'cpu', '', null, array()))->toBe('recovered');
+
+	$event = json_decode(hmib_test_alarm_calls('INSERT INTO plugin_hmib_alarm_outbox')[0]['params'][4], true);
+	expect($event['summary'])->toBe('CPU high on h3');
+});
+
+it('treats a failed row read as a failure, not as no alarm', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', false);
+
+	expect(hmib_alarm_apply(array('id' => 3), 'cpu', '', null, array()))->toBeNull();
+
+	expect(hmib_test_alarm_calls('ROLLBACK'))->toHaveCount(1);
+	expect(hmib_test_alarm_calls('COMMIT'))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('creates the row with a statement that takes an exclusive lock', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row());
+
+	hmib_alarm_apply(array('id' => 3), 'cpu', '', 'major', array());
+
+	expect(hmib_test_alarm_calls('INTO plugin_hmib_alarms')[0]['sql'])->toContain('ON DUPLICATE KEY UPDATE id = id');
+});
+
+it('rolls the alarm back when its outbox row cannot be written', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row());
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO plugin_hmib_alarm_outbox', false);
+
+	expect(hmib_alarm_apply(array('id' => 3), 'cpu', '', 'major', array()))->toBeNull();
+
+	expect(hmib_test_alarm_calls('UPDATE plugin_hmib_alarms'))->toHaveCount(1);
+	expect(hmib_test_alarm_calls('ROLLBACK'))->toHaveCount(1);
+	expect(hmib_test_alarm_calls('COMMIT'))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('keeps a safe subject and hashes one Alarm Manager would reject', function (string $subject) {
+	$key = hmib_alarm_key(3, 'storage', $subject);
+
+	expect($key)->toMatch('#\A[A-Za-z0-9_.:@/-]+\z#');
+	expect(strlen($key))->toBeLessThanOrEqual(191);
+	expect($key)->toEndWith('.' . substr(sha1($subject), 0, 8));
+	// Passing the stored subject back, as hmib_alarms_close() does, finds the same alarm.
+	expect(hmib_alarm_key(3, 'storage', hmib_alarm_subject($subject)))->toBe($key);
+	expect(strlen(hmib_alarm_subject($subject)))->toBeLessThanOrEqual(64);
+})->with(array(
+	'windows volume' => 'C:\\ Label:Data  Serial Number 1a2b',
+	'too long'       => '/var/lib/docker/' . str_repeat('a', 300),
+	'non-ascii'      => '/mnt/données',
+));
+
+it('leaves a subject in the allowed characters alone', function () {
+	expect(hmib_alarm_key(3, 'storage', '/var/lib/docker'))->toBe('hmib:3:storage:/var/lib/docker');
+	expect(hmib_alarm_key(3, 'storage', 'C:\\'))->not->toBe(hmib_alarm_key(3, 'storage', 'C: '));
+});
+
+it('refuses a severity Alarm Manager does not know', function () {
+	expect(hmib_alarm_apply(array('id' => 3), 'cpu', '', 'urgent', array()))->toBeNull();
+	hmib_alarm_occurrence(array('id' => 3), 'device_reboot', 'clear', array());
+
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(2);
+});
+
+it('uses the Cacti count wrapper', function () {
+	expect(preg_match('/(?<![\w_])count\(/', plugin_test_read_source('includes/alarms.php')))->toBe(0);
 });

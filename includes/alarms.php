@@ -33,6 +33,9 @@ const HMIB_ALARM_KINDS = ['process_missing', 'device_reboot', 'collection_failed
 
 const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
 
+// Alarm Manager's severities, without 'clear': a clear condition is a null severity.
+const HMIB_ALARM_SEVERITIES = ['critical', 'major', 'minor', 'warning', 'info'];
+
 /**
  * Creates the alarm and outbox tables when missing, and the instance UUID that
  * identifies this install to Alarm Manager.
@@ -42,7 +45,7 @@ const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
 function hmib_alarms_setup(): void {
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_alarms` (
 		`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-		`alarm_key` varchar(191) NOT NULL,
+		`alarm_key` varchar(191) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
 		`host_id` int(10) unsigned NOT NULL,
 		`kind` varchar(20) NOT NULL default '',
 		`subject` varchar(64) NOT NULL default '',
@@ -82,13 +85,33 @@ function hmib_alarms_setup(): void {
 		ENGINE=InnoDB
 		COMMENT='Alarm transitions waiting for or done with delivery';");
 
-	if (read_config_option('hmib_instance_uuid', true) == '') {
-		$bytes    = random_bytes(16);
-		$bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
-		$bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+	$bytes    = random_bytes(16);
+	$bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+	$bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
 
-		set_config_option('hmib_instance_uuid', vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4)));
+	// Never overwritten: a new UUID would orphan every open alarm.
+	db_execute_prepared("INSERT IGNORE INTO settings (name, value) VALUES ('hmib_instance_uuid', ?)",
+		[vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4))]);
+
+	// Refresh Cacti's cached value with the one that is stored.
+	read_config_option('hmib_instance_uuid', true);
+}
+
+/**
+ * A subject as it is stored and used in alarm keys: Alarm Manager's key
+ * characters only, at most 64 of them. A subject that has to be changed gets a
+ * hash of the original, so two never collide. Applying it twice changes nothing.
+ *
+ * @param string $subject A watch rule id, storage index or description, or collector.
+ *
+ * @return string
+ */
+function hmib_alarm_subject(string $subject): string {
+	if (strlen($subject) <= 64 && preg_match('#\A[A-Za-z0-9_.:@/-]*\z#', $subject)) {
+		return $subject;
 	}
+
+	return substr(preg_replace('#[^A-Za-z0-9_.:@/-]+#', '_', $subject), 0, 55) . '.' . substr(sha1($subject), 0, 8);
 }
 
 /**
@@ -101,6 +124,8 @@ function hmib_alarms_setup(): void {
  * @return string
  */
 function hmib_alarm_key(int $host_id, string $kind, string $subject = ''): string {
+	$subject = hmib_alarm_subject($subject);
+
 	return 'hmib:' . $host_id . ':' . $kind . ($subject !== '' ? ':' . $subject : '');
 }
 
@@ -134,6 +159,8 @@ function hmib_alarm_decide(?array $row, ?string $want, int $raise_after): array 
  * $hmib_on_behalf is set (the main server collecting for a remote) the sample
  * does not count towards a streak and the main server sends the event.
  *
+ * Opens and commits its own transaction; must not be called inside one.
+ *
  * @param array       $host        The host row: id, hostname, description, poller_id.
  * @param string      $kind        One of HMIB_ALARM_KINDS.
  * @param string      $subject     The alarm subject; may be empty.
@@ -146,6 +173,12 @@ function hmib_alarm_decide(?array $row, ?string $want, int $raise_after): array 
 function hmib_alarm_apply(array $host, string $kind, string $subject, ?string $want, array $detail, int $raise_after = 1): ?string {
 	global $hmib_on_behalf;
 
+	if ($want !== null && !in_array($want, HMIB_ALARM_SEVERITIES, true)) {
+		cacti_log('ERROR: Unknown alarm severity ' . $want . ' for ' . hmib_alarm_key((int) $host['id'], $kind, $subject), false, 'HMIB');
+
+		return null;
+	}
+
 	return hmib_alarm_write($host, $kind, $subject, $want !== null, $detail, function (array $row) use ($want, $raise_after, $hmib_on_behalf): array {
 		$result = hmib_alarm_decide($row, $want, $raise_after);
 
@@ -157,7 +190,7 @@ function hmib_alarm_apply(array $host, string $kind, string $subject, ?string $w
 			}
 		}
 
-		$status = ['raised' => 'raised', 'recovered' => 'cleared'][$result['transition']] ?? $row['status'];
+		$status = $result['transition'] === 'raised' ? 'raised' : ($result['transition'] === 'recovered' ? 'cleared' : $row['status']);
 
 		return $result + ['status' => $status, 'severity' => $want ?? $row['severity']];
 	});
@@ -165,7 +198,10 @@ function hmib_alarm_apply(array $host, string $kind, string $subject, ?string $w
 
 /**
  * Records a moment rather than a state, such as a reboot: one 'occurrence'
- * event, with no recovery. Each is its own episode.
+ * event, with no recovery and no episode. Only for device_reboot: on a key that
+ * also has states, Alarm Manager could lose a recovery.
+ *
+ * Opens and commits its own transaction; must not be called inside one.
  *
  * @param array  $host     The host row.
  * @param string $kind     One of HMIB_ALARM_KINDS.
@@ -175,6 +211,12 @@ function hmib_alarm_apply(array $host, string $kind, string $subject, ?string $w
  * @return void
  */
 function hmib_alarm_occurrence(array $host, string $kind, string $severity, array $detail): void {
+	if ($kind !== 'device_reboot' || !in_array($severity, HMIB_ALARM_SEVERITIES, true)) {
+		cacti_log('ERROR: Refused ' . $severity . ' occurrence of alarm kind ' . $kind, false, 'HMIB');
+
+		return;
+	}
+
 	hmib_alarm_write($host, $kind, '', true, $detail, function () use ($severity): array {
 		return ['transition' => 'occurrence', 'streak' => 0, 'status' => 'cleared', 'severity' => $severity];
 	});
@@ -197,31 +239,42 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 	global $hmib_on_behalf;
 
 	$host_id = (int) $host['id'];
-	$subject = mb_substr($subject, 0, 64);
+	$subject = hmib_alarm_subject($subject);
 	$key     = hmib_alarm_key($host_id, $kind, $subject);
 	$now     = time();
+
+	// START TRANSACTION would silently commit the caller's transaction.
+	if ((int) db_fetch_cell('SELECT @@in_transaction') === 1) {
+		cacti_log('ERROR: Alarm ' . $key . ' not stored: called inside a transaction', false, 'HMIB');
+
+		return null;
+	}
 
 	$ok = db_execute('START TRANSACTION');
 
 	// Creating the row first means the locking read must find it, so a failed
 	// read can never restart the sequence.
 	if ($ok && $create) {
-		$ok = db_execute_prepared('INSERT IGNORE INTO plugin_hmib_alarms
+		// Unlike INSERT IGNORE this locks an existing row exclusively at once, so
+		// two pollers creating one key cannot deadlock upgrading a shared lock.
+		$ok = db_execute_prepared('INSERT INTO plugin_hmib_alarms
 			(alarm_key, host_id, kind, subject)
-			VALUES (?, ?, ?, ?)',
+			VALUES (?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE id = id',
 			[$key, $host_id, $kind, $subject]);
 	}
 
 	$row        = $ok ? db_fetch_row_prepared('SELECT * FROM plugin_hmib_alarms WHERE alarm_key = ? FOR UPDATE', [$key]) : false;
 	$transition = null;
 
-	if (empty($row)) {
-		$ok = $ok && !$create;
+	if ($row === false || empty($row)) {
+		// false is a database error; no row is only fine when none was created.
+		$ok = $ok && $row !== false && !$create;
 	} else {
 		$next       = $change($row);
 		$transition = $next['transition'];
 		$sequence   = (int) $row['sequence'] + ($transition !== null ? 1 : 0);
-		$episode    = (int) $row['episode'] + ($transition === 'raised' || $transition === 'occurrence' ? 1 : 0);
+		$episode    = (int) $row['episode'] + ($transition === 'raised' ? 1 : 0);
 		$value      = is_numeric($detail['value'] ?? null) ? (float) $detail['value'] : null;
 		$threshold  = is_numeric($detail['threshold'] ?? null) ? (float) $detail['threshold'] : null;
 		$summary    = isset($detail['summary']) ? mb_substr(mb_scrub($detail['summary']), 0, 255) : $row['summary'];
@@ -245,7 +298,7 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 		if ($ok && $transition !== null) {
 			$collector = empty($hmib_on_behalf) ? max(1, (int) ($host['poller_id'] ?? 1)) : 1;
 			$alarm     = ['episode' => $episode, 'sequence' => $sequence, 'severity' => $next['severity']] + $row;
-			$event     = hmib_alarm_event($alarm, $transition, $host, $detail, $collector, $now);
+			$event     = hmib_alarm_event($alarm, $transition, $host, ['summary' => $summary] + $detail, $collector, $now);
 
 			$ok = db_execute_prepared('INSERT INTO plugin_hmib_alarm_outbox
 				(alarm_id, host_id, poller_id, transition, payload, created, updated)
@@ -316,6 +369,9 @@ function hmib_alarm_event(array $alarm, string $transition, array $host, array $
  * Recovers every open alarm matching the filter, for example when its rule is
  * removed or threshold alerting moves to thold.
  *
+ * Each recovery opens and commits its own transaction; must not be called inside
+ * one.
+ *
  * @param string[]    $kinds   Alarm kinds to close.
  * @param string      $reason  Translated reason, sent with the recovery.
  * @param int|null    $host_id Only this host, when given.
@@ -328,7 +384,7 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 		return 0;
 	}
 
-	$sql_where  = "WHERE a.status = 'raised' AND a.kind IN (" . implode(', ', array_fill(0, count($kinds), '?')) . ')';
+	$sql_where  = "WHERE a.status = 'raised' AND a.kind IN (" . implode(', ', array_fill(0, cacti_count($kinds), '?')) . ')';
 	$sql_params = array_values($kinds);
 
 	if ($host_id !== null) {
@@ -338,7 +394,7 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 
 	if ($subject !== null) {
 		$sql_where .= ' AND a.subject = ?';
-		$sql_params[] = $subject;
+		$sql_params[] = hmib_alarm_subject($subject);
 	}
 
 	$closed = 0;

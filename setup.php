@@ -98,6 +98,8 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_collector_status`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarms`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarm_outbox`');
+	// Sequences restart with new tables, so the next install needs a new identity.
+	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_state`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');

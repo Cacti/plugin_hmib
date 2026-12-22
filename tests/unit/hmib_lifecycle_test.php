@@ -78,6 +78,9 @@ it('drops every table it owns on uninstall', function () {
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_state');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarms');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarm_outbox');
+
+	// A kept UUID with restarted sequences would be dropped as stale by Alarm Manager.
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 });
 
 it('skips the version check on pages that do not need it', function () {

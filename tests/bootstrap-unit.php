@@ -210,7 +210,8 @@ if (!function_exists('db_execute_prepared')) {
 			return $GLOBALS['__test_pdo_executed'];
 		}
 
-		return true;
+		// A test makes one statement fail with a hmib_test_mock_db() fixture.
+		return hmib_test_db_result('db_execute_prepared', $sql, $params, true);
 	}
 }
 

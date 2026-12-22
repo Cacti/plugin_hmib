@@ -13,7 +13,7 @@
 
 require_once __DIR__ . '/../support/db.php';
 
-const HMIB_ALARM_TEST_TABLES = array('host', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+const HMIB_ALARM_TEST_TABLES = array('host', 'settings', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
@@ -102,4 +102,39 @@ it('recovers matching alarms on close', function () {
 	$outbox = hmib_test_outbox();
 	expect($outbox)->toHaveCount(7);
 	expect(json_decode($outbox[6]['payload'], true)['details'])->toBe('moved to thold');
+});
+
+it('refuses to write inside a transaction the caller has open', function () {
+	$GLOBALS['__test_cacti_log'] = array();
+	hmib_test_sql('START TRANSACTION');
+
+	try {
+		expect(hmib_alarm_apply(hmib_test_alarm_host(), 'cpu', '', 'major', array()))->toBeNull();
+		expect((int) hmib_test_sql('SELECT @@in_transaction')->fetchColumn())->toBe(1);
+	} finally {
+		hmib_test_sql('ROLLBACK');
+	}
+
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_alarms')->fetchColumn())->toBe(0);
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('keeps the stored instance UUID', function () {
+	hmib_test_sql("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
+	hmib_test_sql("INSERT INTO settings (name, value) VALUES ('hmib_instance_uuid', 'first')");
+	// A stale cache that has not seen the row must not replace it.
+	$GLOBALS['__test_config'] = array();
+
+	hmib_alarms_setup();
+
+	expect(hmib_test_sql("SELECT value FROM settings WHERE name = 'hmib_instance_uuid'")->fetchColumn())->toBe('first');
+});
+
+it('keeps subjects that differ only in case apart, and closes a hashed one', function () {
+	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', '/srv/Data', 'warning', array());
+	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', '/srv/data', 'warning', array());
+	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', 'C:\\ Label:Data', 'warning', array());
+
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_alarms')->fetchColumn())->toBe(3);
+	expect(hmib_alarms_close(array('storage'), 'gone', 9001, 'C:\\ Label:Data'))->toBe(1);
 });
