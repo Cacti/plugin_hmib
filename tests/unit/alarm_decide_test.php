@@ -1,0 +1,156 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Unit coverage for includes/alarms.php: the raise/update/recover rules, the
+ * Alarm Manager event and the statements written for one alarm change.
+ */
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../includes/alarms.php';
+});
+
+beforeEach(function () {
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_db_calls'] = array();
+	$GLOBALS['__test_cacti_log'] = array();
+	$GLOBALS['__test_config']   = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555');
+	$GLOBALS['hmib_on_behalf']  = false;
+});
+
+afterAll(function () {
+	$GLOBALS['__test_config'] = array();
+});
+
+function hmib_test_alarm_row(array $values = array()): array {
+	return $values + array('id' => 7, 'host_id' => 3, 'alarm_key' => 'hmib:3:cpu', 'kind' => 'cpu', 'status' => 'cleared',
+		'severity' => '', 'episode' => 0, 'sequence' => 0, 'streak' => 0, 'summary' => '', 'value' => null, 'threshold' => null);
+}
+
+function hmib_test_alarm_calls(string $needle): array {
+	return array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) use ($needle) {
+		return strpos($call['sql'], $needle) !== false;
+	}));
+}
+
+it('builds alarm keys with and without a subject', function () {
+	expect(hmib_alarm_key(3, 'cpu'))->toBe('hmib:3:cpu');
+	expect(hmib_alarm_key(3, 'storage', '31'))->toBe('hmib:3:storage:31');
+});
+
+it('raises only after the required streak', function () {
+	$first = hmib_alarm_decide(null, 'major', 2);
+	expect($first)->toBe(array('transition' => null, 'streak' => 1));
+
+	$second = hmib_alarm_decide(array('status' => 'cleared', 'severity' => 'major', 'streak' => 1), 'major', 2);
+	expect($second)->toBe(array('transition' => 'raised', 'streak' => 2));
+});
+
+it('sends updated when severity changes while raised', function () {
+	$row = array('status' => 'raised', 'severity' => 'warning', 'streak' => 1);
+
+	expect(hmib_alarm_decide($row, 'critical', 1)['transition'])->toBe('updated');
+	expect(hmib_alarm_decide($row, 'warning', 1)['transition'])->toBeNull();
+});
+
+it('recovers on the first clear sample and resets the streak', function () {
+	$row = array('status' => 'raised', 'severity' => 'major', 'streak' => 4);
+
+	expect(hmib_alarm_decide($row, null, 2))->toBe(array('transition' => 'recovered', 'streak' => 0));
+});
+
+it('does nothing when clear and already cleared', function () {
+	expect(hmib_alarm_decide(null, null, 1))->toBe(array('transition' => null, 'streak' => 0));
+	expect(hmib_alarm_decide(array('status' => 'cleared', 'severity' => '', 'streak' => 1), null, 2))
+		->toBe(array('transition' => null, 'streak' => 0));
+});
+
+it('records a reboot as a single occurrence', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row(array('alarm_key' => 'hmib:3:device_reboot', 'kind' => 'device_reboot', 'sequence' => 4, 'episode' => 4)));
+
+	hmib_alarm_occurrence(array('id' => 3, 'hostname' => 'h3', 'description' => 'three', 'poller_id' => 2), 'device_reboot', 'warning', array('summary' => 'h3 rebooted'));
+
+	$outbox = hmib_test_alarm_calls('INSERT INTO plugin_hmib_alarm_outbox');
+	expect($outbox)->toHaveCount(1);
+	expect($outbox[0]['params'][2])->toBe(2);
+	expect($outbox[0]['params'][3])->toBe('occurrence');
+
+	$event = json_decode($outbox[0]['params'][4], true);
+	expect($event['transition'])->toBe('occurrence');
+	expect($event['severity'])->toBe('warning');
+	expect($event['sequence'])->toBe(5);
+
+	$update = hmib_test_alarm_calls('UPDATE plugin_hmib_alarms');
+	expect($update[0]['params'][0])->toBe('cleared');
+	expect($update[0]['params'][3])->toBe(5);
+});
+
+it('builds an event Alarm Manager accepts', function () {
+	// Alarm Manager 1.0.1 includes/events.php, alarmmanager_validate_event().
+	$required = array('event_id', 'source', 'source_instance', 'resource_id', 'alarm_key', 'episode_id', 'sequence', 'transition', 'severity', 'occurred_at', 'collector_id', 'device', 'summary', 'details', 'context');
+
+	$alarm = array('alarm_key' => 'hmib:3:cpu', 'host_id' => '3', 'kind' => 'cpu', 'episode' => '2', 'sequence' => '6', 'severity' => 'critical');
+	$host  = array('id' => '3', 'hostname' => 'h3', 'description' => str_repeat('é', 400));
+	$event = hmib_alarm_event($alarm, 'recovered', $host, array('summary' => 'ok', 'value' => 12.5, 'threshold' => 90), 2, 1796000000);
+
+	expect(array_keys($event))->toBe($required);
+	expect($event['severity'])->toBe('clear');
+	expect($event['sequence'])->toBeInt()->toBe(6);
+	expect($event['episode_id'])->toBe('2');
+	expect($event['collector_id'])->toBe(2);
+	expect($event['source'])->toBe('hmib');
+	expect($event['resource_id'])->toBe('device:3');
+	expect($event['occurred_at'])->toBe('2026-11-30T00:53:20Z');
+	expect($event['event_id'])->toBe(hash('sha256', '11111111-2222-4333-8444-555555555555|hmib:3:cpu|6'));
+	expect($event['device']['id'])->toBe(3);
+	expect(strlen($event['device']['description']))->toBeLessThanOrEqual(512);
+	expect($event['context'])->toBe(array('rule_name' => '', 'rule_type' => 'hmib-cpu', 'metric' => '', 'metric_value' => '12.5', 'threshold' => '90'));
+	expect(hmib_alarm_event($alarm, 'raised', $host, array(), 1, 1796000000)['severity'])->toBe('critical');
+});
+
+it('sends on behalf of a remote without advancing counters', function () {
+	$GLOBALS['hmib_on_behalf'] = true;
+	$host = array('id' => 3, 'poller_id' => 2);
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row(array('streak' => 2)));
+
+	expect(hmib_alarm_apply($host, 'collection_failed', 'hrSystem', 'major', array(), 3))->toBeNull();
+	expect(hmib_test_alarm_calls('UPDATE plugin_hmib_alarms')[0]['params'][4])->toBe(2);
+	expect(hmib_test_alarm_calls('plugin_hmib_alarm_outbox'))->toBe(array());
+
+	expect(hmib_alarm_apply($host, 'cpu', '', 'major', array()))->toBe('raised');
+	expect(hmib_test_alarm_calls('INSERT INTO plugin_hmib_alarm_outbox')[0]['params'][2])->toBe(1);
+});
+
+it('rolls back and logs once when the row cannot be locked or written', function () {
+	expect(hmib_alarm_apply(array('id' => 3), 'cpu', '', 'major', array()))->toBeNull();
+
+	expect(hmib_test_alarm_calls('ROLLBACK'))->toHaveCount(1);
+	expect(hmib_test_alarm_calls('COMMIT'))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('writes nothing for a clear sample of an alarm never seen', function () {
+	expect(hmib_alarm_apply(array('id' => 3), 'cpu', '', null, array()))->toBeNull();
+
+	expect(hmib_test_alarm_calls('INSERT'))->toBe(array());
+	expect(hmib_test_alarm_calls('UPDATE plugin_hmib_alarms'))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
+
+it('generates the instance UUID once', function () {
+	$GLOBALS['__test_config'] = array();
+
+	hmib_alarms_setup();
+	$uuid = read_config_option('hmib_instance_uuid');
+	hmib_alarms_setup();
+
+	expect($uuid)->toMatch('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/');
+	expect(read_config_option('hmib_instance_uuid'))->toBe($uuid);
+});

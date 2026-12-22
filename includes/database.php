@@ -151,6 +151,7 @@ function hmib_setup_table(): void {
 
 	hmib_collector_status_setup();
 	hmib_process_events_setup();
+	hmib_alarms_setup();
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_processes` (
 		`pid` int(10) unsigned NOT NULL,

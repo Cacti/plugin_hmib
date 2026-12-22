@@ -27,6 +27,7 @@ require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
+require_once(__DIR__ . '/includes/alarms.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -95,6 +96,8 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_ignore`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_collector_status`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarms`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarm_outbox`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_state`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
@@ -219,6 +222,7 @@ function hmib_check_upgrade(): void {
 
 		hmib_collector_status_setup();
 		hmib_process_events_setup();
+		hmib_alarms_setup();
 		hmib_convert_innodb();
 		hmib_type_frequency_setup();
 

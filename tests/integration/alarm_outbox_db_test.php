@@ -1,0 +1,105 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the alarm and outbox statements of includes/alarms.php against MariaDB.
+ */
+
+require_once __DIR__ . '/../support/db.php';
+
+const HMIB_ALARM_TEST_TABLES = array('host', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+
+beforeAll(function () {
+	require_once __DIR__ . '/../../setup.php';
+});
+
+beforeEach(function () {
+	if (hmib_test_connect() === null) {
+		$this->markTestSkipped('No MariaDB with a Cacti schema is reachable (see tests/support/db.php).');
+	}
+
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_config'] = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555');
+	$GLOBALS['hmib_on_behalf'] = false;
+	hmib_test_create_plugin_tables();
+	hmib_test_snapshot(HMIB_ALARM_TEST_TABLES);
+	$GLOBALS['__test_pdo']      = hmib_test_connect();
+	$GLOBALS['__test_db_calls'] = array();
+
+	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9001, 'h1', 'one', 1), (9002, 'h2', 'two', 1)");
+});
+
+afterEach(function () {
+	unset($GLOBALS['__test_pdo']);
+	$GLOBALS['__test_config'] = array();
+
+	if (hmib_test_connect() !== null) {
+		hmib_test_restore(HMIB_ALARM_TEST_TABLES);
+	}
+});
+
+function hmib_test_alarm_host(int $id = 9001): array {
+	return array('id' => $id, 'hostname' => 'h', 'description' => 'd', 'poller_id' => 1);
+}
+
+function hmib_test_outbox(): array {
+	return hmib_test_sql('SELECT * FROM plugin_hmib_alarm_outbox ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+}
+
+it('writes the alarm and its outbox row together', function () {
+	$detail = array('summary' => 'CPU high', 'value' => 95, 'threshold' => 90);
+
+	expect(hmib_alarm_apply(hmib_test_alarm_host(), 'cpu', '', 'critical', $detail))->toBe('raised');
+	expect(hmib_alarm_apply(hmib_test_alarm_host(), 'cpu', '', 'critical', $detail))->toBeNull();
+
+	$alarms = hmib_test_sql('SELECT * FROM plugin_hmib_alarms')->fetchAll(PDO::FETCH_ASSOC);
+	expect($alarms)->toHaveCount(1);
+	expect($alarms[0]['alarm_key'])->toBe('hmib:9001:cpu');
+	expect($alarms[0]['status'])->toBe('raised');
+	expect((float) $alarms[0]['value'])->toBe(95.0);
+	expect($alarms[0]['first_raised'])->not->toBeNull();
+
+	$outbox = hmib_test_outbox();
+	expect($outbox)->toHaveCount(1);
+	expect((int) $outbox[0]['alarm_id'])->toBe((int) $alarms[0]['id']);
+	expect($outbox[0]['state'])->toBe('pending');
+	expect(json_decode($outbox[0]['payload'], true)['alarm_key'])->toBe('hmib:9001:cpu');
+});
+
+it('keeps sequence increasing across episodes', function () {
+	hmib_alarm_apply(hmib_test_alarm_host(), 'process_missing', '4', 'major', array());
+	hmib_alarm_apply(hmib_test_alarm_host(), 'process_missing', '4', null, array());
+	hmib_alarm_apply(hmib_test_alarm_host(), 'process_missing', '4', 'major', array());
+
+	$events = array_map(function ($row) {
+		$event = json_decode($row['payload'], true);
+
+		return array($row['transition'], $event['sequence'], $event['episode_id']);
+	}, hmib_test_outbox());
+
+	expect($events)->toBe(array(array('raised', 1, '1'), array('recovered', 2, '1'), array('raised', 3, '2')));
+});
+
+it('recovers matching alarms on close', function () {
+	hmib_alarm_apply(hmib_test_alarm_host(), 'cpu', '', 'warning', array('summary' => 'CPU'));
+	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', '31', 'warning', array());
+	hmib_alarm_apply(hmib_test_alarm_host(9002), 'storage', '31', 'warning', array());
+	hmib_alarm_apply(hmib_test_alarm_host(), 'process_missing', '4', 'major', array());
+
+	expect(hmib_alarms_close(HMIB_THRESHOLD_KINDS, 'moved to thold', 9001, '31'))->toBe(1);
+	expect(hmib_alarms_close(HMIB_THRESHOLD_KINDS, 'moved to thold'))->toBe(2);
+	expect(hmib_alarms_close(array(), 'nothing'))->toBe(0);
+
+	$open = hmib_test_sql("SELECT kind FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchAll(PDO::FETCH_COLUMN);
+	expect($open)->toBe(array('process_missing'));
+
+	$outbox = hmib_test_outbox();
+	expect($outbox)->toHaveCount(7);
+	expect(json_decode($outbox[6]['payload'], true)['details'])->toBe('moved to thold');
+});

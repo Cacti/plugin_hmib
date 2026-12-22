@@ -37,6 +37,7 @@ require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
+require_once(__DIR__ . '/includes/alarms.php');
 
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
@@ -589,6 +590,7 @@ function process_hosts(): void {
 	hmib_collector_status_setup();
 	hmib_process_events_setup();
 	hmib_type_frequency_setup();
+	hmib_alarms_setup();
 
 	hmib_poll_runs_prune();
 
