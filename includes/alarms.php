@@ -450,6 +450,28 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 }
 
 /**
+ * Recovers the open alarms of devices that have been removed from Cacti.
+ *
+ * Opens and commits its own transactions; must not be called inside one.
+ *
+ * @return int The number of alarms recovered.
+ */
+function hmib_alarms_close_removed(): int {
+	$gone = db_fetch_assoc("SELECT DISTINCT a.host_id
+		FROM plugin_hmib_alarms AS a
+		LEFT JOIN host AS h ON h.id = a.host_id
+		WHERE a.status = 'raised' AND h.id IS NULL");
+
+	$closed = 0;
+
+	foreach ($gone ?: [] as $row) {
+		$closed += hmib_alarms_close(HMIB_ALARM_KINDS, __('device removed', 'hmib'), (int) $row['host_id']);
+	}
+
+	return $closed;
+}
+
+/**
  * Sends this poller's pending outbox rows to Alarm Manager, in order. Rows that
  * maint suppresses are not sent; a suppressed alarm still open when its
  * maintenance ends is re-armed so the next evaluation raises it again.
@@ -479,10 +501,10 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 	if ($in_maint === null) {
 		// The poller does not load maint's functions by itself.
 		if (api_plugin_is_enabled('maint')) {
-			foreach (['/plugins/maint/includes/functions.php', '/plugins/maint/functions.php'] as $file) {
-				if (is_file($config['base_path'] . $file)) {
-					include_once($config['base_path'] . $file);
-				}
+			$file = $config['base_path'] . '/plugins/maint/functions.php';
+
+			if (is_file($file)) {
+				include_once($file);
 			}
 		}
 
@@ -495,10 +517,14 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		ORDER BY id
 		LIMIT 500", [$poller_id]);
 
+	if ($rows === false) {
+		return $counts;
+	}
+
 	$enabled = api_plugin_is_enabled('alarmmanager');
 	$waiting = [];
 
-	foreach ((array) $rows as $row) {
+	foreach ($rows as $row) {
 		// Alarm Manager drops a sequence at or below the last one it saw for a
 		// key, so nothing may overtake a row that is waiting for a retry.
 		if (isset($waiting[$row['alarm_id']])) {
@@ -522,6 +548,9 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 
 		if ($raise === 'suppressed' || ($row['transition'] !== 'recovered' && $in_maint((int) $row['host_id']))) {
 			$state = 'suppressed';
+		} elseif (!$enabled && $raise === 'delivered' && $row['transition'] === 'recovered' && time() - (int) $row['created_ts'] < 86400) {
+			// Alarm Manager has this alarm open: wait for it to come back.
+			$state = 'pending';
 		} elseif (!$enabled) {
 			$state = 'skipped';
 			cacti_log('HMIB: Alarm Manager is not enabled, not sending ' . $label, false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
@@ -540,7 +569,9 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 				$state = 'delivered';
 			} else {
 				$error = mb_strcut((string) ($result['error'] ?? $status), 0, 255);
-				$state = time() - (int) $row['created_ts'] >= 86400 ? 'failed' : 'pending';
+				// Alarm Manager will never accept these, however often they are sent.
+				$permanent = in_array($error, ['invalid_event', 'event_identity_conflict', 'invalid_payload'], true);
+				$state     = $permanent || time() - (int) $row['created_ts'] >= 86400 ? 'failed' : 'pending';
 
 				if ($state === 'failed') {
 					cacti_log('HMIB: alarm delivery failed for ' . $label . ' after ' . $attempts . ' attempts: ' . $error, false, 'HMIB');
@@ -565,12 +596,13 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 	}
 
 	// Still failing after maintenance: clear it, unsent, so it raises again.
+	// Owned by whoever sends its rows, which is not always host.poller_id.
 	$held = db_fetch_assoc_prepared("SELECT a.id, a.host_id
 		FROM plugin_hmib_alarms AS a
-		INNER JOIN host AS h ON h.id = a.host_id
-		WHERE a.status = 'raised' AND a.suppressed = 1 AND a.raise_delivered = 0 AND h.poller_id = ?", [$poller_id]);
+		WHERE a.status = 'raised' AND a.suppressed = 1 AND a.raise_delivered = 0
+		AND EXISTS (SELECT 1 FROM plugin_hmib_alarm_outbox AS o WHERE o.alarm_id = a.id AND o.poller_id = ?)", [$poller_id]);
 
-	foreach ((array) $held as $alarm) {
+	foreach ($held ?: [] as $alarm) {
 		if (!$in_maint((int) $alarm['host_id'])) {
 			db_execute_prepared("UPDATE plugin_hmib_alarms SET status = 'cleared'
 				WHERE id = ? AND status = 'raised' AND suppressed = 1 AND raise_delivered = 0", [$alarm['id']]);
@@ -582,7 +614,8 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 
 /**
  * Deletes finished outbox rows older than the retention. Alarm rows are never
- * deleted.
+ * deleted. A raise is kept while its alarm is open or has rows still to send:
+ * the dispatcher reads it.
  *
  * @param int $days Days to keep; 0 keeps them all.
  *
@@ -590,8 +623,13 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
  */
 function hmib_alarms_prune(int $days): void {
 	if ($days > 0) {
-		db_execute_prepared("DELETE FROM plugin_hmib_alarm_outbox
-			WHERE state IN ('delivered', 'suppressed', 'skipped', 'failed')
-			AND updated < NOW() - INTERVAL ? DAY", [$days]);
+		db_execute_prepared("DELETE o FROM plugin_hmib_alarm_outbox AS o
+			LEFT JOIN plugin_hmib_alarms AS a
+			ON a.id = o.alarm_id AND a.status = 'raised' AND o.transition = 'raised'
+			LEFT JOIN plugin_hmib_alarm_outbox AS p
+			ON p.alarm_id = o.alarm_id AND p.state = 'pending' AND o.transition = 'raised'
+			WHERE o.state IN ('delivered', 'suppressed', 'skipped', 'failed')
+			AND o.updated < NOW() - INTERVAL ? DAY
+			AND a.id IS NULL AND p.id IS NULL", [$days]);
 	}
 }

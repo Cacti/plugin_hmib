@@ -214,15 +214,6 @@ it('never submits inside a transaction', function () use ($no_maint) {
 	hmib_test_pending(array(hmib_test_dispatch_row(1)));
 	$open = array();
 
-	hmib_alarms_dispatch(1, function () use (&$open) {
-		$open[] = hmib_alarm_in_transaction();
-
-		return array('status' => 'accepted');
-	}, $no_maint);
-
-	expect($open)->toBe(array(false));
-	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->not->toContain('START TRANSACTION');
-
 	// A caller holding a transaction open: nothing is sent or written.
 	hmib_test_mock_db('db_fetch_cell', 'VERSION()', '11.4.0-MariaDB');
 	hmib_test_mock_db('db_fetch_cell', '@@in_transaction', 1);
@@ -232,7 +223,7 @@ it('never submits inside a transaction', function () use ($no_maint) {
 		$open[] = true;
 	}, $no_maint);
 
-	expect($open)->toBe(array(false));
+	expect($open)->toBe(array());
 	expect(array_sum($result))->toBe(0);
 	expect(hmib_test_outcomes())->toBe(array());
 });
@@ -240,23 +231,90 @@ it('never submits inside a transaction', function () use ($no_maint) {
 it('loads maint so the default check can see it', function () {
 	$config = $GLOBALS['config'];
 	$base   = sys_get_temp_dir() . '/hmib_maint_' . getmypid();
-	mkdir($base . '/plugins/maint/includes', 0700, true);
-	file_put_contents($base . '/plugins/maint/includes/functions.php', '<?php function plugin_maint_check_cacti_host($host_id) { return $host_id === 7; }');
-	$GLOBALS['config']['base_path'] = $base;
-	hmib_test_pending(array(hmib_test_dispatch_row(1)));
+	$file   = $base . '/plugins/maint/functions.php';
+	mkdir(dirname($file), 0700, true);
+	// PHP cannot undeclare a function, so this one is inert once the global goes.
+	file_put_contents($file, '<?php function plugin_maint_check_cacti_host($host_id) { return $host_id === ($GLOBALS["__test_maint_host"] ?? null); }');
+
+	try {
+		$GLOBALS['config']['base_path']  = $base;
+		$GLOBALS['__test_maint_host']    = 7;
+		hmib_test_pending(array(hmib_test_dispatch_row(1)));
+
+		$result = hmib_alarms_dispatch(1, function () {
+			return array('status' => 'accepted');
+		});
+
+		expect($result['suppressed'])->toBe(1);
+	} finally {
+		unset($GLOBALS['__test_maint_host']);
+		$GLOBALS['config'] = $config;
+		unlink($file);
+		rmdir(dirname($file));
+		rmdir($base . '/plugins');
+		rmdir($base);
+	}
+});
+
+it('holds a recovery for 24 hours while Alarm Manager is off, after a delivered raise', function () use ($no_maint) {
+	$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
+	hmib_test_raise_state('delivered');
+	hmib_test_pending(array(
+		hmib_test_dispatch_row(1, 'recovered', array('attempts' => 2)),
+		hmib_test_dispatch_row(2, 'recovered', array('created_ts' => time() - 86401)),
+		hmib_test_dispatch_row(3, 'updated'),
+		hmib_test_dispatch_row(4),
+	));
+
+	$result = hmib_alarms_dispatch(1, function () {
+		throw new RuntimeException('must not submit');
+	}, $no_maint);
+
+	expect(hmib_test_outcomes())->toBe(array(
+		array('pending', 2, '', 1),
+		array('skipped', 0, '', 2),
+		array('skipped', 0, '', 3),
+		array('skipped', 0, '', 4),
+	));
+	expect($result['retry'])->toBe(1);
+});
+
+it('skips a recovery at once when its raise never arrived', function () use ($no_maint) {
+	$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
+	hmib_test_raise_state('skipped');
+	hmib_test_pending(array(hmib_test_dispatch_row(1, 'recovered')));
+
+	expect(hmib_alarms_dispatch(1, null, $no_maint)['skipped'])->toBe(1);
+});
+
+it('does nothing when the database read fails', function () use ($no_maint) {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_alarm', false);
 
 	$result = hmib_alarms_dispatch(1, function () {
 		return array('status' => 'accepted');
-	});
+	}, $no_maint);
 
-	$GLOBALS['config'] = $config;
-	unlink($base . '/plugins/maint/includes/functions.php');
-	rmdir($base . '/plugins/maint/includes');
-	rmdir($base . '/plugins/maint');
-	rmdir($base . '/plugins');
-	rmdir($base);
+	expect(array_sum($result))->toBe(0);
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
 
-	expect($result['suppressed'])->toBe(1);
+it('fails permanent rejections at once and does not hold later rows', function () use ($no_maint) {
+	hmib_test_pending(array(
+		hmib_test_dispatch_row(1),
+		hmib_test_dispatch_row(2, 'raised', array('alarm_id' => 1)),
+		hmib_test_dispatch_row(3, 'raised', array('alarm_id' => 1, 'payload' => 'not json')),
+		hmib_test_dispatch_row(4, 'raised', array('alarm_id' => 1)),
+	));
+	$errors = array('e1' => 'invalid_event', 'e2' => 'event_identity_conflict');
+
+	$result = hmib_alarms_dispatch(1, function (array $event) use ($errors) {
+		return isset($errors[$event['event_id']]) ? array('status' => 'failed', 'error' => $errors[$event['event_id']]) : array('status' => 'accepted');
+	}, $no_maint);
+
+	expect($result)->toBe(array('delivered' => 1, 'suppressed' => 0, 'skipped' => 0, 'failed' => 3, 'retry' => 0));
+	expect(array_column(hmib_test_outcomes(), 2))->toBe(array('invalid_event', 'event_identity_conflict', 'invalid_payload', ''));
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(3);
 });
 
 it('prunes only finished outbox rows, never alarms', function () {
@@ -265,7 +323,6 @@ it('prunes only finished outbox rows, never alarms', function () {
 
 	hmib_alarms_prune(30);
 	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
-	expect($GLOBALS['__test_db_calls'][0]['sql'])->toStartWith('DELETE FROM plugin_hmib_alarm_outbox');
-	expect($GLOBALS['__test_db_calls'][0]['sql'])->not->toContain("'pending'");
+	expect($GLOBALS['__test_db_calls'][0]['sql'])->toStartWith('DELETE o FROM plugin_hmib_alarm_outbox AS o');
 	expect($GLOBALS['__test_db_calls'][0]['params'])->toBe(array(30));
 });

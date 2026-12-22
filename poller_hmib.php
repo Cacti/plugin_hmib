@@ -739,6 +739,7 @@ function process_hosts(): void {
 
 	if ((int) ($config['poller_id'] ?? 1) === 1) {
 		hmib_alarms_prune($events_days);
+		hmib_alarms_close_removed();
 	}
 
 	print "NOTE: Updating Summary Statistics for Each Host\n";

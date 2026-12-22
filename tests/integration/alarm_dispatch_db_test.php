@@ -30,7 +30,8 @@ if (!function_exists('api_plugin_hook_function')) {
 }
 
 function hmib_test_alarm_submit_hook(array $envelope): array {
-	$GLOBALS['__test_submitted'][] = $envelope;
+	$GLOBALS['__test_submitted'][]      = $envelope;
+	$GLOBALS['__test_submit_in_txn'][] = $GLOBALS['__test_pdo']->inTransaction();
 	$envelope['status']            = 'accepted';
 
 	return $envelope;
@@ -38,6 +39,10 @@ function hmib_test_alarm_submit_hook(array $envelope): array {
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
+});
+
+afterAll(function () {
+	unset($GLOBALS['__test_submit_in_txn']);
 });
 
 beforeEach(function () {
@@ -48,6 +53,17 @@ beforeEach(function () {
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_config']    = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555');
 	$GLOBALS['__test_submitted'] = array();
+	$GLOBALS['__test_submit_in_txn'] = array();
+
+	// hmib_setup_table() include_once()s core's database.php.
+	$stub = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
+
+	if (!is_dir($stub)) {
+		mkdir($stub, 0777, true);
+	}
+
+	file_put_contents($stub . '/database.php', "<?php\n");
+	$GLOBALS['config']['library_path'] = $stub;
 	$GLOBALS['hmib_on_behalf']   = false;
 	hmib_test_create_plugin_tables();
 	hmib_test_snapshot(HMIB_DISPATCH_TEST_TABLES);
@@ -70,8 +86,8 @@ afterEach(function () {
 	}
 });
 
-function hmib_test_dispatch_apply(?string $want): ?string {
-	$host = array('id' => 9001, 'hostname' => 'h1', 'description' => 'one', 'poller_id' => 1);
+function hmib_test_dispatch_apply(?string $want, int $id = 9001, int $poller_id = 1): ?string {
+	$host = array('id' => $id, 'hostname' => 'h1', 'description' => 'one', 'poller_id' => $poller_id);
 
 	return hmib_alarm_apply($host, 'cpu', '', $want, array('summary' => 'CPU "high" – 95%', 'value' => 95, 'threshold' => 90));
 }
@@ -86,6 +102,7 @@ it('delivers end to end through a stub alarmmanager_submit hook', function () {
 
 	expect(hmib_alarms_dispatch(2)['delivered'])->toBe(0);
 	expect(hmib_alarms_dispatch(1)['delivered'])->toBe(1);
+	expect($GLOBALS['__test_submit_in_txn'])->toBe(array(false));
 	expect($GLOBALS['__test_submitted'])->toBe(array(array('contract_version' => 1, 'status' => 'unhandled', 'event' => $stored)));
 	expect($stored['alarm_key'])->toBe('hmib:9001:cpu');
 	expect(hmib_test_dispatch_column('SELECT state FROM plugin_hmib_alarm_outbox'))->toBe(array('delivered'));
@@ -129,4 +146,49 @@ it('suppresses the recovery of a raise that maintenance swallowed, and prunes ol
 	hmib_alarms_prune(30);
 	expect(hmib_test_dispatch_column('SELECT transition FROM plugin_hmib_alarm_outbox'))->toBe(array('recovered'));
 	expect(hmib_test_dispatch_column('SELECT COUNT(*) FROM plugin_hmib_alarms'))->toEqual(array(1));
+});
+
+it('re-arms on-behalf and poller 0 alarms, even after their rows aged past retention', function () {
+	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9002, 'h2', 'two', 0), (9003, 'h3', 'three', 2)");
+	hmib_test_dispatch_apply('critical', 9002, 0);
+	$GLOBALS['hmib_on_behalf'] = true;
+	hmib_test_dispatch_apply('critical', 9003, 2);
+	$GLOBALS['hmib_on_behalf'] = false;
+
+	expect(hmib_alarms_dispatch(1, null, fn () => true)['suppressed'])->toBe(2);
+	hmib_test_sql('UPDATE plugin_hmib_alarm_outbox SET updated = NOW() - INTERVAL 31 DAY');
+	hmib_alarms_prune(30);
+	hmib_alarms_dispatch(1, null, fn () => false);
+
+	expect(hmib_test_dispatch_column('SELECT status FROM plugin_hmib_alarms ORDER BY host_id'))->toBe(array('cleared', 'cleared'));
+});
+
+it('keeps the raise of an open or unsent alarm when pruning', function () {
+	hmib_test_dispatch_apply('critical');
+	hmib_alarms_dispatch(1, null, fn () => false);
+	hmib_test_sql('UPDATE plugin_hmib_alarm_outbox SET updated = NOW() - INTERVAL 31 DAY');
+
+	hmib_alarms_prune(30);
+	expect(hmib_test_dispatch_column('SELECT transition FROM plugin_hmib_alarm_outbox'))->toBe(array('raised'));
+
+	hmib_test_dispatch_apply(null);
+	hmib_alarms_prune(30);
+	expect(hmib_test_dispatch_column('SELECT transition FROM plugin_hmib_alarm_outbox ORDER BY id'))->toBe(array('raised', 'recovered'));
+});
+
+it('closes the alarms of a deleted device and sends their recovery', function () {
+	hmib_test_dispatch_apply('critical');
+	expect(hmib_alarms_dispatch(1, null, fn () => false)['delivered'])->toBe(1);
+	expect(hmib_alarms_close_removed())->toBe(0);
+
+	hmib_test_sql('DELETE FROM host WHERE id = 9001');
+
+	expect(hmib_alarms_close_removed())->toBe(1);
+	expect(hmib_test_dispatch_column('SELECT status FROM plugin_hmib_alarms'))->toBe(array('cleared'));
+	expect(hmib_alarms_dispatch(1, null, fn () => false)['delivered'])->toBe(1);
+
+	$event = $GLOBALS['__test_submitted'][1]['event'];
+	expect($event['transition'])->toBe('recovered');
+	expect($event['details'])->toBe('device removed');
+	expect($event['collector_id'])->toBe(1);
 });
