@@ -14,6 +14,7 @@
 beforeAll(function () {
 	require_once __DIR__ . '/../bench/make_snmprec.php';
 	require_once __DIR__ . '/../bench/bench_devices.php';
+	require_once __DIR__ . '/../bench/bench_run.php';
 });
 
 /** A small snmpwalk -On output with two processes' worth of each table. */
@@ -104,3 +105,45 @@ it('spreads benchmark devices round-robin over the simulator ports', function ()
 
 	expect($args)->toContain('--description=hmib-bench-0006', '--community=bench0006', '--port=1162', '--ip=192.0.2.1', '--site=7', '--template=3', '--proxy');
 });
+
+it('rejects a mistyped or unusable option before changing anything', function (array $args) {
+	$command = array_merge(array(PHP_BINARY, __DIR__ . '/../bench/bench_devices.php', 'add', '--count=2', '--target=192.0.2.1'), $args);
+
+	exec(implode(' ', array_map('escapeshellarg', $command)) . ' 2>&1', $output, $status);
+
+	expect($status)->toBe(1);
+	expect(implode("\n", $output))->toStartWith('ERROR:');
+})->with(array(
+	'typo of dry-run'  => array(array('--dryrun')),
+	'non-numeric port' => array(array('--ports=abc', '--dry-run')),
+	'port zero'        => array(array('--ports=0-3', '--dry-run')),
+	'reversed range'   => array(array('--ports=1164-1161', '--dry-run')),
+	'no dashes'        => array(array('dry-run')),
+	'dry-run=no'       => array(array('--dry-run=no')),
+	'bad count'        => array(array('--count=5x', '--dry-run')),
+));
+
+it('parses the allowed options', function () {
+	expect(hmib_bench_parse_args(array('--count=3', '--dry-run'), array('count', 'dry-run')))->toBe(array('count' => '3', 'dry-run' => ''));
+});
+
+it('makes every table but installed software due in a gated run, and only it in a sweep', function () {
+	$all = array('hrSystem', 'hrSWRun', 'hrSWRunPerf', 'hrStorage', 'hrDevices', 'hrProcessor', 'hrSWInstalled');
+
+	expect(hmib_bench_due('gated', $all))->toBe(array('hrSystem', 'hrSWRun', 'hrSWRunPerf', 'hrStorage', 'hrDevices', 'hrProcessor'));
+
+	// The system group is collected on every run, due or not.
+	expect(hmib_bench_due('sweep', $all))->toBe(array('hrSystem', 'hrSWInstalled'));
+});
+
+it('passes a run only when every device was collected, all ok, inside the limit', function (string $mode, int $devices, float $seconds, int $failed, int $empty, bool $passes) {
+	expect(hmib_bench_passes($mode, 500, $devices, $seconds, $failed, $empty))->toBe($passes);
+})->with(array(
+	'gated ok'        => array('gated', 500, 59.9, 0, 0, true),
+	'gated slow'      => array('gated', 500, 60.0, 0, 0, false),
+	'sweep ok'        => array('sweep', 500, 299.9, 0, 0, true),
+	'sweep slow'      => array('sweep', 500, 300.0, 0, 0, false),
+	'missing device'  => array('gated', 499, 10.0, 0, 0, false),
+	'failed table'    => array('gated', 500, 10.0, 1, 0, false),
+	'empty table'     => array('gated', 500, 10.0, 0, 1, false),
+));

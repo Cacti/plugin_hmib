@@ -44,9 +44,51 @@ const HMIB_BENCH_SITE = 'hmib-bench';
  * @return array<int, int>
  */
 function hmib_bench_ports(string $range): array {
-	$ends = array_map('intval', explode('-', $range, 2));
+	if (preg_match('/^(\d{1,5})(?:-(\d{1,5}))?$/', $range, $m)) {
+		$first = (int) $m[1];
+		$last  = (int) ($m[2] ?? $m[1]);
 
-	return range($ends[0], end($ends));
+		if ($first >= 1 && $first <= $last && $last <= 65535) {
+			return range($first, $last);
+		}
+	}
+
+	throw new InvalidArgumentException("Invalid ports: $range");
+}
+
+/**
+ * Parses '--name=value' options, refusing anything else: a typo of --dry-run
+ * must not add hundreds of devices.
+ *
+ * @param array<int, string> $args    The arguments.
+ * @param array<int, string> $allowed The option names accepted.
+ *
+ * @return array<string, string> name => value.
+ */
+function hmib_bench_parse_args(array $args, array $allowed): array {
+	$options = [];
+
+	foreach ($args as $arg) {
+		[$name, $value] = array_pad(explode('=', $arg, 2), 2, '');
+
+		if (!str_starts_with($name, '--') || !in_array(substr($name, 2), $allowed, true)) {
+			throw new InvalidArgumentException("Unknown option: $arg");
+		}
+
+		$name = substr($name, 2);
+
+		if ($name == 'dry-run' && $arg !== '--dry-run') {
+			throw new InvalidArgumentException("--dry-run takes no value: $arg");
+		}
+
+		if ($name == 'count' && (!ctype_digit($value) || $value < 1)) {
+			throw new InvalidArgumentException("--count must be a positive number: $arg");
+		}
+
+		$options[$name] = $value;
+	}
+
+	return $options;
 }
 
 /**
@@ -133,7 +175,14 @@ function hmib_bench_add(int $count, string $target, array $ports): int {
 		$find    = 'SELECT id FROM host WHERE site_id = ? AND description = ?';
 		$host_id = db_fetch_cell_prepared($find, [$site_id, $name]);
 
-		if (!$host_id) {
+		if ($host_id) {
+			$port    = $ports[($device - 1) % count($ports)];
+			$current = db_fetch_row_prepared('SELECT hostname, snmp_port FROM host WHERE id = ?', [$host_id]);
+
+			if ($current['hostname'] !== $target || (int) $current['snmp_port'] !== $port) {
+				print "WARNING: $name keeps {$current['hostname']}:{$current['snmp_port']}, not $target:$port; run 'remove' first to change it\n";
+			}
+		} else {
 			$output = [];
 
 			exec(hmib_bench_command($config['base_path'] . '/cli/add_device.php', hmib_bench_add_args($device, $target, $ports, $site_id, $template_id)), $output, $status);
@@ -184,6 +233,12 @@ function hmib_bench_remove(): int {
 		AND COLUMN_NAME = 'host_id'"), 'name');
 
 	foreach (array_chunk($ids, 100) as $chunk) {
+		// Rows first: an interrupted remove then leaves Devices to remove again,
+		// not rows without a Device.
+		foreach ($tables as $table) {
+			db_execute_prepared("DELETE FROM `$table` WHERE host_id IN (" . implode(',', array_fill(0, count($chunk), '?')) . ')', $chunk);
+		}
+
 		$output = [];
 
 		exec(hmib_bench_command($config['base_path'] . '/cli/remove_device.php', ['--id=' . implode(',', $chunk), '--confirm']), $output, $status);
@@ -192,10 +247,6 @@ function hmib_bench_remove(): int {
 			print "ERROR: remove_device.php failed\n" . implode("\n", $output) . "\n";
 
 			return 1;
-		}
-
-		foreach ($tables as $table) {
-			db_execute_prepared("DELETE FROM `$table` WHERE host_id IN (" . implode(',', array_fill(0, count($chunk), '?')) . ')', $chunk);
 		}
 	}
 
@@ -208,17 +259,19 @@ function hmib_bench_remove(): int {
 }
 
 if (realpath($_SERVER['argv'][0] ?? '') === __FILE__) {
-	$action  = $_SERVER['argv'][1] ?? '';
-	$options = [];
+	$action = $_SERVER['argv'][1] ?? '';
 
-	foreach (array_slice($_SERVER['argv'], 2) as $arg) {
-		[$name, $value]               = array_pad(explode('=', $arg, 2), 2, '');
-		$options[ltrim($name, '-')]   = $value;
+	try {
+		$options = hmib_bench_parse_args(array_slice($_SERVER['argv'], 2), ['count', 'target', 'ports', 'dry-run']);
+		$ports   = hmib_bench_ports($options['ports'] ?? '1161-1164');
+	} catch (InvalidArgumentException $e) {
+		print 'ERROR: ' . $e->getMessage() . "\n";
+
+		exit(1);
 	}
 
 	$count  = (int) ($options['count'] ?? 0);
 	$target = $options['target'] ?? '';
-	$ports  = hmib_bench_ports($options['ports'] ?? '1161-1164');
 	$dryrun = isset($options['dry-run']);
 
 	if (($action != 'add' && $action != 'remove') || ($action == 'add' && ($count < 1 || $target == ''))) {
