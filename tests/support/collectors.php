@@ -22,6 +22,11 @@ if (!function_exists('collect_hrSystem')) {
 	function collect_hrSystem(array &$host): bool {
 		$GLOBALS['__collected'][] = 'hrSystem';
 
+		// A test that needs the real collector defines it under this name.
+		if (!empty($GLOBALS['__real_hrSystem'])) {
+			return hmib_real_collect_hrSystem($host);
+		}
+
 		return $GLOBALS['__has_hr_mib'] ?? true;
 	}
 }

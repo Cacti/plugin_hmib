@@ -211,9 +211,14 @@ function hmib_get_collector_status(int $host_id): array {
 			WHERE host_id = ?',
 			[$host_id]);
 
+		// A failed read is not cached as a Device without rows.
+		if (!is_array($rows)) {
+			return [];
+		}
+
 		$cache[$host_id] = [];
 
-		foreach ((array) $rows as $row) {
+		foreach ($rows as $row) {
 			$cache[$host_id][$row['collector']] = $row;
 		}
 	}

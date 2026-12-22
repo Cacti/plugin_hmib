@@ -75,6 +75,24 @@ it('writes the alarm and its outbox row together', function () {
 	expect(json_decode($outbox[0]['payload'], true)['alarm_key'])->toBe('hmib:9001:cpu');
 });
 
+it('closes a collection alarm whose collector is no longer checked', function () {
+	$tables = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes');
+	$host   = hmib_test_alarm_host() + array('status' => 3);
+
+	hmib_test_snapshot($tables);
+	$GLOBALS['__test_config']['hmib_hrStorage_freq'] = '-1';
+
+	hmib_alarm_apply($host, 'collection_failed', 'hrStorage', 'major', array());
+	hmib_alarms_evaluate_collection($host, array());
+
+	$status = hmib_test_sql('SELECT status FROM plugin_hmib_alarms')->fetchColumn();
+
+	hmib_test_restore($tables);
+
+	expect($status)->toBe('cleared');
+	expect(array_column(hmib_test_outbox(), 'transition'))->toBe(array('raised', 'recovered'));
+});
+
 it('keeps sequence increasing across episodes', function () {
 	hmib_alarm_apply(hmib_test_alarm_host(), 'process_missing', '4', 'major', array());
 	hmib_alarm_apply(hmib_test_alarm_host(), 'process_missing', '4', null, array());

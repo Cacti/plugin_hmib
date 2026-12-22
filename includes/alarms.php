@@ -657,7 +657,8 @@ function hmib_alarms_after_collection(array $host, array $outcomes): void {
 
 /**
  * Raises 'collection_failed' when a collector an alarm depends on keeps failing
- * while Cacti shows the Device as up, and recovers it on the next 'ok'.
+ * while Cacti shows the Device as up, and recovers it on the next 'ok'. An open
+ * alarm of a collector that is no longer checked is closed.
  *
  * Must not be called inside a transaction.
  *
@@ -678,17 +679,34 @@ function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
 	$raise_after = read_config_option('hmib_alert_collection_failures');
 	$raise_after = is_numeric($raise_after) && $raise_after >= 1 ? (int) $raise_after : 3;
 	$collectors  = hmib_collectors();
+	$host_id     = (int) $host['id'];
+
+	// Such a collector may never run again, so this goes by the open alarms.
+	$open = db_fetch_assoc_prepared("SELECT subject
+		FROM plugin_hmib_alarms
+		WHERE host_id = ?
+		AND kind = 'collection_failed'
+		AND status = 'raised'",
+		[$host_id]);
+
+	// False is a failed query. hrSystem is always checked.
+	foreach (is_array($open) ? $open : [] as $alarm) {
+		if ($alarm['subject'] !== 'hrSystem' && hmib_alarms_collector_applies($host_id, $alarm['subject']) === false) {
+			hmib_alarms_close(['collection_failed'], __('collector no longer checked', 'hmib'), $host_id, $alarm['subject']);
+		}
+	}
 
 	foreach (array_intersect_key($outcomes, array_flip(['hrSystem', 'hrSWRun', 'hrStorage', 'hrProcessor'])) as $collector => $outcome) {
-		// An empty system group is still an SNMP answer; an empty table is not.
-		$failed = $collector === 'hrSystem' ? $outcome === 'failed' : $outcome !== 'ok';
+		// An empty system group is an SNMP answer without Host Resources: neither
+		// a failure nor a recovery. An empty table is a failure.
+		if ($collector === 'hrSystem' && $outcome === 'empty') {
+			continue;
+		}
+
+		$failed = $outcome !== 'ok';
 
 		if ($failed) {
-			if ($collector === 'hrSWRun' && !hmib_alarms_watch_applies((int) $host['id'])) {
-				continue;
-			}
-
-			if (($collector === 'hrStorage' || $collector === 'hrProcessor') && hmib_threshold_mode() !== 'native') {
+			if ($collector !== 'hrSystem' && !hmib_alarms_collector_applies($host_id, $collector)) {
 				continue;
 			}
 
@@ -707,16 +725,35 @@ function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
 }
 
 /**
- * Whether any watch rule applies to a Device, so that its process table matters.
- * False when that cannot be read, which writes nothing.
+ * Whether a table collector still matters for a Device: it is enabled for its OS
+ * type, and hrSWRun has a watch rule while the others have native thresholds.
  *
- * @param int $host_id The Cacti host id.
+ * @param int    $host_id   The Cacti host id.
+ * @param string $collector hrSWRun, hrStorage or hrProcessor.
  *
- * @return bool
+ * @return bool|null Null when that cannot be read, so nothing is written.
  */
-function hmib_alarms_watch_applies(int $host_id): bool {
+function hmib_alarms_collector_applies(int $host_id, string $collector): ?bool {
 	// A row, not a cell, so that a failure differs from no row.
-	$system = db_fetch_row_prepared('SELECT host_type FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
+	$type_row = db_fetch_row_prepared('SELECT hrst.*, hrs.host_type
+		FROM plugin_hmib_hrSystem AS hrs
+		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst ON hrs.host_type = hrst.id
+		WHERE hrs.host_id = ?',
+		[$host_id]);
 
-	return is_array($system) && !empty(hmib_watch_rules_for_host($host_id, (int) ($system['host_type'] ?? 0)));
+	if (!is_array($type_row)) {
+		return null;
+	}
+
+	if (hmib_collector_frequency($collector, $type_row) <= 0) {
+		return false;
+	}
+
+	if ($collector !== 'hrSWRun') {
+		return hmib_threshold_mode() === 'native';
+	}
+
+	$rules = hmib_watch_rules_for_host($host_id, (int) ($type_row['host_type'] ?? 0));
+
+	return is_array($rules) ? !empty($rules) : null;
 }

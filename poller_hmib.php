@@ -1108,7 +1108,7 @@ function checkHost(int $host_id): bool {
 			$system = hmib_get_collector_status((int) $host['id'])['hrSystem']['status'] ?? null;
 
 			if ($system !== null) {
-				$outcomes['hrSystem'] = $system === 'failed' ? 'failed' : 'ok';
+				$outcomes['hrSystem'] = $system;
 			}
 		}
 
@@ -1322,6 +1322,23 @@ function collect_hrSystem(array &$host): bool {
 		// A failed walk can return false/null; keep the merge operands arrays.
 		if (!is_array($hostMib)) {
 			$hostMib = array();
+		}
+
+		// Core returns an empty array, and no error, for a walk that timed out, so
+		// as in collectHostIndexedOid() only a GET tells a dead agent from an
+		// empty answer.
+		if (!$system_failed && !cacti_sizeof($hostMib)) {
+			$uptime = cacti_snmp_get($host['hostname'], $host['snmp_community'], '.1.3.6.1.2.1.1.3.0', $host['snmp_version'],
+				$host['snmp_username'], $host['snmp_password'],
+				$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
+				$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
+				read_config_option('snmp_retries'));
+
+			if (hmib_snmp_request_failed($uptime)) {
+				$snmp_errors++;
+				$system_failed = true;
+				$error         = hmib_snmp_error_text($uptime);
+			}
 		}
 
 		// Without the hrSystem base every other Host Resources walk would only
