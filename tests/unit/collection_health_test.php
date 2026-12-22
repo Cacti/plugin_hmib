@@ -126,7 +126,9 @@ it('keeps the last success time unless the run succeeded, and trims the message 
 	expect($call['params'][1])->toBe('hrSWRun');
 	expect($call['params'][2])->toBe('failed');
 	expect(strlen($call['params'][4]))->toBe(255);
-	expect($call['params'][5])->toBe('failed');
+	// No start time given: the statement stamps the attempt with the current time.
+	expect($call['params'][5])->toBeNull();
+	expect($call['params'][6])->toBe('failed');
 });
 
 it('reports a Device whose system walk returned rows but failed part way as partial, not failing', function () {

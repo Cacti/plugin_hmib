@@ -251,3 +251,14 @@ it('gives the SNMP error, a timeout a GET returned, or no answer as the reason a
 	expect(hmib_snmp_error_text('Timeout: No Response from host'))->toBe('Timeout');
 	expect(hmib_snmp_error_text(false))->toBe('No answer');
 });
+
+it('records the start of the collection attempt with the status', function (string $error) {
+	$host = hmib_test_storage_host() + array('hmib_attempt_start' => 1000);
+
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.2.3.1.3'] = array(array('oid' => '.1.3.6.1.2.1.25.2.3.1.3.1', 'value' => '/'));
+	$GLOBALS['__walk_error']                       = $error;
+
+	collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage');
+
+	expect(hmib_test_status_writes()[0]['params'])->toContain(1000);
+})->with(array('ok' => '', 'failed' => 'Timeout'));

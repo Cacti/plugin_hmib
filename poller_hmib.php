@@ -952,6 +952,9 @@ function checkHost(int $host_id): bool {
 	$lost = false;
 
 	if (is_array($host) && cacti_sizeof($host)) {
+		// Recorded as the last attempt of every collector of this run.
+		$host['hmib_attempt_start'] = time();
+
 		// Run the collectors
 		cacti_log(sprintf('Running Device System Info Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 
@@ -1149,7 +1152,7 @@ function collect_hrSystem(array &$host): bool {
 		// Without the hrSystem base every other Host Resources walk would only
 		// time out or come back empty.
 		if (!cacti_sizeof($hostMib)) {
-			hmib_record_collector_status((int) $host['id'], 'hrSystem', $system_failed ? 'failed' : 'empty', 0, $error);
+			hmib_record_collector_status((int) $host['id'], 'hrSystem', $system_failed ? 'failed' : 'empty', 0, $error, $host['hmib_attempt_start'] ?? null);
 
 			return false;
 		}
@@ -1183,7 +1186,7 @@ function collect_hrSystem(array &$host): bool {
 		// The other collectors still run, as the Host Resources MIB answered.
 		$error = $error !== '' ? $error : $mib2_error;
 
-		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error);
+		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error, $host['hmib_attempt_start'] ?? null);
 
 		$set_string = '';
 		$set_params = [];
@@ -1370,7 +1373,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		if ($walk_failed) {
 			debug("No $name data from '" . $host['description'] . "', keeping the stored rows");
 
-			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $walk_error);
+			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $walk_error, $host['hmib_attempt_start'] ?? null);
 
 			return 'failed';
 		}
@@ -1625,7 +1628,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		$status = cacti_sizeof($new_array) ? 'ok' : 'empty';
 
-		hmib_record_collector_status((int) $host['id'], $name, $status, cacti_sizeof($new_array));
+		hmib_record_collector_status((int) $host['id'], $name, $status, cacti_sizeof($new_array), '', $host['hmib_attempt_start'] ?? null);
 
 		return $status;
 	}

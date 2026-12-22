@@ -26,6 +26,7 @@ if (!function_exists('collect_hrSystem')) {
 if (!function_exists('collect_hrDevices')) {
 	function collect_hrDevices(array &$host) {
 		$GLOBALS['__collected'][] = 'hrDevices';
+		$GLOBALS['__attempt_start'] = $host['hmib_attempt_start'] ?? null;
 	}
 }
 
@@ -373,4 +374,14 @@ it('collects at the frequency of the Device OS type, and adds that interval to t
 
 	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrSWRunPerf', 'hrStorage'));
 	expect(hmib_test_last_seen_call()['params'])->toBe(array(3600, '5', hmib_test_batch_prefix()));
+});
+
+it('hands every collector the time the Device run started', function () {
+	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
+
+	$before = time();
+
+	checkHost(5);
+
+	expect($GLOBALS['__attempt_start'])->toBeGreaterThanOrEqual($before)->toBeLessThanOrEqual(time());
 });

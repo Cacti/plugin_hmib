@@ -297,3 +297,31 @@ it('keeps the last success of the system collection when the MIB-II system group
 	expect(hmib_collection_summary($statuses))->toBe('partial');
 	expect(hmib_collector_status_explanation('hrSystem', $second))->toContain('The other collectors still ran.');
 })->with('sql modes');
+
+it('keeps a slow table on pace when its walk outlasts the slack', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	// The collection started 40 seconds before its walk was recorded.
+	$start = time() - 40;
+	$host  = array('id' => 6, 'description' => 'host six', 'hostname' => 'h6', 'snmp_community' => 'public', 'snmp_version' => 2,
+		'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '', 'snmp_priv_passphrase' => '',
+		'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161, 'snmp_timeout' => 500, 'max_oids' => 10,
+		'hmib_attempt_start' => $start);
+
+	$GLOBALS['__walk_error'] = '';
+	$GLOBALS['__walks']      = array();
+
+	// Twice: the insert and the update of the status row.
+	hmib_test_collect_hrSystem($host);
+	hmib_test_collect_hrSystem($host);
+
+	$attempts = hmib_collector_last_attempts(6);
+
+	expect(strtotime($attempts['hrSystem']))->toBe($start);
+	expect(hmib_collector_due($attempts['hrSystem'], 60, $start + 60, false))->toBeTrue();
+
+	// The last success stays the time the collection finished.
+	hmib_record_collector_status(6, 'hrStorage', 'ok', 1, '', $start);
+
+	expect((int) hmib_test_sql("SELECT UNIX_TIMESTAMP(last_success) - UNIX_TIMESTAMP(last_attempt) FROM plugin_hmib_collector_status WHERE host_id = 6 AND collector = 'hrStorage'")->fetchColumn())->toBeGreaterThanOrEqual(40);
+})->with('sql modes');

@@ -80,26 +80,29 @@ function hmib_collectors(): array {
 /**
  * Records the outcome of one collector run for a Device. The last success time
  * only moves on an 'ok' run, so a failing collector shows how stale its data is.
+ * The last attempt is when the collection started, so a slow walk does not push
+ * the next due time back; the last success is when it was recorded.
  *
  * @param int    $host_id   The Cacti host id.
  * @param string $collector A key of hmib_collectors().
  * @param string $status    'ok', 'empty' or 'failed'.
  * @param int    $row_count The number of rows the walk returned.
  * @param string $message   The SNMP error, if any; shortened to fit.
+ * @param int|null $attempted When the attempt started, or null for now.
  *
  * @return void
  */
-function hmib_record_collector_status(int $host_id, string $collector, string $status, int $row_count = 0, string $message = ''): void {
+function hmib_record_collector_status(int $host_id, string $collector, string $status, int $row_count = 0, string $message = '', ?int $attempted = null): void {
 	db_execute_prepared('INSERT INTO plugin_hmib_collector_status
 		(host_id, collector, status, row_count, message, last_attempt, last_success)
-		VALUES (?, ?, ?, ?, ?, NOW(), IF(? = \'ok\', NOW(), NULL))
+		VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(COALESCE(?, UNIX_TIMESTAMP())), IF(? = \'ok\', NOW(), NULL))
 		ON DUPLICATE KEY UPDATE
 			status = VALUES(status),
 			row_count = VALUES(row_count),
 			message = VALUES(message),
-			last_attempt = NOW(),
+			last_attempt = VALUES(last_attempt),
 			last_success = IF(VALUES(status) = \'ok\', NOW(), last_success)',
-		[$host_id, $collector, $status, max(0, $row_count), substr(trim($message), 0, 255), $status]);
+		[$host_id, $collector, $status, max(0, $row_count), substr(trim($message), 0, 255), $attempted, $status]);
 }
 
 /**
