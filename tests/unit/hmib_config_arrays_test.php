@@ -40,6 +40,7 @@ it('registers the OS Types menu entry and populates the SNMP OID tables', functi
 	expect($menu)->toHaveKey('Management');
 	expect($menu['Management'])->toBe(array(
 		'plugins/hmib/hmib_types.php' => 'OS Types',
+		'plugins/hmib/hmib_watch.php' => 'Watch Lists',
 	));
 
 	expect($hrSystem['sysDescr'])->toBe('.1.3.6.1.2.1.1.1.0');

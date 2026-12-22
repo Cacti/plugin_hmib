@@ -39,6 +39,7 @@
             <file>includes/summary.php</file>
             <file>includes/thresholds.php</file>
             <file>includes/types.php</file>
+            <file>includes/watch.php</file>
             <file>associate_os_type.php</file>
             <file>templates/scripts/ss_hmib_apps.php</file>
             <file>templates/scripts/ss_hmib_htypes.php</file>

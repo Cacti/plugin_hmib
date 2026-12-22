@@ -28,6 +28,7 @@ require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
 require_once(__DIR__ . '/includes/alarms.php');
+require_once(__DIR__ . '/includes/watch.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -69,7 +70,7 @@ function plugin_hmib_install(): void {
 	api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
 
 	api_plugin_register_realm('hmib', 'hmib.php', __('Host MIB Viewer', 'hmib'), 1);
-	api_plugin_register_realm('hmib', 'hmib_types.php', __('Host MIB Admin', 'hmib'), 1);
+	api_plugin_register_realm('hmib', 'hmib_types.php,hmib_watch.php', __('Host MIB Admin', 'hmib'), 1);
 
 	hmib_setup_table();
 
@@ -98,6 +99,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_collector_status`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarms`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarm_outbox`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch`');
 	// Sequences restart with new tables, so the next install needs a new identity.
 	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
@@ -195,6 +197,9 @@ function hmib_check_upgrade(): void {
 	$old     = db_fetch_cell("SELECT version FROM plugin_config WHERE directory='hmib'");
 
 	if ($current != $old) {
+		// adds hmib_watch.php to the existing admin realm, keeping its grants
+		api_plugin_register_realm('hmib', 'hmib_types.php,hmib_watch.php', __('Host MIB Admin', 'hmib'), 1);
+
 		// hooks added since the installed version; registered before they are enabled below
 		api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
 
@@ -225,6 +230,7 @@ function hmib_check_upgrade(): void {
 		hmib_collector_status_setup();
 		hmib_process_events_setup();
 		hmib_alarms_setup();
+		hmib_watch_setup();
 		hmib_convert_innodb();
 		hmib_type_frequency_setup();
 
@@ -698,10 +704,11 @@ function hmib_config_arrays(): void {
 	}
 
 	$menu[__('Management')]['plugins/hmib/hmib_types.php'] = __('OS Types', 'hmib');
+	$menu[__('Management')]['plugins/hmib/hmib_watch.php'] = __('Watch Lists', 'hmib');
 
 	if (function_exists('auth_augment_roles')) {
 		auth_augment_roles(__('Normal User'), ['hmib.php']);
-		auth_augment_roles(__('General Administration'), ['hmib_types.php']);
+		auth_augment_roles(__('General Administration'), ['hmib_types.php', 'hmib_watch.php']);
 	}
 
 	hmib_check_upgrade();
@@ -734,6 +741,11 @@ function hmib_draw_navigation_text($nav): array {
 	$nav['hmib_types.php:actions'] = ['title' => __('Actions', 'hmib'), 'mapping' => 'index.php:,hmib_types.php:', 'url' => 'hmib_types.php', 'level' => '2'];
 	$nav['hmib_types.php:edit']    = ['title' => __('(Edit)', 'hmib'), 'mapping' => 'index.php:,hmib_types.php:', 'url' => 'hmib_types.php', 'level' => '2'];
 	$nav['hmib_types.php:import']  = ['title' => __('Import', 'hmib'), 'mapping' => 'index.php:,hmib_types.php:', 'url' => 'hmib_types.php', 'level' => '2'];
+
+
+	$nav['hmib_watch.php:']        = ['title' => __('Host MIB Watch Lists', 'hmib'), 'mapping' => 'index.php:', 'url' => 'hmib_watch.php', 'level' => '1'];
+	$nav['hmib_watch.php:actions'] = ['title' => __('Actions', 'hmib'), 'mapping' => 'index.php:,hmib_watch.php:', 'url' => 'hmib_watch.php', 'level' => '2'];
+	$nav['hmib_watch.php:edit']    = ['title' => __('(Edit)', 'hmib'), 'mapping' => 'index.php:,hmib_watch.php:', 'url' => 'hmib_watch.php', 'level' => '2'];
 
 	return $nav;
 }

@@ -38,6 +38,7 @@ require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
 require_once(__DIR__ . '/includes/alarms.php');
+require_once(__DIR__ . '/includes/watch.php');
 
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
@@ -591,6 +592,7 @@ function process_hosts(): void {
 	hmib_process_events_setup();
 	hmib_type_frequency_setup();
 	hmib_alarms_setup();
+	hmib_watch_setup();
 
 	hmib_poll_runs_prune();
 
@@ -1133,8 +1135,20 @@ function checkHost(int $host_id): bool {
 
 			// Compare with the previous collection before the performance
 			// collector rewrites the same rows.
-			if (collect_hrSWRun($host) === 'ok') {
-				hmib_track_process_events((int) $host['id']);
+			$swrun  = collect_hrSWRun($host);
+			$events = $swrun === 'ok' ? hmib_track_process_events((int) $host['id']) : [];
+
+			// A Poll Now never alarms.
+			if (empty($manual)) {
+				foreach ($events as $event) {
+					if ($event['event'] === 'reboot') {
+						hmib_alarm_occurrence($host, 'device_reboot', 'warning', [
+							'summary' => __('%s appears to have rebooted (%d of %d long-running processes restarted)', $host['description'], $event['before'] - $event['after'], $event['before'], 'hmib')
+						]);
+					}
+				}
+
+				hmib_watch_evaluate($host, $swrun);
 			}
 		}
 

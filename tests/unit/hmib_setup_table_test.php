@@ -53,6 +53,7 @@ it('creates every table the plugin owns', function () {
 		'plugin_hmib_hrSWRun_state',
 		'plugin_hmib_alarms',
 		'plugin_hmib_alarm_outbox',
+		'plugin_hmib_watch',
 	) as $table) {
 		expect($sql)->toContain($table);
 	}

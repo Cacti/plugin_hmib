@@ -72,11 +72,12 @@ it('drops every table it owns on uninstall', function () {
 		return $call['fn'] === 'db_execute' && stripos($call['sql'], 'DROP TABLE') !== false;
 	});
 
-	expect(count($drops))->toBe(16);
+	expect(count($drops))->toBe(17);
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_collector_status');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_events');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_state');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarms');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarm_outbox');
 
 	// A kept UUID with restarted sequences would be dropped as stale by Alarm Manager.

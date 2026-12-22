@@ -1,0 +1,223 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Unit coverage for watch lists in includes/watch.php and the poller step in
+ * checkHost() that evaluates them.
+ */
+
+require_once __DIR__ . '/../support/collectors.php';
+
+beforeAll(function () {
+	foreach (array('health', 'locks', 'events', 'alarms', 'watch') as $file) {
+		require_once __DIR__ . '/../../includes/' . $file . '.php';
+	}
+
+	hmib_test_define_function('poller_hmib.php', 'checkHost');
+	hmib_test_define_function('poller_hmib.php', 'hmib_host_lock_renew');
+});
+
+beforeEach(function () {
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_db_calls'] = array();
+});
+
+afterEach(function () {
+	$GLOBALS['__test_config'] = array();
+	unset($GLOBALS['__hrswrun_status'], $GLOBALS['manual']);
+});
+
+function hmib_test_watch_rule(array $extra = array()): array {
+	return $extra + array('id' => '7', 'name' => 'nginx', 'match_type' => 'exact', 'host_type_id' => '0', 'host_id' => '0',
+		'min_count' => '1', 'severity' => 'major', 'enabled' => 'on', 'description' => 'web');
+}
+
+/** One rule, the given processes, and an alarm row that follows the UPDATEs made to it. */
+function hmib_test_watch_mocks(array $rule, array &$processes) {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_watch', array($rule));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'SELECT name FROM plugin_hmib_hrSWRun', function () use (&$processes) {
+		return array_map(function ($name) {
+			return array('name' => $name);
+		}, $processes);
+	});
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', function () {
+		$row = array('id' => 1, 'alarm_key' => 'hmib:5:process_missing:7', 'host_id' => 5, 'kind' => 'process_missing',
+			'status' => 'cleared', 'severity' => '', 'episode' => 0, 'sequence' => 0, 'streak' => 0, 'summary' => '');
+
+		foreach ($GLOBALS['__test_db_calls'] as $call) {
+			if (str_starts_with($call['sql'], 'UPDATE plugin_hmib_alarms')) {
+				list($row['status'], $row['severity'], $row['episode'], $row['sequence'], $row['streak']) = $call['params'];
+			}
+		}
+
+		return $row;
+	});
+}
+
+/** The payloads written to the outbox, in order. */
+function hmib_test_watch_events(): array {
+	$events = array();
+
+	foreach ($GLOBALS['__test_db_calls'] as $call) {
+		if (str_contains($call['sql'], 'INSERT INTO plugin_hmib_alarm_outbox')) {
+			$events[] = json_decode($call['params'][4], true);
+		}
+	}
+
+	return $events;
+}
+
+function hmib_test_watch_host(): array {
+	return array('id' => '5', 'description' => 'host five', 'hostname' => 'h5', 'poller_id' => 1);
+}
+
+it('matches exact names only', function () {
+	$rule = hmib_test_watch_rule();
+
+	expect(hmib_watch_matches('nginx', $rule))->toBeTrue();
+	expect(hmib_watch_matches('Nginx', $rule))->toBeFalse();
+	expect(hmib_watch_matches('nginx-debug', $rule))->toBeFalse();
+	expect(hmib_watch_matches('java8', hmib_test_watch_rule(array('name' => 'java*'))))->toBeFalse();
+});
+
+it('matches wildcards and treats regex characters literally', function () {
+	$wild = function (string $name) {
+		return hmib_test_watch_rule(array('name' => $name, 'match_type' => 'wildcard'));
+	};
+
+	expect(hmib_watch_matches('java8', $wild('java*')))->toBeTrue();
+	expect(hmib_watch_matches('java', $wild('java*')))->toBeTrue();
+	expect(hmib_watch_matches('Java8', $wild('java*')))->toBeFalse();
+	expect(hmib_watch_matches('xjava', $wild('java*')))->toBeFalse();
+	expect(hmib_watch_matches('php-fpm7', $wild('php-fpm?')))->toBeTrue();
+	expect(hmib_watch_matches('php-fpm', $wild('php-fpm?')))->toBeFalse();
+	expect(hmib_watch_matches('a.b', $wild('a.b')))->toBeTrue();
+	expect(hmib_watch_matches('axb', $wild('a.b')))->toBeFalse();
+	expect(hmib_watch_matches('/usr/bin/x (1)+', $wild('/usr/*(1)+')))->toBeTrue();
+	expect(hmib_watch_matches("nginx\n", $wild('nginx')))->toBeFalse();
+});
+
+it('selects rules for any device, the OS type, or the device', function () {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_watch', array(hmib_test_watch_rule()));
+
+	expect(hmib_watch_rules_for_host(5, 3))->toBe(array(hmib_test_watch_rule()));
+
+	$call = $GLOBALS['__test_db_calls'];
+	hmib_watch_setup();
+
+	expect($GLOBALS['__test_db_calls'][count($call)]['sql'])->toContain('plugin_hmib_watch')->toContain('ENGINE=InnoDB');
+});
+
+it('raises after two missed collections and recovers when back', function () {
+	$processes = array('sshd');
+	hmib_test_watch_mocks(hmib_test_watch_rule(), $processes);
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+	expect(hmib_test_watch_events())->toBe(array());
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+	expect(array_column(hmib_test_watch_events(), 'transition'))->toBe(array('raised'));
+
+	$processes = array('sshd', 'nginx');
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+
+	$events = hmib_test_watch_events();
+	expect(array_column($events, 'transition'))->toBe(array('raised', 'recovered'));
+	expect($events[0]['severity'])->toBe('major');
+	expect($events[0]['alarm_key'])->toBe('hmib:5:process_missing:7');
+	expect($events[0]['summary'])->toContain('required "%s" processes running');
+	expect($events[0]['context']['metric_value'])->toBe('0');
+	expect($events[0]['context']['rule_name'])->toBe('nginx');
+});
+
+it('counts multiple instances against min_count', function () {
+	$processes = array('nginx', 'nginx');
+	hmib_test_watch_mocks(hmib_test_watch_rule(array('min_count' => '3')), $processes);
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+
+	expect(hmib_test_watch_events()[0]['context']['metric_value'])->toBe('2');
+
+	$processes[] = 'nginx';
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+
+	expect(array_column(hmib_test_watch_events(), 'transition'))->toBe(array('raised', 'recovered'));
+});
+
+it('skips watch evaluation when the process walk was not ok', function () {
+	$processes = array('sshd');
+	hmib_test_watch_mocks(hmib_test_watch_rule(), $processes);
+
+	foreach (array('failed', 'empty') as $outcome) {
+		hmib_watch_evaluate(hmib_test_watch_host(), $outcome);
+	}
+
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+});
+
+it('judges nothing when no process rows can be read', function () {
+	$processes = array();
+	hmib_test_watch_mocks(hmib_test_watch_rule(), $processes);
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+
+	expect(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return str_contains($call['sql'], 'plugin_hmib_alarms (') || str_starts_with($call['sql'], 'UPDATE');
+	}))->toBe(array());
+});
+
+it('recovers alarms of rules that no longer apply to the Device, and of removed rules', function () {
+	$closed = array();
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'w.id IS NULL', array(array('subject' => '9')));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'LEFT JOIN host AS h', function ($sql, $params) use (&$closed) {
+		$closed[] = $params;
+
+		return array();
+	});
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+	hmib_watch_rule_removed(7);
+
+	expect($closed)->toBe(array(array('process_missing', 5, '9'), array('process_missing', '7')));
+});
+
+it('sends one reboot occurrence when the process events report a reboot', function () {
+	$GLOBALS['__test_config']    = array('hmib_hrSWRun_freq' => '60');
+	$GLOBALS['__hrswrun_status'] = 'ok';
+	$GLOBALS['__collected']      = array();
+	$GLOBALS['start']            = 1000000.0;
+	$GLOBALS['seed']             = 77;
+	$GLOBALS['key']              = '';
+	$GLOBALS['forcerun']         = false;
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', hmib_test_watch_host());
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', array('id' => 1, 'alarm_key' => 'hmib:5:device_reboot', 'host_id' => 5,
+		'kind' => 'device_reboot', 'status' => 'cleared', 'severity' => '', 'episode' => 0, 'sequence' => 0, 'streak' => 0, 'summary' => ''));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_state', array_map(function ($i) {
+		return array('name' => 'svc' . $i, 'pids' => (string) $i, 'up' => '1', 'since' => '1', 'is_new' => '0');
+	}, range(1, 5)));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'System Idle Process', array_map(function ($i) {
+		return array('name' => 'svc' . $i, 'index' => (string) ($i + 100));
+	}, range(1, 5)));
+
+	// A Poll Now never alarms.
+	$GLOBALS['manual'] = true;
+	checkHost(5);
+	expect(hmib_test_watch_events())->toBe(array());
+
+	$GLOBALS['manual'] = false;
+	checkHost(5);
+
+	$events = hmib_test_watch_events();
+	expect($events)->toHaveCount(1);
+	expect($events[0]['transition'])->toBe('occurrence');
+	expect($events[0]['severity'])->toBe('warning');
+	expect($events[0]['summary'])->toContain('appears to have rebooted');
+});

@@ -52,7 +52,7 @@ it('registers every hook hmib depends on, its realms, and provisions its tables'
 	$realms = array_column($GLOBALS['__test_registered_realms'], 'file');
 
 	expect($realms)->toContain('hmib.php');
-	expect($realms)->toContain('hmib_types.php');
+	expect($realms)->toContain('hmib_types.php,hmib_watch.php');
 
 	$sql = implode("\n", array_column($GLOBALS['__test_db_calls'], 'sql'));
 

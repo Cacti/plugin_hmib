@@ -15,52 +15,7 @@
  * source and defined here, with the collectors replaced by recorders.
  */
 
-if (!function_exists('collect_hrSystem')) {
-	function collect_hrSystem(array &$host): bool {
-		$GLOBALS['__collected'][] = 'hrSystem';
-
-		return $GLOBALS['__has_hr_mib'] ?? true;
-	}
-}
-
-if (!function_exists('collect_hrDevices')) {
-	function collect_hrDevices(array &$host) {
-		$GLOBALS['__collected'][] = 'hrDevices';
-		$GLOBALS['__attempt_start'] = $host['hmib_attempt_start'] ?? null;
-	}
-}
-
-if (!function_exists('collect_hrSWRun')) {
-	function collect_hrSWRun(array &$host) {
-		$GLOBALS['__collected'][] = 'hrSWRun';
-
-		return $GLOBALS['__hrswrun_status'] ?? 'failed';
-	}
-}
-
-if (!function_exists('collect_hrSWRunPerf')) {
-	function collect_hrSWRunPerf(array &$host) {
-		$GLOBALS['__collected'][] = 'hrSWRunPerf';
-	}
-}
-
-if (!function_exists('collect_hrSWInstalled')) {
-	function collect_hrSWInstalled(array &$host) {
-		$GLOBALS['__collected'][] = 'hrSWInstalled';
-	}
-}
-
-if (!function_exists('collect_hrStorage')) {
-	function collect_hrStorage(array &$host) {
-		$GLOBALS['__collected'][] = 'hrStorage';
-	}
-}
-
-if (!function_exists('collect_hrProcessor')) {
-	function collect_hrProcessor(array &$host) {
-		$GLOBALS['__collected'][] = 'hrProcessor';
-	}
-}
+require_once __DIR__ . '/../support/collectors.php';
 
 // Unset settings read as '' from the stub; the poller treats them as numbers.
 function hmib_test_collector_defaults() {
@@ -84,6 +39,8 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
 	require_once __DIR__ . '/../../includes/events.php';
+	require_once __DIR__ . '/../../includes/alarms.php';
+	require_once __DIR__ . '/../../includes/watch.php';
 
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
