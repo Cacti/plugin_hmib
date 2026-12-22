@@ -5,7 +5,7 @@ polling window.
 
 ## Gate
 
-With the simulator host at 2 vCPU, 500 devices must meet:
+With the simulator host at 6 cores and 7 GB, 500 devices must meet:
 
 - **gated**: every table due except installed software, under 60 s, nothing
   failed or empty. Run it three times.
@@ -42,7 +42,7 @@ docker compose build snmpsim1
 docker compose up -d --no-build
 ```
 
-Containers `hmib-snmpsim-1..4` listen on UDP 1161-1164 and serve every file in
+Containers `hmib-snmpsim-1..6` (one per core) listen on UDP 1161-1166 and serve every file in
 `data/`; the community is the file name. They index the files at start, which
 takes about a minute for 500, and must be restarted after the data changes.
 
@@ -61,7 +61,7 @@ On the Cacti server, from the installed plugin. A plugin upgrade prunes
 `tests/`, so copy `tests/bench/` back after one.
 
 ```
-php bench_devices.php add --count=500 --target=<docker host> [--ports=1161-1164] [--dry-run]
+php bench_devices.php add --count=500 --target=<docker host> [--ports=1161-1166] [--dry-run]
 php bench_run.php --count=500 --mode=gated
 php bench_run.php --count=500 --mode=sweep
 php bench_devices.php remove

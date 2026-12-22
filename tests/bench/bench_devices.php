@@ -263,7 +263,7 @@ if (realpath($_SERVER['argv'][0] ?? '') === __FILE__) {
 
 	try {
 		$options = hmib_bench_parse_args(array_slice($_SERVER['argv'], 2), ['count', 'target', 'ports', 'dry-run']);
-		$ports   = hmib_bench_ports($options['ports'] ?? '1161-1164');
+		$ports   = hmib_bench_ports($options['ports'] ?? '1161-1166');
 	} catch (InvalidArgumentException $e) {
 		print 'ERROR: ' . $e->getMessage() . "\n";
 
@@ -275,7 +275,7 @@ if (realpath($_SERVER['argv'][0] ?? '') === __FILE__) {
 	$dryrun = isset($options['dry-run']);
 
 	if (($action != 'add' && $action != 'remove') || ($action == 'add' && ($count < 1 || $target == ''))) {
-		print "usage: bench_devices.php add --count=N --target=<address> [--ports=1161-1164] [--dry-run]\n";
+		print "usage: bench_devices.php add --count=N --target=<address> [--ports=1161-1166] [--dry-run]\n";
 		print "       bench_devices.php remove\n";
 
 		exit(1);

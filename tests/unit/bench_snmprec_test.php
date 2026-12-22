@@ -179,3 +179,12 @@ it('writes nothing when there are no benchmark devices', function (int $site_id)
 	'no hmib-bench site'  => array(0),
 	'site without device' => array(7),
 ));
+
+it('uses all six simulator ports by default', function () {
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../bench/bench_devices.php') . ' add --count=8 --target=192.0.2.1 --dry-run', $output, $status);
+
+	preg_match_all('/--port=(\d+)/', implode("\n", $output), $m);
+
+	expect($status)->toBe(0)
+		->and($m[1])->toBe(array('1161', '1162', '1163', '1164', '1165', '1166', '1161', '1162'));
+});

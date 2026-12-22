@@ -1,4 +1,4 @@
-# Four snmpsim agents (UDP 1161-1164) serving every .snmprec file in ./data;
+# Six snmpsim agents (UDP 1161-1166), one per core, serving every .snmprec file in ./data;
 # the file name is the community. Run from a directory holding ./data.
 x-snmpsim: &snmpsim
   image: hmib-snmpsim:local
@@ -37,3 +37,11 @@ services:
     <<: *snmpsim
     container_name: hmib-snmpsim-4
     ports: ["1164:1161/udp"]
+  snmpsim5:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-5
+    ports: ["1165:1161/udp"]
+  snmpsim6:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-6
+    ports: ["1166:1161/udp"]
