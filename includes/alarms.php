@@ -48,7 +48,7 @@ function hmib_alarms_setup(): void {
 		`alarm_key` varchar(191) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
 		`host_id` int(10) unsigned NOT NULL,
 		`kind` varchar(20) NOT NULL default '',
-		`subject` varchar(64) NOT NULL default '',
+		`subject` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL default '',
 		`status` varchar(10) NOT NULL default 'cleared',
 		`severity` varchar(10) NOT NULL default '',
 		`episode` int(10) unsigned NOT NULL default '0',
@@ -223,6 +223,28 @@ function hmib_alarm_occurrence(array $host, string $kind, string $severity, arra
 }
 
 /**
+ * Whether Cacti's default connection has a transaction open. PDO knows this on
+ * both MySQL and MariaDB; @@in_transaction exists on MariaDB only.
+ *
+ * @return bool
+ */
+function hmib_alarm_in_transaction(): bool {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	// db_current_connection() follows a reconnect; older releases lack it.
+	$db_conn = function_exists('db_current_connection')
+		? db_current_connection(false)
+		: ($database_sessions["$database_hostname:$database_port:$database_default"] ?? false);
+
+	if (is_object($db_conn)) {
+		return $db_conn->inTransaction();
+	}
+
+	return stripos((string) db_fetch_cell('SELECT VERSION()'), 'MariaDB') !== false
+		&& (int) db_fetch_cell('SELECT @@in_transaction') === 1;
+}
+
+/**
  * Locks one alarm row, lets $change decide, and stores the alarm and its outbox
  * row in one transaction.
  *
@@ -244,7 +266,7 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 	$now     = time();
 
 	// START TRANSACTION would silently commit the caller's transaction.
-	if ((int) db_fetch_cell('SELECT @@in_transaction') === 1) {
+	if (hmib_alarm_in_transaction()) {
 		cacti_log('ERROR: Alarm ' . $key . ' not stored: called inside a transaction', false, 'HMIB');
 
 		return null;
@@ -381,6 +403,12 @@ function hmib_alarm_event(array $alarm, string $transition, array $host, array $
  */
 function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?string $subject = null): int {
 	if (!cacti_sizeof($kinds)) {
+		return 0;
+	}
+
+	if (hmib_alarm_in_transaction()) {
+		cacti_log('ERROR: Alarms not closed: called inside a transaction', false, 'HMIB');
+
 		return 0;
 	}
 

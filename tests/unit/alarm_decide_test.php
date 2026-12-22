@@ -235,6 +235,41 @@ it('refuses a severity Alarm Manager does not know', function () {
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(2);
 });
 
+it('finds an open transaction on the Cacti connection without asking the server', function () {
+	$GLOBALS['database_sessions'] = array('::' => new class () {
+		public function inTransaction(): bool {
+			return true;
+		}
+	});
+
+	try {
+		expect(hmib_alarm_apply(array('id' => 3), 'cpu', '', 'major', array()))->toBeNull();
+	} finally {
+		unset($GLOBALS['database_sessions']);
+	}
+
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('asks for @@in_transaction only on MariaDB', function (string $version, bool $asks) {
+	$queries = array();
+
+	hmib_test_mock_db('db_fetch_cell', function ($sql) use (&$queries) {
+		$queries[] = $sql;
+
+		return false;
+	}, false);
+	hmib_test_mock_db('db_fetch_cell', 'SELECT VERSION()', $version);
+
+	hmib_alarm_apply(array('id' => 3), 'cpu', '', null, array());
+
+	expect(in_array('SELECT @@in_transaction', $queries, true))->toBe($asks);
+})->with(array(
+	'mysql'   => array('8.0.36', false),
+	'mariadb' => array('10.11.6-MariaDB-0ubuntu', true),
+));
+
 it('uses the Cacti count wrapper', function () {
 	expect(preg_match('/(?<![\w_])count\(/', plugin_test_read_source('includes/alarms.php')))->toBe(0);
 });

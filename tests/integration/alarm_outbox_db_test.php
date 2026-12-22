@@ -32,11 +32,14 @@ beforeEach(function () {
 	$GLOBALS['__test_pdo']      = hmib_test_connect();
 	$GLOBALS['__test_db_calls'] = array();
 
+	// Where core keeps its default connection, under the unset server settings.
+	$GLOBALS['database_sessions'] = array('::' => $GLOBALS['__test_pdo']);
+
 	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9001, 'h1', 'one', 1), (9002, 'h2', 'two', 1)");
 });
 
 afterEach(function () {
-	unset($GLOBALS['__test_pdo']);
+	unset($GLOBALS['__test_pdo'], $GLOBALS['database_sessions']);
 	$GLOBALS['__test_config'] = array();
 
 	if (hmib_test_connect() !== null) {
@@ -137,4 +140,37 @@ it('keeps subjects that differ only in case apart, and closes a hashed one', fun
 
 	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_alarms')->fetchColumn())->toBe(3);
 	expect(hmib_alarms_close(array('storage'), 'gone', 9001, 'C:\\ Label:Data'))->toBe(1);
+});
+
+it('sees a transaction started with a plain statement', function () {
+	db_execute('START TRANSACTION');
+	expect($GLOBALS['__test_pdo']->inTransaction())->toBeTrue();
+
+	db_execute('ROLLBACK');
+	expect($GLOBALS['__test_pdo']->inTransaction())->toBeFalse();
+});
+
+it('logs once when close is called inside a transaction', function () {
+	hmib_alarm_apply(hmib_test_alarm_host(), 'cpu', '', 'warning', array());
+	hmib_alarm_apply(hmib_test_alarm_host(9002), 'cpu', '', 'warning', array());
+	$GLOBALS['__test_cacti_log'] = array();
+	hmib_test_sql('START TRANSACTION');
+
+	try {
+		expect(hmib_alarms_close(array('cpu'), 'gone'))->toBe(0);
+	} finally {
+		hmib_test_sql('ROLLBACK');
+	}
+
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('closes only the subject with the exact case', function () {
+	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', '/srv/Data', 'warning', array());
+	hmib_alarm_apply(hmib_test_alarm_host(), 'storage', '/srv/data', 'warning', array());
+
+	expect(hmib_alarms_close(array('storage'), 'gone', 9001, '/srv/data'))->toBe(1);
+
+	$open = hmib_test_sql("SELECT subject FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchAll(PDO::FETCH_COLUMN);
+	expect($open)->toBe(array('/srv/Data'));
 });
