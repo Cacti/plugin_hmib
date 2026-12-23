@@ -403,3 +403,17 @@ it('updates the other summaries when the memory rows cannot be read', function (
 	expect(preg_grep('/\(host_id, memUsed\)/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 	expect(preg_grep('/memUsed=0/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toHaveCount(1);
 });
+
+// Otherwise the run waits for the lock until HMIB_MAX_RUNTIME, and no run starts meanwhile.
+it('releases its process lock when its Device was deleted after the run listed it', function () {
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', array());
+
+	expect(checkHost(5))->toBeTrue();
+
+	$locks = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'plugin_hmib_processes')));
+	expect($locks)->toHaveCount(2);
+	expect($locks[0]['sql'])->toStartWith('REPLACE INTO plugin_hmib_processes');
+	expect($locks[1]['sql'])->toStartWith('DELETE FROM plugin_hmib_processes');
+	expect($locks[1]['params'][0])->toBe(getmypid());
+	expect($GLOBALS['__collected'])->toBe(array());
+});

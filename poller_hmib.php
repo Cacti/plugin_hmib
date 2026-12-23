@@ -1300,6 +1300,9 @@ function checkHost(int $host_id): bool {
 		if ($snmp_errors > 0) {
 			cacti_log("WARNING: Device[$host_id] experienced $snmp_errors SNMP Errors while performing data.  Increase logging to HIGH to see errors.", false, 'HMIB');
 		}
+	} else {
+		// deleted after the run listed it: the run must not wait for this lock
+		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', [getmypid(), hmib_poller_id()]);
 	}
 
 	return true;

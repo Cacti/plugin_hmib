@@ -12,6 +12,7 @@ ChangeLog
 * feature: Auto discovery checks Devices in parallel, newest first
 * feature: The plugin's tables are converted from MyISAM to InnoDB on upgrade
 * feature: A benchmark with simulated SNMP agents (tests/bench) to check collection time at scale
+* issue: A Device deleted while the Host MIB poller runs no longer leaves a process lock that holds up collection for up to 10 minutes
 * issue: Collecting running processes no longer reads and locks the whole running-process table for each Device: it is now indexed by Device
 * issue: Memory use no longer counts buffers and cache, so Linux Devices show lower memory use than before
 * issue: Cacti/cacti#5282 Fall back to SNMP in the Host CPU and Disk scripts when Host MIB has no data for a Device
