@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-23 02:37+0000\n"
+"POT-Creation-Date: 2026-12-23 04:01+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1763,23 +1763,8 @@ msgid "Info"
 msgstr ""
 
 #: includes/thold.php
-msgid "thold Notification List"
-msgstr ""
-
-#: includes/thold.php
-msgid "Who thold notifies about the thresholds hmib creates."
-msgstr ""
-
-#: includes/thold.php
-msgid "None"
-msgstr ""
-
-#: includes/thold.php
-msgid "No thold Notification List is chosen: hmib's thold thresholds will notify no one"
-msgstr ""
-
-#: includes/thold.php
-msgid "The chosen thold Notification List is disabled or has no email addresses: hmib's thold thresholds will notify no one"
+#, php-format
+msgid "%d Device(s) have Host MIB thresholds that notify no one: choose a thold Notification List with email addresses on the Device page, under Threshold Up/Down Email Notification"
 msgstr ""
 
 #: includes/watch.php
