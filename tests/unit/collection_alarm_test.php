@@ -94,11 +94,19 @@ beforeEach(function () {
 		return $rows[$key];
 	});
 
-	// The open alarms, as evaluation and hmib_alarms_close() read them.
+	// The alarms raised or with a streak, as evaluation reads them.
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'SELECT subject', function () {
-		return array_map(function ($subject) {
-			return array('subject' => $subject);
-		}, hmib_test_coll_open());
+		$rows = array();
+
+		foreach (array('hrSystem', 'hrSWRun', 'hrStorage', 'hrProcessor') as $subject) {
+			$row = hmib_test_coll_row($subject);
+
+			if (($row['status'] ?? '') === 'raised' || ($row['streak'] ?? 0) > 0) {
+				$rows[] = array('subject' => $subject, 'status' => $row['status']);
+			}
+		}
+
+		return $rows;
 	});
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'LEFT JOIN host', function ($sql, $params) {
 		$subject = end($params);
@@ -314,6 +322,15 @@ it('keeps open alarms when it cannot tell whether the collector is still checked
 it('ignores collectors no alarm depends on', function () {
 	expect(hmib_test_coll_run(array('hrDevices' => 'failed', 'hrSWInstalled' => 'empty', 'hrSWRunPerf' => 'failed')))->toBe(array());
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
+});
+
+it('writes nothing for healthy collectors without an alarm row', function () {
+	hmib_test_coll_rule();
+	$GLOBALS['__test_config'] += array('hmib_hrSWRun_freq' => '300');
+
+	hmib_alarms_evaluate_collection(hmib_test_coll_host(), array('hrSystem' => 'ok', 'hrSWRun' => 'ok', 'hrStorage' => 'ok', 'hrProcessor' => 'ok'));
+
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toBe(array());
 });
 
 it('recovers on the next ok outcome', function () {

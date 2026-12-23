@@ -58,6 +58,12 @@ function hmib_test_watch_mocks(array $rule, array &$processes) {
 
 		return $row;
 	});
+	// raised or with a streak, as the evaluation reads the rule's alarm
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'streak > 0', function () {
+		$row = db_fetch_row_prepared('SELECT * FROM plugin_hmib_alarms WHERE alarm_key = ? FOR UPDATE', array('hmib:5:process_missing:7'));
+
+		return $row['status'] === 'raised' || $row['streak'] > 0 ? array(array('subject' => '7')) : array();
+	});
 }
 
 /** The payloads written to the outbox, in order. */
@@ -170,7 +176,17 @@ it('writes no alarm when a read fails', function (string $fn, string $match) {
 	'orphans'   => array('db_fetch_assoc_prepared', 'w.id IS NULL'),
 	'rules'     => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_watch'),
 	'processes' => array('db_fetch_assoc_prepared', 'SELECT name FROM plugin_hmib_hrSWRun'),
+	'alarms'    => array('db_fetch_assoc_prepared', 'streak > 0'),
 ));
+
+it('writes nothing for a rule that is met and has no alarm row', function () {
+	$processes = array('nginx');
+	hmib_test_watch_mocks(hmib_test_watch_rule(), $processes);
+
+	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
+
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toBe(array());
+});
 
 it('counts multiple instances against min_count', function () {
 	$processes = array('nginx', 'nginx');

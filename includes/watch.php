@@ -132,12 +132,21 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 
 	$rules     = is_array($orphans) ? hmib_watch_rules_for_host($host_id, $host_type) : false;
 	$processes = [];
+	$live      = [];
 
 	if (is_array($rules) && cacti_sizeof($rules)) {
 		$processes = db_fetch_assoc_prepared('SELECT name FROM plugin_hmib_hrSWRun WHERE host_id = ?', [$host_id]);
+
+		// raised or counting towards a raise: a rule that is met needs a write only then
+		$live = db_fetch_assoc_prepared("SELECT subject
+			FROM plugin_hmib_alarms
+			WHERE host_id = ?
+			AND kind = 'process_missing'
+			AND (status = 'raised' OR streak > 0)",
+			[$host_id]);
 	}
 
-	if (!is_array($rules) || !is_array($processes)) {
+	if (!is_array($rules) || !is_array($processes) || !is_array($live)) {
 		cacti_log('WARNING: Watch lists of Device[' . $host_id . '] not evaluated: a database read failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 
 		return;
@@ -152,6 +161,8 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 		return;
 	}
 
+	$live = array_flip(array_column($live, 'subject'));
+
 	foreach ($rules as $rule) {
 		$count = 0;
 
@@ -159,7 +170,13 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 			$count += hmib_watch_matches((string) $process['name'], $rule) ? 1 : 0;
 		}
 
-		$min    = (int) $rule['min_count'];
+		$min = (int) $rule['min_count'];
+
+		// Met and no row to change: no transaction needed.
+		if ($count >= $min && !isset($live[$rule['id']])) {
+			continue;
+		}
+
 		$detail = [
 			'summary'   => __('%s: %d of %d required "%s" processes running', $host['description'], $count, $min, $rule['name'], 'hmib'),
 			'details'   => $rule['description'],

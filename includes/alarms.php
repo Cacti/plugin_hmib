@@ -913,18 +913,22 @@ function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
 	$collectors  = hmib_collectors();
 	$host_id     = (int) $host['id'];
 
-	// Such a collector may never run again, so this goes by the open alarms.
-	$open = db_fetch_assoc_prepared("SELECT subject
+	// The rows raised or counting towards a raise. False is a failed query.
+	$rows = db_fetch_assoc_prepared("SELECT subject, status
 		FROM plugin_hmib_alarms
 		WHERE host_id = ?
 		AND kind = 'collection_failed'
-		AND status = 'raised'",
+		AND (status = 'raised' OR streak > 0)",
 		[$host_id]);
+	$live = is_array($rows) ? array_column($rows, 'status', 'subject') : null;
 
-	// False is a failed query. hrSystem is always checked.
-	foreach (is_array($open) ? $open : [] as $alarm) {
-		if ($alarm['subject'] !== 'hrSystem' && hmib_alarms_collector_applies($host_id, $alarm['subject']) === false) {
-			hmib_alarms_close(['collection_failed'], __('collector no longer checked', 'hmib'), $host_id, $alarm['subject']);
+	// Such a collector may never run again, so this goes by the open alarms.
+	// hrSystem is always checked.
+	foreach ($live ?? [] as $subject => $status) {
+		$subject = (string) $subject;
+
+		if ($status === 'raised' && $subject !== 'hrSystem' && hmib_alarms_collector_applies($host_id, $subject) === false) {
+			hmib_alarms_close(['collection_failed'], __('collector no longer checked', 'hmib'), $host_id, $subject);
 		}
 	}
 
@@ -936,6 +940,11 @@ function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
 		}
 
 		$failed = $outcome !== 'ok';
+
+		// Healthy and no row to change: no transaction needed.
+		if (!$failed && $live !== null && !isset($live[$collector])) {
+			continue;
+		}
 
 		if ($failed) {
 			if ($collector !== 'hrSystem' && !hmib_alarms_collector_applies($host_id, $collector)) {
