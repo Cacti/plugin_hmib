@@ -199,6 +199,29 @@ it('rejects an invalid ignore pattern', function () {
 	expect($warnings)->toBe(array());
 });
 
+it('checks a pattern without reaching an error handler that ignores the @ operator', function () {
+	// as Cacti 1.2.25-1.2.30's handler: under PHP 8 '@' leaves error_reporting() non-zero
+	$calls = array();
+	set_error_handler(function ($errno, $message) use (&$calls) {
+		$calls[] = $message;
+
+		return true;
+	});
+
+	try {
+		expect(hmib_storage_regex('(['))->toBeNull();
+		expect(hmib_storage_regex('^/mnt'))->toBe("\x01^/mnt\x01");
+
+		$GLOBALS['__test_request'] = array('hmib_alert_storage_ignore' => '([');
+		hmib_global_settings_update();
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($calls)->toBe(array());
+	expect(preg_match('/x/', 'x'))->toBe(1);
+});
+
 it('leaves the alarms to thold when it is enabled', function () {
 	expect(hmib_threshold_mode())->toBe('thold');
 });

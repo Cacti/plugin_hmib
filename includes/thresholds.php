@@ -158,7 +158,20 @@ function hmib_storage_percent(array $row): ?float {
 function hmib_storage_regex(string $pattern): ?string {
 	$regex = "\x01" . $pattern . "\x01";
 
-	return $pattern !== '' && @preg_match($regex, '') !== false ? $regex : null;
+	if ($pattern === '') {
+		return null;
+	}
+
+	// not '@': under PHP 8 it reaches Cacti 1.2.25-1.2.30's handler, which logs it
+	set_error_handler(static fn (): bool => true);
+
+	try {
+		$valid = preg_match($regex, '') !== false;
+	} finally {
+		restore_error_handler();
+	}
+
+	return $valid ? $regex : null;
 }
 
 /**
