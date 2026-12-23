@@ -280,7 +280,7 @@ function hmib_poller_bottom(): void {
 	global $config;
 	include_once($config['base_path'] . '/lib/poller.php');
 
-	exec_background(read_config_option('path_php_binary'), ' -q ' . $config['base_path'] . '/plugins/hmib/poller_hmib.php -M');
+	exec_background(read_config_option('path_php_binary'), ' -q' . hmib_remote_php_options() . ' ' . $config['base_path'] . '/plugins/hmib/poller_hmib.php -M');
 
 	// The panels live in the main database, which a remote's poller does not use.
 	if (hmib_is_main()) {

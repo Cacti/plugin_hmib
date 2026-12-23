@@ -283,20 +283,6 @@ function hmib_test_process_hosts(int $poller_id, array $hosts, ?callable $mocks 
 	return $fetches;
 }
 
-/** An empty stand-in for core's lib/, which the lock and setup code include. */
-function hmib_test_lib_stub(): string {
-	$stub = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
-
-	if (!is_dir($stub)) {
-		mkdir($stub, 0777, true);
-	}
-
-	file_put_contents($stub . '/poller.php', "<?php\n");
-	file_put_contents($stub . '/database.php', "<?php\n");
-
-	return $stub;
-}
-
 /** Whether a fetch or statement containing $needle was made. */
 function hmib_test_ran(array $fetches, string $needle): bool {
 	foreach (array_merge($fetches, $GLOBALS['__test_db_calls']) as $call) {
@@ -471,7 +457,7 @@ it('only sends what is left while the setting is off', function () {
 
 	expect($run['exit'])->toBe(0);
 	expect($run['out'])->toBe('');
-	expect(preg_grep('/^(db_execute|set_config)/', array_column($run['log'], 'fn')))->toBe(array());
+	expect(array_values(array_filter($run['log'], fn ($entry) => preg_match('/^(db_execute|set_config)/', $entry['fn']) && !str_starts_with($entry['sql'] ?? '', 'SET SESSION '))))->toBe(array());
 	expect(preg_grep('/GET_LOCK/', array_column($run['log'], 'sql')))->toBe(array());
 
 	// Main holds an alarm that this remote has to send or close.
@@ -489,9 +475,8 @@ it('only sends what is left while the setting is off', function () {
 	expect(hmib_test_script_launches($run))->toBe(array());
 });
 
-it('stops a connected run when the main database goes away', function (string $lost_at, int $launches, int $copies, array $discover = array(), array $extra = array()) {
-	$harness            = array('lost_at' => $lost_at) + hmib_test_remote_harness('online', array('30', '31'), $discover);
-	$harness['answers'] = $extra + $harness['answers'];
+it('stops a connected run when the main database goes away', function (string $lost_at, int $launches, int $copies, array $discover = array()) {
+	$harness = array('lost_at' => $lost_at) + hmib_test_remote_harness('online', array('30', '31'), $discover);
 
 	$run   = hmib_test_poller_script(array('-M'), $harness);
 	$calls = hmib_test_script_calls($run);
@@ -521,8 +506,6 @@ it('stops a connected run when the main database goes away', function (string $l
 	'while waiting'     => array('--host-id=31 ', 2, 0),
 	'while discovering' => array('--discover-host=40 ', 1, 0, array('40', '41')),
 	'in the state copy' => array('CONSISTENT SNAPSHOT', 2, 1),
-	// The run lock is a row of main's process registry.
-	'with a registry'   => array('--host-id=30 ', 1, 0, array(), array('information_schema.TABLES' => array('engine' => 'InnoDB', 'task_key' => 3))),
 ));
 
 it('leaves main alone once a worker has lost it', function () {
@@ -667,9 +650,9 @@ it('closes level alarms on a remote after a switch to thold', function () {
 	expect(hmib_test_ran($remote, 'UPDATE thold_data'))->toBeFalse();
 });
 
-it('keeps the main run lock of each poller apart', function () {
+it('takes a run lock on main only as the main poller', function () {
 	$GLOBALS['hmib_task_registry_converted'] = false;
-	$GLOBALS['config']['poller_id']          = 3;
+	$GLOBALS['config']['poller_id']          = 1;
 	$GLOBALS['config']['library_path']       = hmib_test_lib_stub();
 	$locks = array();
 
@@ -681,8 +664,60 @@ it('keeps the main run lock of each poller apart', function () {
 
 	expect(hmib_poller_lock())->toBeTrue();
 	expect($locks[0][0])->toContain("CONCAT('hmib_poller_', DATABASE(), '_', ?)");
-	expect($locks[0][1])->toBe(array(3));
+	expect($locks[0][1])->toBe(array(1));
+
+	// One of a remote would outlive a lost link; hmib_remote_begin() holds a local one.
+	$GLOBALS['config']['poller_id'] = 3;
+	$locks                          = array();
+
+	foreach (array(false, true) as $registry) {
+		$GLOBALS['hmib_task_registry_converted'] = $registry;
+
+		expect(hmib_poller_lock())->toBeTrue();
+	}
+
+	expect($locks)->toBe(array());
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
+
+it('limits its session on the main server, but no session of the main poller or of a cut-off run', function (int $poller_id, string $connection, array $args, array $limits) {
+	$harness = array('poller_id' => $poller_id) + hmib_test_remote_harness($connection, array('30'));
+	$run     = hmib_test_poller_script($args, array('answers' => array('hmib_remote_config' => '2') + $harness['answers']) + $harness);
+
+	expect($run['exit'])->toBe(0);
+
+	$calls = hmib_test_script_calls($run);
+	$sets  = array_filter($calls, fn ($entry) => str_contains($entry['sql'] ?? '', 'wait_timeout'));
+
+	expect(array_map(fn ($entry) => $entry['db'] . ': ' . $entry['sql'], array_values($sets)))->toBe($limits);
+
+	// Before anything else there, so that no lock or transaction comes first.
+	if ($connection === 'online' && $poller_id > 1) {
+		expect(array_key_first($sets))->toBe(array_key_first(array_filter($calls, fn ($entry) => $entry['db'] === 'main')));
+	}
+})->with(array(
+	'a connected main run'         => array(3, 'online', array('-M'), array('main: SET SESSION wait_timeout = 600', 'local: SET SESSION wait_timeout = 1200')),
+	'a connected collector'        => array(3, 'online', array('--host-id=30'), array('main: SET SESSION wait_timeout = 600')),
+	'a connected discovery worker' => array(3, 'online', array('--discover-host=30'), array('main: SET SESSION wait_timeout = 600')),
+	'a cut-off main run'           => array(3, 'offline', array('-M'), array('local: SET SESSION wait_timeout = 1200')),
+	'a cut-off collector'          => array(3, 'online', array('--host-id=30', '--cut-off'), array()),
+	'the main poller'              => array(1, 'online', array('-M'), array()),
+	'a collector of main'          => array(1, 'online', array('--host-id=30'), array()),
+));
+
+it('limits how long the workers of a remote wait for an answer', function (int $poller_id, string $options) {
+	$GLOBALS['config']['poller_id'] = $poller_id;
+	$GLOBALS['__test_config']       = array('path_php_binary' => '/usr/bin/php');
+	$GLOBALS['start']               = 5;
+	$GLOBALS['forcerun']            = $GLOBALS['debug'] = false;
+
+	process_host(30, 7, 9);
+	process_host(30, 7, 9, 'discover-host');
+
+	$script = '/usr/bin/php -q ' . $options . $GLOBALS['config']['base_path'] . '/plugins/hmib/poller_hmib.php ';
+
+	expect($GLOBALS['__exec_background'])->toBe(array($script . '--host-id=30 --start=5 --seed=7 --key=9', $script . '--discover-host=30 --start=5 --seed=7 --key=9'));
+})->with(array('main' => array(1, ''), 'remote' => array(3, '-d mysqlnd.net_read_timeout=120 ')));
 
 it('names per poller the settings each poller keeps', function () {
 	$GLOBALS['config']['poller_id'] = 3;
@@ -765,20 +800,18 @@ it('writes its heartbeat as soon as it holds the run lock, and while its earlier
 	expect($seen)->toBeTrue();
 
 	// The lock is refused: this poller's previous run is still collecting.
-	foreach (array('hmib_poller_', 'hmib_remote_run_') as $held) {
-		$harness            = hmib_test_remote_harness('online', array('30'));
-		$harness['answers'] = array("GET_LOCK(CONCAT('$held" => '0') + $harness['answers'];
+	$harness            = hmib_test_remote_harness('online', array('30'));
+	$harness['answers'] = array("GET_LOCK(CONCAT('hmib_remote_run_" => '0') + $harness['answers'];
 
-		$run = hmib_test_poller_script(array('-M'), $harness);
+	$run = hmib_test_poller_script(array('-M'), $harness);
 
-		expect($run['exit'])->toBe(0);
-		expect($run['out'])->toContain('Another Host Mib Collector is still running');
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->toContain('Another Host Mib Collector is still running');
 
-		$writes = array_filter($run['log'], fn ($entry) => $entry['fn'] === 'set_config_option');
+	$writes = array_values(array_filter($run['log'], fn ($entry) => $entry['fn'] === 'set_config_option'));
 
-		expect(array_unique(array_column($writes, 'name')))->toBe(array('hmib_poller_heartbeat_3'));
-		expect(array_unique(array_column($writes, 'db')))->toBe(array('main'));
-	}
+	expect(array_column($writes, 'name'))->toBe(array('hmib_poller_heartbeat_3'));
+	expect($writes[0]['db'])->toBe('main');
 });
 
 it('sets up the shared tables one poller at a time', function (int $poller_id) {

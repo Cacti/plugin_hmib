@@ -151,6 +151,18 @@ function hmib_remote_go_local(): void {
 }
 
 /**
+ * The PHP options for a poller_hmib.php that a remote starts: by default PHP
+ * waits a day for a database's answer, so a query whose packets are dropped
+ * would hold the remote's run lock until TCP gives up. The limit is above the
+ * 60 seconds hmib waits for its setup lock and InnoDB's 50 for a row lock.
+ *
+ * @return string With a leading space, or '' on the main poller.
+ */
+function hmib_remote_php_options(): string {
+	return hmib_is_main() ? '' : ' -d mysqlnd.net_read_timeout=120';
+}
+
+/**
  * Asks whether a connected remote has lost the main server, which costs a round
  * trip until it has. Not logged, as core answers a logged statement on a lost
  * connection by reconnecting, which takes many seconds. Once lost it stays lost

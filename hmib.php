@@ -5322,7 +5322,7 @@ function hmib_dashboard_poll_start(): string {
 
 	include_once($config['library_path'] . '/poller.php');
 
-	exec_background(read_config_option('path_php_binary'), ' -q ' .
+	exec_background(read_config_option('path_php_binary'), ' -q' . hmib_remote_php_options() . ' ' .
 		$config['base_path'] . '/plugins/hmib/poller_hmib.php' .
 		' --host-id=' . $host_id .
 		' --force --manual --poll-token=' . $token);

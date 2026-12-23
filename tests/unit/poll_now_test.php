@@ -45,6 +45,7 @@ if (!function_exists('get_username')) {
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
+	require_once __DIR__ . '/../../includes/remote.php';
 	require_once __DIR__ . '/../../includes/permissions.php';
 	require_once __DIR__ . '/../../includes/thresholds.php';
 
@@ -129,6 +130,20 @@ it('polls a Device the user is allowed to see', function () {
 
 	expect(json_decode(hmib_dashboard_poll_start(), true)['ok'])->toBeTrue();
 });
+
+it('limits how long a Poll Now started on a remote waits for an answer', function (int $poller_id, string $options) {
+	$saved = $GLOBALS['config'];
+
+	$GLOBALS['config']['poller_id'] = $poller_id;
+
+	try {
+		$token = json_decode(hmib_dashboard_poll_start(), true)['token'];
+	} finally {
+		$GLOBALS['config'] = $saved;
+	}
+
+	expect($GLOBALS['__exec_background'])->toBe(array('/usr/bin/php -q ' . $options . $saved['base_path'] . '/plugins/hmib/poller_hmib.php --host-id=49 --force --manual --poll-token=' . $token));
+})->with(array('main' => array(1, ''), 'remote' => array(3, '-d mysqlnd.net_read_timeout=120 ')));
 
 it('starts a forced manual collection of the Device in the background, tracked by a new run', function () {
 	$result = json_decode(hmib_dashboard_poll_start(), true);

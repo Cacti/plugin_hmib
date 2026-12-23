@@ -53,7 +53,7 @@ afterEach(function () {
 	}
 
 	// Lets the local connection, and its tables, go.
-	unset($GLOBALS['__test_pdo'], $GLOBALS['__test_hooks'], $GLOBALS['hmib_task_registry_converted']);
+	unset($GLOBALS['__test_pdo'], $GLOBALS['__test_hooks'], $GLOBALS['hmib_task_registry_converted'], $GLOBALS['hmib_task_registry_core']);
 	$GLOBALS['__test_disabled_plugins'] = array();
 	$GLOBALS['__test_db_calls'] = array();
 	$GLOBALS['__test_config']   = array();
@@ -526,7 +526,7 @@ const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRu
  */
 function hmib_test_state_servers(array $real_main = array(), array $real_local = array()): array {
 	$tables = array_merge(HMIB_STATE_TEST_TABLES, array('settings', 'plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_events'));
-	$main   = hmib_test_local_server(array_diff(array_merge($tables, array('host', 'plugin_hmib_processes')), $real_main));
+	$main   = hmib_test_local_server(array_diff(array_merge($tables, array('host', 'plugin_hmib_processes', 'processes')), $real_main));
 	$local  = hmib_test_local_server(array_diff(array_merge($tables, array('plugin_hmib_sync_outbox', 'plugin_hmib_processes')), $real_local));
 
 	hmib_test_remote_servers('online', 3, $local, $main);
@@ -678,17 +678,9 @@ it('sends from the copy what the connected run would have sent', function () {
 
 /** Runs the main run's process_hosts() with no Device to collect. */
 function hmib_test_connected_run(PDO $main): void {
-	$stub = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
-
-	if (!is_dir($stub)) {
-		mkdir($stub, 0777, true);
-	}
-
-	file_put_contents($stub . '/poller.php', "<?php\n");
-
 	$main->exec("UPDATE host SET disabled = 'on'");
-	$GLOBALS['config']['library_path']       = $stub;
-	$GLOBALS['hmib_task_registry_converted'] = false;
+	$GLOBALS['config']['library_path']       = hmib_test_lib_stub();
+	$GLOBALS['hmib_task_registry_converted'] ??= false;
 	$GLOBALS['start']                        = microtime(true);
 	$GLOBALS['seed']                         = 77;
 
@@ -1711,8 +1703,9 @@ function hmib_test_idle_servers(): array {
 	// Main's own: an open alarm, raised by this remote once and by main last, with its raise still to send.
 	$main->exec("INSERT INTO plugin_hmib_alarm_outbox (alarm_id, host_id, poller_id, transition, payload)
 		SELECT id, 9001, 1, 'raised', '{}' FROM plugin_hmib_alarms WHERE host_id = 9001");
-	$GLOBALS['__test_cacti_log']     = array();
-	$GLOBALS['__test_config_writes'] = array();
+	$GLOBALS['__test_cacti_log']       = array();
+	$GLOBALS['__test_config_writes']   = array();
+	$GLOBALS['config']['library_path'] = hmib_test_lib_stub();
 
 	return array($main, $local);
 }
@@ -1941,3 +1934,48 @@ it('clears its stale process rows on main after the link was lost', function () 
 	expect($pollers())->toEqual(array(1));
 	expect($marks())->toBe(array());
 });
+
+it('is held up by no lock a lost run left on main', function (bool $registry) {
+	[$main, $local] = hmib_test_idle_servers();
+
+	// As on a Cacti without registry functions of its own.
+	$GLOBALS['hmib_task_registry_core']      = 'hmib_test_no_such_function';
+	$GLOBALS['hmib_task_registry_converted'] = $registry;
+	$GLOBALS['__test_disabled_plugins']      = array('maint', 'alarmmanager', 'thold');
+
+	$dead = hmib_test_open();
+	expect((int) $dead->query("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE(), '_3'), 0)")->fetchColumn())->toBe(1);
+	$main->exec("INSERT INTO processes (pid, tasktype, taskname, taskid, timeout) VALUES
+		(101, 'hmib', 'poller', 3, 1200), (102, 'hmib', 'host', 9002, 1200), (103, 'hmib', 'host', 9001, 1200), (104, 'other', 'host', 9003, 1200)");
+	$main->exec('INSERT INTO plugin_hmib_processes (pid, taskid, poller_id) VALUES (102, 7, 3)');
+
+	$entries = fn () => array_column(hmib_test_rows_on($main, 'SELECT pid FROM processes ORDER BY pid'), 'pid');
+	$marks   = fn () => hmib_test_rows_on($local, "SELECT name FROM settings WHERE name = 'hmib_remote_lost'");
+
+	// Without the mark a Poll Now may hold a Device.
+	expect(hmib_test_begin('online', $main, $local)[0])->toBe('collect');
+	expect($entries())->toEqual(array(101, 102, 103, 104));
+
+	$local->exec("INSERT INTO settings (name, value) VALUES ('hmib_remote_lost', '1')");
+
+	if ($registry) {
+		// Main refuses: the next run tries again.
+		hmib_test_mock_db('db_execute_prepared', 'FROM processes', false);
+		expect(hmib_test_begin('online', $main, $local)[0])->toBe('collect');
+		expect($marks())->toHaveCount(1);
+		hmib_test_reset_db_mocks();
+	}
+
+	expect(hmib_test_begin('online', $main, $local)[0])->toBe('collect');
+	expect($marks())->toBe(array());
+
+	// Those of other pollers' Devices and of other plugins stay, and named locks have no entry.
+	expect($entries())->toEqual($registry ? array(101, 103, 104) : array(101, 102, 103, 104));
+
+	// Either would make process_hosts() exit, and the test run with it.
+	expect(hmib_poller_lock())->toBeTrue();
+	expect(hmib_test_rows_on($main, 'SELECT pid FROM plugin_hmib_processes'))->toBe(array());
+
+	hmib_test_connected_run($main);
+	expect(array_column($GLOBALS['__test_config_writes'], 0))->toContain('stats_hmib_3');
+})->with(array('named locks' => array(false), 'the registry' => array(true)));

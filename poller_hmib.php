@@ -174,6 +174,12 @@ if ($cut_off) {
 	exit(0);
 }
 
+// Main would keep the session of a lost link for hours, with its Device lock and
+// an open transaction, whose row locks fail every upload.
+if ($connected && !hmib_is_main()) {
+	db_execute('SET SESSION wait_timeout = ' . HMIB_MAX_RUNTIME);
+}
+
 // Do not process if not enabled
 if (read_config_option('hmib_enabled') == '' || !api_plugin_is_enabled('hmib')) {
 	print 'WARNING: The Host Mib Collection is Down!  Exiting' . PHP_EOL;
@@ -617,7 +623,7 @@ function hmib_wait_workers(float $deadline): int {
  * from Cacti (when auto-purge is enabled), recomputes summary statistics
  * (CPU/memory/swap) in plugin_hmib_hrSystem, re-detects host OS types, and
  * launches the graph automation process. Every poller records its heartbeat
- * once it tries the run lock and again at the end, and sends its alarms; a
+ * once it holds the run lock and again at the end, and sends its alarms; a
  * remote that collects its own Devices copies their state to its local database
  * before that, and again when it handled any alarm. A remote that is cut off
  * does all of this in its local database, and one that loses the main server
@@ -638,15 +644,12 @@ function process_hosts(): void {
 
 	print "NOTE: Processing Hosts Begins\n";
 
-	$locked = hmib_poller_lock();
-
-	// Either way this poller runs Host MIB: a refused lock is held by its own earlier run.
-	hmib_poller_heartbeat();
-
-	if (!$locked) {
+	if (!hmib_poller_lock()) {
 		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
 		exit(0);
 	}
+
+	hmib_poller_heartbeat();
 
 	// A source update that keeps the version number skips the upgrade code.
 	// Every poller runs it on the main server, one at a time, or two could add the same column.
@@ -920,7 +923,7 @@ function process_hosts(): void {
 function process_host(int $host_id, $seed, $key, string $mode = 'host-id'): void {
 	global $config, $debug, $start, $forcerun;
 
-	exec_background(read_config_option('path_php_binary'),' -q ' .
+	exec_background(read_config_option('path_php_binary'),' -q' . hmib_remote_php_options() . ' ' .
 		$config['base_path'] . '/plugins/hmib/poller_hmib.php' .
 		' --' . $mode . '=' . $host_id .
 		' --start=' . $start .
@@ -966,13 +969,20 @@ function process_graphs(): void {
  * when the connection ends, so a run that dies cannot leave it behind. NULL
  * from an error counts as held.
  *
- * @return bool True when this process now holds the lock.
+ * Only the main poller takes it. A remote's run holds the local lock of
+ * hmib_remote_begin(): one on main would outlive a lost link and hold up the
+ * runs after it.
+ *
+ * @return bool True when this run may go on.
  */
 function hmib_poller_lock(): bool {
+	if (!hmib_is_main()) {
+		return true;
+	}
+
 	$taskid     = hmib_poller_id();
 	$registered = hmib_task_lock('poller', $taskid, 0, HMIB_TASK_TIMEOUT);
 
-	// Every poller's run locks on the main database server.
 	$locked = $registered ?? db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', ?), 0)", [$taskid]) == 1;
 
 	if ($locked) {
@@ -983,9 +993,7 @@ function hmib_poller_lock(): bool {
 }
 
 /**
- * Releases the lock taken by hmib_poller_lock(), unless a remote has lost the
- * main server: core would spend many seconds trying to reconnect. A registry
- * entry then expires, and the server drops a named lock with its connection.
+ * Releases the lock taken by hmib_poller_lock().
  *
  * @param bool $registered Whether the lock is held in the process registry.
  * @param int  $taskid     The registry task id.
@@ -993,10 +1001,6 @@ function hmib_poller_lock(): bool {
  * @return void
  */
 function hmib_poller_unlock(bool $registered, int $taskid): void {
-	if (hmib_main_known_lost()) {
-		return;
-	}
-
 	if ($registered) {
 		hmib_task_unlock('poller', $taskid);
 	} else {
@@ -1021,7 +1025,7 @@ function hmib_host_lock(int $host_id): bool {
 
 	if ($registered) {
 		register_shutdown_function(function () use ($host_id) {
-			// Its entry expires; core would try to reconnect.
+			// Core would try to reconnect; hmib_remote_clear_lost() removes the entry.
 			if (!hmib_main_known_lost()) {
 				hmib_task_unlock('host', $host_id);
 			}

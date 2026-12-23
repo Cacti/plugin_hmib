@@ -278,16 +278,17 @@ it('removes its panels and its sync state on uninstall', function () {
 	expect($GLOBALS['__test_db_calls'])->toBe(array(array('fn' => 'db_execute_prepared', 'sql' => 'DELETE FROM settings WHERE name = ?', 'params' => array('hmib_intropage_sync'))));
 });
 
-it('syncs the panels from the main poller only', function (int $poller_id, int $registered) {
+it('starts the main run, and syncs the panels from the main poller only', function (int $poller_id, int $registered, string $options) {
 	hmib_intropage_test_stubs();
 	$GLOBALS['__test_intropage']['registered'] = array();
 	$GLOBALS['config']['poller_id']            = $poller_id;
+	$GLOBALS['__exec_background']              = array();
 
 	$base = sys_get_temp_dir() . '/hmib-intropage-' . uniqid();
 	mkdir($base . '/lib', 0777, true);
 	mkdir($base . '/plugins/hmib', 0777, true);
 	copy(__DIR__ . '/../../INFO', $base . '/plugins/hmib/INFO');
-	file_put_contents($base . '/lib/poller.php', "<?php\nif (!function_exists('exec_background')) { function exec_background(\$file, \$args) { \$GLOBALS['__test_exec_background'][] = \$args; } }\n");
+	file_put_contents($base . '/lib/poller.php', "<?php\nif (!function_exists('exec_background')) { function exec_background(\$file, \$args) { \$GLOBALS['__exec_background'][] = \$file . \$args; } }\n");
 
 	$restore = $GLOBALS['config']['base_path'];
 	$GLOBALS['config']['base_path'] = $base;
@@ -306,7 +307,8 @@ it('syncs the panels from the main poller only', function (int $poller_id, int $
 	}
 
 	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount($registered);
-})->with(array('main' => array(1, 9), 'remote' => array(3, 0)));
+	expect($GLOBALS['__exec_background'])->toBe(array(read_config_option('path_php_binary') . ' -q ' . $options . $base . '/plugins/hmib/poller_hmib.php -M'));
+})->with(array('main' => array(1, 9, ''), 'remote' => array(3, 0, '-d mysqlnd.net_read_timeout=120 ')));
 
 it('maps a card severity to an Intropage alarm', function (string $state, string $alarm) {
 	expect(hmib_intropage_alarm($state))->toBe($alarm);

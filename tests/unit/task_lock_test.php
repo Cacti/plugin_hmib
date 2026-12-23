@@ -91,7 +91,7 @@ function task_lock_child(string $site, bool $ready, string $end): string {
 
 	file_put_contents($script, '<?php
 const HMIB_TASK_TIMEOUT = 1200;
-$config = array("poller_id" => 3, "library_path" => ' . var_export($GLOBALS['config']['library_path'], true) . ');
+$config = array("poller_id" => 1, "library_path" => ' . var_export($GLOBALS['config']['library_path'], true) . ');
 function cacti_process_registry_ensure_table() { return ' . var_export($ready, true) . '; }
 function cacti_process_registry_hostname() { return "poller-a"; }
 function register_process($type, $task, $taskid, $pid, $timeout) { return true; }
@@ -144,7 +144,7 @@ beforeEach(function () {
 	$GLOBALS['__registry_core_ready'] = true;
 	$GLOBALS['__registered']          = array();
 	$GLOBALS['__named']               = array();
-	$GLOBALS['config']['poller_id']   = 3;
+	$GLOBALS['config']['poller_id']   = 1;
 	$GLOBALS['__clock']               = array('now' => 1000.0, 'slept' => 0.0, 'on_sleep' => null);
 
 	// A core that converts the table and records each row's host.
@@ -407,16 +407,16 @@ it('loads core\'s lib/poller.php before deciding, so a web request decides as th
 
 /* The sites. */
 
-it('holds the main run in the registry on this poller, or reports it busy, without a named lock', function () {
+it('holds the main run in the registry, or reports it busy, without a named lock', function () {
 	task_lock_named();
 
 	expect(hmib_poller_lock())->toBeTrue();
-	expect($GLOBALS['__registry']->find(null, 'hmib', 'poller', 3, getmypid()))->toHaveCount(1);
+	expect($GLOBALS['__registry']->find(null, 'hmib', 'poller', 1, getmypid()))->toHaveCount(1);
 	expect(hmib_poller_lock())->toBeFalse();
 
 	// An expired entry goes on age alone, whatever its pid.
 	$GLOBALS['__registry']->rows = array();
-	$GLOBALS['__registry']->hold('poller', 3, getmypid(), true);
+	$GLOBALS['__registry']->hold('poller', 1, getmypid(), true);
 
 	expect(hmib_poller_lock())->toBeTrue();
 	expect($GLOBALS['__named'])->toBe(array());
@@ -508,9 +508,9 @@ it('gives a registry lock back by its row id when its process ends, however it e
 	expect($output)->not->toContain('Warning');
 	expect($output)->not->toContain('_LOCK(');
 })->with(array(
-	'main run, done'      => array('hmib_poller_lock()', '"poller",3', ''),
-	'main run, exit'      => array('hmib_poller_lock()', '"poller",3', 'exit(0);'),
-	'main run, exception' => array('hmib_poller_lock()', '"poller",3', 'throw new RuntimeException("boom");'),
+	'main run, done'      => array('hmib_poller_lock()', '"poller",1', ''),
+	'main run, exit'      => array('hmib_poller_lock()', '"poller",1', 'exit(0);'),
+	'main run, exception' => array('hmib_poller_lock()', '"poller",1', 'throw new RuntimeException("boom");'),
 	'Device, done'        => array('hmib_host_lock(49)', '"host",49', ''),
 	'Device, exit'        => array('hmib_host_lock(49)', '"host",49', 'exit(0);'),
 	'Device, exception'   => array('hmib_host_lock(49)', '"host",49', 'throw new RuntimeException("boom");'),
@@ -520,6 +520,6 @@ it('releases the named main run lock when its process ends', function (string $e
 	$output = task_lock_child('hmib_poller_lock()', false, $end);
 
 	expect($output)->toContain('locked true');
-	expect($output)->toContain("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', ?)) [3]");
+	expect($output)->toContain("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', ?)) [1]");
 	expect($output)->not->toContain('DELETE FROM processes');
 })->with(array('done' => array(''), 'exit' => array('exit(0);'), 'exception' => array('throw new RuntimeException("boom");')));

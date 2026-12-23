@@ -84,3 +84,17 @@ function hmib_test_remote_servers(string $connection, int $poller_id = 3, $local
 		'main_hostname:main_port:main_default'    => $main,
 	);
 }
+
+/** An empty stand-in for core's lib/, which the lock and setup code include. */
+function hmib_test_lib_stub(): string {
+	$stub = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
+
+	if (!is_dir($stub)) {
+		mkdir($stub, 0777, true);
+	}
+
+	file_put_contents($stub . '/poller.php', "<?php\n");
+	file_put_contents($stub . '/database.php', "<?php\n");
+
+	return $stub;
+}

@@ -39,8 +39,8 @@ require_once(__DIR__ . '/remote.php');
  * earlier cut-off run noted.
  *
  * A run that goes on holds a lock on the local connection until its process
- * ends. The run lock on main cannot tell a remote's connected and cut-off runs
- * apart, and a slow cut-off one would note changes behind the upload.
+ * ends. It keeps all runs of this remote apart: a slow cut-off one would note
+ * changes behind the upload of a connected one.
  *
  * @param bool $connected Whether the default connection is the main server's.
  *
@@ -169,9 +169,10 @@ function hmib_remote_collectors_left(): bool {
 }
 
 /**
- * Removes the process rows that a run which lost the main server left there, or
- * this one would take them for running collectors. Only after such a run: a Poll
- * Now can own one.
+ * Removes what a run that lost the main server left there: its process rows,
+ * which this one would take for running collectors, and its workers' Device
+ * locks in the process registry, which would hold those Devices up. Only after
+ * such a run: a Poll Now can own one. It then ends at its next renewal.
  *
  * @return void
  */
@@ -179,7 +180,10 @@ function hmib_remote_clear_lost(): void {
 	global $local_db_cnn_id;
 
 	if (db_fetch_cell("SELECT COUNT(*) FROM settings WHERE name = 'hmib_remote_lost'", '', true, $local_db_cnn_id) > 0
-		&& db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE poller_id = ?', [hmib_poller_id()])) {
+		&& db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE poller_id = ?', [hmib_poller_id()])
+		&& (!hmib_task_registry_ready() || db_execute_prepared("DELETE p FROM processes AS p
+			INNER JOIN host AS h ON h.id = p.taskid
+			WHERE p.tasktype = 'hmib' AND p.taskname = 'host' AND h.poller_id = ?", [hmib_poller_id()]))) {
 		db_execute("DELETE FROM settings WHERE name = 'hmib_remote_lost'", true, $local_db_cnn_id);
 	}
 }
