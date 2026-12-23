@@ -24,8 +24,8 @@
 
 /*
  * Which poller this is, in a distributed Cacti, and remote data collectors:
- * each one collects its own Devices into the main database, and the main
- * poller collects for remotes that do not run Host MIB.
+ * with remote collection on, each one collects its own Devices into the main
+ * database; with it off, the main poller collects every Device.
  */
 
 /**
@@ -158,7 +158,7 @@ function hmib_poller_heartbeat(): void {
 }
 
 /**
- * Whether a remote poller collects its own Devices: its main run wrote its
+ * Whether a remote poller is running Host MIB: its main run wrote its
  * heartbeat within the last three poller intervals.
  *
  * @param int $poller_id The remote poller.
@@ -172,19 +172,48 @@ function hmib_remote_active(int $poller_id): bool {
 }
 
 /**
- * The remote pollers that collect their own Devices. A run works this out
- * once and passes it on, so its host list and its on-behalf set agree.
+ * Whether each remote Data Collector collects its own Devices.
  *
- * @return int[] Poller ids; none on a remote, which collects only its own.
+ * @return bool
+ */
+function hmib_remote_collection(): bool {
+	return read_config_option('hmib_remote_collection') === 'on';
+}
+
+/**
+ * The remote pollers that collect their own Devices.
+ *
+ * @return int[] Poller ids; none while remote collection is off, or on a remote.
  */
 function hmib_active_remotes(): array {
-	if (!hmib_is_main()) {
+	if (!hmib_is_main() || !hmib_remote_collection()) {
 		return [];
 	}
 
-	$ids = array_column(db_fetch_assoc('SELECT id FROM poller WHERE id > 1') ?: [], 'id');
+	$rows = db_fetch_assoc("SELECT id FROM poller WHERE id > 1 AND disabled = ''");
 
-	return array_values(array_filter(array_map('intval', $ids), 'hmib_remote_active'));
+	if ($rows === false) {
+		cacti_log('ERROR: Unable to read the Data Collectors, the main server takes the Devices of remotes', false, 'HMIB');
+
+		return [];
+	}
+
+	return array_map('intval', array_column($rows, 'id'));
+}
+
+/**
+ * The poller that collects a Device and sends its alarms' raises.
+ *
+ * @param int $poller_id The Device's poller.
+ *
+ * @return int
+ */
+function hmib_host_collector(int $poller_id): int {
+	if (!hmib_is_main()) {
+		return hmib_poller_id();
+	}
+
+	return in_array($poller_id, hmib_active_remotes(), true) ? $poller_id : 1;
 }
 
 /**
@@ -193,19 +222,18 @@ function hmib_active_remotes(): array {
  * collect their own. Deleted Devices, which core keeps on a remote until its
  * maintenance purges them, are never collected.
  *
- * @param array      $params Reference, the bound values are appended to it.
- * @param int[]|null $active hmib_active_remotes() of this run; read now when null.
+ * @param array $params Reference, the bound values are appended to it.
  *
  * @return string
  */
-function hmib_poller_hosts_sql(array &$params, ?array $active = null): string {
+function hmib_poller_hosts_sql(array &$params): string {
 	if (!hmib_is_main()) {
 		$params[] = hmib_poller_id();
 
 		return "host.deleted = '' AND host.poller_id = ?";
 	}
 
-	$active = $active ?? hmib_active_remotes();
+	$active = hmib_active_remotes();
 
 	if (!cacti_sizeof($active)) {
 		return "host.deleted = ''";
@@ -214,25 +242,6 @@ function hmib_poller_hosts_sql(array &$params, ?array $active = null): string {
 	array_push($params, ...$active);
 
 	return "host.deleted = '' AND host.poller_id NOT IN (" . implode(', ', array_fill(0, cacti_sizeof($active), '?')) . ')';
-}
-
-/**
- * The Devices the main poller collects on behalf of a remote that does not
- * collect them itself; those collections count towards no alarm.
- *
- * @param int[]|null $active hmib_active_remotes() of this run; read now when null.
- *
- * @return int[] Host ids; none on a remote.
- */
-function hmib_on_behalf_hosts(?array $active = null): array {
-	if (!hmib_is_main()) {
-		return [];
-	}
-
-	$params = [];
-	$hosts  = db_fetch_assoc_prepared('SELECT id FROM host WHERE poller_id > 1 AND ' . hmib_poller_hosts_sql($params, $active), $params);
-
-	return array_map('intval', array_column($hosts ?: [], 'id'));
 }
 
 /**

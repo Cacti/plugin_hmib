@@ -24,7 +24,6 @@ beforeEach(function () {
 	$GLOBALS['__test_cacti_log']        = array();
 	$GLOBALS['__test_disabled_plugins'] = array('thold');
 	$GLOBALS['__test_config']           = array();
-	$GLOBALS['hmib_on_behalf']          = false;
 	$GLOBALS['__th_rows']               = array();
 	$GLOBALS['__th_storage']            = array();
 	$GLOBALS['__th_cpu']                = array();
@@ -301,12 +300,10 @@ it('writes nothing when a read fails, and logs it once', function (string $query
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
 })->with(array('FROM plugin_hmib_hrStorage', 'SELECT kind, subject'));
 
-it('skips down devices and collections made for a remote', function () {
+it('skips down devices', function () {
 	$GLOBALS['__th_storage'] = array(hmib_test_th_volume(31, 14, '/var', 100, 99));
 
 	expect(hmib_test_th_run(array('hrStorage' => 'ok'), array('status' => '1')))->toBe(array());
-	$GLOBALS['hmib_on_behalf'] = true;
-	expect(hmib_test_th_run())->toBe(array());
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 

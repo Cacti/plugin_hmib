@@ -81,7 +81,7 @@ afterEach(function () {
 		}
 	}
 
-	unset($GLOBALS['hmib_local_db'], $GLOBALS['hmib_local_paths'], $GLOBALS['database_sessions'], $GLOBALS['hmib_on_behalf'], $GLOBALS['hmib_task_registry_converted']);
+	unset($GLOBALS['hmib_local_db'], $GLOBALS['hmib_local_paths'], $GLOBALS['database_sessions'], $GLOBALS['hmib_task_registry_converted']);
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_config']           = array();
 	$GLOBALS['__test_disabled_plugins'] = array();
@@ -169,7 +169,7 @@ function db_fetch_cell_prepared($sql, $params = array()) { hmib_harness_db(__FUN
 function read_config_option($name, $force = false) {
 	global $config, $database_hostname, $database_port, $database_default, $database_sessions;
 
-	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'db' => $database_sessions["$database_hostname:$database_port:$database_default"] ?? null, 'cached' => array_keys($config['config_options_array'] ?? array()), 'on_behalf' => $GLOBALS['hmib_on_behalf'] ?? null));
+	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'db' => $database_sessions["$database_hostname:$database_port:$database_default"] ?? null, 'cached' => array_keys($config['config_options_array'] ?? array())));
 
 	return $GLOBALS['__harness']['settings'][$name] ?? '';
 }
@@ -211,13 +211,12 @@ PHP);
  *
  * @param int           $poller_id This poller.
  * @param array         $hosts     The rows the hosts query returns.
- * @param int[]         $on_behalf The hosts hmib_on_behalf_hosts() finds.
  * @param callable|null $mocks     Adds mocks that take precedence over these.
  *
  * @return array<int, array{fn: string, sql: string, params: array, statements: int, added: int}>
  *         The fetches made, each with the number of statements and columns added before it.
  */
-function hmib_test_process_hosts(int $poller_id, array $hosts, array $on_behalf = array(), ?callable $mocks = null): array {
+function hmib_test_process_hosts(int $poller_id, array $hosts, ?callable $mocks = null): array {
 	$GLOBALS['config']['library_path'] = hmib_test_lib_stub();
 	$GLOBALS['config']['poller_id']    = $poller_id;
 	$GLOBALS['hmib_task_registry_converted'] = false;
@@ -231,7 +230,6 @@ function hmib_test_process_hosts(int $poller_id, array $hosts, array $on_behalf 
 	hmib_test_mock_db('db_fetch_cell_prepared', 'GET_LOCK', '1');
 	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_hmib_processes', 0);
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSystem AS hm', $hosts);
-	hmib_test_mock_db('db_fetch_assoc_prepared', 'SELECT id FROM host', array_map(fn ($id) => array('id' => $id), $on_behalf));
 	hmib_test_mock_db('db_fetch_assoc', 'SELECT id FROM poller', array(array('id' => '3'), array('id' => '4')));
 
 	if ($mocks !== null) {
@@ -369,20 +367,6 @@ it('exits without errors when the remote is offline', function () {
 	expect($run['log'])->toBe(array());
 });
 
-it('takes --on-behalf only as a bare switch', function () {
-	$settings = array('poller_id' => 1, 'connection' => 'online', 'settings' => array());
-
-	$run = hmib_test_poller_script(array('--host-id=5', '--on-behalf'), $settings);
-	expect($run['log'][0]['on_behalf'])->toBeTrue();
-
-	$run = hmib_test_poller_script(array('--host-id=5'), $settings);
-	expect($run['log'][0]['on_behalf'])->toBeFalse();
-
-	$run = hmib_test_poller_script(array('--host-id=5', '--on-behalf=0'), $settings);
-	expect($run['out'])->toContain('ERROR: Invalid Parameter --on-behalf=0');
-	expect($run['log'])->toBe(array());
-});
-
 it('selects only its own hosts on a remote', function () {
 	$params = array();
 
@@ -390,7 +374,7 @@ it('selects only its own hosts on a remote', function () {
 
 	expect(hmib_poller_hosts_sql($params))->toBe("host.deleted = '' AND host.poller_id = ?");
 	expect($params)->toBe(array(3));
-	expect(hmib_on_behalf_hosts())->toBe(array());
+	expect(hmib_host_collector(3))->toBe(3);
 
 	$fetches = hmib_test_process_hosts(3, array(
 		array('host_id' => '30', 'description' => 'thirty', 'hostname' => 'h30'),
@@ -403,44 +387,40 @@ it('selects only its own hosts on a remote', function () {
 	expect($query[0]['params'])->toBe(array(3));
 	expect(hmib_test_ran($fetches, 'FROM poller'))->toBeFalse();
 	expect($GLOBALS['__exec_background'])->toHaveCount(1);
-	expect($GLOBALS['__exec_background'][0])->toContain('--host-id=30 ')->not->toContain('--on-behalf');
+	expect($GLOBALS['__exec_background'][0])->toContain('--host-id=30 ');
 });
 
-it('collects for remotes without a fresh heartbeat on main, without alarm counting', function () {
+it('lets main collect every Device while the setting is off', function () {
+	$params = array();
+	hmib_test_mock_db('db_fetch_assoc', 'FROM poller', array(array('id' => '3')));
+	expect(hmib_poller_hosts_sql($params))->toBe("host.deleted = ''");
+	expect($params)->toBe(array());
+	expect(hmib_host_collector(3))->toBe(1);
+});
+
+it('leaves the Devices of enabled remotes to them while the setting is on', function () {
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+	hmib_test_mock_db('db_fetch_assoc', "FROM poller WHERE id > 1 AND disabled = ''", array(array('id' => '3'), array('id' => '4')));
+	$params = array();
+	expect(hmib_poller_hosts_sql($params))->toBe("host.deleted = '' AND host.poller_id NOT IN (?, ?)");
+	expect($params)->toBe(array(3, 4));
+	expect(array_map('hmib_host_collector', array(0, 1, 3, 9)))->toBe(array(1, 1, 3, 1));
+});
+
+it('logs a failed read of the pollers, whose Devices main then collects', function () {
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+	hmib_test_mock_db('db_fetch_assoc', 'FROM poller', false);
+
+	expect(hmib_active_remotes())->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('treats a remote as active only while its heartbeat is fresh', function () {
 	$GLOBALS['__test_config'] = array('poller_interval' => '60', 'hmib_poller_heartbeat_3' => (string) (time() - 30), 'hmib_poller_heartbeat_4' => (string) (time() - 181));
 
 	expect(hmib_remote_active(3))->toBeTrue();
 	expect(hmib_remote_active(4))->toBeFalse();
 	expect(hmib_remote_active(5))->toBeFalse();
-
-	$fetches = hmib_test_process_hosts(1, array(
-		array('host_id' => '10', 'description' => 'ten', 'hostname' => 'h10'),
-		array('host_id' => '40', 'description' => 'forty', 'hostname' => 'h40'),
-	), array(40));
-
-	// Every host but those of remotes that run hmib themselves.
-	$query = array_values(array_filter($fetches, fn ($call) => strpos($call['sql'], 'FROM plugin_hmib_hrSystem AS hm') !== false));
-
-	expect($query[0]['sql'])->toContain("host.deleted = '' AND host.poller_id NOT IN (?)");
-	expect($query[0]['params'])->toBe(array(3));
-
-	$behalf = array_values(array_filter($fetches, fn ($call) => strpos($call['sql'], 'SELECT id FROM host') !== false));
-
-	expect($behalf[0]['sql'])->toContain('poller_id > 1');
-	expect($behalf[0]['params'])->toBe(array(3));
-
-	$launched = implode("\n", $GLOBALS['__exec_background']);
-
-	expect($launched)->toMatch('/--host-id=10 (?!.*--on-behalf).*$/m');
-	expect($launched)->toMatch('/--host-id=40 .*--on-behalf/');
-
-	// A worker started with --on-behalf counts nothing towards an alarm.
-	$GLOBALS['hmib_on_behalf'] = true;
-	$GLOBALS['__test_db_calls'] = array();
-
-	hmib_alarms_after_collection(array('id' => 40, 'status' => 3, 'hostname' => 'h40', 'description' => 'forty', 'poller_id' => 4), array('hrSystem' => 'failed'));
-
-	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 
 /** Whether the threshold alarms were closed for thold, which hmib_threshold_mode_sync() does in thold mode. */
@@ -582,7 +562,7 @@ it('sends the alarms of a remote through its local database, then goes back to m
 it('writes its heartbeat as soon as it holds the run lock, and while its earlier run holds it', function () {
 	$seen = null;
 
-	hmib_test_process_hosts(3, array(), array(), function () use (&$seen) {
+	hmib_test_process_hosts(3, array(), function () use (&$seen) {
 		hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSystem AS hm', function () use (&$seen) {
 			$seen = array_key_exists('hmib_poller_heartbeat_3', hmib_test_written());
 
@@ -602,32 +582,6 @@ it('writes its heartbeat as soon as it holds the run lock, and while its earlier
 
 	expect(array_column($writes, 'name'))->toBe(array('hmib_poller_heartbeat_3'));
 	expect($writes[0]['db'])->toBe('main');
-});
-
-it('decides once per run which remotes main collects for', function () {
-	$GLOBALS['__test_config'] = array('poller_interval' => '60', 'hmib_poller_heartbeat_3' => (string) time(), 'hmib_poller_heartbeat_4' => (string) (time() - 600));
-
-	hmib_test_process_hosts(1, array(), array(), function () {
-		// Remote 4's first heartbeat lands just after main read the host list.
-		hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSystem AS hm', function () {
-			$GLOBALS['__test_config']['hmib_poller_heartbeat_4'] = (string) time();
-
-			return array(
-				array('host_id' => '10', 'description' => 'ten', 'hostname' => 'h10'),
-				array('host_id' => '40', 'description' => 'forty', 'hostname' => 'h40'),
-			);
-		});
-
-		// the hosts of remotes, as the database answers for the pollers left out
-		hmib_test_mock_db('db_fetch_assoc_prepared', 'SELECT id FROM host', function ($sql, $params) {
-			return array_values(array_map(fn ($id) => array('id' => $id), array_keys(array_diff(array(30 => 3, 40 => 4), $params))));
-		});
-	});
-
-	$launched = implode("\n", $GLOBALS['__exec_background']);
-
-	expect($launched)->toMatch('/--host-id=10 (?!.*--on-behalf).*$/m');
-	expect($launched)->toMatch('/--host-id=40 .*--on-behalf/');
 });
 
 it('sets up the shared tables one poller at a time', function (int $poller_id) {

@@ -63,7 +63,7 @@ const HMIB_TASK_TIMEOUT = 2 * HMIB_MAX_RUNTIME;
 $parms = $_SERVER['argv'];
 array_shift($parms);
 
-global $debug, $start, $seed, $forcerun, $hmib_on_behalf;
+global $debug, $start, $seed, $forcerun;
 
 $debug          = false;
 $forcerun       = false;
@@ -76,7 +76,6 @@ $discover_id    = '';
 $start          = '';
 $seed           = '';
 $key            = '';
-$hmib_on_behalf = false;
 
 if (cacti_sizeof($parms)) {
 	foreach ($parms as $parameter) {
@@ -116,17 +115,6 @@ if (cacti_sizeof($parms)) {
 				break;
 			case '--manual':
 				$manual = true;
-
-				break;
-			case '--on-behalf':
-				// A bare switch: the main run sets it for a remote's Device.
-				if ($parameter !== '--on-behalf') {
-					print 'ERROR: Invalid Parameter ' . $parameter . "\n\n";
-					display_help();
-					exit;
-				}
-
-				$hmib_on_behalf = true;
 
 				break;
 			case '--poll-token':
@@ -504,13 +492,12 @@ function hmib_discover_host(int $host_id): void {
  * @param int    $limit     How many workers of this poller may run at once.
  * @param float  $deadline  Unix time after which nothing more is launched.
  * @param array  $names     Device labels by host id, for the collection NOTE line.
- * @param int[]  $on_behalf The hosts collected for a remote, see hmib_on_behalf_hosts().
  *
  * @return int How many workers were launched.
  *
  * @global mixed $seed The current run's seed, used to tag its workers.
  */
-function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $deadline, array $names = [], array $on_behalf = []): int {
+function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $deadline, array $names = []): int {
 	global $seed;
 
 	// static: discovery and collection both call this, and a placeholder key must not repeat
@@ -545,7 +532,7 @@ function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $d
 			debug("Launching Discovery Check For Device[$host_id]");
 		}
 
-		process_host((int) $host_id, $seed, $key, $mode, in_array((int) $host_id, $on_behalf, true));
+		process_host((int) $host_id, $seed, $key, $mode);
 		$launched++;
 		usleep(10000);
 	}
@@ -673,7 +660,6 @@ function process_hosts(): void {
 	 *  4) Still have SNMP enabled
 	 *  5) Be this poller's to collect
 	 */
-	$active = hmib_active_remotes();
 	$params = [];
 	$hosts  = db_fetch_assoc_prepared("SELECT hm.host_id, host.description, host.hostname FROM plugin_hmib_hrSystem AS hm
 		INNER JOIN host
@@ -681,7 +667,7 @@ function process_hosts(): void {
 		WHERE host.disabled!='on'
 		AND host.status!=1
 		AND host.snmp_version>0
-		AND " . hmib_poller_hosts_sql($params, $active), $params);
+		AND " . hmib_poller_hosts_sql($params), $params);
 
 	// Remove entries from down and disabled hosts, every poller's
 	if (hmib_is_main()) {
@@ -733,7 +719,7 @@ function process_hosts(): void {
 		}
 	}
 
-	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline, $names, hmib_on_behalf_hosts($active)) < cacti_sizeof($host_ids)) {
+	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline, $names) < cacti_sizeof($host_ids)) {
 		print 'WARNING: No free collector after ' . HMIB_MAX_RUNTIME . " seconds, not launching the remaining hosts\n";
 	}
 
@@ -823,7 +809,7 @@ function process_hosts(): void {
 	// each poller sends its own devices' alarms
 	hmib_alarms_dispatch(hmib_poller_id());
 
-	// main stops collecting this poller's Devices for it
+	// keeps main from failing this poller's unsent alarms
 	hmib_poller_heartbeat();
 }
 
@@ -838,7 +824,6 @@ function process_hosts(): void {
  *                       through so the worker can remove it once it
  *                       registers its own lock.
  * @param string $mode   'host-id' to collect, 'discover-host' to discover.
- * @param bool   $on_behalf Whether main collects the Device for a remote.
  *
  * @return void
  *
@@ -852,7 +837,7 @@ function process_hosts(): void {
  * @global bool  $forcerun Whether this run was forced, propagated to
  *                         the worker via '--force'.
  */
-function process_host(int $host_id, $seed, $key, string $mode = 'host-id', bool $on_behalf = false): void {
+function process_host(int $host_id, $seed, $key, string $mode = 'host-id'): void {
 	global $config, $debug, $start, $forcerun;
 
 	exec_background(read_config_option('path_php_binary'),' -q ' .
@@ -861,7 +846,6 @@ function process_host(int $host_id, $seed, $key, string $mode = 'host-id', bool 
 		' --start=' . $start .
 		' --seed=' . $seed .
 		' --key=' . $key .
-		($on_behalf ? ' --on-behalf' : '') .
 		($forcerun ? ' --force' : '') .
 		($debug ? ' --debug' : ''));
 }
@@ -2041,7 +2025,7 @@ function display_help(): void {
 	print "\nThe main Host MIB poller process script for Cacti.\n\n";
 	print "usage: \n";
 	print "master process: poller_hmib.php [-M] [-f] [-fd] [-d]\n";
-	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [--on-behalf] [-d]\n";
+	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [-d]\n";
 	print "discovery     : poller_hmib.php --discover-host=N [--seed=N] [-d]\n\n";
 	print "--manual  also update the Device's CPU, memory and OS type figures, as Poll Now does\n";
 	print "--poll-token  the Poll Now run to report the progress of (set by the Dashboard)\n\n";

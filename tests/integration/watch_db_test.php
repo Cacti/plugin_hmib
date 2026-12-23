@@ -40,7 +40,6 @@ beforeEach(function () {
 
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_config']  = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555');
-	$GLOBALS['hmib_on_behalf'] = false;
 	hmib_test_create_plugin_tables();
 	hmib_test_snapshot(HMIB_WATCH_TEST_TABLES);
 	$GLOBALS['__test_pdo']        = hmib_test_connect();

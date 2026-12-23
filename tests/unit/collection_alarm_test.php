@@ -65,7 +65,6 @@ beforeEach(function () {
 	$GLOBALS['__gets']                  = array();
 	$GLOBALS['__walk_error']            = '';
 	$GLOBALS['snmp_errors']             = 0;
-	$GLOBALS['hmib_on_behalf']          = false;
 	$GLOBALS['__alarm_rows']            = array();
 
 	// Alarm rows that follow the INSERTs and UPDATEs made to them.
@@ -197,13 +196,6 @@ it('ignores devices Cacti shows as down', function () {
 	$GLOBALS['__test_db_calls'] = array();
 
 	expect(hmib_test_coll_run(array('hrSystem' => 'ok'), 1, array('status' => '1')))->toBe(array());
-	expect($GLOBALS['__test_db_calls'])->toBe(array());
-});
-
-it('does not count collections made on behalf of a remote', function () {
-	$GLOBALS['hmib_on_behalf'] = true;
-
-	expect(hmib_test_coll_run(array('hrSystem' => 'failed')))->toBe(array());
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 

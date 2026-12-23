@@ -163,10 +163,9 @@ function hmib_alarm_decide(?array $row, ?string $want, int $raise_after): array 
 }
 
 /**
- * Applies one sample to an alarm, writing any transition to the outbox. While
- * $hmib_on_behalf is set (the main server collecting for a remote) the sample
- * does not count towards a streak and the main server sends a raise; the rest
- * of an episode goes to the collector that sent its raise.
+ * Applies one sample to an alarm, writing any transition to the outbox. The
+ * Device's collector (hmib_host_collector()) sends a raise; the rest of an
+ * episode goes to the collector that sent its raise.
  *
  * Opens and commits its own transaction; must not be called inside one.
  *
@@ -180,24 +179,14 @@ function hmib_alarm_decide(?array $row, ?string $want, int $raise_after): array 
  * @return string|null The transition written, or null.
  */
 function hmib_alarm_apply(array $host, string $kind, string $subject, ?string $want, array $detail, int $raise_after = 1): ?string {
-	global $hmib_on_behalf;
-
 	if ($want !== null && !in_array($want, HMIB_ALARM_SEVERITIES, true)) {
 		cacti_log('ERROR: Unknown alarm severity ' . $want . ' for ' . hmib_alarm_key((int) $host['id'], $kind, $subject), false, 'HMIB');
 
 		return null;
 	}
 
-	return hmib_alarm_write($host, $kind, $subject, $want !== null, $detail, function (array $row) use ($want, $raise_after, $hmib_on_behalf): array {
+	return hmib_alarm_write($host, $kind, $subject, $want !== null, $detail, function (array $row) use ($want, $raise_after): array {
 		$result = hmib_alarm_decide($row, $want, $raise_after);
-
-		if (!empty($hmib_on_behalf)) {
-			$result['streak'] = min($result['streak'], (int) $row['streak']);
-
-			if ($result['transition'] === 'raised' && $raise_after > 1) {
-				$result['transition'] = null;
-			}
-		}
 
 		$status = $result['transition'] === 'raised' ? 'raised' : ($result['transition'] === 'recovered' ? 'cleared' : $row['status']);
 
@@ -267,8 +256,6 @@ function hmib_alarm_in_transaction(): bool {
  * @return string|null The transition written, or null.
  */
 function hmib_alarm_write(array $host, string $kind, string $subject, bool $create, array $detail, callable $change): ?string {
-	global $hmib_on_behalf;
-
 	$host_id = (int) $host['id'];
 	$subject = hmib_alarm_subject($subject);
 	$key     = hmib_alarm_key($host_id, $kind, $subject);
@@ -330,7 +317,7 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 		$ok       = db_execute_prepared($sql . ' WHERE id = ?', $params);
 
 		if ($ok && $transition !== null) {
-			$collector = empty($hmib_on_behalf) ? max(1, (int) ($host['poller_id'] ?? 1)) : 1;
+			$collector = hmib_host_collector((int) ($host['poller_id'] ?? 1));
 
 			// Alarm Manager keeps an alarm's state on the collector that sent its
 			// raise, so the rest of the episode is sent there too, in order.
@@ -749,10 +736,8 @@ function hmib_alarms_after_collection(array $host, array $outcomes): void {
  * @return void
  */
 function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
-	global $hmib_on_behalf;
-
 	// The same guards as for collection failures.
-	if (!empty($hmib_on_behalf) || (int) ($host['status'] ?? 0) !== 3 || hmib_threshold_mode() !== 'native') {
+	if ((int) ($host['status'] ?? 0) !== 3 || hmib_threshold_mode() !== 'native') {
 		return;
 	}
 
@@ -918,11 +903,8 @@ function hmib_threshold_mode_sync(): void {
  * @return void
  */
 function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
-	global $hmib_on_behalf;
-
-	// Task 10 sets $hmib_on_behalf; collections made for a remote do not count.
 	// Down Devices are left to thold and monitor.
-	if (!empty($hmib_on_behalf) || (int) ($host['status'] ?? 0) !== 3) {
+	if ((int) ($host['status'] ?? 0) !== 3) {
 		return;
 	}
 

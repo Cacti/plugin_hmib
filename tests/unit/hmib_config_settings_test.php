@@ -55,3 +55,12 @@ it('shows only the Alerting header and its fields on the settings page, no statu
 		'hmib_alert_cpu_warning', 'hmib_alert_cpu_critical', 'hmib_alert_memory_warning', 'hmib_alert_memory_critical',
 		'hmib_alert_storage_warning', 'hmib_alert_storage_critical', 'hmib_alert_storage_ignore', 'hmib_alert_collection_failures'));
 });
+
+it('offers remote collection as one switch, off by default', function () {
+	hmib_config_settings();
+	$field = $GLOBALS['settings']['hmib']['hmib_remote_collection'];
+	expect($field['method'])->toBe('checkbox');
+	expect($field['default'])->toBe('');
+	expect($field['friendly_name'])->toBe('Remote Data Collectors Collect Their Own Devices');
+	expect($field['description'])->toBe('Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device.');
+});

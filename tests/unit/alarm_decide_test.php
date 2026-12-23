@@ -21,7 +21,6 @@ beforeEach(function () {
 	$GLOBALS['__test_db_calls'] = array();
 	$GLOBALS['__test_cacti_log'] = array();
 	$GLOBALS['__test_config']   = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555');
-	$GLOBALS['hmib_on_behalf']  = false;
 });
 
 afterAll(function () {
@@ -74,6 +73,9 @@ it('does nothing when clear and already cleared', function () {
 it('records a reboot as a single occurrence', function () {
 	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row(array('alarm_key' => 'hmib:3:device_reboot', 'kind' => 'device_reboot', 'sequence' => 4, 'episode' => 4)));
 
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+	hmib_test_mock_db('db_fetch_assoc', 'FROM poller', array(array('id' => '2')));
+
 	hmib_alarm_occurrence(array('id' => 3, 'hostname' => 'h3', 'description' => 'three', 'poller_id' => 2), 'device_reboot', 'warning', array('summary' => 'h3 rebooted'));
 
 	$outbox = hmib_test_alarm_calls('INSERT INTO plugin_hmib_alarm_outbox');
@@ -122,22 +124,6 @@ it('builds an event Alarm Manager accepts', function () {
 	expect(strlen($event['device']['description']))->toBeLessThanOrEqual(512);
 	expect($event['context'])->toBe(array('rule_name' => '', 'rule_type' => 'hmib-cpu', 'metric' => '', 'metric_value' => '12.5', 'threshold' => '90'));
 	expect(hmib_alarm_event($alarm, 'raised', $host, array(), 1, 1796000000)['severity'])->toBe('critical');
-});
-
-it('sends on behalf of a remote without advancing counters', function () {
-	$GLOBALS['hmib_on_behalf'] = true;
-	$host = array('id' => 3, 'poller_id' => 2);
-
-	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row(array('streak' => 2)));
-
-	expect(hmib_alarm_apply($host, 'collection_failed', 'hrSystem', 'major', array(), 3))->toBeNull();
-	expect(hmib_test_alarm_calls('UPDATE plugin_hmib_alarms')[0]['params'][4])->toBe(2);
-	expect(hmib_test_alarm_calls('plugin_hmib_alarm_outbox'))->toBe(array());
-
-	expect(hmib_alarm_apply($host, 'cpu', '', 'major', array()))->toBe('raised');
-	$outbox = hmib_test_alarm_calls('INSERT INTO plugin_hmib_alarm_outbox')[0];
-	expect($outbox['params'][2])->toBe(1);
-	expect(json_decode($outbox['params'][4], true)['collector_id'])->toBe(1);
 });
 
 it('rolls back and logs once when the row cannot be locked or written', function () {

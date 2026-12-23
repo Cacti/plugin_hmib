@@ -149,14 +149,13 @@ it('adds the poller to the process table of an earlier version', function () {
 	expect(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_starts_with($sql, 'ALTER')))->toBe(array());
 });
 
-it('collects its own hosts, on main also those of remotes without hmib, and never deleted ones', function () {
+it('collects its own hosts, on main also those of disabled remotes or of all while the setting is off, and never deleted ones', function () {
 	foreach (array(9001 => array(1, ''), 9002 => array(3, ''), 9003 => array(4, ''), 9004 => array(3, 'on'), 9005 => array(4, 'on')) as $id => [$poller, $deleted]) {
 		hmib_test_sql('INSERT INTO host (id, description, hostname, poller_id, deleted) VALUES (?, ?, ?, ?, ?)', array($id, "d$id", "d$id", $poller, $deleted));
 	}
 
-	$GLOBALS['__test_config']['hmib_poller_heartbeat_3'] = (string) time();
-
-	hmib_test_mock_db('db_fetch_assoc', 'FROM poller', array(array('id' => 3), array('id' => 4)));
+	// Poller 4 is disabled, so the query for the enabled remotes answers 3 alone.
+	hmib_test_mock_db('db_fetch_assoc', "FROM poller WHERE id > 1 AND disabled = ''", array(array('id' => 3)));
 
 	$hosts = function (): array {
 		$params = array();
@@ -165,15 +164,14 @@ it('collects its own hosts, on main also those of remotes without hmib, and neve
 		return array_map('intval', hmib_test_sql("SELECT id FROM host WHERE id >= 9000 AND $sql ORDER BY id", $params)->fetchAll(PDO::FETCH_COLUMN));
 	};
 
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+
 	$GLOBALS['config']['poller_id'] = 3;
 	expect($hosts())->toBe(array(9002));
-	expect(hmib_on_behalf_hosts())->toBe(array());
 
 	$GLOBALS['config']['poller_id'] = 1;
 	expect($hosts())->toBe(array(9001, 9003));
-	expect(array_values(array_filter(hmib_on_behalf_hosts(), fn ($id) => $id >= 9000)))->toBe(array(9003));
 
-	// A remote whose master stopped is collected by main again.
-	$GLOBALS['__test_config']['hmib_poller_heartbeat_3'] = (string) (time() - 181);
+	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
 	expect($hosts())->toBe(array(9001, 9002, 9003));
 });

@@ -38,7 +38,8 @@ beforeEach(function () {
 	}
 
 	hmib_test_reset_db_mocks();
-	$GLOBALS['__test_config']    = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555');
+	$GLOBALS['__test_config']    = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555', 'hmib_remote_collection' => 'on');
+	hmib_test_mock_db('db_fetch_assoc', 'FROM poller', array(array('id' => '2'), array('id' => '3'), array('id' => '4')));
 	$GLOBALS['__test_submitted'] = array();
 	$GLOBALS['__test_submit_in_txn'] = array();
 
@@ -51,7 +52,6 @@ beforeEach(function () {
 
 	file_put_contents($stub . '/database.php', "<?php\n");
 	$GLOBALS['config']['library_path'] = $stub;
-	$GLOBALS['hmib_on_behalf']   = false;
 	hmib_test_create_plugin_tables();
 	hmib_test_snapshot(HMIB_DISPATCH_TEST_TABLES);
 	$GLOBALS['__test_pdo']         = hmib_test_connect();
@@ -148,12 +148,12 @@ it('shows a reboot as suppressed only while its latest occurrence was', function
 	expect($suppressed())->toBe(0);
 });
 
-it('re-arms on-behalf and poller 0 alarms, even after their rows aged past retention', function () {
+it('re-arms main-sent and poller 0 alarms, even after their rows aged past retention', function () {
 	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9002, 'h2', 'two', 0), (9003, 'h3', 'three', 2)");
 	hmib_test_dispatch_apply('critical', 9002, 0);
-	$GLOBALS['hmib_on_behalf'] = true;
+	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
 	hmib_test_dispatch_apply('critical', 9003, 2);
-	$GLOBALS['hmib_on_behalf'] = false;
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
 
 	expect(hmib_alarms_dispatch(1, null, fn () => true)['suppressed'])->toBe(2);
 	hmib_test_sql('UPDATE plugin_hmib_alarm_outbox SET updated = NOW() - INTERVAL 31 DAY');
@@ -206,9 +206,9 @@ it('keeps the transitions of an alarm with the collector that raised it', functi
 	$GLOBALS['__test_submit_ok'] = false;
 
 	// Raised by main while remote 3 ran no hmib, recovered once the remote collects again.
-	$GLOBALS['hmib_on_behalf'] = true;
+	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
 	hmib_test_dispatch_apply('critical', 9003, 3);
-	$GLOBALS['hmib_on_behalf'] = false;
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
 	hmib_test_dispatch_apply(null, 9003, 3);
 
 	expect(hmib_test_dispatch_column('SELECT poller_id FROM plugin_hmib_alarm_outbox ORDER BY id'))->toEqual(array(1, 1));
@@ -224,9 +224,9 @@ it('keeps the transitions of an alarm with the collector that raised it', functi
 	// The next episode, raised by the remote, stays the remote's even when main recovers it.
 	$GLOBALS['__test_sent'] = array();
 	hmib_test_dispatch_apply('critical', 9003, 3);
-	$GLOBALS['hmib_on_behalf'] = true;
+	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
 	hmib_test_dispatch_apply(null, 9003, 3);
-	$GLOBALS['hmib_on_behalf'] = false;
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
 
 	expect(hmib_alarms_dispatch(1, 'hmib_test_flaky_submit', fn () => false)['delivered'])->toBe(0);
 	expect(hmib_alarms_dispatch(3, 'hmib_test_flaky_submit', fn () => false)['delivered'])->toBe(2);

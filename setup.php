@@ -362,6 +362,12 @@ function hmib_config_settings(): void {
 			'method'        => 'checkbox',
 			'default'       => ''
 			],
+		'hmib_remote_collection' => [
+			'friendly_name' => __('Remote Data Collectors Collect Their Own Devices', 'hmib'),
+			'description'   => __('Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device.', 'hmib'),
+			'method'        => 'checkbox',
+			'default'       => ''
+			],
 		'hmib_autodiscovery' => [
 			'friendly_name' => __('Automatically Discover Cacti Devices', 'hmib'),
 			'description'   => __('Do you wish to automatically scan for and add devices which support the Host Resource MIB from the Cacti host table?', 'hmib'),
