@@ -178,10 +178,31 @@ function hmib_storage_ignore_pattern(): ?string {
 }
 
 /**
- * Who raises threshold alarms: thold when it is enabled, otherwise hmib.
+ * The version of an enabled thold that is too old for thold mode: before 2.0
+ * thold has no template API (includes/functions.php).
+ *
+ * @return string|null The version; null when thold is disabled, 2.0 or later, or
+ *                     its version cannot be read.
+ */
+function hmib_thold_outdated(): ?string {
+	global $hmib_thold_version;
+
+	if (!api_plugin_is_enabled('thold')) {
+		return null;
+	}
+
+	// once per process; a test unsets it
+	$hmib_thold_version ??= (string) db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', ['thold']);
+
+	// a failed read is not old: it must not switch modes
+	return $hmib_thold_version !== '' && version_compare($hmib_thold_version, '2.0', '<') ? $hmib_thold_version : null;
+}
+
+/**
+ * Who raises threshold alarms: thold 2.0 or later when it is enabled, otherwise hmib.
  *
  * @return string 'thold' or 'native'.
  */
 function hmib_threshold_mode(): string {
-	return api_plugin_is_enabled('thold') ? 'thold' : 'native';
+	return api_plugin_is_enabled('thold') && hmib_thold_outdated() === null ? 'thold' : 'native';
 }

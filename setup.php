@@ -451,7 +451,8 @@ function hmib_config_settings(): void {
 			],
 		// Read-only notes. Spacers, because settings.php overwrites the value of any other field type.
 		'hmib_alert_note_thresholds' => [
-			'friendly_name' => hmib_threshold_mode() === 'thold' ? __('thold is handling threshold alerts', 'hmib') : __('hmib is handling threshold alerts', 'hmib'),
+			'friendly_name' => hmib_threshold_mode() === 'thold' ? __('thold is handling threshold alerts', 'hmib')
+				: (hmib_thold_outdated() !== null ? __('thold %s is older than 2.0: hmib is handling threshold alerts', hmib_thold_outdated(), 'hmib') : __('hmib is handling threshold alerts', 'hmib')),
 			'method'        => 'spacer',
 			],
 		...hmib_thold_settings(),

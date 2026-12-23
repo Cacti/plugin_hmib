@@ -5,7 +5,7 @@ ChangeLog
 * feature: Alerts through the Alarm Manager plugin when a watched process is missing, SNMP collection keeps failing, a Device reboots, or CPU, memory or storage crosses a warning or critical level; a new Alarms view, a dashboard card and an Intropage panel show them
 * feature: Watch lists (Management, Watch Lists) name the processes that must be running, for any Device, one OS type or one Device
 * feature: CPU, memory and storage warning and critical levels, and a list of storage volumes to ignore, are settings; the dashboard colours follow the levels
-* feature: When thold is enabled it takes over threshold alerting: hmib imports its thold templates, creates thresholds on its graphs and sends them to the chosen thold Notification List
+* feature: When thold 2.0 or later is enabled it takes over threshold alerting: hmib imports its thold templates, creates thresholds on its graphs and sends them to the chosen thold Notification List
 * feature: Maintenance windows of the maint plugin suppress hmib alerts
 * feature: Remote Data Collectors poll their own Devices and write to the main database; the main server collects for a remote that is not running Host MIB
 * feature: Set the collection frequencies per OS type

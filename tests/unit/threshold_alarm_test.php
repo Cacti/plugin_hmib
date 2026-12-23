@@ -317,6 +317,25 @@ it('closes an alarm raised after the hand over on the next run', function () {
 	expect(hmib_test_th_events())->toBe(array('raised cpu critical', 'recovered cpu clear'));
 });
 
+it('evaluates natively and imports nothing into a thold older than 2.0', function () {
+	unset($GLOBALS['hmib_thold_version']);
+	$GLOBALS['__test_disabled_plugins'] = array();
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_config', '1.8.2');
+	$GLOBALS['__th_storage'] = array(hmib_test_th_volume(31, 14, '/var', 100, 99));
+
+	try {
+		expect(hmib_test_th_run())->toBe(array('raised storage:31 critical'));
+
+		hmib_threshold_mode_sync();
+
+		// the alarm stays hmib's, and thold is never touched
+		expect(hmib_test_th_events())->toBe(array('raised storage:31 critical'));
+		expect(preg_grep('/thold/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	} finally {
+		unset($GLOBALS['hmib_thold_version']);
+	}
+});
+
 it('ignores an invalid stored pattern quietly', function () {
 	$GLOBALS['__test_config'] = array('hmib_alert_storage_ignore' => '([');
 	$GLOBALS['__th_storage']  = array(hmib_test_th_volume(31, 14, '/var', 100, 99));

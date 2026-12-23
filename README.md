@@ -386,7 +386,7 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | hmib_alert_storage_critical | Storage Critical Level (%) | 90 | a percentage up to 100; blank or 0 is off |
 | hmib_alert_storage_ignore | Ignored Storage Volumes | `^/(snap\|run\|dev\|sys\|proc)(/\|$)\|squashfs\|tmpfs\|devfs` | a regular expression without delimiters; empty ignores none |
 | hmib_alert_collection_failures | Collection Failures Before Alerting | 3 | 1 or more |
-| hmib_alert_thold_list | thold Notification List (shown when thold is enabled) | None | a thold notification list |
+| hmib_alert_thold_list | thold Notification List (shown when thold 2.0 or later is enabled) | None | a thold notification list |
 
 Auto discovery looks at the Cacti Devices that are enabled, not down, and have
 SNMP enabled, and adds the ones that answer for the Host MIB system group.  With
@@ -484,13 +484,13 @@ own.  It raises these alarms:
 | process_missing | a watch rule's process count is too low two collections in a row; see 'Watch lists' | the rule's | the count is met again |
 | collection_failed | a collector fails (or a table comes back empty) 'Collection Failures Before Alerting' times in a row while Cacti shows the Device up | major | it succeeds |
 | device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
-| cpu, memory, storage | use reaches the warning or critical level, while thold is not enabled | warning, critical | use drops below the warning level |
+| cpu, memory, storage | use reaches the warning or critical level, while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
 
 Collection failures count for the system group on every Device, for running
 processes only when a watch rule applies to the Device, and for storage and
 processors only while hmib handles the thresholds.
 
-**Thresholds.**  These apply only while thold is not enabled.  CPU is the
+**Thresholds.**  These apply only while thold 2.0 or later is not enabled.  CPU is the
 average load of the processors.  Memory is the used RAM without buffers and
 cache, as on the dashboard.  Storage is checked for each fixed disk or file
 system volume that does not match 'Ignored Storage Volumes'.  A level saved
@@ -531,9 +531,11 @@ Deleting or disabling a rule recovers its open alarms.
 
 ### thold mode
 
-While thold is enabled it handles threshold alerting.  hmib raises no CPU, memory
-or storage alarms of its own, and closes the open ones as 'threshold alerting
-moved to thold'.  Disable thold to get hmib's own thresholds back.
+thold mode requires thold 2.0 or later.  While it is enabled it handles
+threshold alerting.  hmib raises no CPU, memory or storage alarms of its own,
+and closes the open ones as 'threshold alerting moved to thold'.  Disable thold
+to get hmib's own thresholds back.  With an older thold enabled, hmib keeps
+alerting natively, and the Alerting settings say so.
 
 Choose the 'thold Notification List' on the Host MIB settings tab.  If none is
 chosen, or the list is disabled or has no email addresses, **nobody is

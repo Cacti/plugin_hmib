@@ -209,6 +209,56 @@ it('uses native thresholds when thold is not enabled', function () {
 	expect(hmib_threshold_mode())->toBe('native');
 });
 
+it('alerts natively, and says why, while the enabled thold is older than 2.0', function () {
+	unset($GLOBALS['hmib_thold_version']);
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_config', function ($sql, $params) {
+		return $params === array('thold') ? '1.8.2' : '';
+	});
+	$GLOBALS['settings']  = array();
+	$GLOBALS['item_rows'] = array();
+
+	try {
+		expect(hmib_threshold_mode())->toBe('native');
+
+		hmib_config_settings();
+
+		expect($GLOBALS['settings']['hmib']['hmib_alert_note_thresholds']['friendly_name'])->toBe('thold %s is older than 2.0: hmib is handling threshold alerts');
+		expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_thold_list');
+	} finally {
+		unset($GLOBALS['hmib_thold_version']);
+	}
+});
+
+it('reads the thold version once per process, and keeps thold mode when it cannot', function () {
+	unset($GLOBALS['hmib_thold_version']);
+	$version = false;
+	$reads   = 0;
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_config', function () use (&$version, &$reads) {
+		$reads++;
+
+		return $version;
+	});
+
+	try {
+		// a failed read must not switch threshold alerting to hmib
+		expect(hmib_threshold_mode())->toBe('thold');
+
+		$version = '1.8.2';
+		expect(hmib_threshold_mode())->toBe('thold');
+		expect($reads)->toBe(1);
+
+		unset($GLOBALS['hmib_thold_version']);
+		expect(hmib_threshold_mode())->toBe('native');
+
+		$version = '2.1';
+		unset($GLOBALS['hmib_thold_version']);
+		expect(hmib_threshold_mode())->toBe('thold');
+		expect($reads)->toBe(3);
+	} finally {
+		unset($GLOBALS['hmib_thold_version']);
+	}
+});
+
 it('registers the alerting settings with their defaults', function () {
 	$GLOBALS['settings']  = array();
 	$GLOBALS['item_rows'] = array();
