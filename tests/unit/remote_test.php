@@ -41,6 +41,7 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../includes/remote.php';
 	require_once __DIR__ . '/../../includes/alarms.php';
 	require_once __DIR__ . '/../../includes/watch.php';
+	require_once __DIR__ . '/../../includes/remote_sync.php';
 	require_once __DIR__ . '/../../includes/thold.php';
 
 	defined('HMIB_MAX_RUNTIME') || define('HMIB_MAX_RUNTIME', 600);

@@ -393,3 +393,85 @@ it('can set the sync outbox up twice in one process', function () {
 
 	expect(preg_grep('/^CREATE/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 });
+
+it('logs no statement of the transaction, so that core never retries one outside it', function () {
+	$remote = hmib_test_sync_servers();
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO `plugin_hmib_watch`', false);
+	$GLOBALS['__test_db_error'] = 'Deadlock found';
+
+	hmib_test_replicate($remote);
+	unset($GLOBALS['__test_db_error']);
+
+	$calls = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => ($call['conn'] ?? null) === $remote));
+	$sql   = array_column($calls, 'sql');
+	$inside = array_slice($calls, array_search('START TRANSACTION', $sql, true));
+
+	expect(end($sql))->toBe('ROLLBACK');
+	expect(array_filter($inside, fn ($call) => ($call['log'] ?? true) !== false))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('Deadlock found');
+});
+
+it('writes the settings the digest describes, over stale ones', function () {
+	$remote = hmib_test_sync_servers();
+	$main   = $GLOBALS['__test_pdo'];
+	$query  = "SELECT name, value FROM settings WHERE name IN ('hmib_instance_uuid', 'hmib_alert_storage_ignore_valid') ORDER BY name";
+
+	$main->exec("INSERT INTO settings (name, value) VALUES ('hmib_instance_uuid', 'new-uuid'), ('hmib_alert_storage_ignore_valid', '^/new')");
+	$remote->exec("INSERT INTO settings (name, value) VALUES ('hmib_instance_uuid', 'old-uuid'), ('hmib_alert_storage_ignore_valid', '^/old')");
+
+	hmib_test_replicate($remote);
+
+	expect(hmib_test_rows_on($remote, $query))->toHaveCount(2)->toBe(hmib_test_rows_on($main, $query));
+});
+
+/** Gives the remote maint tables with other columns, and a delivered copy. */
+function hmib_test_old_maint_tables(PDO $remote): void {
+	$remote->exec('CREATE TEMPORARY TABLE plugin_maint_hosts (type int(6) NOT NULL) ENGINE=InnoDB');
+	$remote->exec('CREATE TEMPORARY TABLE plugin_maint_schedules (id int(11) NOT NULL) ENGINE=InnoDB');
+	$remote->exec("INSERT INTO settings (name, value) VALUES ('hmib_remote_config', 'old')");
+	hmib_test_mock_db('db_fetch_cell_prepared', fn ($sql, $params, $conn) => $conn === $remote && str_contains($params[0] ?? '', 'maint'), 'there');
+	$GLOBALS['__test_config']['hmib_remote_sent_3'] = 'old';
+}
+
+it('refuses the half copy when a write fails after a maint table was made anew', function () {
+	$remote = hmib_test_sync_servers();
+	hmib_test_old_maint_tables($remote);
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO `plugin_hmib_watch`', false);
+
+	hmib_test_replicate($remote);
+
+	expect(hmib_test_rows_on($remote, "SELECT value FROM settings WHERE name = 'hmib_remote_config'"))->toBe(array());
+	// Not delivered, so that main asks again even when the digest is the old one.
+	expect($GLOBALS['__test_config']['hmib_remote_sent_3'])->toBe('');
+});
+
+it('keeps a maint table it cannot first mark as a half copy', function () {
+	$remote = hmib_test_sync_servers();
+	hmib_test_old_maint_tables($remote);
+	hmib_test_mock_db('db_execute', "name = 'hmib_remote_config'", false);
+
+	hmib_test_replicate($remote);
+
+	expect(preg_grep('/^DROP/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+it('does not make a maint table anew for integer display widths', function () {
+	$remote = hmib_test_sync_servers();
+	$main   = $GLOBALS['__test_pdo'];
+
+	foreach (array('plugin_maint_hosts', 'plugin_maint_schedules') as $table) {
+		$remote->exec($main->query("SHOW CREATE TABLE $table")->fetch(PDO::FETCH_NUM)[1]);
+	}
+
+	hmib_test_mock_db('db_fetch_cell_prepared', fn ($sql, $params, $conn) => $conn === $remote && str_contains($params[0] ?? '', 'maint'), 'there');
+	// Main answers as MySQL 8.0.19 and later do: int, not int(11).
+	hmib_test_mock_db('db_fetch_assoc', fn ($sql, $params, $conn) => $conn !== $remote && str_starts_with($sql, 'SHOW COLUMNS'),
+		fn ($sql) => array_map(fn ($column) => array('Type' => preg_replace('/int\(\d+\)/', 'int', $column['Type'])) + $column, $main->query($sql)->fetchAll(PDO::FETCH_ASSOC)));
+
+	hmib_test_replicate($remote);
+
+	expect(preg_grep('/^(DROP|CREATE)/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});

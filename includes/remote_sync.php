@@ -125,8 +125,9 @@ function hmib_sync_rows(string $sql, array $params = []): array {
  *
  * @param int $poller_id The remote poller.
  *
- * @return array{tables: array<string, array>, digest: string} Every row to send,
- *         by table, and a digest of them and of the settings a cut-off run reads.
+ * @return array{tables: array<string, array>, settings: array, digest: string}
+ *         Every row to send, by table, the settings a cut-off run reads, and a
+ *         digest of both.
  *
  * @throws RuntimeException When a read fails.
  */
@@ -147,28 +148,30 @@ function hmib_sync_config(int $poller_id): array {
 			ORDER BY id", [$poller_id]);
 	}
 
-	// Core has already copied these; they count so that a change is sent on.
+	// Sent too: core does not always copy settings before it calls the hook.
 	$settings = hmib_sync_rows("SELECT name, value FROM settings
 		WHERE name IN ('hmib_instance_uuid', 'hmib_remote_collection', 'hmib_enabled', 'hmib_autodiscovery', 'hmib_concurrent_processes', 'hmib_events_retention_days')
 		OR name LIKE 'hmib\_alert\_%'
 		OR name LIKE 'hmib\_%\_freq'
 		ORDER BY name");
 
-	return ['tables' => $tables, 'digest' => hash('sha256', serialize([$tables, $settings]))];
+	return ['tables' => $tables, 'settings' => $settings, 'digest' => hash('sha256', serialize([$tables, $settings]))];
 }
 
 /**
  * Makes one of maint's tables in a remote's local database, from the main
- * server's definition, when it is missing or its columns differ.
+ * server's definition, when it is missing or its columns differ. The latter
+ * commits at once, so the remote's copy is first marked as not to be used.
  *
- * @param string $table The table.
- * @param PDO    $cnn   The remote's local database.
+ * @param string $table     The table.
+ * @param PDO    $cnn       The remote's local database.
+ * @param int    $poller_id The remote poller.
  *
  * @return void
  *
  * @throws RuntimeException When a statement fails.
  */
-function hmib_sync_maint_table(string $table, PDO $cnn): void {
+function hmib_sync_maint_table(string $table, PDO $cnn, int $poller_id): void {
 	if (hmib_sync_table_exists($table, $cnn)) {
 		$main   = db_fetch_assoc("SHOW COLUMNS FROM `$table`");
 		$remote = db_fetch_assoc("SHOW COLUMNS FROM `$table`", true, $cnn);
@@ -177,9 +180,19 @@ function hmib_sync_maint_table(string $table, PDO $cnn): void {
 			throw new RuntimeException('unable to read the columns of ' . $table);
 		}
 
-		if (array_column($main, 'Type', 'Field') === array_column($remote, 'Type', 'Field')) {
+		// MySQL 8.0.19 and later report int where MariaDB reports int(11).
+		$types = fn (array $columns): array => preg_replace('/int\(\d+\)/', 'int', array_column($columns, 'Type', 'Field'));
+
+		if ($types($main) === $types($remote)) {
 			return;
 		}
+
+		// A cut-off run refuses a copy without this, and main asks for a new one.
+		if (!db_execute("DELETE FROM settings WHERE name = 'hmib_remote_config'", true, $cnn)) {
+			throw new RuntimeException('unable to set the old copy aside for ' . $table);
+		}
+
+		set_config_option('hmib_remote_sent_' . $poller_id, '');
 
 		if (!db_execute("DROP TABLE `$table`", true, $cnn)) {
 			throw new RuntimeException('unable to drop ' . $table);
@@ -205,10 +218,21 @@ function hmib_sync_maint_table(string $table, PDO $cnn): void {
  *
  * @throws RuntimeException When a statement fails; the previous copy stays.
  */
-function hmib_sync_send(array $config, PDO $cnn): void {
+function hmib_sync_config_write(array $config, PDO $cnn): void {
+	// Not logged: core would retry a deadlocked statement after the server has rolled back.
 	$run = function (string $sql, array $params = []) use ($cnn): void {
-		if (!db_execute_prepared($sql, $params, true, $cnn)) {
-			throw new RuntimeException('failed statement: ' . strtok($sql, '('));
+		if (!db_execute_prepared($sql, $params, false, $cnn)) {
+			throw new RuntimeException('failed statement: ' . strtok($sql, '(') . ': ' . db_error());
+		}
+	};
+
+	$insert = function (string $verb, string $table, array $rows) use ($run): void {
+		foreach (array_chunk($rows, 500) as $chunk) {
+			$columns = array_keys($chunk[0]);
+			$values  = '(' . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ')';
+
+			$run("$verb INTO `$table` (`" . implode('`, `', $columns) . '`) VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), $values)),
+				array_merge(...array_map('array_values', $chunk)));
 		}
 	};
 
@@ -218,28 +242,22 @@ function hmib_sync_send(array $config, PDO $cnn): void {
 		foreach ($config['tables'] as $table => $rows) {
 			// Not TRUNCATE, which commits.
 			$run("DELETE FROM `$table`");
-
-			foreach (array_chunk($rows, 500) as $chunk) {
-				$columns = array_keys($chunk[0]);
-				$values  = '(' . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ')';
-
-				$run("INSERT INTO `$table` (`" . implode('`, `', $columns) . '`) VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), $values)),
-					array_merge(...array_map('array_values', $chunk)));
-			}
+			$insert('INSERT', $table, $rows);
 		}
 
+		$insert('REPLACE', 'settings', $config['settings']);
 		$run("REPLACE INTO settings (name, value) VALUES ('hmib_remote_config', ?)", [$config['digest']]);
 		$run('COMMIT');
 	} catch (Throwable $e) {
-		db_execute('ROLLBACK', true, $cnn);
+		db_execute('ROLLBACK', false, $cnn);
 
 		throw $e;
 	}
 }
 
 /**
- * Replicate_out hook: core has copied its settings and a remote's Devices to
- * that remote, so the plugin adds its configuration. Never stops core's run.
+ * Replicate_out hook: core has copied a remote's Devices, and usually its
+ * settings, to that remote, so the plugin adds its configuration. Never stops core's run.
  *
  * @param mixed $data Core's remote_poller_id, rcnn_id and class.
  *
@@ -265,10 +283,10 @@ function hmib_replicate_out(mixed $data): mixed {
 
 		// Before the transaction: schema statements commit.
 		foreach (preg_grep('/^plugin_maint_/', array_keys($config['tables'])) as $table) {
-			hmib_sync_maint_table($table, $cnn);
+			hmib_sync_maint_table($table, $cnn, $poller_id);
 		}
 
-		hmib_sync_send($config, $cnn);
+		hmib_sync_config_write($config, $cnn);
 		set_config_option('hmib_remote_sent_' . $poller_id, $config['digest']);
 	} catch (Throwable $e) {
 		cacti_log('ERROR: Unable to send the Host MIB configuration to Data Collector ' . $poller_id . ': ' . $e->getMessage(), false, 'HMIB');

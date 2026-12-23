@@ -238,10 +238,10 @@ if (!function_exists('db_affected_rows')) {
  * one statement fail with a hmib_test_mock_db() fixture, also on a database.
  */
 if (!function_exists('hmib_test_db_execute')) {
-	function hmib_test_db_execute($fn, $sql, $params, $db_conn) {
+	function hmib_test_db_execute($fn, $sql, $params, $db_conn, $log = true) {
 		$conn = $db_conn ?: hmib_test_default_connection();
 
-		$GLOBALS['__test_db_calls'][] = array('fn' => $fn, 'sql' => $sql, 'params' => $params) + ($conn ? array('conn' => $conn) : array());
+		$GLOBALS['__test_db_calls'][] = array('fn' => $fn, 'sql' => $sql, 'params' => $params) + ($conn ? array('conn' => $conn) : array()) + ($log ? array() : array('log' => false));
 
 		return hmib_test_db_result($fn, $sql, $params, true, $db_conn);
 	}
@@ -249,13 +249,20 @@ if (!function_exists('hmib_test_db_execute')) {
 
 if (!function_exists('db_execute')) {
 	function db_execute($sql, $log = true, $db_conn = false) {
-		return hmib_test_db_execute('db_execute', $sql, array(), $db_conn);
+		return hmib_test_db_execute('db_execute', $sql, array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_execute_prepared')) {
 	function db_execute_prepared($sql, $params = array(), $log = true, $db_conn = false) {
-		return hmib_test_db_execute('db_execute_prepared', $sql, $params, $db_conn);
+		return hmib_test_db_execute('db_execute_prepared', $sql, $params, $db_conn, $log);
+	}
+}
+
+if (!function_exists('db_error')) {
+	// A test sets the text of the last error in $GLOBALS['__test_db_error'].
+	function db_error() {
+		return $GLOBALS['__test_db_error'] ?? '';
 	}
 }
 
