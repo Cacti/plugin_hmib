@@ -463,8 +463,8 @@ collector shows how old its data is.
   the run, so the Dashboard waits for that worker to finish rather than for any
   collection of the Device, and says so if the worker stops part way.  For a
   remote's Device that the remote collects, it records no process events (the
-  remote's next run does), and it collects nothing while that remote is cut off;
-  see 'Remote collectors'.
+  remote's next run does); see 'Remote collectors' for what it does while that
+  remote is cut off.
 
 No Data on a Device that certainly has processes or storage nearly always means
 the agent's SNMP view hides that part of the Host Resources MIB; see
@@ -611,12 +611,14 @@ database and send its own alarms.  A remote whose main server goes out of reach
 then keeps collecting and alerting.  Before you turn it on:
 
 * Every enabled remote has to run Host MIB.  The main server leaves a remote's
-  Devices to it whether it runs or not.  It still collects those of a disabled
-  Data Collector.
+  Devices to it whether it runs or not, so the Devices of a remote that does not
+  run Host MIB are collected by nobody.  The main server still collects those of
+  a disabled Data Collector.
 
 * Install Alarm Manager on each remote, set up to send from there, and maint if
-  you use maintenance windows.  A remote sends its alarms through its own Alarm
-  Manager.  Without it, an alarm raised during an outage is never sent.
+  you use maintenance windows.  A remote sends the alarms of its Devices through
+  its own Alarm Manager, connected or not; the main server does not send them
+  for it.  Without it, they are never sent.
 
 * Leave the remote's 'Sync Interval' (Data Collectors page) enabled.  Cacti's
   sync brings the remote the settings, OS types, watch lists and maintenance
@@ -629,7 +631,7 @@ the main server.  Until then a run that cannot reach the main server is skipped.
 **During an outage** the remote collects into its local database and raises and
 sends alarms as usual.  While thold 2.0 or later handles the thresholds, it
 raises no CPU, memory or storage alarms.  The main server's pages keep showing
-what they held before the outage.
+what they held before the outage, except for a Device you Poll Now there.
 
 **After reconnecting**, the remote's next run sends its alarms and process
 events to the main server, then collects into the main database again.  The main
@@ -651,8 +653,9 @@ Limits:
   older than that during the outage.  With 'Never Purge', they stay until the
   remote reconnects.
 
-* Poll Now runs on the web server that takes the request.  It does not collect a
-  remote's Device while that remote is cut off.
+* Poll Now runs on the web server that takes the request.  From the main server
+  it collects a remote's Device itself, over SNMP, even while the remote is cut
+  off; from a cut-off remote it collects nothing.
 
 * Switching the setting off during an outage makes both servers collect: a
   process event can be recorded twice, and an alarm that both raised can stay
