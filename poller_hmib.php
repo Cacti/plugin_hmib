@@ -1525,6 +1525,12 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		$walk_error    = '';
 		$empty_columns = [];
 
+		// Columns every agent has, without which rows would be stored wrong.
+		$required = [
+			'hrStorage' => ['type', 'description', 'allocationUnits', 'size', 'used'],
+			'hrSWRun'   => ['name'],
+		];
+
 		foreach ($tree as $mname => $oid) {
 			// baseOID is a container node, not a pollable branch.
 			if ($mname == 'baseOID' && $name != 'hrProcessor') {
@@ -1548,7 +1554,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 				$walk = array();
 			}
 
-			if (!cacti_sizeof($walk) && in_array($mname, ['type', 'description', 'allocationUnits', 'size', 'used'], true)) {
+			if (!cacti_sizeof($walk) && in_array($mname, $required[$name] ?? [], true)) {
 				$empty_columns[] = $mname;
 			}
 
@@ -1572,9 +1578,9 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			}
 		}
 
-		// An empty column amid returned rows would be stored as zeros, and storage
-		// alarms would recover falsely. Only columns every agent must have.
-		if (!$walk_failed && $name == 'hrStorage' && cacti_sizeof($empty_columns) && cacti_sizeof($hostMib)) {
+		// An empty column amid returned rows would be stored as zeros or blanks:
+		// storage alarms would recover, and watched processes go missing, falsely.
+		if (!$walk_failed && cacti_sizeof($empty_columns) && cacti_sizeof($hostMib)) {
 			$walk_failed = true;
 			$walk_error  = __('No data for column %s', implode(', ', $empty_columns), 'hmib');
 		}

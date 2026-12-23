@@ -298,3 +298,47 @@ it('stores the table of an agent without the index or allocation failure columns
 
 	expect(collectHostIndexedOid($host, hmib_test_storage_walks(array('index', 'failures')), 'plugin_hmib_hrStorage', 'hrStorage'))->toBe('ok');
 });
+
+/**
+ * Walk answers for one running process, without the given columns.
+ *
+ * @param string[] $without Column names whose walk returns nothing.
+ *
+ * @return array The tree the collector walks.
+ */
+function hmib_test_swrun_walks(array $without): array {
+	$tree    = array('baseOID' => '.1.3.6.1.2.1.25.4.2.1');
+	$columns = array('index' => 1, 'name' => 2, 'path' => 4, 'parameters' => 5, 'type' => 6, 'status' => 7);
+
+	foreach ($columns as $column => $i) {
+		$tree[$column] = '.1.3.6.1.2.1.25.4.2.1.' . $i;
+
+		if (!in_array($column, $without, true)) {
+			$GLOBALS['__walks'][$tree[$column]] = array(array('oid' => $tree[$column] . '.1', 'value' => '1'));
+		}
+	}
+
+	return $tree;
+}
+
+it('fails the process collection when only the name column comes back empty', function () {
+	$host = hmib_test_storage_host();
+
+	expect(collectHostIndexedOid($host, hmib_test_swrun_walks(array('name')), 'plugin_hmib_hrSWRun', 'hrSWRun'))->toBe('failed');
+	expect(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return str_contains($call['sql'], 'plugin_hmib_hrSWRun');
+	}))->toBe(array());
+	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
+});
+
+it('collects processes as before with every name, or with no rows at all', function (array $without, string $outcome) {
+	$host = hmib_test_storage_host();
+
+	$GLOBALS['__gets']['.1.3.6.1.2.1.1.3.0'] = '4210614';
+
+	expect(collectHostIndexedOid($host, hmib_test_swrun_walks($without), 'plugin_hmib_hrSWRun', 'hrSWRun'))->toBe($outcome);
+})->with(array(
+	'healthy'                       => array(array(), 'ok'),
+	'no path or parameters columns' => array(array('path', 'parameters'), 'ok'),
+	'no rows'                       => array(array('index', 'name', 'path', 'parameters', 'type', 'status'), 'empty'),
+));
