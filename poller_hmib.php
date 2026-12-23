@@ -893,7 +893,9 @@ function process_hosts(): void {
 	}
 
 	// keeps main from failing this poller's unsent alarms
-	hmib_poller_heartbeat();
+	if (!hmib_main_lost()) {
+		hmib_poller_heartbeat();
+	}
 }
 
 /**
@@ -1343,6 +1345,9 @@ function checkHost(int $host_id): bool {
 			cacti_log(sprintf('Running Processor Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 			$outcomes['hrProcessor'] = collect_hrProcessor($host);
 		}
+
+		// Main can also go away during the last collector.
+		$lost = $lost || hmib_main_lost();
 
 		if ($lost) {
 			if (!hmib_main_known_lost()) {

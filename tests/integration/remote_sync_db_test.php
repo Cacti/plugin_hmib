@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/../support/db.php';
 require_once __DIR__ . '/../support/remote.php';
+require_once __DIR__ . '/../support/collectors.php';
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
@@ -23,7 +24,7 @@ beforeAll(function () {
 	defined('HMIB_MAX_RUNTIME') || define('HMIB_MAX_RUNTIME', 600);
 	defined('HMIB_TASK_TIMEOUT') || define('HMIB_TASK_TIMEOUT', 1200);
 
-	foreach (array('process_hosts', 'hmib_poller_lock', 'hmib_poller_unlock', 'hmib_launch_workers', 'hmib_wait_workers') as $fn) {
+	foreach (array('process_hosts', 'hmib_poller_lock', 'hmib_poller_unlock', 'hmib_launch_workers', 'hmib_wait_workers', 'checkHost', 'hmib_host_lock_renew') as $fn) {
 		hmib_test_define_function('poller_hmib.php', $fn);
 	}
 });
@@ -1725,6 +1726,11 @@ function hmib_test_begin(string $connection, PDO $main, PDO $local): array {
 	}
 }
 
+/** Takes the main server out of reach: the check of the link fails. */
+function hmib_test_lose_main(): void {
+	hmib_test_mock_db('db_fetch_cell', fn ($sql) => $sql === 'SELECT 1', false);
+}
+
 /** The connection that holds this remote's run lock, 0 for none. */
 function hmib_test_run_lock(): int {
 	return (int) hmib_test_sql("SELECT IS_USED_LOCK(CONCAT('hmib_remote_run_', DATABASE()))")->fetchColumn();
@@ -1847,6 +1853,25 @@ it('forgets its copied state while the setting is off', function () {
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 
+it('keeps its copied state when main goes away while it reads the setting', function () {
+	[$main, $local] = hmib_test_idle_servers();
+
+	// Core's read_config_option() answers a failed read with ''.
+	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
+	hmib_test_lose_main();
+
+	$began = hmib_test_begin('online', $main, $local);
+	expect(array_column(hmib_test_rows_on($local, "SELECT name FROM settings WHERE name IN ('hmib_remote_config', 'hmib_remote_state') ORDER BY name"), 'name'))->toBe(array('hmib_remote_config', 'hmib_remote_state'));
+	expect($began)->toBe(array('stop', HMIB_TEST_SKIPPED));
+
+	// The outage lasts; the local copy of the setting says on.
+	unset($GLOBALS['hmib_main_lost']);
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+
+	expect(hmib_test_begin('offline', $main, $local))->toBe(array('collect', HMIB_TEST_CUT_OFF));
+	expect(hmib_is_cut_off())->toBeTrue();
+});
+
 it('holds one lock for connected and cut-off runs', function (string $first, string $second) {
 	[$main, $local] = hmib_test_idle_servers();
 	$id = (int) $local->query('SELECT CONNECTION_ID()')->fetchColumn();
@@ -1912,8 +1937,9 @@ it('clears its stale process rows on main after the link was lost', function () 
 	expect(hmib_remote_run_lost())->toBeFalse();
 	expect($marks())->toBe(array());
 
-	$GLOBALS['hmib_main_lost'] = true;
+	hmib_test_lose_main();
 	expect(hmib_remote_run_lost())->toBeTrue();
+	hmib_test_reset_db_mocks();
 	unset($GLOBALS['hmib_main_lost']);
 	expect($marks())->toHaveCount(1);
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
@@ -1979,3 +2005,38 @@ it('is held up by no lock a lost run left on main', function (bool $registry) {
 	hmib_test_connected_run($main);
 	expect(array_column($GLOBALS['__test_config_writes'], 0))->toContain('stats_hmib_3');
 })->with(array('named locks' => array(false), 'the registry' => array(true)));
+
+it('cleans up after a Poll Now that lost the link, which has no main run', function () {
+	[$main, $local] = hmib_test_idle_servers();
+
+	$GLOBALS['hmib_task_registry_core']      = 'hmib_test_no_such_function';
+	$GLOBALS['hmib_task_registry_converted'] = true;
+	$GLOBALS['__test_disabled_plugins']      = array('maint', 'alarmmanager', 'thold');
+	$GLOBALS['forcerun']                     = true;
+	$GLOBALS['manual']                       = true;
+	$GLOBALS['start']                        = $GLOBALS['key'] = '';
+	$GLOBALS['seed']                         = 77;
+
+	$left = fn () => array(
+		cacti_sizeof(hmib_test_rows_on($main, 'SELECT pid FROM plugin_hmib_processes')),
+		cacti_sizeof(hmib_test_rows_on($main, "SELECT pid FROM processes WHERE tasktype = 'hmib' AND taskid = 9002")),
+	);
+
+	expect(hmib_test_default_connection())->toBe($main);
+	expect(hmib_task_lock('host', 9002, 0, HMIB_TASK_TIMEOUT))->toBeTrue();
+	hmib_test_lose_main();
+	expect(checkHost(9002))->toBeFalse();
+	expect(hmib_main_known_lost())->toBeTrue();
+	expect($left())->toBe(array(1, 1));
+
+	// The process ends, and main is back.
+	unset($GLOBALS['hmib_task_rows'], $GLOBALS['hmib_main_lost'], $GLOBALS['forcerun'], $GLOBALS['manual']);
+	hmib_test_reset_db_mocks();
+
+	expect(hmib_test_begin('online', $main, $local)[0])->toBe('collect');
+	expect($left())->toBe(array(0, 0));
+
+	hmib_test_connected_run($main);
+	expect(array_column($GLOBALS['__test_config_writes'], 0))->toContain('stats_hmib_3');
+	expect(preg_grep('/^(WARNING|ERROR)/', $GLOBALS['__test_cacti_log']))->toBe(array());
+});

@@ -58,6 +58,13 @@ function hmib_remote_begin(bool $connected): string {
 	$on      = hmib_remote_collection();
 
 	if ($connected && !$on) {
+		// A failed read of the setting looks the same.
+		if (hmib_main_lost()) {
+			print $skipped;
+
+			return 'stop';
+		}
+
 		// Main collects these Devices now, so the copy of their state is outdated.
 		if (db_fetch_cell("SELECT COUNT(*) FROM settings WHERE name = 'hmib_remote_state'", '', true, $local_db_cnn_id) > 0) {
 			db_execute("DELETE FROM settings WHERE name = 'hmib_remote_state'", true, $local_db_cnn_id);
@@ -169,10 +176,10 @@ function hmib_remote_collectors_left(): bool {
 }
 
 /**
- * Removes what a run that lost the main server left there: its process rows,
- * which this one would take for running collectors, and its workers' Device
+ * Removes what a run or a Poll Now that lost the main server left there: its
+ * process rows, which this run would take for running collectors, and the Device
  * locks in the process registry, which would hold those Devices up. Only after
- * such a run: a Poll Now can own one. It then ends at its next renewal.
+ * such a loss: a Poll Now can own one. It then ends at its next renewal.
  *
  * @return void
  */

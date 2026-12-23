@@ -19,6 +19,7 @@
  */
 
 require_once __DIR__ . '/../support/remote.php';
+require_once __DIR__ . '/../support/e2e.php';
 
 if (!function_exists('exec_background')) {
 	function exec_background($filename, $args = '', $redirect_args = '') {
@@ -79,7 +80,8 @@ afterEach(function () {
  * @param string[] $args      Command line arguments.
  * @param array    $harness   poller_id, connection and settings for the stub bootstrap; answers,
  *                            what a query containing the key returns; lost_at, the text in a launch
- *                            or a statement from which on the main server is out of reach.
+ *                            or a statement from which on the main server is out of reach, and
+ *                            lost_skip, how many of them pass before it is.
  *
  * @return array{exit: int, out: string, log: array<int, array>}
  */
@@ -148,7 +150,9 @@ function hmib_harness_default() {
 }
 
 function hmib_harness_lost($text) {
-	return $GLOBALS['__lost'] = $GLOBALS['__lost'] || strpos($text, $GLOBALS['__harness']['lost_at'] ?? 'never') !== false;
+	static $seen = 0;
+
+	return $GLOBALS['__lost'] = $GLOBALS['__lost'] || (strpos($text, $GLOBALS['__harness']['lost_at'] ?? 'never') !== false && $seen++ >= ($GLOBALS['__harness']['lost_skip'] ?? 0));
 }
 
 function hmib_harness_db($fn, $sql, $default, $log, $conn) {
@@ -217,8 +221,19 @@ PHP);
 	$log = $root . '/calls.log';
 	touch($log);
 
+	$options     = array('-n', '-d', 'error_reporting=-1', '-d', 'display_errors=stderr');
+	$environment = array('HMIB_TEST_HARNESS' => json_encode($harness), 'HMIB_TEST_LOG' => $log);
+	$coverage    = hmib_e2e_php_options();
+
+	// The copy's lines count as the plugin's. -n leaves Xdebug out, and no setting names its file.
+	if ($coverage !== array() && preg_match('~/\S*xdebug\S*\.so~', (string) file_get_contents('/proc/self/maps'), $xdebug)) {
+		hmib_e2e_tag(test()->name());
+		array_push($options, '-d', 'zend_extension=' . $xdebug[0], ...$coverage);
+		$environment += array('HMIB_COVERAGE_DIR' => getenv('HMIB_COVERAGE_DIR'), 'HMIB_COVERAGE_PREFIXES' => $hmib);
+	}
+
 	try {
-		$process = proc_open(array_merge(array(PHP_BINARY, '-n', '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', $hmib . '/poller_hmib.php'), $args), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, null, array('HMIB_TEST_HARNESS' => json_encode($harness), 'HMIB_TEST_LOG' => $log));
+		$process = proc_open(array_merge(array(PHP_BINARY), $options, array($hmib . '/poller_hmib.php'), $args), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, null, $environment);
 		$out = stream_get_contents($pipes[1]);
 		$err = stream_get_contents($pipes[2]);
 		fclose($pipes[1]);
@@ -370,6 +385,11 @@ function hmib_test_script_calls(array $run, ?bool $lost = null): array {
 	return array_values(array_filter($run['log'], fn ($entry) => isset($entry['lost']) && ($lost === null || $entry['lost'] === $lost)));
 }
 
+/** Where a script run marked that it lost main, once for each time. */
+function hmib_test_script_marks(array $run): array {
+	return array_values(array_column(array_filter($run['log'], fn ($entry) => str_contains($entry['sql'] ?? '', 'INTO settings') && str_contains($entry['sql'], 'hmib_remote_lost')), 'db'));
+}
+
 /** What a script run launched. */
 function hmib_test_script_launches(array $run): array {
 	return array_values(array_column(array_filter($run['log'], fn ($entry) => $entry['fn'] === 'exec_background'), 'args'));
@@ -475,8 +495,8 @@ it('only sends what is left while the setting is off', function () {
 	expect(hmib_test_script_launches($run))->toBe(array());
 });
 
-it('stops a connected run when the main database goes away', function (string $lost_at, int $launches, int $copies, array $discover = array()) {
-	$harness = array('lost_at' => $lost_at) + hmib_test_remote_harness('online', array('30', '31'), $discover);
+it('stops a connected run when the main database goes away', function (string $lost_at, int $launches, int $copies, array $discover = array(), int $skip = 0) {
+	$harness = array('lost_at' => $lost_at, 'lost_skip' => $skip) + hmib_test_remote_harness('online', array('30', '31'), $discover);
 
 	$run   = hmib_test_poller_script(array('-M'), $harness);
 	$calls = hmib_test_script_calls($run);
@@ -492,31 +512,39 @@ it('stops a connected run when the main database goes away', function (string $l
 	expect(preg_grep('/CONSISTENT SNAPSHOT/', array_column($calls, 'sql')))->toHaveCount($copies);
 	expect(preg_grep('/LIMIT 500/', array_column($calls, 'sql')))->toBe(array());
 
-	$mark = array_values(array_filter($calls, fn ($entry) => str_contains($entry['sql'] ?? '', 'INTO settings') && str_contains($entry['sql'], 'hmib_remote_lost')));
-	expect(array_column($mark, 'db'))->toBe(array('local'));
+	expect(hmib_test_script_marks($run))->toBe(array('local'));
 
 	// A failed copy has a line of its own.
 	$log = array_column($run['log'], 'message');
 	expect(preg_grep('/^WARNING.*main Cacti database/', $log))->toHaveCount(1);
 	expect(preg_grep('/^(WARNING|ERROR)/', $log))->toHaveCount(1 + $copies);
 	expect($run['out'])->not->toContain('No free collector')->not->toContain('Stopped waiting')->not->toContain('AutoDiscovery stopped');
+	expect(str_contains($run['out'], 'All Hosts Launched'))->toBe($copies + $skip > 0);
 	expect(str_contains($run['out'], 'All Processes Complete'))->toBe($copies > 0);
 })->with(array(
-	'while launching'   => array('--host-id=30 ', 1, 0),
-	'while waiting'     => array('--host-id=31 ', 2, 0),
-	'while discovering' => array('--discover-host=40 ', 1, 0, array('40', '41')),
-	'in the state copy' => array('CONSISTENT SNAPSHOT', 2, 1),
+	'while launching'    => array('--host-id=30 ', 1, 0),
+	'at the last launch' => array('--host-id=31 ', 2, 0),
+	'while waiting'      => array('SELECT 1', 2, 0, array(), 4), // past the checks after discovery, before each launch and after the last
+	'while discovering'  => array('--discover-host=40 ', 1, 0, array('40', '41')),
+	'in the state copy'  => array('CONSISTENT SNAPSHOT', 2, 1),
 ));
 
 it('leaves main alone once a worker has lost it', function () {
-	$harness              = array('lost_at' => 'SELECT 1') + hmib_test_remote_harness('online', array());
+	$harness              = hmib_test_remote_harness('online', array());
 	$harness['settings'] += array('hmib_hrStorage_freq' => '300', 'hmib_hrProcessor_freq' => '300');
 	$harness['answers']  += array(
 		'information_schema.TABLES' => array('engine' => 'InnoDB', 'task_key' => 3),
 		'FROM host WHERE id = ?'    => array_fill_keys(array('snmp_community', 'snmp_version', 'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1') + array('id' => '30', 'description' => 'd30', 'hostname' => 'h30', 'poller_id' => '3', 'status' => '3'),
 	);
 
-	$run  = hmib_test_poller_script(array('--host-id=30', '--manual', '--poll-token=0123456789abcdef'), $harness);
+	$args = array('--host-id=30', '--manual', '--poll-token=0123456789abcdef');
+	$kept = hmib_test_poller_script($args, $harness);
+
+	expect($kept['exit'])->toBe(0);
+	expect(preg_grep('/^DELETE FROM processes\s+WHERE id = /', array_column($kept['log'], 'sql')))->toHaveCount(1);
+	expect(hmib_test_script_marks($kept))->toBe(array());
+
+	$run  = hmib_test_poller_script($args, array('lost_at' => 'SELECT 1') + $harness);
 	$late = hmib_test_script_calls($run, true);
 
 	expect($run['exit'])->toBe(0);
@@ -524,6 +552,23 @@ it('leaves main alone once a worker has lost it', function () {
 	// Only the check itself: no mark, summary, lock or row clean-up.
 	expect(array_column($late, 'logged', 'sql'))->toBe(array('SELECT 1' => false));
 	expect(preg_grep('/settings SET value/', array_column($run['log'], 'sql')))->toHaveCount(1);
+
+	// The next connected run removes its row and its lock; the warning is a main run's.
+	expect(hmib_test_script_marks($run))->toBe(array('local'));
+	expect(preg_grep('/main Cacti database/', array_column($run['log'], 'message')))->toBe(array());
+});
+
+it('writes no last heartbeat to a main server it lost', function () {
+	$harness = hmib_test_remote_harness('online', array());
+	$beats   = fn (array $run) => array_column(array_filter($run['log'], fn ($entry) => ($entry['name'] ?? '') === 'hmib_poller_heartbeat_3'), 'lost');
+
+	$kept = hmib_test_poller_script(array('-M'), $harness);
+	$lost = hmib_test_poller_script(array('-M'), array('lost_at' => 'LIMIT 500') + $harness);
+
+	expect($lost['exit'])->toBe(0);
+	expect($beats($lost))->toBe(array_slice($beats($kept), 1));
+	expect(hmib_test_script_marks($lost))->toBe(array('local'));
+	expect(hmib_test_script_marks($kept))->toBe(array());
 });
 
 it('selects only its own hosts on a remote', function () {

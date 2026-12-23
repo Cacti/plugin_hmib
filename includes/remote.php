@@ -166,18 +166,26 @@ function hmib_remote_php_options(): string {
  * Asks whether a connected remote has lost the main server, which costs a round
  * trip until it has. Not logged, as core answers a logged statement on a lost
  * connection by reconnecting, which takes many seconds. Once lost it stays lost
- * for this process, as a new connection would not hold its named locks.
+ * for this process, as a new connection would not hold its named locks, and a
+ * mark in the local database has hmib_remote_begin() clean up on main what this
+ * process, a main run or a worker, cannot.
  *
  * @return bool Always false on the main poller, and on a remote that is cut off.
  */
 function hmib_main_lost(): bool {
-	global $hmib_main_lost;
+	global $local_db_cnn_id, $hmib_main_lost;
 
 	if (hmib_is_main() || hmib_is_cut_off()) {
 		return false;
 	}
 
-	return $hmib_main_lost = hmib_main_known_lost() || db_fetch_cell('SELECT 1', '', false) === false;
+	if (!hmib_main_known_lost() && db_fetch_cell('SELECT 1', '', false) === false) {
+		$hmib_main_lost = true;
+
+		db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('hmib_remote_lost', ?)", [time()], true, $local_db_cnn_id);
+	}
+
+	return hmib_main_known_lost();
 }
 
 /**
@@ -193,20 +201,16 @@ function hmib_main_known_lost(): bool {
 }
 
 /**
- * Whether this remote's main run has to stop because it lost the main server.
- * If so, it logs that and leaves a mark in the local database, for
- * hmib_remote_begin() to clean up on main what this run cannot.
+ * Whether this remote's main run has to stop because it lost the main server,
+ * which it logs.
  *
  * @return bool
  */
 function hmib_remote_run_lost(): bool {
-	global $local_db_cnn_id;
-
 	if (!hmib_main_lost()) {
 		return false;
 	}
 
-	db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('hmib_remote_lost', ?)", [time()], true, $local_db_cnn_id);
 	cacti_log('WARNING: The main Cacti database went out of reach of Data Collector ' . hmib_poller_id() . ', stopping its Host MIB run', false, 'HMIB');
 
 	return true;
