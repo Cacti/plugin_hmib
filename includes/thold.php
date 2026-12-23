@@ -24,13 +24,16 @@
 
 /*
  * thold mode: the threshold templates hmib ships for its graphs, and the
- * thresholds created from them. Levels are read when a template is imported;
- * after that they are tuned in thold.
+ * thresholds created from them. hmib's levels and notification list are written
+ * to the templates when they change, and thold pushes them to the thresholds.
  */
 
 const HMIB_THOLD_CPU_HASH       = '6be91db401f9f60096c79005b09f55c9';
 const HMIB_THOLD_STORAGE_HASH   = '6dad73bdb73d57e492f47c062aaa3040';
 const HMIB_THOLD_PROCESSES_HASH = 'b3e35f9fa5dd07beaeb546ae5ebe0dde';
+
+// thresholds created per poller run, so a first run cannot stall the poller
+const HMIB_THOLD_BATCH = 200;
 
 // data_source is the one thold watches; processes keep the levels in the XML
 const HMIB_THOLD_TEMPLATES = [
@@ -57,14 +60,23 @@ function hmib_thold_wanted(): array {
 }
 
 /**
+ * Whether there is a thold to work with: enabled, with its tables.
+ *
+ * @return bool
+ */
+function hmib_thold_ready(): bool {
+	return hmib_threshold_mode() === 'thold' && db_table_exists('thold_template');
+}
+
+/**
  * The imported templates among these hashes.
  *
  * @param string[] $hashes Template hashes, at least one.
  *
- * @return array thold_template rows: id, hash, data_template_id, data_source_name.
+ * @return array thold_template rows: id, hash.
  */
 function hmib_thold_template_rows(array $hashes): array {
-	$rows = db_fetch_assoc_prepared('SELECT id, hash, data_template_id, data_source_name
+	$rows = db_fetch_assoc_prepared('SELECT id, hash
 		FROM thold_template
 		WHERE hash IN (' . implode(', ', array_fill(0, cacti_count($hashes), '?')) . ')',
 		array_values($hashes));
@@ -75,18 +87,22 @@ function hmib_thold_template_rows(array $hashes): array {
 /**
  * Loads thold's functions. Cacti only includes them on thold's own pages.
  *
- * @return bool Whether templates can be imported and thresholds created.
+ * @return bool Whether templates can be imported and pushed, and thresholds created.
  */
 function hmib_thold_load(): bool {
-	global $config;
+	global $config, $hmib_thold_functions;
 
-	if (function_exists('thold_template_import') && function_exists('thold_create_from_template')) {
+	// a test replaces the list, to reach the include and the failure
+	$needed  = $hmib_thold_functions ?? ['thold_template_import', 'thold_create_from_template', 'thold_template_update_thresholds'];
+	$missing = fn (): array => array_filter($needed, fn (string $name): bool => !function_exists($name));
+
+	if (!cacti_sizeof($missing())) {
 		return true;
 	}
 
 	$file = $config['base_path'] . '/plugins/thold/includes/functions.php';
 
-	if (!db_table_exists('thold_template') || !is_file($file)) {
+	if (!is_file($file)) {
 		return false;
 	}
 
@@ -94,34 +110,46 @@ function hmib_thold_load(): bool {
 	include_once($config['base_path'] . '/lib/xml.php');
 	include_once($file);
 
-	return function_exists('thold_template_import') && function_exists('thold_create_from_template');
+	return !cacti_sizeof($missing());
 }
 
 /**
- * Imports the templates thold does not have yet. Cheap when none is missing, as
- * it runs on every poller cycle. A failure is logged once, until an import
- * works again.
+ * What was last written to each template, so that only a changed setting
+ * overwrites what was tuned in thold.
+ *
+ * @return array<string, array> template hash => ['list' => int, 'levels' => array|null].
+ */
+function hmib_thold_applied(): array {
+	$applied = json_decode((string) read_config_option('hmib_thold_applied'), true);
+
+	return is_array($applied) ? $applied : [];
+}
+
+/**
+ * Imports the templates thold does not have yet, then writes changed settings to
+ * the templates. Cheap when there is nothing to do, as it runs on every poller
+ * cycle. A failure is logged once, until a run works again.
  *
  * @return int The number of templates imported.
  */
 function hmib_thold_templates_import(): int {
-	if (hmib_threshold_mode() !== 'thold') {
+	if (!hmib_thold_ready()) {
 		return 0;
 	}
 
-	$wanted = hmib_thold_wanted();
-
-	if (!cacti_sizeof($wanted)) {
-		return 0;
-	}
-
+	$wanted   = hmib_thold_wanted();
 	$missing  = array_diff($wanted, array_column(hmib_thold_template_rows($wanted), 'hash'));
 	$imported = 0;
 	$errors   = [];
 
+	// a template that is gone has none of the settings written to it any more
+	if (cacti_sizeof($gone = array_intersect_key(hmib_thold_applied(), array_flip($missing)))) {
+		set_config_option('hmib_thold_applied', json_encode(array_diff_key(hmib_thold_applied(), $gone)));
+	}
+
 	foreach ($missing as $metric => $hash) {
 		if (!hmib_thold_load()) {
-			$errors[] = 'thold cannot import templates';
+			$errors[] = 'thold cannot be loaded';
 
 			break;
 		}
@@ -150,10 +178,11 @@ function hmib_thold_templates_import(): int {
 		}
 	}
 
+	$errors = array_merge($errors, hmib_thold_templates_apply());
 	$logged = read_config_option('hmib_thold_import_logged') === 'on';
 
 	if (cacti_sizeof($errors) && !$logged) {
-		cacti_log('WARNING: Unable to import the Host MIB threshold templates: ' . implode('; ', $errors), false, 'HMIB');
+		cacti_log('WARNING: Unable to set up the Host MIB threshold templates: ' . implode('; ', array_unique($errors)), false, 'HMIB');
 		set_config_option('hmib_thold_import_logged', 'on');
 	} elseif (!cacti_sizeof($errors) && $logged) {
 		set_config_option('hmib_thold_import_logged', '');
@@ -163,58 +192,175 @@ function hmib_thold_templates_import(): int {
 }
 
 /**
- * The data sources of one Device that get a threshold: graphed CPU and process
- * counts, and graphed storage volumes that can be alerted on.
+ * Writes the notification list and the levels that changed to hmib's templates,
+ * and has thold push each changed template to its thresholds. A metric with both
+ * levels off has its thresholds disabled, not deleted.
+ *
+ * @return string[] What failed; it is tried again on the next run.
+ */
+function hmib_thold_templates_apply(): array {
+	$metrics = array_flip(array_map(fn (array $template): string => $template['hash'], HMIB_THOLD_TEMPLATES));
+	$list    = (int) read_config_option('hmib_alert_thold_list');
+	$applied = hmib_thold_applied();
+	$errors  = [];
+	$changed = false;
+
+	foreach (hmib_thold_template_rows(array_keys($metrics)) as $row) {
+		$metric   = $metrics[$row['hash']];
+		$previous = $applied[$row['hash']] ?? ['list' => 0, 'levels' => null];
+		$levels   = $metric === 'processes' ? null : array_values(hmib_threshold_levels($metric));
+		$set      = [];
+
+		if ($list !== (int) $previous['list']) {
+			$set = ['notify_alert' => $list, 'notify_warning' => $list];
+		}
+
+		// loose: JSON turns 70.0 into 70
+		if ($levels !== null && $levels != $previous['levels']) {
+			[$warning, $critical] = $levels;
+
+			$set['thold_hi']         = $critical > 0 ? (string) $critical : '';
+			$set['thold_warning_hi'] = $warning > 0 ? (string) $warning : '';
+			$set['thold_enabled']    = max($levels) > 0 ? 'on' : 'off';
+		}
+
+		if (!cacti_sizeof($set)) {
+			continue;
+		}
+
+		if (!hmib_thold_load()) {
+			return ['thold cannot be loaded'];
+		}
+
+		try {
+			db_execute_prepared('UPDATE thold_template SET ' . implode(' = ?, ', array_keys($set)) . ' = ? WHERE id = ?',
+				[...array_values($set), $row['id']]);
+			thold_template_update_thresholds($row['id']);
+		} catch (Throwable $e) {
+			$errors[] = $metric . ': ' . $e->getMessage();
+
+			continue;
+		}
+
+		$applied[$row['hash']] = ['list' => $list, 'levels' => $levels];
+		$changed               = true;
+	}
+
+	if ($changed) {
+		set_config_option('hmib_thold_applied', json_encode($applied));
+	}
+
+	return $errors;
+}
+
+/**
+ * The graphed data sources that get a threshold from a template in use: CPU and
+ * process counts, and storage volumes that can be alerted on.
+ *
+ * @param int|null $host_id      Only this Device, or null for all.
+ * @param bool     $missing_only Only those without a threshold of the template.
+ *
+ * @return array A list of ['local_data_id', 'local_graph_id', 'data_template_rrd_id', 'thold_template_id'].
+ */
+function hmib_thold_sources(?int $host_id, bool $missing_only): array {
+	if (!hmib_thold_ready()) {
+		return [];
+	}
+
+	$hashes     = array_values(hmib_thold_wanted());
+	$sql_join   = '';
+	$sql_where  = 'WHERE tt.hash IN (' . implode(', ', array_fill(0, cacti_count($hashes), '?')) . ')';
+	$sql_params = $hashes;
+
+	if ($host_id !== null) {
+		$sql_where .= ' AND dl.host_id = ?';
+		$sql_params[] = $host_id;
+	}
+
+	if ($missing_only) {
+		$sql_join = 'LEFT JOIN thold_data AS td ON td.local_data_id = dl.id AND td.thold_template_id = tt.id';
+		$sql_where .= ' AND td.id IS NULL';
+	}
+
+	// the hrStorage columns are only set for the Get Mounted Partitions query
+	$rows = db_fetch_assoc_prepared("SELECT tt.id AS thold_template_id, tt.hash, dl.id AS local_data_id,
+		MIN(gti.local_graph_id) AS local_graph_id, dtr.id AS data_template_rrd_id, s.type, s.description, s.size
+		FROM data_local AS dl
+		INNER JOIN thold_template AS tt
+		ON tt.data_template_id = dl.data_template_id
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.local_data_id = dl.id AND dtr.data_source_name = tt.data_source_name
+		INNER JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id AND gti.local_graph_id > 0
+		LEFT JOIN snmp_query AS sq
+		ON sq.id = dl.snmp_query_id AND sq.hash = '9343eab1f4d88b0e61ffc9d020f35414'
+		LEFT JOIN plugin_hmib_hrStorage AS s
+		ON sq.id IS NOT NULL AND s.host_id = dl.host_id AND s.`index` = dl.snmp_index
+		$sql_join
+		$sql_where
+		GROUP BY tt.id, tt.hash, dl.id, dtr.id, s.type, s.description, s.size
+		ORDER BY dl.id", $sql_params);
+
+	if (!is_array($rows)) {
+		return [];
+	}
+
+	$storage = fn (array $row): bool => $row['hash'] === HMIB_THOLD_STORAGE_HASH;
+	$rows    = array_merge(
+		array_filter($rows, fn (array $row): bool => !$storage($row)),
+		hmib_storage_candidates(array_filter($rows, fn (array $row): bool => $storage($row) && $row['type'] !== null), hmib_storage_ignore_pattern())
+	);
+
+	return array_map(fn (array $row): array => [
+		'local_data_id'        => (int) $row['local_data_id'],
+		'local_graph_id'       => (int) $row['local_graph_id'],
+		'data_template_rrd_id' => (int) $row['data_template_rrd_id'],
+		'thold_template_id'    => (int) $row['thold_template_id'],
+	], array_values($rows));
+}
+
+/**
+ * The data sources of one Device that get a threshold.
  *
  * @param int $host_id The Device.
  *
  * @return array A list of ['local_data_id', 'local_graph_id', 'data_template_rrd_id', 'thold_template_id'].
  */
 function hmib_thold_eligible(int $host_id): array {
-	$wanted = hmib_threshold_mode() === 'thold' ? hmib_thold_wanted() : [];
+	return hmib_thold_sources($host_id, false);
+}
 
-	if (!cacti_sizeof($wanted)) {
-		return [];
-	}
+/**
+ * Creates thresholds through thold.
+ *
+ * @param array $sources Rows of hmib_thold_sources().
+ *
+ * @return int The number of thresholds created.
+ */
+function hmib_thold_create(array $sources): int {
+	$created = 0;
 
-	$eligible = [];
-
-	foreach (hmib_thold_template_rows($wanted) as $template) {
-		// the hrStorage columns are only set for the Get Mounted Partitions query
-		$rows = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, MIN(gti.local_graph_id) AS local_graph_id,
-			dtr.id AS data_template_rrd_id, s.type, s.description, s.size
-			FROM data_local AS dl
-			INNER JOIN data_template_rrd AS dtr
-			ON dtr.local_data_id = dl.id AND dtr.data_source_name = ?
-			INNER JOIN graph_templates_item AS gti
-			ON gti.task_item_id = dtr.id AND gti.local_graph_id > 0
-			LEFT JOIN snmp_query AS sq
-			ON sq.id = dl.snmp_query_id AND sq.hash = '9343eab1f4d88b0e61ffc9d020f35414'
-			LEFT JOIN plugin_hmib_hrStorage AS s
-			ON sq.id IS NOT NULL AND s.host_id = dl.host_id AND s.`index` = dl.snmp_index
-			WHERE dl.host_id = ? AND dl.data_template_id = ?
-			GROUP BY dl.id, dtr.id, s.type, s.description, s.size",
-			[$template['data_source_name'], $host_id, $template['data_template_id']]);
-
-		if (!is_array($rows)) {
-			continue;
+	foreach ($sources as $source) {
+		if (!hmib_thold_load()) {
+			break;
 		}
 
-		if ($template['hash'] === HMIB_THOLD_STORAGE_HASH) {
-			$rows = hmib_storage_candidates(array_filter($rows, fn (array $row): bool => $row['type'] !== null), hmib_storage_ignore_pattern());
-		}
+		$message = '';
 
-		foreach ($rows as $row) {
-			$eligible[] = [
-				'local_data_id'        => (int) $row['local_data_id'],
-				'local_graph_id'       => (int) $row['local_graph_id'],
-				'data_template_rrd_id' => (int) $row['data_template_rrd_id'],
-				'thold_template_id'    => (int) $template['id'],
-			];
+		try {
+			if (thold_create_from_template($source['local_data_id'], $source['local_graph_id'], $source['data_template_rrd_id'], $source['thold_template_id'], $message)) {
+				$created++;
+			} else {
+				cacti_log('NOTE: thold created no threshold for DS[' . $source['local_data_id'] . ']', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+			}
+		} catch (Throwable $e) {
+			cacti_log('WARNING: Unable to create a threshold for DS[' . $source['local_data_id'] . ']: ' . $e->getMessage(), false, 'HMIB');
+
+			break;
 		}
 	}
 
-	return $eligible;
+	return $created;
 }
 
 /**
@@ -225,34 +371,51 @@ function hmib_thold_eligible(int $host_id): array {
  * @return int The number of thresholds created.
  */
 function hmib_thold_create_for_host(int $host_id): int {
-	$created = 0;
+	return hmib_thold_create(hmib_thold_sources($host_id, true));
+}
 
-	foreach (hmib_thold_eligible($host_id) as $source) {
-		$exists = db_fetch_cell_prepared('SELECT COUNT(*)
-			FROM thold_data
-			WHERE local_data_id = ? AND thold_template_id = ?',
-			[$source['local_data_id'], $source['thold_template_id']]);
+/**
+ * Creates missing thresholds across all Devices, a batch per run, so that graphs
+ * made by any route get one.
+ *
+ * @return int The number of thresholds created.
+ */
+function hmib_thold_create_missing(): int {
+	// shortcut: a source thold always refuses keeps its place in the batch;
+	// remember refusals if 200 of them ever pile up
+	return hmib_thold_create(array_slice(hmib_thold_sources(null, true), 0, HMIB_THOLD_BATCH));
+}
 
-		if ($exists > 0) {
-			continue;
-		}
-
-		if (!hmib_thold_load()) {
-			break;
-		}
-
-		$message = '';
-
-		try {
-			if (thold_create_from_template($source['local_data_id'], $source['local_graph_id'], $source['data_template_rrd_id'], $source['thold_template_id'], $message)) {
-				$created++;
-			}
-		} catch (Throwable $e) {
-			cacti_log('WARNING: Unable to create a threshold for Device[' . $host_id . ']: ' . $e->getMessage(), false, 'HMIB');
-
-			break;
-		}
+/**
+ * The settings fields of thold mode: the notification list of hmib's thresholds,
+ * and a warning while there is none.
+ *
+ * @return array<string, array> Cacti settings fields; empty outside thold mode.
+ */
+function hmib_thold_settings(): array {
+	if (hmib_threshold_mode() !== 'thold' || !db_table_exists('plugin_notification_lists')) {
+		return [];
 	}
 
-	return $created;
+	$rows  = db_fetch_assoc('SELECT id, name FROM plugin_notification_lists ORDER BY name');
+	$lists = is_array($rows) ? array_column($rows, 'name', 'id') : [];
+
+	$fields = [
+		'hmib_alert_thold_list' => [
+			'friendly_name' => __('thold Notification List', 'hmib'),
+			'description'   => __('Who thold notifies about the thresholds hmib creates.', 'hmib'),
+			'method'        => 'drop_array',
+			'default'       => '0',
+			'array'         => [0 => __('None', 'hmib')] + $lists
+		],
+	];
+
+	if (!isset($lists[(int) read_config_option('hmib_alert_thold_list')])) {
+		$fields['hmib_alert_note_thold_list'] = [
+			'friendly_name' => __('No thold Notification List is chosen: hmib\'s thold thresholds will notify no one', 'hmib'),
+			'method'        => 'spacer',
+		];
+	}
+
+	return $fields;
 }

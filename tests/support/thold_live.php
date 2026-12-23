@@ -54,13 +54,21 @@ if ($existing > 0) {
 	exit;
 }
 
-$ignore = db_fetch_row("SELECT value FROM settings WHERE name = 'hmib_alert_storage_warning'");
-$host   = 0;
-$out    = [];
+$settings = ['hmib_alert_cpu_warning', 'hmib_alert_cpu_critical', 'hmib_alert_storage_warning',
+	'hmib_alert_thold_list', 'hmib_thold_applied', 'hmib_thold_import_logged'];
+$marks    = implode(', ', array_fill(0, cacti_count($settings), '?'));
+$saved    = db_fetch_assoc_prepared("SELECT name, value FROM settings WHERE name IN ($marks)", $settings);
+$host     = 0;
+$list     = 0;
+$out      = [];
 
 try {
+	$list = sql_save(['id' => 0, 'name' => 'hmib thold test', 'enabled' => 'on', 'description' => '',
+		'emails' => 'ops@example.invalid', 'bcc_emails' => ''], 'plugin_notification_lists');
+
 	// a level saved blank is off in the imported template
 	set_config_option('hmib_alert_storage_warning', '');
+	set_config_option('hmib_alert_thold_list', $list);
 
 	$out['mode']     = hmib_threshold_mode();
 	$out['imported'] = hmib_thold_templates_import();
@@ -101,14 +109,32 @@ try {
 			VALUES (?, ?, ?, ?, 100, 10, 1024)', [$host, ...$row]);
 	}
 
-	$out['created'] = hmib_thold_create_for_host($host);
-	$out['second']  = hmib_thold_create_for_host($host);
-
-	$out['thresholds'] = db_fetch_assoc_prepared('SELECT dl.snmp_index, td.data_source_name, td.thold_hi, td.thold_warning_hi, td.percent_ds
+	$thresholds = fn () => db_fetch_assoc_prepared('SELECT td.*, dl.snmp_index
 		FROM thold_data AS td
 		INNER JOIN data_local AS dl ON dl.id = td.local_data_id
 		WHERE td.host_id = ?
 		ORDER BY td.data_source_name, dl.snmp_index', [$host]);
+	$pick = fn (array $columns) => array_map(fn ($row) => array_intersect_key($row, array_flip($columns)), $thresholds());
+
+	// the graphs exist: the main poller run creates their thresholds, no automation
+	hmib_threshold_mode_sync();
+
+	$out['thresholds'] = $pick(['snmp_index', 'data_source_name', 'thold_hi', 'thold_warning_hi', 'percent_ds']);
+	$out['second']     = hmib_thold_create_for_host($host);
+	$out['list']       = $list;
+	$out['notify']     = $pick(['notify_alert', 'notify_warning']);
+	$out['emails']     = array_map(fn ($row) => [get_thold_emails($row, 'alert'), get_thold_emails($row, 'warning')], $thresholds());
+
+	set_config_option('hmib_alert_thold_list', 0);
+	set_config_option('hmib_alert_cpu_warning', '');
+	set_config_option('hmib_alert_cpu_critical', '');
+	set_config_option('hmib_alert_storage_warning', '60');
+	hmib_threshold_mode_sync();
+	$out['off'] = $pick(['data_source_name', 'thold_enabled', 'thold_hi', 'thold_warning_hi', 'notify_alert']);
+
+	set_config_option('hmib_alert_cpu_critical', '95');
+	hmib_threshold_mode_sync();
+	$out['on'] = $pick(['data_source_name', 'thold_enabled', 'thold_hi', 'thold_warning_hi']);
 } finally {
 	if ($host) {
 		$ids = fn (string $sql) => array_column(db_fetch_assoc_prepared($sql, [$host]), 'id');
@@ -126,10 +152,11 @@ try {
 	}
 
 	db_execute_prepared("DELETE FROM thold_template WHERE hash IN ($in)", $hashes);
-	db_execute("DELETE FROM settings WHERE name = 'hmib_alert_storage_warning'");
+	db_execute_prepared('DELETE FROM plugin_notification_lists WHERE id = ?', [$list]);
+	db_execute_prepared("DELETE FROM settings WHERE name IN ($marks)", $settings);
 
-	if (isset($ignore['value'])) {
-		db_execute_prepared("INSERT INTO settings (name, value) VALUES ('hmib_alert_storage_warning', ?)", [$ignore['value']]);
+	foreach ($saved as $row) {
+		db_execute_prepared('INSERT INTO settings (name, value) VALUES (?, ?)', [$row['name'], $row['value']]);
 	}
 }
 

@@ -133,7 +133,8 @@ it('creates the thresholds of each device after its graphs, in thold mode', func
 	hmib_test_templates('11', false);
 	$GLOBALS['__test_disabled_plugins'] = array();
 
-	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM thold_template', function () {
+	hmib_test_mock_db('db_table_exists', 'thold_template', true);
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM data_local', function () {
 		$GLOBALS['__graph_calls'][] = array('thold');
 
 		return array();

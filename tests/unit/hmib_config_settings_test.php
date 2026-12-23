@@ -38,3 +38,30 @@ it('describes auto purge as removing devices, not process history', function () 
 
 	expect($GLOBALS['settings']['hmib']['hmib_autopurge']['description'])->not->toContain('history');
 });
+
+it('offers the thold notification lists, and warns while none is chosen', function () {
+	hmib_test_reset_db_mocks();
+	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', true);
+	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', array(array('id' => '4', 'name' => 'Operators')));
+
+	hmib_config_settings();
+
+	$fields = $GLOBALS['settings']['hmib'];
+	expect($fields['hmib_alert_thold_list']['method'])->toBe('drop_array');
+	expect($fields['hmib_alert_thold_list']['array'])->toBe(array(0 => 'None', 4 => 'Operators'));
+	expect($fields['hmib_alert_note_thold_list']['friendly_name'])->toContain('notify no one');
+
+	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
+	$GLOBALS['settings']      = array();
+	hmib_config_settings();
+	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_list');
+
+	$GLOBALS['__test_config']           = array();
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+	$GLOBALS['settings']                = array();
+	hmib_config_settings();
+	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_thold_list');
+
+	$GLOBALS['__test_disabled_plugins'] = array();
+	hmib_test_reset_db_mocks();
+});

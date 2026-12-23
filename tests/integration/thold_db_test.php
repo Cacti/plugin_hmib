@@ -101,9 +101,19 @@ it('imports the shipped templates into thold and creates thresholds once', funct
 	expect($result['templates'][2]['percent_ds'])->toBe('hdd_total');
 
 	// CPU, processes and the one fixed disk: not memory, not the ignored mount
-	expect($result['created'])->toBe(3);
-	expect($result['second'])->toBe(0);
 	expect(array_column($result['thresholds'], 'data_source_name'))->toBe(array('cpu', 'hdd_used', 'proc'));
 	expect($result['thresholds'][1]['snmp_index'])->toBe('31');
 	expect($result['thresholds'][1]['percent_ds'])->toBe('hdd_total');
+	expect($result['second'])->toBe(0);
+
+	// the chosen list is where thold sends both severities
+	expect(array_column($result['notify'], 'notify_alert'))->toEqual(array_fill(0, 3, $result['list']));
+	expect(array_column($result['notify'], 'notify_warning'))->toEqual(array_fill(0, 3, $result['list']));
+	expect($result['emails'])->toBe(array_fill(0, 3, array('ops@example.invalid', 'ops@example.invalid')));
+
+	// settings changes reach the thresholds: list removed, CPU off, storage warning at 60
+	expect(array_column($result['off'], 'thold_enabled'))->toBe(array('off', 'on', 'on'));
+	expect(array_column($result['off'], 'thold_warning_hi'))->toEqual(array('', '60', '500'));
+	expect(array_column($result['off'], 'notify_alert'))->toEqual(array(0, 0, 0));
+	expect($result['on'][0])->toEqual(array('data_source_name' => 'cpu', 'thold_enabled' => 'on', 'thold_hi' => '95', 'thold_warning_hi' => ''));
 });

@@ -233,8 +233,8 @@ it('raises threshold alarms from the stored rows and hands them over to thold', 
 	$open = hmib_test_sql("SELECT alarm_key FROM plugin_hmib_alarms WHERE status = 'raised' ORDER BY alarm_key")->fetchAll(PDO::FETCH_COLUMN);
 
 	$GLOBALS['__test_disabled_plugins'] = array();
-	// every template imported already: no thold code runs against these stubs
-	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM thold_template', array_map(fn ($t) => array('hash' => $t['hash']), array_values(HMIB_THOLD_TEMPLATES)));
+	// no thold tables to these stubs: only the hand over of the alarms is under test
+	hmib_test_mock_db('db_table_exists', 'thold_template', false);
 	hmib_threshold_mode_sync();
 	$left = (int) hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchColumn();
 

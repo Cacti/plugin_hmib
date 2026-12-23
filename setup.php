@@ -449,6 +449,7 @@ function hmib_config_settings(): void {
 			'friendly_name' => hmib_threshold_mode() === 'thold' ? __('thold is handling threshold alerts', 'hmib') : __('hmib is handling threshold alerts', 'hmib'),
 			'method'        => 'spacer',
 			],
+		...hmib_thold_settings(),
 		'hmib_alert_note_alarmmanager' => [
 			'friendly_name' => api_plugin_is_enabled('alarmmanager') ? __('Alarm Manager: delivering', 'hmib') : __('Alarm Manager: not installed', 'hmib'),
 			'method'        => 'spacer',
