@@ -71,6 +71,7 @@ function plugin_hmib_install(): void {
 	api_plugin_register_hook('hmib', 'hmib_get_cpu_indexes',  'hmib_get_cpu_indexes',       'setup.php');
 	api_plugin_register_hook('hmib', 'hmib_get_disk',         'hmib_get_disk',              'setup.php');
 	api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
+	api_plugin_register_hook('hmib', 'replicate_out',         'hmib_replicate_out',         'setup.php');
 
 	api_plugin_register_realm('hmib', 'hmib.php', __('Host MIB Viewer', 'hmib'), 1);
 	api_plugin_register_realm('hmib', 'hmib_types.php,hmib_watch.php', __('Host MIB Admin', 'hmib'), 1);
@@ -106,6 +107,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch`');
 	// Sequences restart with new tables, so the next install needs a new identity.
 	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
+	db_execute("DELETE FROM settings WHERE name LIKE 'hmib\_remote\_sent\_%' OR name LIKE 'hmib\_remote\_asked\_%'");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_state`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
@@ -206,6 +208,7 @@ function hmib_check_upgrade(): void {
 
 		// hooks added since the installed version; registered before they are enabled below
 		api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
+		api_plugin_register_hook('hmib', 'replicate_out', 'hmib_replicate_out', 'setup.php');
 
 		if (api_plugin_is_enabled('hmib')) {
 			// may sound ridiculous, but enables new hooks

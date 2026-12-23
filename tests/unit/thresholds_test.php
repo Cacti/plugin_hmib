@@ -179,6 +179,17 @@ it('ignores nothing when the pattern was cleared', function () {
 	expect(hmib_storage_ignore_pattern())->toBeNull();
 });
 
+it('falls back to the last valid ignore pattern', function (array $saved, ?string $expected) {
+	$GLOBALS['__test_config'] = $saved;
+
+	expect(hmib_storage_ignore_pattern())->toBe($expected === null ? null : hmib_storage_regex($expected));
+})->with(array(
+	'the last valid one'    => array(array('hmib_alert_storage_ignore' => '^/(snap|run', 'hmib_alert_storage_ignore_valid' => '^/snap'), '^/snap'),
+	'none stored'           => array(array('hmib_alert_storage_ignore' => '^/(snap|run'), HMIB_STORAGE_IGNORE_DEFAULT),
+	'a valid empty one'     => array(array('hmib_alert_storage_ignore' => '([', 'hmib_alert_storage_ignore_valid' => ''), null),
+	'saved empty stays off' => array(array('hmib_alert_storage_ignore' => '', 'hmib_alert_storage_ignore_valid' => '^/snap'), null),
+));
+
 it('rejects an invalid ignore pattern', function () {
 	$GLOBALS['__test_config'] = array('hmib_alert_storage_ignore' => '([');
 
@@ -195,7 +206,7 @@ it('rejects an invalid ignore pattern', function () {
 
 	restore_error_handler();
 
-	expect($pattern)->toBeNull();
+	expect($pattern)->toBe(hmib_storage_regex(HMIB_STORAGE_IGNORE_DEFAULT));
 	expect($warnings)->toBe(array());
 });
 

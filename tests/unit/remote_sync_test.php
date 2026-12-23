@@ -128,7 +128,7 @@ it('asks the local database itself whether the sync outbox is there', function (
 
 	// Core remembers its answer for the default connection across a switch, so
 	// only a question with the local connection gets a true one.
-	hmib_test_mock_db('db_table_exists', fn ($table, $params, $conn) => $table === 'plugin_hmib_sync_outbox' && $conn === 'local connection', true);
+	hmib_test_mock_db('db_fetch_cell_prepared', fn ($sql, $params, $conn) => str_starts_with($sql, 'SHOW TABLES') && $conn === 'local connection', 'plugin_hmib_sync_outbox');
 
 	hmib_sync_setup();
 

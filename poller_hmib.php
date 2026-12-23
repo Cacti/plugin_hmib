@@ -625,6 +625,7 @@ function process_hosts(): void {
 
 	if (hmib_is_main()) {
 		hmib_poll_runs_prune();
+		hmib_sync_request();
 	}
 
 	// Purge collectors that run longer than 10 minutes

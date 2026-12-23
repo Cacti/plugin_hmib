@@ -46,6 +46,8 @@ afterEach(function () {
 	}
 
 	// Lets the local connection, and its tables, go.
+	unset($GLOBALS['__test_pdo']);
+	$GLOBALS['__test_disabled_plugins'] = array();
 	$GLOBALS['__test_db_calls'] = array();
 	$GLOBALS['__test_config']   = array();
 	hmib_test_reset_db_mocks();
@@ -171,4 +173,223 @@ it('undoes an alarm whose outbox row the database refuses', function () {
 	expect(hmib_alarm_apply(array('id' => 9001, 'poller_id' => 3), 'cpu', '', 'critical', array()))->toBeNull();
 	expect(hmib_test_local_rows('SELECT id FROM plugin_hmib_alarms'))->toBe(array());
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+});
+
+/**
+ * Makes this the main poller, with its own copy of every table the sync reads,
+ * one remote (3) and OS types, watch rules and maint windows to send, and
+ * returns the remote's local server. $drop names remote tables to leave out.
+ */
+function hmib_test_sync_servers(array $drop = array()): PDO {
+	$tables = array('plugin_hmib_types', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_watch', 'settings');
+
+	unset($GLOBALS['database_sessions'], $GLOBALS['local_db_cnn_id'], $GLOBALS['remote_db_cnn_id']);
+	$GLOBALS['config']['poller_id'] = 1;
+
+	$main                  = hmib_test_local_server(array_merge($tables, array('host', 'poller')));
+	$GLOBALS['__test_pdo'] = $main;
+
+	$main->exec("DELETE FROM settings WHERE name LIKE 'hmib%'");
+	$main->exec('CREATE TEMPORARY TABLE plugin_maint_hosts (type int(6) NOT NULL, host int(12) NOT NULL, schedule int(12) NOT NULL,
+		PRIMARY KEY (type, schedule, host)) ENGINE=InnoDB');
+	$main->exec('CREATE TEMPORARY TABLE plugin_maint_schedules (id int(11) NOT NULL AUTO_INCREMENT, name varchar(128) COLLATE utf8mb4_unicode_ci,
+		etime int(22) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+
+	$main->exec("INSERT INTO plugin_hmib_types (id, oid, description) VALUES (7, '.1.3.6.1.2.1.25.2.1.4', 'Fixed Disk')");
+	$main->exec("INSERT INTO plugin_hmib_hrSystemTypes (id, name, version, sysObjectID, sysDescrMatch, hrSWRun_freq) VALUES (20, 'Ubuntu', 'ubuntu', '.1.3', 'Linux%', 600)");
+	$main->exec("INSERT INTO plugin_hmib_watch (name) VALUES ('sshd'), ('cron')");
+	$main->exec("INSERT INTO host (id, description, poller_id, deleted) VALUES (9001, 'mine', 3, ''), (9002, 'other', 2, '')");
+	$main->exec("INSERT INTO poller (id, name, disabled) VALUES (1, 'main', ''), (3, 'remote', '')");
+	$main->exec("INSERT INTO plugin_maint_schedules (id, name, etime) VALUES (1, 'all', 100), (2, 'mine', 200), (3, 'other', 300)");
+	$main->exec('INSERT INTO plugin_maint_hosts (type, host, schedule) VALUES (1, 0, 1), (1, 9001, 2), (1, 9002, 3), (2, 9001, 3)');
+
+	$remote = hmib_test_local_server(array_values(array_diff($tables, $drop)));
+	$remote->exec("DELETE FROM settings WHERE name LIKE 'hmib%'");
+
+	// The remote has no maint tables yet. Core's own tables may exist in the shared test database.
+	hmib_test_mock_db('db_fetch_cell_prepared', fn ($sql, $params, $conn) => $conn === $remote && str_starts_with($sql, 'SHOW TABLES')
+		&& (str_contains($params[0], 'maint') || in_array(stripslashes($params[0]), $drop, true)), '');
+
+	$GLOBALS['__test_config'] = array('hmib_remote_collection' => 'on');
+
+	return $remote;
+}
+
+/** Runs core's replicate_out hook for poller 3. */
+function hmib_test_replicate(PDO $remote, string $class = 'all', int $poller_id = 3): array {
+	$data = array('remote_poller_id' => $poller_id, 'rcnn_id' => $remote, 'class' => $class);
+
+	expect(hmib_replicate_out($data))->toBe($data);
+
+	return $data;
+}
+
+/** All rows of one query on a server. */
+function hmib_test_rows_on(PDO $server, string $sql): array {
+	return $server->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+
+it('sends OS types, watch lists and maint windows to a remote', function () {
+	$remote = hmib_test_sync_servers();
+	$main   = $GLOBALS['__test_pdo'];
+
+	$remote->exec("INSERT INTO plugin_hmib_watch (name) VALUES ('stale')");
+
+	hmib_test_replicate($remote);
+
+	foreach (array('plugin_hmib_types', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_watch') as $table) {
+		expect(hmib_test_rows_on($remote, "SELECT * FROM $table ORDER BY id"))->toBe(hmib_test_rows_on($main, "SELECT * FROM $table ORDER BY id"));
+	}
+
+	expect(hmib_test_rows_on($remote, 'SELECT hrSWRun_freq FROM plugin_hmib_hrSystemTypes WHERE id = 20'))->toEqual(array(array('hrSWRun_freq' => 600)));
+	expect(hmib_test_rows_on($remote, 'SELECT type, host, schedule FROM plugin_maint_hosts ORDER BY schedule'))->toEqual(array(
+		array('type' => 1, 'host' => 0, 'schedule' => 1),
+		array('type' => 1, 'host' => 9001, 'schedule' => 2),
+	));
+	expect(array_column(hmib_test_rows_on($remote, 'SELECT id FROM plugin_maint_schedules ORDER BY id'), 'id'))->toEqual(array(1, 2));
+
+	$creates = preg_grep('/^CREATE/', array_column($GLOBALS['__test_db_calls'], 'sql'));
+	expect($creates)->toHaveCount(2);
+	expect(preg_grep('/COLLATE|AUTO_INCREMENT=/i', $creates))->toBe(array());
+
+	$digest = hmib_sync_config(3)['digest'];
+
+	expect($digest)->toHaveLength(64);
+	expect(hmib_test_rows_on($remote, "SELECT value FROM settings WHERE name = 'hmib_remote_config'"))->toBe(array(array('value' => $digest)));
+	expect($GLOBALS['__test_config']['hmib_remote_sent_3'])->toBe($digest);
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
+
+it('makes a maint table anew when its columns differ', function () {
+	$remote = hmib_test_sync_servers();
+	$remote->exec('CREATE TEMPORARY TABLE plugin_maint_hosts (type int(6) NOT NULL) ENGINE=InnoDB');
+	$remote->exec('CREATE TEMPORARY TABLE plugin_maint_schedules (id int(11) NOT NULL) ENGINE=InnoDB');
+	hmib_test_mock_db('db_fetch_cell_prepared', fn ($sql, $params, $conn) => $conn === $remote && str_contains($params[0] ?? '', 'maint'), 'there');
+
+	hmib_test_replicate($remote);
+
+	expect(hmib_test_rows_on($remote, 'SELECT * FROM plugin_maint_hosts'))->toHaveCount(2);
+	expect(hmib_test_rows_on($remote, 'SELECT * FROM plugin_maint_schedules'))->toHaveCount(2);
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
+
+it('keeps the previous copy when a write fails', function () {
+	$remote = hmib_test_sync_servers();
+	$remote->exec("INSERT INTO plugin_hmib_types (id, oid, description) VALUES (1, '.1', 'old')");
+	$remote->exec("INSERT INTO plugin_hmib_watch (name) VALUES ('old')");
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO `plugin_hmib_watch`', false);
+
+	hmib_test_replicate($remote);
+
+	expect(array_column(hmib_test_rows_on($remote, 'SELECT description FROM plugin_hmib_types'), 'description'))->toBe(array('old'));
+	expect(array_column(hmib_test_rows_on($remote, 'SELECT name FROM plugin_hmib_watch'), 'name'))->toBe(array('old'));
+	expect(hmib_test_rows_on($remote, "SELECT value FROM settings WHERE name = 'hmib_remote_config'"))->toBe(array());
+	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_remote_sent_3');
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toStartWith('ERROR');
+});
+
+it('sends nothing when a read fails', function (string $needle) {
+	$remote = hmib_test_sync_servers();
+	$remote->exec("INSERT INTO plugin_hmib_watch (name) VALUES ('old')");
+	hmib_test_mock_db('db_fetch_assoc_prepared', $needle, false);
+
+	hmib_test_replicate($remote);
+
+	expect(array_column(hmib_test_rows_on($remote, 'SELECT name FROM plugin_hmib_watch'), 'name'))->toBe(array('old'));
+	expect(preg_grep('/^(DELETE|INSERT|REPLACE|CREATE|DROP)/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_remote_sent_3');
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+
+	// Nor is main's check misled: it neither asks for a sync nor records one.
+	$GLOBALS['__test_cacti_log'] = array();
+	hmib_sync_request();
+
+	expect(preg_grep('/requires_sync/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_remote_asked_3');
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+})->with(array(
+	'watch rules'   => 'FROM plugin_hmib_watch',
+	'maint windows' => 'FROM plugin_maint_hosts',
+	'settings'      => 'FROM settings',
+));
+
+it('writes nothing when it should not', function (Closure $arrange, string $class = 'all', int $poller_id = 3, array $drop = array()) {
+	$remote = hmib_test_sync_servers($drop);
+	$arrange();
+
+	hmib_test_replicate($remote, $class, $poller_id);
+
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_remote_sent_3');
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+})->with(array(
+	'setting off'           => array(function () {
+		$GLOBALS['__test_config'] = array();
+	}),
+	'class settings'        => array(function () {}, 'settings'),
+	'poller 1'              => array(function () {}, 'all', 1),
+	'remote tables missing' => array(function () {}, 'all', 3, array('plugin_hmib_watch')),
+	'on a remote'           => array(function () {
+		$GLOBALS['config']['poller_id'] = 3;
+	}),
+));
+
+it('asks for a sync only when something changed', function () {
+	$remote = hmib_test_sync_servers();
+	$main   = $GLOBALS['__test_pdo'];
+
+	$asks = function () use ($main): bool {
+		$main->exec("UPDATE poller SET requires_sync = ''");
+		hmib_sync_request();
+
+		return $main->query('SELECT requires_sync FROM poller WHERE id = 3')->fetchColumn() === 'on';
+	};
+
+	expect($asks())->toBeTrue();
+	expect($asks())->toBeFalse();
+
+	// Undelivered after 300 seconds.
+	$GLOBALS['__test_config']['hmib_remote_asked_3'] = hmib_sync_config(3)['digest'] . ':' . (time() - 301);
+	expect($asks())->toBeTrue();
+
+	hmib_test_replicate($remote);
+	$GLOBALS['__test_config']['hmib_remote_asked_3'] = '';
+	expect($asks())->toBeFalse();
+
+	foreach (array(
+		"INSERT INTO plugin_hmib_watch (name) VALUES ('nginx')",
+		'UPDATE plugin_maint_schedules SET etime = 999 WHERE id = 2',
+		"INSERT INTO settings (name, value) VALUES ('hmib_alert_cpu_warning', '55')",
+	) as $change) {
+		$main->exec($change);
+
+		expect($asks())->toBeTrue();
+		expect($asks())->toBeFalse();
+	}
+
+	expect($main->query('SELECT requires_sync FROM poller WHERE id = 1')->fetchColumn())->toBe('');
+});
+
+it('reports no rows changed for a statement a fixture answers', function () {
+	$remote = hmib_test_sync_servers();
+	db_execute("INSERT INTO plugin_hmib_watch (name) VALUES ('a')");
+	expect(db_affected_rows())->toBe(1);
+
+	hmib_test_mock_db('db_execute', 'DELETE', false);
+	db_execute('DELETE FROM plugin_hmib_watch');
+
+	expect(db_affected_rows())->toBe(0);
+});
+
+it('can set the sync outbox up twice in one process', function () {
+	unset($GLOBALS['database_sessions'], $GLOBALS['local_db_cnn_id']);
+	$GLOBALS['__test_pdo'] = hmib_test_connect();
+	// Core keeps its first answer for a table, "missing" included.
+	hmib_test_mock_db('db_table_exists', 'plugin_hmib_sync_outbox', false);
+
+	hmib_sync_setup();
+	hmib_sync_setup();
+
+	expect(preg_grep('/^CREATE/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 });

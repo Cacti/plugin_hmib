@@ -176,9 +176,11 @@ function hmib_storage_regex(string $pattern): ?string {
 }
 
 /**
- * The regex matching storage volumes that are never alerted on.
+ * The regex matching storage volumes that are never alerted on. A saved pattern
+ * that does not compile gives the last valid one, which the main server puts
+ * back: a remote may get the invalid one before that happens.
  *
- * @return string|null The regex, or null when the setting is empty or invalid.
+ * @return string|null The regex, or null when the pattern is empty.
  */
 function hmib_storage_ignore_pattern(): ?string {
 	$pattern = read_config_option('hmib_alert_storage_ignore');
@@ -188,7 +190,15 @@ function hmib_storage_ignore_pattern(): ?string {
 		$pattern = HMIB_STORAGE_IGNORE_DEFAULT;
 	}
 
-	return hmib_storage_regex((string) $pattern);
+	$regex = hmib_storage_regex((string) $pattern);
+
+	if ($regex !== null || $pattern === '') {
+		return $regex;
+	}
+
+	$valid = read_config_option('hmib_alert_storage_ignore_valid');
+
+	return hmib_storage_regex(is_string($valid) ? $valid : HMIB_STORAGE_IGNORE_DEFAULT);
 }
 
 /**

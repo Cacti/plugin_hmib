@@ -156,6 +156,12 @@ if (!function_exists('hmib_test_db_result')) {
 
 			$result = $fixture['result'];
 
+			// The statement did not run, so the count of the one before it goes.
+			if (str_starts_with($fn, 'db_execute') && ($pdo = hmib_test_pdo($db_conn)) !== null) {
+				$GLOBALS['__affected_rows_on'] ??= new WeakMap();
+				$GLOBALS['__affected_rows_on'][$pdo] = 0;
+			}
+
 			return is_callable($result) ? $result($sql, $params, $conn) : $result;
 		}
 

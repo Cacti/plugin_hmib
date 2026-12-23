@@ -92,7 +92,10 @@ it('drops every table it owns on uninstall', function () {
 	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox')");
 
 	// A kept UUID with restarted sequences would be dropped as stale by Alarm Manager.
-	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM settings WHERE name = 'hmib_instance_uuid'")
+		// What was sent to each remote goes; the setting itself stays, like every other.
+		->toContain("DELETE FROM settings WHERE name LIKE 'hmib\\_remote\\_sent\\_%' OR name LIKE 'hmib\\_remote\\_asked\\_%'");
+	expect(preg_grep('/hmib_remote_collection/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 });
 
 it('skips the version check on pages that do not need it', function () {
@@ -111,7 +114,7 @@ it('re-enables hooks and updates plugin_config when the version drifts', functio
 	hmib_check_upgrade();
 
 	expect($GLOBALS['__test_enabled_hooks_calls'])->toBe(array('hmib'));
-	expect(array_column($GLOBALS['__test_registered_hooks'], 'hook'))->toBe(array('global_settings_update'));
+	expect(array_column($GLOBALS['__test_registered_hooks'], 'hook'))->toBe(array('global_settings_update', 'replicate_out'));
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
 		return $call['fn'] === 'db_execute_prepared' && stripos($call['sql'], 'UPDATE plugin_config') !== false;
