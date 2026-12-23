@@ -901,6 +901,7 @@ function hmib_threshold_mode_sync(): void {
 		hmib_alarms_close(HMIB_THRESHOLD_KINDS, __('threshold alerting moved to thold', 'hmib'));
 		hmib_thold_templates_import();
 		hmib_thold_create_missing();
+		hmib_thold_lists_sync();
 	}
 }
 

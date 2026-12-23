@@ -44,54 +44,46 @@ it('describes auto purge as removing devices, not process history', function () 
 	expect($GLOBALS['settings']['hmib']['hmib_autopurge']['description'])->not->toContain('history');
 });
 
-it('offers the thold notification lists, and warns while none is chosen', function () {
-	hmib_test_reset_db_mocks();
-	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', true);
-	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', array(array('id' => '4', 'name' => 'Operators', 'enabled' => 'on', 'emails' => 'ops@example.invalid')));
-
+it('shows the alerting status as one row of text, not as section headers', function () {
 	hmib_config_settings();
 
 	$fields = $GLOBALS['settings']['hmib'];
-	expect($fields['hmib_alert_thold_list']['method'])->toBe('drop_array');
-	expect($fields['hmib_alert_thold_list']['array'])->toBe(array(0 => 'None', 4 => 'Operators'));
-	expect($fields['hmib_alert_note_thold_list']['friendly_name'])->toContain('notify no one');
+	$notes  = array_filter(array_keys($fields), fn ($name) => str_starts_with($name, 'hmib_alert_') && $fields[$name]['method'] === 'spacer');
 
-	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
-	$GLOBALS['settings']      = array();
+	expect($fields['hmib_alert_status']['method'])->toBe('custom');
+	expect($fields['hmib_alert_status']['friendly_name'])->toBe('thold is handling threshold alerts · Alarm Manager: delivering · maint: suppressing in maintenance windows');
+	expect(array_values($notes))->toBe(array('hmib_alert_header'));
+	expect($fields)->not->toHaveKey('hmib_alert_thold_list');
+});
+
+it('says how many Devices have hmib thresholds that notify no one', function () {
+	hmib_test_reset_db_mocks();
+	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', true);
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM thold_data', '3');
+	test_set_current_page('settings.php');
+
 	hmib_config_settings();
-	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_list');
 
-	$GLOBALS['__test_config']           = array();
+	$note = $GLOBALS['settings']['hmib']['hmib_alert_note_thold_lists'];
+	expect($note['method'])->toBe('custom');
+	expect($note['friendly_name'])->toContain('notify no one');
+
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM thold_data', '0');
+	$GLOBALS['settings'] = array();
+	hmib_config_settings();
+	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_lists');
+
 	$GLOBALS['__test_disabled_plugins'] = array('thold');
-	$GLOBALS['settings']                = array();
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM thold_data', '3');
+	$GLOBALS['settings'] = array();
 	hmib_config_settings();
-	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_thold_list');
+	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_lists');
 
 	$GLOBALS['__test_disabled_plugins'] = array();
 	hmib_test_reset_db_mocks();
 });
 
-it('warns when the chosen thold list cannot reach anyone', function (string $enabled, string $emails, bool $warns) {
-	hmib_test_reset_db_mocks();
-	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', true);
-	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', array(
-		array('id' => '4', 'name' => 'Operators', 'enabled' => $enabled, 'emails' => $emails),
-	));
-	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
-
-	hmib_config_settings();
-
-	expect(isset($GLOBALS['settings']['hmib']['hmib_alert_note_thold_list']))->toBe($warns);
-
-	$GLOBALS['__test_config'] = array();
-	hmib_test_reset_db_mocks();
-})->with(array(
-	'usable'       => array('on', 'ops@example.invalid', false),
-	'disabled'     => array('', 'ops@example.invalid', true),
-	'no addresses' => array('on', '  ', true),
-));
-
-it('reads no thold lists outside the settings page, and still defaults the list to None', function () {
+it('reads no thold tables outside the settings page', function () {
 	$reads = array();
 	hmib_test_reset_db_mocks();
 	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', function ($table) use (&$reads) {
@@ -99,10 +91,10 @@ it('reads no thold lists outside the settings page, and still defaults the list 
 
 		return true;
 	});
-	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', function ($sql) use (&$reads) {
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM thold_data', function ($sql) use (&$reads) {
 		$reads[] = $sql;
 
-		return array(array('id' => '4', 'name' => 'Operators', 'enabled' => 'on', 'emails' => 'ops@example.invalid'));
+		return '3';
 	});
 
 	// every Cacti process registers the settings, each collector worker too
@@ -110,9 +102,6 @@ it('reads no thold lists outside the settings page, and still defaults the list 
 	hmib_config_settings();
 	hmib_test_reset_db_mocks();
 
-	$field = $GLOBALS['settings']['hmib']['hmib_alert_thold_list'];
 	expect($reads)->toBe(array());
-	expect($field['default'])->toBe('0');
-	expect($field['array'])->toBe(array(0 => 'None'));
-	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_list');
+	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_lists');
 });

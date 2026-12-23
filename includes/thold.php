@@ -192,28 +192,24 @@ function hmib_thold_templates_import(): int {
 }
 
 /**
- * Writes the notification list and the levels that changed to hmib's templates,
- * and has thold push each changed template to its thresholds. A metric with both
- * levels off has its thresholds disabled, not deleted.
+ * Writes the levels that changed to hmib's templates, and has thold push each
+ * changed template to its thresholds. A metric with both levels off has its
+ * thresholds disabled, not deleted. The notification lists come from the
+ * Devices: see hmib_thold_lists_sync().
  *
  * @return string[] What failed; it is tried again on the next run.
  */
 function hmib_thold_templates_apply(): array {
 	$metrics = array_flip(array_map(fn (array $template): string => $template['hash'], HMIB_THOLD_TEMPLATES));
-	$list    = (int) read_config_option('hmib_alert_thold_list');
 	$applied = hmib_thold_applied();
 	$errors  = [];
 	$changed = false;
 
 	foreach (hmib_thold_template_rows(array_keys($metrics)) as $row) {
 		$metric   = $metrics[$row['hash']];
-		$previous = $applied[$row['hash']] ?? ['list' => 0, 'levels' => null];
+		$previous = $applied[$row['hash']] ?? ['levels' => null];
 		$levels   = $metric === 'processes' ? null : array_values(hmib_threshold_levels($metric));
 		$set      = [];
-
-		if ($list !== (int) $previous['list']) {
-			$set = ['notify_alert' => $list, 'notify_warning' => $list];
-		}
 
 		// loose: JSON turns 70.0 into 70
 		if ($levels !== null && $levels != $previous['levels']) {
@@ -248,7 +244,7 @@ function hmib_thold_templates_apply(): array {
 			continue;
 		}
 
-		$applied[$row['hash']] = ['list' => $list, 'levels' => $levels];
+		$applied[$row['hash']] = ['levels' => $levels];
 		$changed               = true;
 	}
 
@@ -401,59 +397,73 @@ function hmib_thold_create_missing(): int {
 }
 
 /**
- * The settings fields of thold mode: the notification list of hmib's thresholds,
- * and a warning while the chosen one can notify no one. Off the settings page
- * the list offers only None, so no other process reads thold's tables.
+ * Gives each threshold made from an hmib template the notification list of its
+ * Device: the one thold mails about the Device going up or down, while the
+ * Device is set to use it, or none. A threshold unlinked from its template keeps
+ * the list it has.
  *
- * @return array<string, array> Cacti settings fields; empty outside thold mode.
+ * Runs after the templates are pushed and the thresholds created, as thold copies
+ * the template's list, which is empty, to the thresholds both times.
+ *
+ * @return void
+ */
+function hmib_thold_lists_sync(): void {
+	if (!hmib_thold_ready()) {
+		return;
+	}
+
+	// shortcut: saving an hmib template in thold's UI empties the lists until the
+	// next main poller run; stop thold copying them if that minute ever matters
+	// thold_send_email above 1 is thold's own test for a Device that uses its list
+	$list = 'IF(h.thold_send_email > 1, IFNULL(h.thold_host_email, 0), 0)';
+
+	db_execute_prepared("UPDATE thold_data AS td
+		INNER JOIN thold_template AS tt
+		ON tt.id = td.thold_template_id
+		INNER JOIN host AS h
+		ON h.id = td.host_id
+		SET td.notify_alert = $list, td.notify_warning = $list
+		WHERE tt.hash IN (?, ?, ?)
+		AND td.template_enabled = 'on'
+		AND (IFNULL(td.notify_alert, 0) != $list OR IFNULL(td.notify_warning, 0) != $list)",
+		array_column(HMIB_THOLD_TEMPLATES, 'hash'));
+}
+
+/**
+ * The settings field of thold mode: a note while some Devices have enabled hmib
+ * thresholds whose notification list reaches no one. Only the settings page
+ * reads thold's tables for it.
+ *
+ * @return array<string, array> Cacti settings fields; empty when there is nothing to say.
  */
 function hmib_thold_settings(): array {
-	if (hmib_threshold_mode() !== 'thold') {
+	// Every Cacti process registers the settings, each collector worker too; only this page shows them.
+	if (hmib_threshold_mode() !== 'thold' || get_current_page() !== 'settings.php' || !db_table_exists('plugin_notification_lists')) {
 		return [];
 	}
 
-	$fields = [
-		'hmib_alert_thold_list' => [
-			'friendly_name' => __('thold Notification List', 'hmib'),
-			'description'   => __('Who thold notifies about the thresholds hmib creates.', 'hmib'),
-			'method'        => 'drop_array',
-			'default'       => '0',
-			'array'         => [0 => __('None', 'hmib')]
+	// thold sends nothing for a disabled list, or one without To addresses
+	$devices = (int) db_fetch_cell_prepared("SELECT COUNT(DISTINCT td.host_id)
+		FROM thold_data AS td
+		INNER JOIN thold_template AS tt
+		ON tt.id = td.thold_template_id
+		LEFT JOIN plugin_notification_lists AS nl
+		ON nl.id = td.notify_alert AND nl.enabled = 'on' AND TRIM(nl.emails) != ''
+		WHERE tt.hash IN (?, ?, ?)
+		AND td.thold_enabled = 'on'
+		AND nl.id IS NULL
+		AND IFNULL(td.notify_extra, '') = ''",
+		array_column(HMIB_THOLD_TEMPLATES, 'hash'));
+
+	if ($devices < 1) {
+		return [];
+	}
+
+	return [
+		// a row of text, like hmib_alert_status
+		'hmib_alert_note_thold_lists' => [
+			'friendly_name' => __('%d Device(s) have Host MIB thresholds that notify no one: choose a thold Notification List with email addresses on the Device page, under Threshold Up/Down Email Notification', $devices, 'hmib'),
+			'method'        => 'custom',
 		],
 	];
-
-	// Every Cacti process registers the settings, each collector worker too; only this page lists them.
-	if (get_current_page() !== 'settings.php') {
-		return $fields;
-	}
-
-	if (!db_table_exists('plugin_notification_lists')) {
-		return [];
-	}
-
-	$rows  = db_fetch_assoc('SELECT id, name, enabled, emails FROM plugin_notification_lists ORDER BY name');
-	$rows  = is_array($rows) ? $rows : [];
-	$lists = array_column($rows, 'name', 'id');
-
-	$fields['hmib_alert_thold_list']['array'] += $lists;
-
-	$chosen = (int) read_config_option('hmib_alert_thold_list');
-	$note   = null;
-
-	if (!isset($lists[$chosen])) {
-		$note = __('No thold Notification List is chosen: hmib\'s thold thresholds will notify no one', 'hmib');
-	} else {
-		$list = array_column($rows, null, 'id')[$chosen];
-
-		// thold sends nothing for a disabled list, or one without To addresses
-		if ($list['enabled'] !== 'on' || trim((string) $list['emails']) === '') {
-			$note = __('The chosen thold Notification List is disabled or has no email addresses: hmib\'s thold thresholds will notify no one', 'hmib');
-		}
-	}
-
-	if ($note !== null) {
-		$fields['hmib_alert_note_thold_list'] = ['friendly_name' => $note, 'method' => 'spacer'];
-	}
-
-	return $fields;
 }

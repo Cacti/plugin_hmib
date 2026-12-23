@@ -245,8 +245,8 @@ it('alerts natively, and says why, while the enabled thold is older than 2.0', f
 
 		hmib_config_settings();
 
-		expect($GLOBALS['settings']['hmib']['hmib_alert_note_thresholds']['friendly_name'])->toBe('thold %s is older than 2.0: hmib is handling threshold alerts');
-		expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_thold_list');
+		expect($GLOBALS['settings']['hmib']['hmib_alert_status']['friendly_name'])->toStartWith('thold %s is older than 2.0: hmib is handling threshold alerts · ');
+		expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_lists');
 	} finally {
 		unset($GLOBALS['hmib_thold_version']);
 	}
@@ -334,6 +334,16 @@ it('puts the previous ignore pattern back when the saved one does not compile', 
 	'a saved empty one'   => array(array('value' => ''), ''),
 	'never saved: default' => array(array(), '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmpfs|devfs'),
 ));
+
+it('keeps no value posted for the text rows of the Alerting section', function () {
+	$GLOBALS['__test_db_calls'] = array();
+	$GLOBALS['__test_request'] = array('hmib_alert_status' => '<script>x</script>', 'hmib_alert_note_thold_lists' => 'x');
+
+	hmib_global_settings_update();
+
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'] ?? array(), fn ($call) => str_starts_with($call['sql'], 'DELETE FROM settings')));
+	expect(array_column($deletes, 'params'))->toBe(array(array('hmib_alert_status'), array('hmib_alert_note_thold_lists')));
+});
 
 it('leaves the pattern alone when another settings tab is saved', function () {
 	hmib_global_settings_update();

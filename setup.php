@@ -287,11 +287,18 @@ function hmib_poller_bottom(): void {
 /**
  * Global_settings_update hook: keeps the previous storage ignore pattern when the
  * one just saved does not compile. Core has already stored the new value here, so
- * the last good one is kept in a second setting.
+ * the last good one is kept in a second setting. Also drops a value posted for a
+ * text row of the Alerting section, which core would print unescaped.
  *
  * @return void
  */
 function hmib_global_settings_update(): void {
+	foreach (['hmib_alert_status', 'hmib_alert_note_thold_lists'] as $row) {
+		if (isset_request_var($row)) {
+			db_execute_prepared('DELETE FROM settings WHERE name = ?', [$row]);
+		}
+	}
+
 	if (!isset_request_var('hmib_alert_storage_ignore')) {
 		return;
 	}
@@ -449,21 +456,18 @@ function hmib_config_settings(): void {
 			'friendly_name' => __('Alerting', 'hmib'),
 			'method'        => 'spacer',
 			],
-		// Read-only notes. Spacers, because settings.php overwrites the value of any other field type.
-		'hmib_alert_note_thresholds' => [
-			'friendly_name' => hmib_threshold_mode() === 'thold' ? __('thold is handling threshold alerts', 'hmib')
-				: (hmib_thold_outdated() !== null ? __('thold %s is older than 2.0: hmib is handling threshold alerts', hmib_thold_outdated(), 'hmib') : __('hmib is handling threshold alerts', 'hmib')),
-			'method'        => 'spacer',
+		// A row of text. Its label carries it, as settings.php replaces every value with the saved one;
+		// a custom field posts nothing, so core never saves it, and hmib_global_settings_update() drops a forged one.
+		'hmib_alert_status' => [
+			'friendly_name' => implode(' · ', [
+				hmib_threshold_mode() === 'thold' ? __('thold is handling threshold alerts', 'hmib')
+					: (hmib_thold_outdated() !== null ? __('thold %s is older than 2.0: hmib is handling threshold alerts', hmib_thold_outdated(), 'hmib') : __('hmib is handling threshold alerts', 'hmib')),
+				api_plugin_is_enabled('alarmmanager') ? __('Alarm Manager: delivering', 'hmib') : __('Alarm Manager: not installed', 'hmib'),
+				api_plugin_is_enabled('maint') ? __('maint: suppressing in maintenance windows', 'hmib') : __('maint: not installed', 'hmib'),
+			]),
+			'method'        => 'custom',
 			],
 		...hmib_thold_settings(),
-		'hmib_alert_note_alarmmanager' => [
-			'friendly_name' => api_plugin_is_enabled('alarmmanager') ? __('Alarm Manager: delivering', 'hmib') : __('Alarm Manager: not installed', 'hmib'),
-			'method'        => 'spacer',
-			],
-		'hmib_alert_note_maint' => [
-			'friendly_name' => api_plugin_is_enabled('maint') ? __('maint: suppressing in maintenance windows', 'hmib') : __('maint: not installed', 'hmib'),
-			'method'        => 'spacer',
-			],
 		'hmib_alert_cpu_warning' => [
 			'friendly_name' => __('CPU Warning Level (%)', 'hmib'),
 			'description'   => __('CPU use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),

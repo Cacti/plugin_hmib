@@ -408,7 +408,6 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | hmib_alert_storage_critical | Storage Critical Level (%) | 90 | a percentage up to 100; blank or 0 is off |
 | hmib_alert_storage_ignore | Ignored Storage Volumes | `^/(snap\|run\|dev\|sys\|proc)(/\|$)\|squashfs\|tmpfs\|devfs` | a regular expression without delimiters; empty ignores none |
 | hmib_alert_collection_failures | Collection Failures Before Alerting | 3 | 1 or more |
-| hmib_alert_thold_list | thold Notification List (shown when thold 2.0 or later is enabled) | None | a thold notification list |
 
 Auto discovery looks at the Cacti Devices that are enabled, not down, and have
 SNMP enabled, and adds the ones that answer for the Host MIB system group.  With
@@ -560,11 +559,16 @@ and closes the open ones as 'threshold alerting moved to thold'.  Disable thold
 to get hmib's own thresholds back.  With an older thold enabled, hmib keeps
 alerting natively, and the Alerting settings say so.
 
-Choose the 'thold Notification List' on the Host MIB settings tab.  If none is
-chosen, or the list is disabled or has no email addresses, **nobody is
-notified**, and the settings page says so.  thold 2.1 has no Alarm Manager
-integration, so these alerts are thold's emails, not Alarm Manager or Slack.
-The other hmib alarms still go through Alarm Manager.
+Choose who is notified on each Device's page: set 'Threshold Up/Down Email
+Notification' to 'List Below' (or 'Global and List Below') and pick its
+'Notification List'.  On every main poller run hmib gives the thresholds made
+from its templates that list, the same one thold mails when the Device goes
+down or up.  A Device without one, or whose list is disabled or has no email
+addresses, **notifies nobody**, and the Host MIB settings tab says how many
+Devices that is.  A threshold you unlink from its template in thold keeps the
+list you give it.  thold 2.1 has no Alarm Manager integration, so these alerts
+are thold's emails, not Alarm Manager or Slack.  The other hmib alarms still go
+through Alarm Manager.
 
 On every main poller run hmib imports any of its thold templates that are
 missing and creates missing thresholds (at most 200 per run) on the graphs of

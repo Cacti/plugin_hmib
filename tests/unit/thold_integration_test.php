@@ -211,18 +211,43 @@ it('neither imports nor creates for a metric with both levels off', function () 
 	expect(hmib_thold_create_missing())->toBe(0);
 });
 
-it('writes the notification list and levels into the templates and pushes them to the thresholds', function () {
-	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4', 'hmib_alert_storage_warning' => '');
+it('writes the levels into the templates and pushes them to the thresholds, and never a notification list', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_storage_warning' => '');
 	hmib_test_thold_imported();
 
 	hmib_thold_templates_import();
 
 	expect(hmib_test_thold_writes())->toEqual(array(
-		1 => array('notify_alert' => 4, 'notify_warning' => 4, 'thold_hi' => '90', 'thold_warning_hi' => '70', 'thold_enabled' => 'on'),
-		2 => array('notify_alert' => 4, 'notify_warning' => 4, 'thold_hi' => '90', 'thold_warning_hi' => '', 'thold_enabled' => 'on'),
-		3 => array('notify_alert' => 4, 'notify_warning' => 4),
+		1 => array('thold_hi' => '90', 'thold_warning_hi' => '70', 'thold_enabled' => 'on'),
+		2 => array('thold_hi' => '90', 'thold_warning_hi' => '', 'thold_enabled' => 'on'),
 	));
-	expect($GLOBALS['__thold_pushes'])->toBe(array(1, 2, 3));
+	expect($GLOBALS['__thold_pushes'])->toBe(array(1, 2));
+});
+
+it('gives the hmib thresholds the notification lists of their Devices, after creating the missing ones', function () {
+	$creates = null;
+	$updates = array();
+	hmib_test_thold_imported();
+	hmib_test_thold_sources(array(hmib_test_thold_ds('cpu', 1)));
+	hmib_test_mock_db('db_execute_prepared', 'UPDATE thold_data', function ($sql, $params) use (&$creates, &$updates) {
+		$creates   = count($GLOBALS['__thold_creates']);
+		$updates[] = $params;
+
+		return true;
+	});
+
+	hmib_threshold_mode_sync();
+
+	expect($updates)->toBe(array(array_column(HMIB_THOLD_TEMPLATES, 'hash')));
+	expect($creates)->toBe(1);
+});
+
+it('sets no notification lists outside thold mode', function () {
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+
+	hmib_thold_lists_sync();
+
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'thold_data')))->toBe(array());
 });
 
 it('pushes only what a settings change touched', function () {
@@ -238,14 +263,6 @@ it('pushes only what a settings change touched', function () {
 	hmib_thold_templates_import();
 	expect(hmib_test_thold_writes())->toEqual(array(1 => array('thold_hi' => '90', 'thold_warning_hi' => '60', 'thold_enabled' => 'on')));
 	expect($GLOBALS['__thold_pushes'])->toBe(array(1));
-
-	$GLOBALS['__test_config']['hmib_alert_thold_list'] = '7';
-	hmib_thold_templates_import();
-	expect(hmib_test_thold_writes()[2])->toEqual(array('notify_alert' => 7, 'notify_warning' => 7));
-
-	$GLOBALS['__test_config']['hmib_alert_thold_list'] = '0';
-	hmib_thold_templates_import();
-	expect(hmib_test_thold_writes()[3])->toEqual(array('notify_alert' => 0, 'notify_warning' => 0));
 });
 
 it('disables the thresholds of a metric with both levels off, and enables them again', function () {
@@ -264,7 +281,6 @@ it('disables the thresholds of a metric with both levels off, and enables them a
 });
 
 it('applies the settings again to a template that had to be imported again', function () {
-	$GLOBALS['__test_config']['hmib_alert_thold_list'] = '4';
 	hmib_test_thold_imported();
 	hmib_thold_templates_import();
 	hmib_test_thold_writes();
@@ -275,7 +291,7 @@ it('applies the settings again to a template that had to be imported again', fun
 	hmib_test_thold_imported();
 	hmib_thold_templates_import();
 
-	expect(hmib_test_thold_writes()[3])->toEqual(array('notify_alert' => 4, 'notify_warning' => 4));
+	expect(hmib_test_thold_writes()[1])->toEqual(array('thold_hi' => '90', 'thold_warning_hi' => '70', 'thold_enabled' => 'on'));
 });
 
 it('creates thresholds only for eligible storage rows', function () {
@@ -351,7 +367,8 @@ it('logs once when thold cannot be loaded, and creates nothing', function () {
 	expect(hmib_thold_templates_import())->toBe(0);
 	expect($GLOBALS['__test_cacti_log'][0])->toContain('thold cannot be loaded');
 
-	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
+	// clears the flag that logs this once
+	$GLOBALS['__test_config']    = array();
 	$GLOBALS['__test_cacti_log'] = array();
 	hmib_test_thold_imported();
 	hmib_test_thold_sources(array(hmib_test_thold_ds('cpu', 1)));
@@ -386,7 +403,6 @@ it('includes thold from the Cacti base path', function () {
 });
 
 it('logs a push that fails and tries again on the next run', function () {
-	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
 	$GLOBALS['__thold_throw'] = 'update';
 	hmib_test_thold_imported();
 
@@ -395,7 +411,7 @@ it('logs a push that fails and tries again on the next run', function () {
 
 	unset($GLOBALS['__thold_throw']);
 	hmib_thold_templates_import();
-	expect($GLOBALS['__thold_pushes'])->toBe(array(1, 2, 3));
+	expect($GLOBALS['__thold_pushes'])->toBe(array(1, 2));
 });
 
 it('logs a threshold thold refuses to create, and one that throws', function () {
@@ -430,7 +446,6 @@ it('goes on to the next data source when one throws, and names it once', functio
 });
 
 it('writes a template again when the update failed', function () {
-	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
 	hmib_test_thold_imported();
 	hmib_test_mock_db('db_execute_prepared', 'UPDATE thold_template', false);
 
@@ -441,7 +456,7 @@ it('writes a template again when the update failed', function () {
 
 	hmib_test_mock_db('db_execute_prepared', 'UPDATE thold_template', true);
 	hmib_thold_templates_import();
-	expect($GLOBALS['__thold_pushes'])->toBe(array(1, 2, 3));
+	expect($GLOBALS['__thold_pushes'])->toBe(array(1, 2));
 });
 
 it('logs once that thold cannot be loaded for creating thresholds', function () {

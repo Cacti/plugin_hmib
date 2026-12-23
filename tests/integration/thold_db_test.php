@@ -106,14 +106,14 @@ it('imports the shipped templates into thold and creates thresholds once', funct
 	expect($result['thresholds'][1]['percent_ds'])->toBe('hdd_total');
 	expect($result['second'])->toBe(0);
 
-	// the chosen list is where thold sends both severities
+	// the Device's list is where thold sends both severities
 	expect(array_column($result['notify'], 'notify_alert'))->toEqual(array_fill(0, 3, $result['list']));
 	expect(array_column($result['notify'], 'notify_warning'))->toEqual(array_fill(0, 3, $result['list']));
 	expect($result['emails'])->toBe(array_fill(0, 3, array('ops@example.invalid', 'ops@example.invalid')));
 
-	// settings changes reach the thresholds: list removed, CPU off, storage warning at 60
+	// changes reach the thresholds: the Device off its list (the unlinked process threshold keeps it), CPU off, storage warning at 60
 	expect(array_column($result['off'], 'thold_enabled'))->toBe(array('off', 'on', 'on'));
 	expect(array_column($result['off'], 'thold_warning_hi'))->toEqual(array('', '60', '500'));
-	expect(array_column($result['off'], 'notify_alert'))->toEqual(array(0, 0, 0));
+	expect(array_column($result['off'], 'notify_alert'))->toEqual(array(0, 0, $result['list']));
 	expect($result['on'][0])->toEqual(array('data_source_name' => 'cpu', 'thold_enabled' => 'on', 'thold_hi' => '95', 'thold_warning_hi' => ''));
 });

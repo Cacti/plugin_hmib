@@ -55,7 +55,7 @@ if ($existing > 0) {
 }
 
 $settings = ['hmib_alert_cpu_warning', 'hmib_alert_cpu_critical', 'hmib_alert_storage_warning',
-	'hmib_alert_thold_list', 'hmib_thold_applied', 'hmib_thold_import_logged'];
+	'hmib_thold_applied', 'hmib_thold_import_logged'];
 $marks    = implode(', ', array_fill(0, cacti_count($settings), '?'));
 $saved    = db_fetch_assoc_prepared("SELECT name, value FROM settings WHERE name IN ($marks)", $settings);
 $host     = 0;
@@ -68,7 +68,6 @@ try {
 
 	// a level saved blank is off in the imported template
 	set_config_option('hmib_alert_storage_warning', '');
-	set_config_option('hmib_alert_thold_list', $list);
 
 	$out['mode']     = hmib_threshold_mode();
 	$out['imported'] = hmib_thold_templates_import();
@@ -78,6 +77,9 @@ try {
 		FROM thold_template WHERE hash IN ($in) ORDER BY name", $hashes);
 
 	$host = sql_save(['id' => 0, 'description' => 'hmib thold test', 'hostname' => '127.0.0.1'], 'host');
+
+	// the Device page's Threshold Up/Down Email Notification set to 'List Below'
+	db_execute_prepared('UPDATE host SET thold_send_email = 2, thold_host_email = ? WHERE id = ?', [$list, $host]);
 
 	$graph_template = fn (string $name) => db_fetch_cell_prepared('SELECT id FROM graph_templates WHERE name = ?', [$name]);
 	$suggested      = [];
@@ -125,7 +127,9 @@ try {
 	$out['notify']     = $pick(['notify_alert', 'notify_warning']);
 	$out['emails']     = array_map(fn ($row) => [get_thold_emails($row, 'alert'), get_thold_emails($row, 'warning')], $thresholds());
 
-	set_config_option('hmib_alert_thold_list', 0);
+	// a threshold unlinked from its template keeps its own list; the others follow the Device to 'Global List'
+	db_execute_prepared("UPDATE thold_data SET template_enabled = '' WHERE host_id = ? AND data_source_name = 'proc'", [$host]);
+	db_execute_prepared('UPDATE host SET thold_send_email = 1 WHERE id = ?', [$host]);
 	set_config_option('hmib_alert_cpu_warning', '');
 	set_config_option('hmib_alert_cpu_critical', '');
 	set_config_option('hmib_alert_storage_warning', '60');
