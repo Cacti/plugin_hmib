@@ -154,13 +154,7 @@ function hmib_setup_table(): void {
 	hmib_alarms_setup();
 	hmib_watch_setup();
 
-	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_processes` (
-		`pid` int(10) unsigned NOT NULL,
-		`taskid` int(10) unsigned NOT NULL,
-		`started` timestamp NOT NULL default CURRENT_TIMESTAMP,
-		PRIMARY KEY  (`pid`))
-		ENGINE=MEMORY
-		COMMENT='Running collector processes';");
+	hmib_processes_setup();
 
 	db_execute("CREATE TABLE `plugin_hmib_types` (
 		`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -339,5 +333,30 @@ function hmib_convert_innodb(): array {
 function hmib_type_frequency_setup(): void {
 	foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
 		api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystemTypes', ['name' => $collector . '_freq', 'type' => 'int(10)', 'NULL' => true]);
+	}
+}
+
+/**
+ * Creates the table of running collector processes, which every poller shares
+ * in the main database, and adds the poller to one from an earlier version:
+ * each poller numbers its launch placeholders from the same start, and two
+ * hosts can run the same process id.
+ *
+ * @return void
+ */
+function hmib_processes_setup(): void {
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_processes` (
+		`pid` int(10) unsigned NOT NULL,
+		`taskid` int(10) unsigned NOT NULL,
+		`started` timestamp NOT NULL default CURRENT_TIMESTAMP,
+		`poller_id` int(10) unsigned NOT NULL default '1',
+		PRIMARY KEY (`pid`, `poller_id`))
+		ENGINE=MEMORY
+		COMMENT='Running collector processes';");
+
+	api_plugin_db_add_column('hmib', 'plugin_hmib_processes', ['name' => 'poller_id', 'type' => 'int(10) unsigned', 'NULL' => false, 'default' => '1']);
+
+	if (!cacti_sizeof(db_fetch_row("SHOW KEYS FROM `plugin_hmib_processes` WHERE Key_name = 'PRIMARY' AND Column_name = 'poller_id'"))) {
+		db_execute('ALTER TABLE `plugin_hmib_processes` DROP PRIMARY KEY, ADD PRIMARY KEY (`pid`, `poller_id`)');
 	}
 }

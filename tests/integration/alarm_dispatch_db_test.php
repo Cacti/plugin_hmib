@@ -192,3 +192,81 @@ it('closes the alarms of a deleted device and sends their recovery', function ()
 	expect($event['details'])->toBe('device removed');
 	expect($event['collector_id'])->toBe(1);
 });
+
+/** A submit that fails until $GLOBALS['__test_submit_ok'] is set. */
+function hmib_test_flaky_submit(array $event): array {
+	$GLOBALS['__test_sent'][] = array($event['transition'], $event['collector_id'], $event['sequence']);
+
+	return array('status' => empty($GLOBALS['__test_submit_ok']) ? 'failed' : 'accepted', 'error' => 'storage_failure');
+}
+
+it('keeps the transitions of an alarm with the collector that raised it', function () {
+	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9003, 'h3', 'three', 3)");
+	$GLOBALS['__test_sent']      = array();
+	$GLOBALS['__test_submit_ok'] = false;
+
+	// Raised by main while remote 3 ran no hmib, recovered once the remote collects again.
+	$GLOBALS['hmib_on_behalf'] = true;
+	hmib_test_dispatch_apply('critical', 9003, 3);
+	$GLOBALS['hmib_on_behalf'] = false;
+	hmib_test_dispatch_apply(null, 9003, 3);
+
+	expect(hmib_test_dispatch_column('SELECT poller_id FROM plugin_hmib_alarm_outbox ORDER BY id'))->toEqual(array(1, 1));
+	expect(array_sum(hmib_alarms_dispatch(3, 'hmib_test_flaky_submit', fn () => false)))->toBe(0);
+
+	// Main sends both, the recovery only after its raise.
+	hmib_alarms_dispatch(1, 'hmib_test_flaky_submit', fn () => false);
+	$GLOBALS['__test_submit_ok'] = true;
+	hmib_alarms_dispatch(1, 'hmib_test_flaky_submit', fn () => false);
+
+	expect($GLOBALS['__test_sent'])->toBe(array(array('raised', 1, 1), array('raised', 1, 1), array('recovered', 1, 2)));
+
+	// The next episode, raised by the remote, stays the remote's even when main recovers it.
+	$GLOBALS['__test_sent'] = array();
+	hmib_test_dispatch_apply('critical', 9003, 3);
+	$GLOBALS['hmib_on_behalf'] = true;
+	hmib_test_dispatch_apply(null, 9003, 3);
+	$GLOBALS['hmib_on_behalf'] = false;
+
+	expect(hmib_alarms_dispatch(1, 'hmib_test_flaky_submit', fn () => false)['delivered'])->toBe(0);
+	expect(hmib_alarms_dispatch(3, 'hmib_test_flaky_submit', fn () => false)['delivered'])->toBe(2);
+	expect($GLOBALS['__test_sent'])->toBe(array(array('raised', 3, 3), array('recovered', 3, 4)));
+});
+
+it('recovers a remote-raised alarm of a deleted device through that remote', function () {
+	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9003, 'h3', 'three', 3)");
+	hmib_test_dispatch_apply('critical', 9003, 3);
+	expect(hmib_alarms_dispatch(3, null, fn () => false)['delivered'])->toBe(1);
+
+	// Core only marks a remote's device deleted, and purges the row later.
+	hmib_test_sql("UPDATE host SET deleted = 'on' WHERE id = 9003");
+
+	expect(hmib_alarms_close_removed())->toBe(1);
+	expect(hmib_alarms_dispatch(1, null, fn () => false)['delivered'])->toBe(0);
+	expect(hmib_alarms_dispatch(3, null, fn () => false)['delivered'])->toBe(1);
+
+	$event = $GLOBALS['__test_submitted'][1]['event'];
+
+	// Alarm Manager checks ownership epochs only for its cacti_device source.
+	expect($event['transition'])->toBe('recovered');
+	expect($event['collector_id'])->toBe(3);
+	expect($event['context'])->not->toHaveKey('ownership_epoch');
+});
+
+it('fails rows that only a remote which stopped running hmib can send', function () {
+	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9003, 'h3', 'three', 3), (9004, 'h4', 'four', 4)");
+	$GLOBALS['__test_config'] += array('poller_interval' => '60', 'hmib_poller_heartbeat_3' => (string) time());
+	$GLOBALS['__test_cacti_log'] = array();
+
+	hmib_test_dispatch_apply('critical', 9003, 3);
+	hmib_test_dispatch_apply('critical', 9004, 4);
+	hmib_test_sql('UPDATE plugin_hmib_alarm_outbox SET created = NOW() - INTERVAL 25 HOUR');
+	hmib_test_dispatch_apply(null, 9004, 4);
+
+	expect(hmib_alarms_fail_orphans())->toBe(1);
+
+	// The active remote still sends its own; the dead one's newer row waits for its day.
+	expect(hmib_test_dispatch_column('SELECT CONCAT(poller_id, ":", transition, ":", state) FROM plugin_hmib_alarm_outbox ORDER BY id'))
+		->toBe(array('3:raised:pending', '4:raised:failed', '4:recovered:pending'));
+	expect(preg_grep('/Data Collector 4/', $GLOBALS['__test_cacti_log']))->toHaveCount(1);
+});

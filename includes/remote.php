@@ -23,8 +23,21 @@
 */
 
 /*
- * Which poller this is, in a distributed Cacti.
+ * Which poller this is, in a distributed Cacti, and remote data collectors:
+ * each one collects its own Devices into the main database, and the main
+ * poller collects for remotes that do not run Host MIB.
  */
+
+/**
+ * This poller's id.
+ *
+ * @return int
+ */
+function hmib_poller_id(): int {
+	global $config;
+
+	return (int) ($config['poller_id'] ?? 1);
+}
 
 /**
  * Whether this is the main poller.
@@ -32,7 +45,166 @@
  * @return bool
  */
 function hmib_is_main(): bool {
+	return hmib_poller_id() === 1;
+}
+
+/**
+ * Points Cacti's default database at the main server, as include/global.php
+ * does for web pages on a remote, so that every db_* call and setting read
+ * goes there. Run before anything reads a setting: the settings primed from
+ * the local copy are dropped, except this poller's own paths, which core
+ * keeps per poller and never replicates.
+ *
+ * @return bool False on a remote that cannot reach the main server.
+ */
+function hmib_remote_use_main_db(): bool {
 	global $config;
 
-	return (int) ($config['poller_id'] ?? 1) === 1;
+	if (hmib_is_main()) {
+		return true;
+	}
+
+	if (($config['connection'] ?? '') !== 'online') {
+		return false;
+	}
+
+	// The patterns lib/poller.php replicate_out() leaves out of the copy.
+	$paths = db_fetch_assoc("SELECT name, value FROM settings WHERE name LIKE 'path_%' OR name LIKE '%_path'");
+
+	hmib_remote_switch_db(true);
+
+	$config['config_options_array'] = array_column($paths ?: [], 'value', 'name');
+
+	return true;
+}
+
+/**
+ * Points Cacti's default database back at this remote's own server, where
+ * Alarm Manager keeps its tables. A no-op on the main poller.
+ *
+ * @return void
+ */
+function hmib_remote_use_local_db(): void {
+	if (!hmib_is_main()) {
+		hmib_remote_switch_db(false);
+	}
+}
+
+/**
+ * Undoes hmib_remote_use_local_db(). A no-op on the main poller.
+ *
+ * @return void
+ */
+function hmib_remote_restore_main_db(): void {
+	if (!hmib_is_main()) {
+		hmib_remote_switch_db(true);
+	}
+}
+
+/**
+ * Sets the fields of Cacti's default database to the main server's
+ * ($rdatabase_*) or to config.php's own, the fields include/global.php
+ * switches. db_* look their connection up by host, port and database, and
+ * global.php has connected both servers, so the switch needs no reconnect.
+ *
+ * @param bool $main Whether to point at the main server.
+ *
+ * @return void
+ */
+function hmib_remote_switch_db(bool $main): void {
+	global $hmib_local_db;
+
+	$fields = ['default', 'hostname', 'username', 'password', 'port', 'ssl', 'ssl_key', 'ssl_cert', 'ssl_ca'];
+
+	// config.php's values, saved before the first switch replaces them.
+	if (!isset($hmib_local_db)) {
+		foreach ($fields as $field) {
+			$hmib_local_db[$field] = $GLOBALS['database_' . $field] ?? null;
+		}
+	}
+
+	foreach ($fields as $field) {
+		$GLOBALS['database_' . $field] = $main ? ($GLOBALS['rdatabase_' . $field] ?? null) : $hmib_local_db[$field];
+	}
+}
+
+/**
+ * Records that this poller's main run finished, for hmib_remote_active().
+ *
+ * @return void
+ */
+function hmib_poller_heartbeat(): void {
+	set_config_option('hmib_poller_heartbeat_' . hmib_poller_id(), time());
+}
+
+/**
+ * Whether a remote poller collects its own Devices: its main run finished
+ * within the last three poller intervals.
+ *
+ * @param int $poller_id The remote poller.
+ *
+ * @return bool
+ */
+function hmib_remote_active(int $poller_id): bool {
+	$interval = (int) read_config_option('poller_interval') ?: 300;
+
+	return (int) read_config_option('hmib_poller_heartbeat_' . $poller_id, true) > time() - 3 * $interval;
+}
+
+/**
+ * The WHERE fragment, on the host table, of the Devices this poller collects:
+ * a remote its own, the main poller every Device but those of remotes that
+ * collect their own. Deleted Devices, which core keeps on a remote until its
+ * maintenance purges them, are never collected.
+ *
+ * @param array $params Reference, the bound values are appended to it.
+ *
+ * @return string
+ */
+function hmib_poller_hosts_sql(array &$params): string {
+	if (!hmib_is_main()) {
+		$params[] = hmib_poller_id();
+
+		return "host.deleted = '' AND host.poller_id = ?";
+	}
+
+	$ids    = array_column(db_fetch_assoc('SELECT id FROM poller WHERE id > 1') ?: [], 'id');
+	$active = array_values(array_filter(array_map('intval', $ids), 'hmib_remote_active'));
+
+	if (!cacti_sizeof($active)) {
+		return "host.deleted = ''";
+	}
+
+	array_push($params, ...$active);
+
+	return "host.deleted = '' AND host.poller_id NOT IN (" . implode(', ', array_fill(0, cacti_sizeof($active), '?')) . ')';
+}
+
+/**
+ * The Devices the main poller collects on behalf of a remote that does not
+ * collect them itself; those collections count towards no alarm.
+ *
+ * @return int[] Host ids; none on a remote.
+ */
+function hmib_on_behalf_hosts(): array {
+	if (!hmib_is_main()) {
+		return [];
+	}
+
+	$params = [];
+	$hosts  = db_fetch_assoc_prepared('SELECT id FROM host WHERE poller_id > 1 AND ' . hmib_poller_hosts_sql($params), $params);
+
+	return array_map('intval', array_column($hosts ?: [], 'id'));
+}
+
+/**
+ * The name of a setting each poller keeps for itself in the shared settings
+ * table; the main poller keeps the plain name.
+ *
+ * @param string $name The setting's name on the main poller.
+ *
+ * @return string
+ */
+function hmib_poller_setting(string $name): string {
+	return hmib_is_main() ? $name : $name . '_' . hmib_poller_id();
 }

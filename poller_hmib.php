@@ -42,6 +42,13 @@ require_once(__DIR__ . '/includes/remote.php');
 require_once(__DIR__ . '/includes/alarms.php');
 require_once(__DIR__ . '/includes/watch.php');
 
+// On a remote, everything below reads and writes the main database; global.php
+// left the default connection on the local one.
+if (!hmib_remote_use_main_db()) {
+	print "NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB collection skipped\n";
+	exit(0);
+}
+
 // Collector rows older than this are left by a process that died, and the main
 // run stops waiting on its collectors once this long has passed since it began.
 const HMIB_MAX_RUNTIME = 600;
@@ -56,7 +63,7 @@ const HMIB_TASK_TIMEOUT = 2 * HMIB_MAX_RUNTIME;
 $parms = $_SERVER['argv'];
 array_shift($parms);
 
-global $debug, $start, $seed, $forcerun;
+global $debug, $start, $seed, $forcerun, $hmib_on_behalf;
 
 $debug          = false;
 $forcerun       = false;
@@ -69,6 +76,7 @@ $discover_id    = '';
 $start          = '';
 $seed           = '';
 $key            = '';
+$hmib_on_behalf = false;
 
 if (cacti_sizeof($parms)) {
 	foreach ($parms as $parameter) {
@@ -108,6 +116,17 @@ if (cacti_sizeof($parms)) {
 				break;
 			case '--manual':
 				$manual = true;
+
+				break;
+			case '--on-behalf':
+				// A bare switch: the main run sets it for a remote's Device.
+				if ($parameter !== '--on-behalf') {
+					print 'ERROR: Invalid Parameter ' . $parameter . "\n\n";
+					display_help();
+					exit;
+				}
+
+				$hmib_on_behalf = true;
 
 				break;
 			case '--poll-token':
@@ -194,7 +213,7 @@ if ($mainrun) {
 
 		// The main run waits for its launch placeholder; do not leave it behind.
 		if ($key != '') {
-			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
+			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', [$key, hmib_poller_id()]);
 		}
 
 		exit(0);
@@ -348,7 +367,8 @@ function autoDiscoverHosts(?float $deadline = null): bool {
 
 	// Only devices not yet registered, newest first: when the time runs out it is
 	// not the newly added devices that are left over.
-	$hosts = db_fetch_assoc("SELECT host.id
+	$params = [];
+	$hosts  = db_fetch_assoc_prepared("SELECT host.id
 		FROM host
 		LEFT JOIN plugin_hmib_hrSystem AS hs
 		ON hs.host_id=host.id
@@ -356,16 +376,17 @@ function autoDiscoverHosts(?float $deadline = null): bool {
 		AND host.snmp_version>0
 		AND host.disabled!='on'
 		AND host.status!=1
-		ORDER BY host.id DESC");
+		AND " . hmib_poller_hosts_sql($params) . '
+		ORDER BY host.id DESC', $params);
 
 	debug("Starting AutoDiscovery for '" . cacti_sizeof($hosts) . "' Hosts");
 
 	// set a process lock
-	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, 0)', [getmypid()]);
+	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid, poller_id) VALUES (?, 0, ?)', [getmypid(), hmib_poller_id()]);
 
 	// a lock left behind by a scan that died would hold off every later run
 	register_shutdown_function(function () {
-		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND taskid = 0', [getmypid()]);
+		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND taskid = 0 AND poller_id = ?', [getmypid(), hmib_poller_id()]);
 	});
 
 	if (cacti_sizeof($hosts)) {
@@ -384,7 +405,7 @@ function autoDiscoverHosts(?float $deadline = null): bool {
 			// Only discovery has launched so far, so every placeholder of this
 			// seed (pid above any real one) is a discovery worker that never started.
 			// The youngest may only be starting up, so they are left alone.
-			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE taskid = ? AND pid >= 2147483648 AND started < NOW() - INTERVAL 5 SECOND', [$seed]);
+			db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE taskid = ? AND poller_id = ? AND pid >= 2147483648 AND started < NOW() - INTERVAL 5 SECOND', [$seed, hmib_poller_id()]);
 			$dropped = db_affected_rows();
 
 			if ($dropped > 0) {
@@ -394,8 +415,8 @@ function autoDiscoverHosts(?float $deadline = null): bool {
 	}
 
 	// remove the process lock
-	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [getmypid()]);
-	set_config_option('hmib_autodiscovery_lastrun', time());
+	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', [getmypid(), hmib_poller_id()]);
+	set_config_option(hmib_poller_setting('hmib_autodiscovery_lastrun'), time());
 
 	return true;
 }
@@ -416,14 +437,14 @@ function hmib_discover_host(int $host_id): void {
 	global $seed, $key;
 
 	// register before dropping the placeholder, so the main run never sees neither
-	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, ?)', [getmypid(), $seed]);
+	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid, poller_id) VALUES (?, ?, ?)', [getmypid(), $seed, hmib_poller_id()]);
 
 	if ($key != '') {
-		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
+		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', [$key, hmib_poller_id()]);
 	}
 
 	register_shutdown_function(function () {
-		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [getmypid()]);
+		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', [getmypid(), hmib_poller_id()]);
 	});
 
 	$host = db_fetch_row_prepared("SELECT *
@@ -477,17 +498,18 @@ function hmib_discover_host(int $host_id): void {
  * Launches one background worker per host, holding back while $limit worker
  * rows are in plugin_hmib_processes. Used for both collection and discovery.
  *
- * @param int[]  $host_ids The Cacti host ids.
- * @param string $mode     'host-id' to collect, 'discover-host' to discover.
- * @param int    $limit    How many workers may run at once.
- * @param float  $deadline Unix time after which nothing more is launched.
- * @param array  $names    Device labels by host id, for the collection NOTE line.
+ * @param int[]  $host_ids  The Cacti host ids.
+ * @param string $mode      'host-id' to collect, 'discover-host' to discover.
+ * @param int    $limit     How many workers of this poller may run at once.
+ * @param float  $deadline  Unix time after which nothing more is launched.
+ * @param array  $names     Device labels by host id, for the collection NOTE line.
+ * @param int[]  $on_behalf The hosts collected for a remote, see hmib_on_behalf_hosts().
  *
  * @return int How many workers were launched.
  *
  * @global mixed $seed The current run's seed, used to tag its workers.
  */
-function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $deadline, array $names = []): int {
+function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $deadline, array $names = [], array $on_behalf = []): int {
 	global $seed;
 
 	// static: discovery and collection both call this, and a placeholder key must not repeat
@@ -503,7 +525,7 @@ function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $d
 			}
 
 			// taskid 0 is the discovery lock, not a worker
-			if (db_fetch_cell('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid != 0') < $limit) {
+			if (db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE poller_id = ? AND taskid != 0', [hmib_poller_id()]) < $limit) {
 				break;
 			}
 
@@ -514,7 +536,7 @@ function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $d
 		// process ids stay below 2^31, so the key cannot match a worker's own row
 		$key = 2147483648 + $i++;
 
-		db_execute_prepared('INSERT INTO plugin_hmib_processes (pid, taskid, started) VALUES (?, ?, NOW())', [$key, $seed]);
+		db_execute_prepared('INSERT INTO plugin_hmib_processes (pid, taskid, poller_id, started) VALUES (?, ?, ?, NOW())', [$key, $seed, hmib_poller_id()]);
 
 		if ($mode == 'host-id') {
 			print "NOTE: Launching Host Collector For: '" . ($names[$host_id] ?? "Device[$host_id]") . "'\n";
@@ -522,7 +544,7 @@ function hmib_launch_workers(array $host_ids, string $mode, int $limit, float $d
 			debug("Launching Discovery Check For Device[$host_id]");
 		}
 
-		process_host((int) $host_id, $seed, $key, $mode);
+		process_host((int) $host_id, $seed, $key, $mode, in_array((int) $host_id, $on_behalf, true));
 		$launched++;
 		usleep(10000);
 	}
@@ -543,7 +565,7 @@ function hmib_wait_workers(float $deadline): int {
 	global $seed;
 
 	while (true) {
-		$processes_left = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE taskid = ?', [$seed]);
+		$processes_left = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE poller_id = ? AND taskid = ?', [hmib_poller_id(), $seed]);
 
 		if ($processes_left == 0) {
 			print "NOTE: All Processes Complete\n";
@@ -562,13 +584,14 @@ function hmib_wait_workers(float $deadline): int {
  * Master process orchestrating a full Host MIB collection cycle: runs
  * autodiscovery when due, purges stale process locks, then launches a
  * background per-host collector process (process_host()) for every
- * discovered Host MIB device, respecting the configured concurrency
- * limit, and waits for all of them to finish. Once complete, updates
- * per-collector last-run timestamps, purges data for hosts removed from
- * Cacti (when auto-purge is enabled), recomputes summary statistics
- * (CPU/memory/swap) in plugin_hmib_hrSystem, re-detects host OS types,
- * and launches the graph automation process. Called from this script's
- * main flow when run with the '-M' (main run) flag.
+ * discovered Host MIB device this poller collects (hmib_poller_hosts_sql()),
+ * respecting the configured concurrency limit, and waits for all of them to
+ * finish. Once complete, the main poller alone purges data for hosts removed
+ * from Cacti (when auto-purge is enabled), recomputes summary statistics
+ * (CPU/memory/swap) in plugin_hmib_hrSystem, re-detects host OS types, and
+ * launches the graph automation process. Every poller then sends its alarms
+ * and records its heartbeat. Called from this script's main flow when run
+ * with the '-M' (main run) flag.
  *
  * @return void
  *
@@ -580,7 +603,7 @@ function hmib_wait_workers(float $deadline): int {
  *                      launches.
  */
 function process_hosts(): void {
-	global $config, $start, $seed;
+	global $start, $seed;
 
 	print "NOTE: Processing Hosts Begins\n";
 
@@ -595,6 +618,7 @@ function process_hosts(): void {
 	hmib_type_frequency_setup();
 	hmib_alarms_setup();
 	hmib_watch_setup();
+	hmib_processes_setup();
 
 	if (hmib_is_main()) {
 		hmib_threshold_mode_sync();
@@ -605,8 +629,8 @@ function process_hosts(): void {
 	// Purge collectors that run longer than 10 minutes
 	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE (UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started)) > ?', [HMIB_MAX_RUNTIME]);
 
-	// Do not process collectors are still running
-	if (db_fetch_cell('SELECT count(*) FROM plugin_hmib_processes') > 0) {
+	// Do not process while this poller's collectors are still running
+	if (db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE poller_id = ?', [hmib_poller_id()]) > 0) {
 		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
 		exit(0);
 	}
@@ -614,7 +638,7 @@ function process_hosts(): void {
 	/* All time/dates will be stored in timestamps
 	 * Get Autodiscovery Lastrun Information
 	 */
-	$auto_discovery_lastrun = read_config_option('hmib_autodiscovery_lastrun');
+	$auto_discovery_lastrun = read_config_option(hmib_poller_setting('hmib_autodiscovery_lastrun'));
 
 	// Get Collection Frequencies (in seconds)
 	$auto_discovery_freq = read_config_option('hmib_autodiscovery_freq');
@@ -635,13 +659,16 @@ function process_hosts(): void {
 	 *  2) Be linked to the host table
 	 *  3) Be up and operational
 	 *  4) Still have SNMP enabled
+	 *  5) Be this poller's to collect
 	 */
-	$hosts = db_fetch_assoc("SELECT hm.host_id, host.description, host.hostname FROM plugin_hmib_hrSystem AS hm
+	$params = [];
+	$hosts  = db_fetch_assoc_prepared("SELECT hm.host_id, host.description, host.hostname FROM plugin_hmib_hrSystem AS hm
 		INNER JOIN host
 		ON host.id=hm.host_id
 		WHERE host.disabled!='on'
 		AND host.status!=1
-		AND host.snmp_version>0");
+		AND host.snmp_version>0
+		AND " . hmib_poller_hosts_sql($params), $params);
 
 	// Remove entries from  down and disabled hosts
 	db_execute("DELETE FROM plugin_hmib_hrSWRun
@@ -691,7 +718,7 @@ function process_hosts(): void {
 		}
 	}
 
-	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline, $names) < cacti_sizeof($host_ids)) {
+	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline, $names, hmib_on_behalf_hosts()) < cacti_sizeof($host_ids)) {
 		print 'WARNING: No free collector after ' . HMIB_MAX_RUNTIME . " seconds, not launching the remaining hosts\n";
 	}
 
@@ -705,7 +732,7 @@ function process_hosts(): void {
 		cacti_log("WARNING: Stopped waiting on $processes_left Host MIB collectors after " . HMIB_MAX_RUNTIME . ' seconds', false, 'HMIB');
 	}
 
-	if (read_config_option('hmib_autopurge') == 'on') {
+	if (hmib_is_main() && read_config_option('hmib_autopurge') == 'on') {
 		print "NOTE: Auto Purging Hosts\n";
 
 		$dead_hosts = db_fetch_assoc('SELECT host_id FROM plugin_hmib_hrSystem AS hr
@@ -743,14 +770,16 @@ function process_hosts(): void {
 		db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_events WHERE time < NOW() - INTERVAL ? DAY', [$events_days]);
 	}
 
-	if ((int) ($config['poller_id'] ?? 1) === 1) {
+	// Fleet-wide steps: the main poller runs them for every poller.
+	if (hmib_is_main()) {
+		hmib_alarms_fail_orphans();
 		hmib_alarms_prune($events_days);
 		hmib_alarms_close_removed();
+
+		print "NOTE: Updating Summary Statistics for Each Host\n";
+
+		hmib_update_summaries();
 	}
-
-	print "NOTE: Updating Summary Statistics for Each Host\n";
-
-	hmib_update_summaries();
 
 	// take time and log performance data
 	$end = microtime(true);
@@ -764,17 +793,22 @@ function process_hosts(): void {
 		cacti_sizeof($hosts));
 
 	// log to the database
-	set_config_option('stats_hmib', $cacti_stats);
+	set_config_option(hmib_poller_setting('stats_hmib'), $cacti_stats);
 
 	// log to the logfile
 	cacti_log('HMIB STATS: ' . $cacti_stats , true, 'SYSTEM');
 	print "NOTE: Host Mib Polling Completed, $cacti_stats\n";
 
 	// launch the graph creation process
-	process_graphs();
+	if (hmib_is_main()) {
+		process_graphs();
+	}
 
 	// each poller sends its own devices' alarms
-	hmib_alarms_dispatch((int) ($config['poller_id'] ?? 1));
+	hmib_alarms_dispatch(hmib_poller_id());
+
+	// main stops collecting this poller's Devices for it
+	hmib_poller_heartbeat();
 }
 
 /**
@@ -788,6 +822,7 @@ function process_hosts(): void {
  *                       through so the worker can remove it once it
  *                       registers its own lock.
  * @param string $mode   'host-id' to collect, 'discover-host' to discover.
+ * @param bool   $on_behalf Whether main collects the Device for a remote.
  *
  * @return void
  *
@@ -801,7 +836,7 @@ function process_hosts(): void {
  * @global bool  $forcerun Whether this run was forced, propagated to
  *                         the worker via '--force'.
  */
-function process_host(int $host_id, $seed, $key, string $mode = 'host-id'): void {
+function process_host(int $host_id, $seed, $key, string $mode = 'host-id', bool $on_behalf = false): void {
 	global $config, $debug, $start, $forcerun;
 
 	exec_background(read_config_option('path_php_binary'),' -q ' .
@@ -810,6 +845,7 @@ function process_host(int $host_id, $seed, $key, string $mode = 'host-id'): void
 		' --start=' . $start .
 		' --seed=' . $seed .
 		' --key=' . $key .
+		($on_behalf ? ' --on-behalf' : '') .
 		($forcerun ? ' --force' : '') .
 		($debug ? ' --debug' : ''));
 }
@@ -852,11 +888,11 @@ function process_graphs(): void {
  * @return bool True when this process now holds the lock.
  */
 function hmib_poller_lock(): bool {
-	global $config;
-
-	$taskid     = (int) ($config['poller_id'] ?? 1);
+	$taskid     = hmib_poller_id();
 	$registered = hmib_task_lock('poller', $taskid, 0, HMIB_TASK_TIMEOUT);
-	$locked     = $registered ?? db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE()), 0)") == 1;
+
+	// Every poller's run locks on the main database server.
+	$locked = $registered ?? db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', ?), 0)", [$taskid]) == 1;
 
 	if ($locked) {
 		register_shutdown_function('hmib_poller_unlock', $registered !== null, $taskid);
@@ -877,7 +913,7 @@ function hmib_poller_unlock(bool $registered, int $taskid): void {
 	if ($registered) {
 		hmib_task_unlock('poller', $taskid);
 	} else {
-		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
+		db_fetch_cell_prepared("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', ?))", [$taskid]);
 	}
 }
 
@@ -1083,10 +1119,10 @@ function checkHost(int $host_id): bool {
 	$snmp_errors = 0;
 
 	// set a process lock, then remove the launch placeholder, so the main run never sees neither
-	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, ?)', [getmypid(), $seed]);
+	db_execute_prepared('REPLACE INTO plugin_hmib_processes (pid, taskid, poller_id) VALUES (?, ?, ?)', [getmypid(), $seed, hmib_poller_id()]);
 
 	if ($key != '') {
-		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ?', [$key]);
+		db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', [$key, hmib_poller_id()]);
 	}
 
 	// obtain host information
@@ -1126,8 +1162,8 @@ function checkHost(int $host_id): bool {
 			}
 
 			db_execute_prepared('DELETE FROM plugin_hmib_processes
-				WHERE pid = ?',
-				[getmypid()]);
+				WHERE pid = ? AND poller_id = ?',
+				[getmypid(), hmib_poller_id()]);
 
 			return true;
 		}
@@ -1211,8 +1247,8 @@ function checkHost(int $host_id): bool {
 
 		if ($lost) {
 			db_execute_prepared('DELETE FROM plugin_hmib_processes
-				WHERE pid = ?',
-				[getmypid()]);
+				WHERE pid = ? AND poller_id = ?',
+				[getmypid(), hmib_poller_id()]);
 
 			return false;
 		}
@@ -1238,8 +1274,8 @@ function checkHost(int $host_id): bool {
 
 		// remove the process lock
 		db_execute_prepared('DELETE FROM plugin_hmib_processes
-			WHERE pid = ?',
-			[getmypid()]);
+			WHERE pid = ? AND poller_id = ?',
+			[getmypid(), hmib_poller_id()]);
 
 		// remove odd entries
 		db_execute_prepared("DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE name='' OR name LIKE ?", [$time . '%']);
@@ -1985,7 +2021,7 @@ function display_help(): void {
 	print "\nThe main Host MIB poller process script for Cacti.\n\n";
 	print "usage: \n";
 	print "master process: poller_hmib.php [-M] [-f] [-fd] [-d]\n";
-	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [-d]\n";
+	print "child  process: poller_hmib.php --host-id=N [--seed=N] [-f] [--manual [--poll-token=T]] [--on-behalf] [-d]\n";
 	print "discovery     : poller_hmib.php --discover-host=N [--seed=N] [-d]\n\n";
 	print "--manual  also update the Device's CPU, memory and OS type figures, as Poll Now does\n";
 	print "--poll-token  the Poll Now run to report the progress of (set by the Dashboard)\n\n";

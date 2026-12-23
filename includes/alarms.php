@@ -29,6 +29,8 @@
  * Alarm rows are never deleted, so sequence numbers never restart.
  */
 
+require_once(__DIR__ . '/remote.php');
+
 const HMIB_ALARM_KINDS = ['process_missing', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage'];
 
 const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
@@ -163,7 +165,8 @@ function hmib_alarm_decide(?array $row, ?string $want, int $raise_after): array 
 /**
  * Applies one sample to an alarm, writing any transition to the outbox. While
  * $hmib_on_behalf is set (the main server collecting for a remote) the sample
- * does not count towards a streak and the main server sends the event.
+ * does not count towards a streak and the main server sends a raise; the rest
+ * of an episode goes to the collector that sent its raise.
  *
  * Opens and commits its own transaction; must not be called inside one.
  *
@@ -325,6 +328,16 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 
 		if ($ok && $transition !== null) {
 			$collector = empty($hmib_on_behalf) ? max(1, (int) ($host['poller_id'] ?? 1)) : 1;
+
+			// Alarm Manager keeps an alarm's state on the collector that sent its
+			// raise, so the rest of the episode is sent there too, in order.
+			if ($transition === 'updated' || $transition === 'recovered') {
+				$owner     = db_fetch_cell_prepared("SELECT poller_id FROM plugin_hmib_alarm_outbox
+					WHERE alarm_id = ? AND transition = 'raised'
+					ORDER BY id DESC
+					LIMIT 1", [$row['id']]);
+				$collector = (int) $owner > 0 ? (int) $owner : $collector;
+			}
 			$alarm     = ['episode' => $episode, 'sequence' => $sequence, 'severity' => $next['severity']] + $row;
 			$event     = hmib_alarm_event($alarm, $transition, $host, ['summary' => $summary] + $detail, $collector, $now);
 
@@ -456,7 +469,9 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 }
 
 /**
- * Recovers the open alarms of devices that have been removed from Cacti.
+ * Recovers the open alarms of devices that have been removed from Cacti,
+ * including the devices of remotes that core only marks deleted until its
+ * maintenance purges them.
  *
  * Opens and commits its own transactions; must not be called inside one.
  *
@@ -466,7 +481,7 @@ function hmib_alarms_close_removed(): int {
 	$gone = db_fetch_assoc("SELECT DISTINCT a.host_id
 		FROM plugin_hmib_alarms AS a
 		LEFT JOIN host AS h ON h.id = a.host_id
-		WHERE a.status = 'raised' AND h.id IS NULL");
+		WHERE a.status = 'raised' AND (h.id IS NULL OR h.deleted = 'on')");
 
 	$closed = 0;
 
@@ -503,6 +518,20 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 	}
 
 	$submit = $submit ?? fn (array $event) => api_plugin_hook_function('alarmmanager_submit', ['contract_version' => 1, 'status' => 'unhandled', 'event' => $event]);
+
+	// On a remote, maint was checked in the main database; Alarm Manager keeps its tables in the local one.
+	if (!hmib_is_main()) {
+		$send   = $submit;
+		$submit = function (array $event) use ($send) {
+			hmib_remote_use_local_db();
+
+			try {
+				return $send($event);
+			} finally {
+				hmib_remote_restore_main_db();
+			}
+		};
+	}
 
 	if ($in_maint === null) {
 		// The poller does not load maint's functions by itself.
@@ -616,6 +645,41 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 	}
 
 	return $counts;
+}
+
+/**
+ * Fails the pending rows only a remote poller can send, once they are a day
+ * old and that poller no longer runs Host MIB: Alarm Manager refuses an event
+ * from any other collector, so nothing else can deliver them. Logged once per
+ * poller.
+ *
+ * @return int The number of rows failed.
+ */
+function hmib_alarms_fail_orphans(): int {
+	$pollers = db_fetch_assoc("SELECT DISTINCT poller_id
+		FROM plugin_hmib_alarm_outbox
+		WHERE state = 'pending' AND poller_id > 1 AND created < NOW() - INTERVAL 1 DAY");
+
+	$failed = 0;
+
+	foreach ($pollers ?: [] as $row) {
+		$poller_id = (int) $row['poller_id'];
+
+		if (hmib_remote_active($poller_id)) {
+			continue;
+		}
+
+		db_execute_prepared("UPDATE plugin_hmib_alarm_outbox
+			SET state = 'failed', last_error = 'collector_inactive', updated = NOW()
+			WHERE state = 'pending' AND poller_id = ? AND created < NOW() - INTERVAL 1 DAY", [$poller_id]);
+
+		$rows    = db_affected_rows();
+		$failed += $rows;
+
+		cacti_log(sprintf('HMIB: %d alarm events for Data Collector %d failed: it has not run Host MIB for a day', $rows, $poller_id), false, 'HMIB');
+	}
+
+	return $failed;
 }
 
 /**

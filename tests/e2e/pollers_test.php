@@ -466,13 +466,13 @@ it('refuses a main run while another run holds the run lock, even after its coll
 
 	$pdo = hmib_test_connect();
 
-	expect((int) $pdo->query("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE()), 0)")->fetchColumn())->toBe(1);
+	expect((int) $pdo->query("SELECT GET_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', 1), 0)")->fetchColumn())->toBe(1);
 	hmib_e2e_hold_task('poller', 1);
 
 	try {
 		$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--force'), 60);
 	} finally {
-		$pdo->query("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
+		$pdo->query("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', 1))");
 		hmib_e2e_release_task('poller', 1);
 	}
 

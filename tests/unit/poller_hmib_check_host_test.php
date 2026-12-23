@@ -240,8 +240,8 @@ it('removes the launch placeholder and registers its own process lock', function
 
 	$calls = array_slice($GLOBALS['__test_db_calls'], 0, 2);
 
-	expect($calls[0])->toBe(array('fn' => 'db_execute_prepared', 'sql' => 'REPLACE INTO plugin_hmib_processes (pid, taskid) VALUES (?, ?)', 'params' => array(getmypid(), 77)));
-	expect($calls[1])->toBe(array('fn' => 'db_execute_prepared', 'sql' => 'DELETE FROM plugin_hmib_processes WHERE pid = ?', 'params' => array('123')));
+	expect($calls[0])->toBe(array('fn' => 'db_execute_prepared', 'sql' => 'REPLACE INTO plugin_hmib_processes (pid, taskid, poller_id) VALUES (?, ?, ?)', 'params' => array(getmypid(), 77, 1)));
+	expect($calls[1])->toBe(array('fn' => 'db_execute_prepared', 'sql' => 'DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', 'params' => array('123', 1)));
 });
 
 it('does nothing for a device that no longer exists', function () {
@@ -264,7 +264,7 @@ it('skips the other collectors and drops its lock when the device has no Host Re
 
 	expect($GLOBALS['__collected'])->toBe(array('hrSystem'));
 	expect(hmib_test_last_seen_call())->toBeNull();
-	expect(end($calls))->toBe(array('fn' => 'db_execute_prepared', 'sql' => "DELETE FROM plugin_hmib_processes\n\t\t\t\tWHERE pid = ?", 'params' => array(getmypid())));
+	expect(end($calls))->toBe(array('fn' => 'db_execute_prepared', 'sql' => "DELETE FROM plugin_hmib_processes\n\t\t\t\tWHERE pid = ? AND poller_id = ?", 'params' => array(getmypid(), 1)));
 });
 
 it('binds the batch job prefix when it removes the odd process history entries', function () {

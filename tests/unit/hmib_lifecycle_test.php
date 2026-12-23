@@ -150,5 +150,6 @@ it('adds the frequency columns and drops the global last run settings on upgrade
 	}));
 
 	expect(array_column(array_column($deleted, 'params'), 0))->toBe(array_map(fn ($name) => 'hmib_' . $name . '_lastrun', $collectors));
-	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_map(fn ($name) => $name . '_freq', $collectors));
+	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array_map(fn ($name) => $name . '_freq', $collectors), array('poller_id')));
+	expect(end($GLOBALS['__test_added_columns'])[0])->toBe('plugin_hmib_processes');
 });

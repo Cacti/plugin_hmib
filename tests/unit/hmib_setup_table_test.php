@@ -71,11 +71,12 @@ it('creates InnoDB tables, except the MEMORY process table', function () {
 	}
 });
 
-it('adds the frequency columns of the OS types', function () {
+it('adds the frequency columns of the OS types and the poller of the process table', function () {
 	$GLOBALS['__test_added_columns'] = array();
 
 	hmib_setup_table();
 
 	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))
-		->toBe(array('hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq'));
+		->toBe(array('poller_id', 'hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq'));
+	expect($GLOBALS['__test_added_columns'][0][0])->toBe('plugin_hmib_processes');
 });

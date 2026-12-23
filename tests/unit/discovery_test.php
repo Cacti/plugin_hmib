@@ -47,6 +47,8 @@ if (!function_exists('cacti_snmp_get')) {
 }
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/remote.php';
+
 	// the functions cut out of poller_hmib.php read its constants
 	defined('HMIB_MAX_RUNTIME') || define('HMIB_MAX_RUNTIME', 600);
 	// short, so the test of the default deadline need not wait 45 seconds
@@ -89,7 +91,9 @@ afterEach(function () {
 function hmib_test_running_workers(array $counts) {
 	$GLOBALS['__counts'] = $counts;
 
-	hmib_test_mock_db('db_fetch_cell', 'FROM plugin_hmib_processes', function () {
+	hmib_test_mock_db('db_fetch_cell_prepared', 'taskid != 0', function ($sql, $params) {
+		expect($params)->toBe(array(1));
+
 		return count($GLOBALS['__counts']) > 1 ? array_shift($GLOBALS['__counts']) : $GLOBALS['__counts'][0];
 	});
 }
@@ -153,8 +157,8 @@ it('registers a discovery worker before dropping its placeholder, and records a 
 	$calls = $GLOBALS['__test_db_calls'];
 
 	expect($calls[0]['sql'])->toStartWith('REPLACE INTO plugin_hmib_processes');
-	expect($calls[0]['params'])->toBe(array(getmypid(), 77));
-	expect($calls[1]['params'])->toBe(array('2147483648'));
+	expect($calls[0]['params'])->toBe(array(getmypid(), 77, 1));
+	expect($calls[1]['params'])->toBe(array('2147483648', 1));
 	expect(end($calls)['sql'])->toContain('INSERT INTO plugin_hmib_hrSystem');
 	expect(end($calls)['params'])->toBe(array(5));
 });
@@ -178,7 +182,7 @@ it('moves on to collection when a discovery worker never starts', function () {
 		return $rows;
 	};
 
-	hmib_test_mock_db('db_fetch_assoc', 'FROM host', array(array('id' => 5), array('id' => 6)));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM host', array(array('id' => 5), array('id' => 6)));
 	hmib_test_mock_db('db_fetch_cell', 'FROM plugin_hmib_processes', $placeholders);
 	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_hmib_processes', $placeholders);
 	$GLOBALS['__test_config']['hmib_concurrent_processes'] = '1';
@@ -193,7 +197,7 @@ it('moves on to collection when a discovery worker never starts', function () {
 
 	expect($deletes)->toHaveCount(1);
 	expect($deletes[0]['sql'])->toStartWith('DELETE FROM plugin_hmib_processes WHERE taskid = ?');
-	expect($deletes[0]['params'])->toBe(array(77));
+	expect($deletes[0]['params'])->toBe(array(77, 1));
 
 	$dropped = preg_grep('/dropped \d+ Host MIB discovery/i', $GLOBALS['__test_cacti_log']);
 	expect($dropped)->toHaveCount(1);
@@ -229,9 +233,9 @@ it('does nothing for a discovery worker whose device is gone or disabled', funct
 
 it('gives discovery HMIB_DISCOVERY_TIMEOUT seconds when no deadline is passed', function () {
 	$GLOBALS['start'] = microtime(true);
-	hmib_test_mock_db('db_fetch_assoc', 'FROM host', array(array('id' => 5)));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM host', array(array('id' => 5)));
 	hmib_test_running_workers(array(0));
-	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_hmib_processes', 1);
+	hmib_test_mock_db('db_fetch_cell_prepared', 'taskid = ?', 1);
 
 	$began = microtime(true);
 	autoDiscoverHosts();

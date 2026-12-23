@@ -98,8 +98,9 @@ function register_process($type, $task, $taskid, $pid, $timeout) { return true; 
 function db_execute_prepared($sql, $params) { print preg_replace("/\s+/", " ", $sql) . " " . json_encode($params) . "\n"; return true; }
 function db_fetch_insert_id() { return 77; }
 function db_fetch_cell($sql) { print "$sql\n"; return 1; }
-function db_fetch_cell_prepared($sql, $params) { return 1; }
+function db_fetch_cell_prepared($sql, $params) { print "$sql " . json_encode($params) . "\n"; return 1; }
 require ' . var_export(realpath(__DIR__ . '/../../includes/locks.php'), true) . ';
+require ' . var_export(realpath(__DIR__ . '/../../includes/remote.php'), true) . ';
 ' . $functions . '
 print "locked " . var_export(' . $site . ', true) . "\n";
 ' . $end . "\n");
@@ -115,6 +116,7 @@ print "locked " . var_export(' . $site . ', true) . "\n";
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/locks.php';
+	require_once __DIR__ . '/../../includes/remote.php';
 
 	foreach (array('hmib_poller_lock', 'hmib_poller_unlock', 'hmib_host_lock') as $fn) {
 		hmib_test_define_function('poller_hmib.php', $fn);
@@ -518,6 +520,6 @@ it('releases the named main run lock when its process ends', function (string $e
 	$output = task_lock_child('hmib_poller_lock()', false, $end);
 
 	expect($output)->toContain('locked true');
-	expect($output)->toContain("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
+	expect($output)->toContain("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', ?)) [3]");
 	expect($output)->not->toContain('DELETE FROM processes');
 })->with(array('done' => array(''), 'exit' => array('exit(0);'), 'exception' => array('throw new RuntimeException("boom");')));

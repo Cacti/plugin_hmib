@@ -278,8 +278,10 @@ it('removes its panels and its sync state on uninstall', function () {
 	expect($GLOBALS['__test_db_calls'])->toBe(array(array('fn' => 'db_execute_prepared', 'sql' => 'DELETE FROM settings WHERE name = ?', 'params' => array('hmib_intropage_sync'))));
 });
 
-it('syncs the panels from the poller', function () {
+it('syncs the panels from the main poller only', function (int $poller_id, int $registered) {
 	hmib_intropage_test_stubs();
+	$GLOBALS['__test_intropage']['registered'] = array();
+	$GLOBALS['config']['poller_id']            = $poller_id;
 
 	$base = sys_get_temp_dir() . '/hmib-intropage-' . uniqid();
 	mkdir($base . '/lib', 0777, true);
@@ -294,6 +296,7 @@ it('syncs the panels from the poller', function () {
 		hmib_poller_bottom();
 	} finally {
 		$GLOBALS['config']['base_path'] = $restore;
+		unset($GLOBALS['config']['poller_id']);
 		unlink($base . '/lib/poller.php');
 		unlink($base . '/plugins/hmib/INFO');
 		rmdir($base . '/plugins/hmib');
@@ -302,8 +305,8 @@ it('syncs the panels from the poller', function () {
 		rmdir($base);
 	}
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
-});
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount($registered);
+})->with(array('main' => array(1, 9), 'remote' => array(3, 0)));
 
 it('maps a card severity to an Intropage alarm', function (string $state, string $alarm) {
 	expect(hmib_intropage_alarm($state))->toBe($alarm);

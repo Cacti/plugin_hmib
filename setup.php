@@ -27,6 +27,7 @@ require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
+require_once(__DIR__ . '/includes/remote.php');
 require_once(__DIR__ . '/includes/alarms.php');
 require_once(__DIR__ . '/includes/watch.php');
 require_once(__DIR__ . '/includes/thold.php');
@@ -109,7 +110,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
-	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` = 'plugin_hmib_hrSystemTypes'");
+	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes')");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_processes`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_types`');
 }
@@ -235,6 +236,7 @@ function hmib_check_upgrade(): void {
 		hmib_watch_setup();
 		hmib_convert_innodb();
 		hmib_type_frequency_setup();
+		hmib_processes_setup();
 		hmib_thold_templates_import();
 
 		// Due checks use each Device's last attempt, so these are unused.
@@ -275,8 +277,11 @@ function hmib_poller_bottom(): void {
 
 	exec_background(read_config_option('path_php_binary'), ' -q ' . $config['base_path'] . '/plugins/hmib/poller_hmib.php -M');
 
-	include_once(__DIR__ . '/includes/intropage.php');
-	hmib_intropage_sync();
+	// The panels live in the main database, which a remote's poller does not use.
+	if (hmib_is_main()) {
+		include_once(__DIR__ . '/includes/intropage.php');
+		hmib_intropage_sync();
+	}
 }
 
 /**
@@ -815,9 +820,9 @@ function hmib_show_tab(): void {
  *                          'host_id' and 'index'.
  *
  * @return array|string The unmodified $host_index array when not
- *                      called by the script server or when the table
- *                      doesn't exist, otherwise the CPU load value (or
- *                      '0' if none found).
+ *                      called by the script server, when the table
+ *                      doesn't exist or when it has no row for the
+ *                      processor, otherwise the CPU load value.
  *
  * @global bool $called_by_script_server Whether this call originated
  *                                      from Cacti's script server;
@@ -857,11 +862,8 @@ function hmib_get_cpu(array $host_index): array|string {
 				[$host_id]);
 		}
 
-		if (empty($value)) {
-			return '0';
-		} else {
-			return $value;
-		}
+		// No row: ss_host_cpu.php then asks the device over SNMP (Cacti issue 5282).
+		return $value === false || $value === null ? $host_index : ($value ?: '0');
 	}
 }
 
@@ -925,9 +927,9 @@ function hmib_get_cpu_indexes(array $host_index) {
  *                          size, otherwise used space).
  *
  * @return array|string The unmodified $host_index array when not
- *                      called by the script server or when the table
- *                      doesn't exist, otherwise the requested storage
- *                      value (or '0' if none found).
+ *                      called by the script server, when the table
+ *                      doesn't exist or when it has no row for the
+ *                      volume, otherwise the requested storage value.
  *
  * @global bool $called_by_script_server Whether this call originated
  *                                      from Cacti's script server;
@@ -962,11 +964,8 @@ function hmib_get_disk(array $host_index): array|string {
 				[$host_id, $index]);
 		}
 
-		if (empty($value)) {
-			return '0';
-		} else {
-			return $value;
-		}
+		// No row: ss_host_disk.php then asks the device over SNMP (Cacti issue 5282).
+		return $value === false || $value === null ? $host_index : ($value ?: '0');
 	}
 }
 

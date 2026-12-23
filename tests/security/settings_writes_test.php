@@ -21,8 +21,9 @@ it('writes the poller settings through set_config_option()', function (string $f
 
 	expect($source)->not->toMatch('/INTO\s+settings/i');
 
+	// a remote's main run keeps these under its own name, see hmib_poller_setting()
 	foreach ($names as $name) {
-		expect($source)->toContain("set_config_option('" . $name . "', ");
+		expect($source)->toMatch("/set_config_option\\((hmib_poller_setting\\()?'" . $name . "'\\)?, /");
 	}
 })->with(array(
 	'main run' => array('poller_hmib.php', array(

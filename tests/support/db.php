@@ -180,7 +180,24 @@ function hmib_test_create_plugin_tables() {
 
 	// A table from an earlier run needs the columns added since.
 	foreach ($GLOBALS['__test_added_columns'] as list($table, $column)) {
-		hmib_test_connect()->exec("ALTER TABLE `$table` ADD COLUMN IF NOT EXISTS `{$column['name']}` {$column['type']}");
+		$null    = isset($column['NULL']) && $column['NULL'] === false ? ' NOT NULL' : '';
+		$default = isset($column['default']) ? ' DEFAULT ' . hmib_test_connect()->quote($column['default']) : '';
+
+		hmib_test_connect()->exec("ALTER TABLE `$table` ADD COLUMN IF NOT EXISTS `{$column['name']}` {$column['type']}$null$default");
+	}
+
+	// and the keys changed since: the setup's own check, run against the database
+	$pdo = $GLOBALS['__test_pdo'] ?? null;
+	$GLOBALS['__test_pdo'] = hmib_test_connect();
+
+	try {
+		hmib_processes_setup();
+	} finally {
+		$GLOBALS['__test_pdo'] = $pdo;
+
+		if ($pdo === null) {
+			unset($GLOBALS['__test_pdo']);
+		}
 	}
 }
 
