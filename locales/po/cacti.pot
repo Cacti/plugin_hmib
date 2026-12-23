@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-23 04:17+0000\n"
+"POT-Creation-Date: 2026-12-23 15:40-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1811,6 +1811,14 @@ msgstr ""
 
 #: setup.php
 msgid "Check this box, if you want Host MIB polling to be enabled.  Otherwise, the poller will not function."
+msgstr ""
+
+#: setup.php
+msgid "Remote Data Collectors Collect Their Own Devices"
+msgstr ""
+
+#: setup.php
+msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
 msgstr ""
 
 #: setup.php

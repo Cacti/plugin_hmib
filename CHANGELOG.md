@@ -7,7 +7,7 @@ ChangeLog
 * feature: CPU, memory and storage warning and critical levels, and a list of storage volumes to ignore, are settings; the dashboard colours follow the levels
 * feature: When thold 2.0 or later is enabled it takes over threshold alerting: hmib imports its thold templates, creates thresholds on its graphs and sends their alerts to each Device's thold Notification List
 * feature: Maintenance windows of the maint plugin suppress hmib alerts
-* feature: Remote Data Collectors poll their own Devices and write to the main database; the main server collects for a remote that is not running Host MIB
+* feature: Remote Data Collectors can collect their own Devices ('Remote Data Collectors Collect Their Own Devices', off by default); a remote that cannot reach the main server keeps collecting and alerting through its own Alarm Manager, and sends its alarms and process events to the main server when it reconnects
 * feature: Set the collection frequencies per OS type
 * feature: Auto discovery checks Devices in parallel, newest first
 * feature: The plugin's tables are converted from MyISAM to InnoDB on upgrade

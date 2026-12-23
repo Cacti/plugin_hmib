@@ -84,7 +84,8 @@ See [CHANGELOG.md](https://github.com/Cacti/plugin_hmib/blob/develop/CHANGELOG.m
 * The Cacti poller.  The plugin starts its own poller at the end of every Cacti
   polling cycle, so Cacti's regular polling has to be running.
 
-* Remote data collectors are supported; see 'Remote collectors'.
+* Remote data collectors are supported.  The main server collects their Devices,
+  or each remote collects its own; see 'Remote collectors'.
 
 * Optional: the Alarm Manager plugin to deliver alerts, thold to handle
   threshold alerting, and maint to mute alerts in maintenance windows.  hmib
@@ -100,7 +101,8 @@ Galera cluster or a proxy that spreads connections over them, nor kept across a
 failover.  The registry is a table in the Cacti database, so it is shared by
 every node once it is InnoDB with a unique key on the task.  Until then Host
 MIB keeps its named locks, which are only safe when every Cacti connection goes
-to one database server.
+to one database server.  The run of a remote Data Collector is the exception:
+it holds a named lock on the remote's own database.
 
 #### The process registry must be InnoDB in an HA setup
 
@@ -284,6 +286,10 @@ Before upgrading to 4.1.0, note that:
     ('hmib_alert_storage_warning', ''), ('hmib_alert_storage_critical', '');
   ```
 
+* **Remote collection is off.**  The main server collects every Device, also
+  those of remote Data Collectors, until you turn on 'Remote Data Collectors
+  Collect Their Own Devices'; see 'Remote collectors'.
+
 * **thold mode covers existing graphs.**  With thold 2.0 or later enabled, hmib
   creates thresholds on every existing hmib CPU, storage and Process Count
   graph, at most 200 per poller run.  Process Count thresholds warn at 500 and
@@ -304,7 +310,8 @@ Uninstalling drops the plugin's tables, including watch rules and alarms, and re
 its Intropage panels when Intropage is installed.  It
 leaves the saved 'Host MIB' settings, the indexes the plugin added to Cacti's
 data_input_data and snmp_query_graph tables, and everything the two Packages
-imported (templates, queries and script files).
+imported (templates, queries and script files).  The plugin's tables in a remote
+Data Collector's local database also stay.
 
 ## Using the plugin
 
@@ -384,6 +391,7 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | Setting | Name | Default | Values |
 |---------|------|---------|--------|
 | hmib_enabled | Host MIB Poller Enabled | off | on, off |
+| hmib_remote_collection | Remote Data Collectors Collect Their Own Devices | off | on, off; see 'Remote collectors' |
 | hmib_autodiscovery | Automatically Discover Cacti Devices | on | on, off |
 | hmib_autopurge | Automatically Purge Devices | on | on, off |
 | hmib_history_retention_days | Process History Retention | Never Purge | Never Purge, 30, 90 or 180 days, 1 or 2 years |
@@ -453,7 +461,10 @@ collector shows how old its data is.
   `poller_hmib.php --host-id=N --force --manual --poll-token=T` in the
   background as the web server user, and logs who started it.  The token names
   the run, so the Dashboard waits for that worker to finish rather than for any
-  collection of the Device, and says so if the worker stops part way.
+  collection of the Device, and says so if the worker stops part way.  For a
+  remote's Device that the remote collects, it records no process events (the
+  remote's next run does), and it collects nothing while that remote is cut off;
+  see 'Remote collectors'.
 
 No Data on a Device that certainly has processes or storage nearly always means
 the agent's SNMP view hides that part of the Host Resources MIB; see
@@ -590,15 +601,67 @@ A deleted threshold is created again on the next run.
 
 ### Remote collectors
 
-Each remote Data Collector polls its own Devices and writes to the main Cacti
-database, and sends its own alarms.  A remote that cannot reach the main server
-skips its run.  Purging, summaries, graph automation and Intropage stay on the
-main server.
+The setting 'Remote Data Collectors Collect Their Own Devices' (Settings, 'Host
+MIB' tab) decides who collects the Devices of a remote Data Collector.  It is
+off by default: the main server collects every Device, also those of remotes, so
+it has to reach them with SNMP.
 
-Each poller records a heartbeat.  When a remote's heartbeat is older than three
-polling intervals (for example, it does not run Host MIB yet), the main server
-collects that remote's Devices for it.  Those samples count towards no alarm.
-Poll Now runs on the web server that takes the request.
+Turn it on to have each remote collect its own Devices, write to the main Cacti
+database and send its own alarms.  A remote whose main server goes out of reach
+then keeps collecting and alerting.  Before you turn it on:
+
+* Every enabled remote has to run Host MIB.  The main server leaves a remote's
+  Devices to it whether it runs or not.  It still collects those of a disabled
+  Data Collector.
+
+* Install Alarm Manager on each remote, set up to send from there, and maint if
+  you use maintenance windows.  A remote sends its alarms through its own Alarm
+  Manager.  Without it, an alarm raised during an outage is never sent.
+
+* Leave the remote's 'Sync Interval' (Data Collectors page) enabled.  Cacti's
+  sync brings the remote the settings, OS types, watch lists and maintenance
+  windows it needs to work alone.
+
+A remote can only work alone once it holds a complete copy: those settings from
+a sync, and the state of its Devices, which it copies on every run that reaches
+the main server.  Until then a run that cannot reach the main server is skipped.
+
+**During an outage** the remote collects into its local database and raises and
+sends alarms as usual.  While thold 2.0 or later handles the thresholds, it
+raises no CPU, memory or storage alarms.  The main server's pages keep showing
+what they held before the outage.
+
+**After reconnecting**, the remote's next run sends its alarms and process
+events to the main server, then collects into the main database again.  The main
+server does not send again what the remote's Alarm Manager already accepted.
+What the remote collected during the outage (such as storage, processor and
+process figures, and installed software) stays on the remote and never appears
+on the main server.
+
+Limits:
+
+* When the network drops packets instead of refusing the connection, the run in
+  progress gives up after about 2 minutes, and local collection starts after
+  that.
+
+* Use History does not count the time a remote was cut off.
+
+* A cut-off remote still applies 'Process Event Retention': the main server
+  never gets process events, or records of finished alarm deliveries, that grew
+  older than that during the outage.  With 'Never Purge', they stay until the
+  remote reconnects.
+
+* Poll Now runs on the web server that takes the request.  It does not collect a
+  remote's Device while that remote is cut off.
+
+* Switching the setting off during an outage makes both servers collect: a
+  process event can be recorded twice, and an alarm that both raised can stay
+  open in the remote's Alarm Manager.
+
+After you switch the setting off, keep Host MIB running on the remotes: an alarm
+a remote raised is still updated and recovered through that remote's Alarm
+Manager.  Purging, summaries, graph automation and Intropage stay on the main
+server; only a cut-off remote purges its own events and alarm history.
 
 ### Intropage integration
 
@@ -723,6 +786,10 @@ plugin_hmib_collector_status, plugin_hmib_alarms, plugin_hmib_alarm_outbox and
 plugin_hmib_watch are InnoDB tables; plugin_hmib_processes, which tracks the
 collector processes, is a MEMORY table.
 
+A remote that collects its own Devices also has these tables, and
+plugin_hmib_sync_outbox (changes waiting to go to the main server), in its local
+database.  They stay there after an uninstall.
+
 ### Command line
 
 The scripts are run by the plugin; you can also run them by hand, in any
@@ -747,7 +814,8 @@ memory and OS type figures as the master does for all Devices and adds no use
 time to the processes' Use History, `--poll-token` names the Poll Now run the
 child reports its progress to, and `-d` or `--debug` prints more.  `--key` and `--start` are
 passed from the master to the child, and `-fd` or `--force-discovery` is
-accepted and has no effect.
+accepted and has no effect.  A remote that cannot reach the main server also
+passes `--cut-off`, which makes the child use the remote's local database.
 
     php plugins/hmib/poller_graphs.php [--force] [--debug]
 
