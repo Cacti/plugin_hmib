@@ -111,7 +111,7 @@ it('shows the dashboard card and its empty state', function () {
 	expect($page['text'])->toContain('No open alarms');
 });
 
-it('shows the thold note when thold is enabled', function () {
+it('shows the thold note when thold 2.0 or later is enabled', function () {
 	$user_id = (int) hmib_test_sql('SELECT id FROM user_auth WHERE username = ?', array('hmibe2eadmin'))->fetchColumn();
 
 	// Realm 15 is Cacti's Settings page.
@@ -128,6 +128,13 @@ it('shows the thold note when thold is enabled', function () {
 		hmib_test_sql('INSERT INTO plugin_config (directory, name, status, author, webpage, version) VALUES (?, ?, 1, ?, ?, ?)', array($plugin, $plugin, '', '', '1.0'));
 	}
 
+	// thold mode needs thold's 2.0 template API
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], '../../settings.php?tab=hmib&header=false');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['text'])->toContain('thold 1.0 is older than 2.0: hmib is handling threshold alerts');
+
+	hmib_test_sql('UPDATE plugin_config SET version = ? WHERE directory = ?', array('2.1', 'thold'));
 	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], '../../settings.php?tab=hmib&header=false');
 
 	hmib_e2e_assert_clean($page);
