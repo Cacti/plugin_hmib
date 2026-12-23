@@ -557,18 +557,17 @@ thold mode requires thold 2.0 or later.  While it is enabled it handles
 threshold alerting.  hmib raises no CPU, memory or storage alarms of its own,
 and closes the open ones as 'threshold alerting moved to thold'.  Disable thold
 to get hmib's own thresholds back.  With an older thold enabled, hmib keeps
-alerting natively, and the Alerting settings say so.
+alerting natively.
 
 Choose who is notified on each Device's page: set 'Threshold Up/Down Email
 Notification' to 'List Below' (or 'Global and List Below') and pick its
 'Notification List'.  On every main poller run hmib gives the thresholds made
 from its templates that list, the same one thold mails when the Device goes
 down or up.  A Device without one, or whose list is disabled or has no email
-addresses, **notifies nobody**, and the Host MIB settings tab says how many
-Devices that is.  A threshold you unlink from its template in thold keeps the
-list you give it.  thold 2.1 has no Alarm Manager integration, so these alerts
-are thold's emails, not Alarm Manager or Slack.  The other hmib alarms still go
-through Alarm Manager.
+addresses, **notifies nobody**.  A threshold you unlink from its template in
+thold keeps the list you give it.  thold 2.1 has no Alarm Manager integration,
+so these alerts are thold's emails, not Alarm Manager or Slack.  The other hmib
+alarms still go through Alarm Manager.
 
 On every main poller run hmib imports any of its thold templates that are
 missing and creates missing thresholds (at most 200 per run) on the graphs of

@@ -111,7 +111,7 @@ it('shows the dashboard card and its empty state', function () {
 	expect($page['text'])->toContain('No open alarms');
 });
 
-it('shows the thold note when thold 2.0 or later is enabled', function () {
+it('draws the Host MIB settings tab without status text, whichever of thold, Alarm Manager and maint are enabled', function () {
 	$user_id = (int) hmib_test_sql('SELECT id FROM user_auth WHERE username = ?', array('hmibe2eadmin'))->fetchColumn();
 
 	// Realm 15 is Cacti's Settings page.
@@ -121,8 +121,7 @@ it('shows the thold note when thold 2.0 or later is enabled', function () {
 	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], '../../settings.php?tab=hmib&header=false');
 
 	hmib_e2e_assert_clean($page);
-	expect($page['text'])->toContain('hmib is handling threshold alerts')->not->toContain('thold is handling threshold alerts');
-	expect($page['text'])->toContain('Alarm Manager: not installed')->toContain('maint: not installed');
+	hmib_e2e_expect_no_alert_status($page);
 
 	foreach (array('thold', 'alarmmanager', 'maint') as $plugin) {
 		hmib_test_sql('INSERT INTO plugin_config (directory, name, status, author, webpage, version) VALUES (?, ?, 1, ?, ?, ?)', array($plugin, $plugin, '', '', '1.0'));
@@ -132,13 +131,26 @@ it('shows the thold note when thold 2.0 or later is enabled', function () {
 	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], '../../settings.php?tab=hmib&header=false');
 
 	hmib_e2e_assert_clean($page);
-	expect($page['text'])->toContain('thold 1.0 is older than 2.0: hmib is handling threshold alerts');
+	hmib_e2e_expect_no_alert_status($page);
 
 	hmib_test_sql('UPDATE plugin_config SET version = ? WHERE directory = ?', array('2.1', 'thold'));
 	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], '../../settings.php?tab=hmib&header=false');
 
 	hmib_e2e_assert_clean($page);
-	expect($page['text'])->toContain('thold is handling threshold alerts')
-		->toContain('Alarm Manager: delivering')
-		->toContain('maint: suppressing in maintenance windows');
+	hmib_e2e_expect_no_alert_status($page);
 });
+
+/**
+ * Asserts the Alerting section has its fields and none of the status text it once had.
+ *
+ * @param array $page A page from hmib_e2e_get().
+ *
+ * @return void
+ */
+function hmib_e2e_expect_no_alert_status(array $page): void {
+	expect($page['text'])->toContain('CPU Warning Level (%)')
+		->not->toContain('handling threshold alerts')
+		->not->toContain('Alarm Manager:')
+		->not->toContain('maint:')
+		->not->toContain('notify no one');
+}
