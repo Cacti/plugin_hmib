@@ -443,7 +443,21 @@ it('collects for remotes without a fresh heartbeat on main, without alarm counti
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 
+/** Whether the threshold alarms were closed for thold, which hmib_threshold_mode_sync() does in thold mode. */
+function hmib_test_closed_for_thold(array $fetches): bool {
+	foreach ($fetches as $call) {
+		if (strpos($call['sql'], "a.status = 'raised' AND a.kind IN") !== false && $call['params'] === HMIB_THRESHOLD_KINDS) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 it('runs summaries, purge, graphs and Intropage only on main', function () {
+	// thold enabled, so the threshold mode sync has something to do
+	$GLOBALS['__test_disabled_plugins'] = array('maint', 'alarmmanager');
+
 	$remote = hmib_test_process_hosts(3, array());
 
 	expect(hmib_test_ran($remote, 'cpuPercent'))->toBeFalse();
@@ -452,7 +466,7 @@ it('runs summaries, purge, graphs and Intropage only on main', function () {
 	expect(hmib_test_ran($remote, 'SELECT DISTINCT a.host_id'))->toBeFalse();
 	expect(hmib_test_ran($remote, 'SELECT DISTINCT poller_id'))->toBeFalse();
 	expect(preg_grep('/poller_graphs\.php/', $GLOBALS['__exec_background']))->toBe(array());
-	expect(hmib_test_written())->not->toHaveKey('hmib_threshold_mode_last');
+	expect(hmib_test_closed_for_thold($remote))->toBeFalse();
 	expect(hmib_test_written())->not->toHaveKey('stats_hmib');
 	expect(hmib_test_written())->toHaveKey('stats_hmib_3');
 	expect(hmib_test_written()['hmib_poller_heartbeat_3'])->toBeGreaterThanOrEqual(time() - 5);
@@ -476,7 +490,7 @@ it('runs summaries, purge, graphs and Intropage only on main', function () {
 	expect(hmib_test_ran($main, 'SELECT DISTINCT a.host_id'))->toBeTrue();
 	expect(hmib_test_ran($main, 'SELECT DISTINCT poller_id'))->toBeTrue();
 	expect(preg_grep('/poller_graphs\.php/', $GLOBALS['__exec_background']))->toHaveCount(1);
-	expect(hmib_test_written())->toHaveKey('hmib_threshold_mode_last');
+	expect(hmib_test_closed_for_thold($main))->toBeTrue();
 	expect(hmib_test_written())->toHaveKey('stats_hmib');
 	expect(hmib_test_written())->toHaveKey('hmib_poller_heartbeat_1');
 });
