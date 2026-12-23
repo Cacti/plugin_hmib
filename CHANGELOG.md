@@ -12,6 +12,7 @@ ChangeLog
 * feature: Auto discovery checks Devices in parallel, newest first
 * feature: The plugin's tables are converted from MyISAM to InnoDB on upgrade
 * feature: A benchmark with simulated SNMP agents (tests/bench) to check collection time at scale
+* issue: Collecting running processes no longer reads and locks the whole running-process table for each Device: it is now indexed by Device
 * issue: Memory use no longer counts buffers and cache, so Linux Devices show lower memory use than before
 * issue: Cacti/cacti#5282 Fall back to SNMP in the Host CPU and Disk scripts when Host MIB has no data for a Device
 * note: Upgrading to 4.1.0 turns the 70% warning and 90% critical CPU, memory and storage levels on at once, so without thold the first collections can raise warnings across the fleet; set the levels blank before upgrading to start with them off (see README, Upgrade). With thold 2.0 or later enabled, hmib creates thresholds on every existing hmib graph, including Process Count at 500 and 1000 processes. The InnoDB conversion runs during the upgrade request: upgrade in a quiet period

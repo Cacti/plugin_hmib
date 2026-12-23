@@ -192,6 +192,7 @@ function hmib_test_create_plugin_tables() {
 
 	try {
 		hmib_processes_setup();
+		hmib_hrswrun_index_setup();
 	} finally {
 		$GLOBALS['__test_pdo'] = $pdo;
 

@@ -235,6 +235,7 @@ function hmib_check_upgrade(): void {
 		hmib_alarms_setup();
 		hmib_watch_setup();
 		hmib_convert_innodb();
+		hmib_hrswrun_index_setup();
 		hmib_type_frequency_setup();
 		hmib_processes_setup();
 		hmib_thold_templates_import();

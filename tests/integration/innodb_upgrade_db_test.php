@@ -116,3 +116,31 @@ it('lets the later of two overlapping host type rules win', function (Closure $c
 	'poller summaries'  => array(fn () => hmib_update_summaries(9001)),
 	'associate_os_type' => array(fn () => hmib_test_associate_process_hosts()),
 ));
+
+it('creates the running processes table with an index by Device', function () {
+	unset($GLOBALS['__test_pdo']);
+	$GLOBALS['__test_db_calls'] = array();
+
+	hmib_setup_table();
+
+	$create = array_values(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_contains($sql, '`plugin_hmib_hrSWRun` (')));
+	expect($create)->toHaveCount(1);
+	expect($create[0])->toContain('INDEX `host_id` (`host_id`)');
+});
+
+// The collector marks and prunes a Device's processes by host_id; without the
+// index each Device scanned, and on InnoDB locked, every Device's rows.
+it('adds the Device index to the running processes table on upgrade, once', function () {
+	if (hmib_test_sql("SHOW KEYS FROM plugin_hmib_hrSWRun WHERE Key_name = 'host_id'")->fetch() !== false) {
+		hmib_test_sql('ALTER TABLE plugin_hmib_hrSWRun DROP INDEX host_id');
+	}
+
+	hmib_hrswrun_index_setup();
+
+	$plan = hmib_test_sql('EXPLAIN UPDATE plugin_hmib_hrSWRun SET present = 0 WHERE host_id = 9001')->fetch(PDO::FETCH_ASSOC);
+	expect($plan['key'])->toBe('host_id');
+
+	$GLOBALS['__test_db_calls'] = array();
+	hmib_hrswrun_index_setup();
+	expect(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_contains($sql, 'ALTER')))->toBeEmpty();
+});

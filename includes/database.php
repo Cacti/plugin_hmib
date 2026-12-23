@@ -105,6 +105,7 @@ function hmib_setup_table(): void {
 		`perfMemory` int(10) unsigned NOT NULL default '0',
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`index`,`host_id`),
+		INDEX `host_id` (`host_id`),
 		INDEX `name` (`name`),
 		INDEX `index` (`index`))
 		ENGINE=InnoDB
@@ -285,6 +286,20 @@ function hmib_setup_table(): void {
 
 	if (!db_index_exists('snmp_query_graph', 'snmp_query_id')) {
 		db_execute('ALTER TABLE snmp_query_graph ADD INDEX snmp_query_id(snmp_query_id)');
+	}
+}
+
+/**
+ * Indexes the running processes by Device. The collector marks and prunes a
+ * Device's rows by host_id, which the primary key (index, host_id) cannot serve,
+ * so each Device scanned, and on InnoDB locked, the rows of every Device. Called
+ * on upgrade.
+ *
+ * @return void
+ */
+function hmib_hrswrun_index_setup(): void {
+	if (!db_index_exists('plugin_hmib_hrSWRun', 'host_id')) {
+		db_execute('ALTER TABLE `plugin_hmib_hrSWRun` ADD INDEX `host_id` (`host_id`)');
 	}
 }
 
