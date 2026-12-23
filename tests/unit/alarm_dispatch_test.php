@@ -67,6 +67,11 @@ function hmib_test_alarm_writes(string $needle): array {
 	}));
 }
 
+/** The log lines about single rows, without the summary of the run. */
+function hmib_test_row_logs(): array {
+	return preg_grep('/Alarm delivery for/', $GLOBALS['__test_cacti_log'], PREG_GREP_INVERT);
+}
+
 $no_maint = function () {
 	return false;
 };
@@ -153,7 +158,7 @@ it('skips rows when Alarm Manager is not enabled and logs them', function () use
 	expect($sent)->toBe(0);
 	expect($result['skipped'])->toBe(1);
 	expect(hmib_test_outcomes()[0][0])->toBe('skipped');
-	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect(hmib_test_row_logs())->toHaveCount(1);
 	expect($GLOBALS['__test_cacti_log'][0])->toContain('hmib:7:cpu');
 });
 
@@ -179,7 +184,7 @@ it('retries failures and gives up after 24 hours with one log line', function ()
 		array('failed', 1, 'storage_failure', 2),
 		array('pending', 1, 'hook blew up', 3),
 	));
-	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect(hmib_test_row_logs())->toHaveCount(1);
 	expect($GLOBALS['__test_cacti_log'][0])->toStartWith('HMIB: alarm delivery failed');
 });
 
@@ -279,6 +284,26 @@ it('does not ask maint while it is disabled', function () {
 	expect(preg_grep('/maint/', $GLOBALS['__test_cacti_log']))->toBe(array());
 });
 
+it('logs one line of counts per run, only when it handled a row', function () use ($no_maint) {
+	hmib_alarms_dispatch(1, function () {
+		return array('status' => 'accepted');
+	}, $no_maint);
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+
+	hmib_test_pending(array(hmib_test_dispatch_row(1), hmib_test_dispatch_row(2, 'raised', array('host_id' => 8)), hmib_test_dispatch_row(3)));
+	$results = array('accepted', array('status' => 'failed', 'error' => 'invalid_event'));
+
+	hmib_alarms_dispatch(1, function () use (&$results) {
+		$result = array_shift($results);
+
+		return is_array($result) ? $result : array('status' => $result);
+	}, function (int $host_id) {
+		return $host_id === 8;
+	});
+
+	expect(preg_grep('/Alarm delivery/', $GLOBALS['__test_cacti_log']))->toBe(array(1 => 'HMIB: Alarm delivery for Data Collector 1: 1 delivered, 1 suppressed, 0 skipped, 1 failed, 0 to retry'));
+});
+
 it('holds a recovery for 24 hours while Alarm Manager is off, after a delivered raise', function () use ($no_maint) {
 	$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
 	hmib_test_raise_state('delivered');
@@ -337,7 +362,7 @@ it('fails permanent rejections at once and does not hold later rows', function (
 
 	expect($result)->toBe(array('delivered' => 1, 'suppressed' => 0, 'skipped' => 0, 'failed' => 3, 'retry' => 0));
 	expect(array_column(hmib_test_outcomes(), 2))->toBe(array('invalid_event', 'event_identity_conflict', 'invalid_payload', ''));
-	expect($GLOBALS['__test_cacti_log'])->toHaveCount(3);
+	expect(hmib_test_row_logs())->toHaveCount(3);
 });
 
 it('prunes only finished outbox rows, never alarms', function () {

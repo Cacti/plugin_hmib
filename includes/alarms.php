@@ -653,6 +653,11 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		}
 	}
 
+	if (array_sum($counts) > 0) {
+		cacti_log(vsprintf('HMIB: Alarm delivery for Data Collector %d: %d delivered, %d suppressed, %d skipped, %d failed, %d to retry',
+			[$poller_id, ...array_values($counts)]), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+	}
+
 	return $counts;
 }
 
