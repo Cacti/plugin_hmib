@@ -607,27 +607,41 @@ it('leaves the fleet-wide cleanup to main', function () {
 	}
 });
 
-it('copies its state before it sends its alarms', function (int $poller_id, string $setting, bool $cut_off, bool $copies) {
+it('copies its state before it sends its alarms, and again once it handled one', function (int $poller_id, string $setting, bool $cut_off, int $pending, int $copies) {
 	hmib_test_remote_servers($cut_off ? 'offline' : 'online', $poller_id);
 	$cut_off ? hmib_remote_go_local() : hmib_remote_use_main_db();
 	$GLOBALS['__test_config'] = array('hmib_remote_collection' => $setting);
 
-	$fetches = hmib_test_process_hosts($poller_id, array(), fn () => hmib_test_mock_db('db_fetch_cell', '@@session.time_zone', '-05:00'));
-	$copy    = array_keys(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['sql'] === 'START TRANSACTION WITH CONSISTENT SNAPSHOT'));
+	$row     = array('id' => 5, 'alarm_id' => 7, 'host_id' => 30, 'transition' => 'raised', 'payload' => '{}', 'attempts' => 0, 'created_ts' => time());
+	$fetches = hmib_test_process_hosts($poller_id, array(), function () use ($pending, $row) {
+		hmib_test_mock_db('db_fetch_cell', '@@session.time_zone', '-05:00');
+		hmib_test_mock_db('db_fetch_assoc_prepared', "state = 'pending' AND poller_id = ?", array_fill(0, $pending, $row));
+	});
+
+	$sql     = array_column($GLOBALS['__test_db_calls'], 'sql');
+	$copy    = array_keys($sql, 'START TRANSACTION WITH CONSISTENT SNAPSHOT', true);
+	$handled = array_keys(preg_grep('/^UPDATE plugin_hmib_alarm_outbox SET state/', $sql));
 	$sending = array_values(array_filter($fetches, fn ($call) => str_contains($call['sql'], "state = 'pending' AND poller_id = ?")));
 
 	expect($sending)->toHaveCount(1);
-	expect($copy)->toHaveCount($copies ? 1 : 0);
-	expect(hmib_test_ran($fetches, '@@session.time_zone'))->toBe($copies);
+	expect($handled)->toHaveCount($pending);
+	expect($copy)->toHaveCount($copies);
+	expect(hmib_test_ran($fetches, '@@session.time_zone'))->toBe($copies > 0);
 
-	if ($copies) {
+	if ($copies > 0) {
 		expect($copy[0])->toBeLessThan($sending[0]['statements']);
-		// The run goes on, though these servers are only names and the copy fails.
-		expect(preg_grep('/^WARNING/', $GLOBALS['__test_cacti_log']))->toHaveCount(1);
 	}
+
+	if ($copies > 1) {
+		expect($copy[1])->toBeGreaterThan($handled[0]);
+	}
+
+	// The run goes on, though these servers are only names and every copy fails.
+	expect(preg_grep('/^WARNING/', $GLOBALS['__test_cacti_log']))->toHaveCount($copies);
 })->with(array(
-	'a remote'                      => array(3, 'on', false, true),
-	'a remote with the setting off' => array(3, '', false, false),
-	'a remote that is cut off'      => array(3, 'on', true, false),
-	'main'                          => array(1, 'on', false, false),
+	'a remote with nothing to send'  => array(3, 'on', false, 0, 1),
+	'a remote that handles an alarm' => array(3, 'on', false, 1, 2),
+	'a remote with the setting off'  => array(3, '', false, 1, 0),
+	'a remote that is cut off'       => array(3, 'on', true, 1, 0),
+	'main'                           => array(1, 'on', false, 1, 0),
 ));

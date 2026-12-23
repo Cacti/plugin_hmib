@@ -19,6 +19,13 @@ require_once __DIR__ . '/../support/remote.php';
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
+
+	defined('HMIB_MAX_RUNTIME') || define('HMIB_MAX_RUNTIME', 600);
+	defined('HMIB_TASK_TIMEOUT') || define('HMIB_TASK_TIMEOUT', 1200);
+
+	foreach (array('process_hosts', 'hmib_poller_lock', 'hmib_poller_unlock', 'hmib_launch_workers', 'hmib_wait_workers') as $fn) {
+		hmib_test_define_function('poller_hmib.php', $fn);
+	}
 });
 
 beforeEach(function () {
@@ -46,7 +53,7 @@ afterEach(function () {
 	}
 
 	// Lets the local connection, and its tables, go.
-	unset($GLOBALS['__test_pdo']);
+	unset($GLOBALS['__test_pdo'], $GLOBALS['__test_hooks'], $GLOBALS['hmib_task_registry_converted']);
 	$GLOBALS['__test_disabled_plugins'] = array();
 	$GLOBALS['__test_db_calls'] = array();
 	$GLOBALS['__test_config']   = array();
@@ -518,7 +525,7 @@ const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRu
  * @return PDO[] The main and the local server.
  */
 function hmib_test_state_servers(array $real_main = array(), array $real_local = array()): array {
-	$main  = hmib_test_local_server(array_diff(array_merge(HMIB_STATE_TEST_TABLES, array('host', 'settings')), $real_main));
+	$main  = hmib_test_local_server(array_diff(array_merge(HMIB_STATE_TEST_TABLES, array('host', 'settings', 'plugin_hmib_processes')), $real_main));
 	$local = hmib_test_local_server(array_diff(array_merge(HMIB_STATE_TEST_TABLES, array('plugin_hmib_sync_outbox', 'settings')), $real_local));
 
 	hmib_test_remote_servers('online', 3, $local, $main);
@@ -666,6 +673,66 @@ it('sends from the copy what the connected run would have sent', function () {
 	expect(hmib_test_rows_on($local, 'SELECT sequence FROM plugin_hmib_alarms ORDER BY id'))->toEqual(array(array('sequence' => 4), array('sequence' => 2)));
 	expect(hmib_test_rows_on($local, 'SELECT poller_id FROM plugin_hmib_alarm_outbox ORDER BY id DESC LIMIT 2'))->toEqual(array(array('poller_id' => 1), array('poller_id' => 3)));
 	expect($main->query('SELECT sequence FROM plugin_hmib_alarms WHERE id = 2')->fetchColumn())->toEqual(3);
+});
+
+/** Runs the main run's process_hosts() with no Device to collect. */
+function hmib_test_connected_run(PDO $main): void {
+	$stub = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
+
+	if (!is_dir($stub)) {
+		mkdir($stub, 0777, true);
+	}
+
+	file_put_contents($stub . '/poller.php', "<?php\n");
+
+	$main->exec("UPDATE host SET disabled = 'on'");
+	$GLOBALS['config']['library_path']       = $stub;
+	$GLOBALS['hmib_task_registry_converted'] = false;
+	$GLOBALS['start']                        = microtime(true);
+	$GLOBALS['seed']                         = 77;
+
+	ob_start();
+
+	try {
+		process_hosts();
+	} finally {
+		ob_end_clean();
+	}
+}
+
+it('sends the recovery of a delivered raise when maintenance starts while cut off', function () {
+	[$main, $local] = hmib_test_state_servers();
+
+	$sent     = array();
+	$in_maint = false;
+
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+	$GLOBALS['__test_hooks']            = array(
+		'is_device_in_maintenance' => array(function () use (&$in_maint) {
+			return $in_maint;
+		}),
+		'alarmmanager_submit'      => array(function (array $envelope) use (&$sent) {
+			$sent[] = $envelope['event']['alarm_key'] . ' ' . $envelope['event']['transition'];
+
+			return array('status' => 'accepted') + $envelope;
+		}),
+	);
+
+	hmib_test_connected_run($main);
+	expect($sent)->toContain('hmib:9002:cpu raised');
+
+	$sent     = array();
+	$in_maint = true;
+
+	hmib_remote_go_local();
+	expect(hmib_alarm_apply(array('id' => 9002, 'poller_id' => 3), 'cpu', '', null, array()))->toBe('recovered');
+	hmib_alarms_dispatch(3);
+
+	expect(preg_grep('/^9002 /', hmib_test_outbox_of($local)))->toBe(array('9002 cpu raised delivered', 2 => '9002 cpu recovered delivered'));
+	expect($sent)->toBe(array('hmib:9002:cpu recovered'));
+	expect(hmib_test_rows_on($local, "SELECT suppressed, raise_delivered FROM plugin_hmib_alarms WHERE alarm_key = 'hmib:9002:cpu'"))->toEqual(array(array('suppressed' => 0, 'raise_delivered' => 1)));
+	expect(preg_grep('/WARNING|ERROR/', $GLOBALS['__test_cacti_log']))->toBe(array());
 });
 
 it('keeps the previous copy when a read or write fails', function (string $fn, string $needle, bool $on_local = false) {

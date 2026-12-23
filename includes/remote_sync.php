@@ -430,9 +430,15 @@ function hmib_sync_state($cnn): array {
 
 /**
  * Copies the state of this remote's own Devices from the main server into its
- * local database, for a run that finds the main server out of reach. Call
- * before the run sends its alarms: that run then sends the same events again,
- * never another one under a sequence number already used.
+ * local database, for a run that finds the main server out of reach.
+ *
+ * Call before the run sends its alarms: if the link drops meanwhile, the next
+ * run sends the same events again, not others under their sequence numbers. An
+ * alarm written between the copy and the sending, for example by a collector that
+ * outlives the wait, is not covered.
+ *
+ * Call again once alarms were sent: maintenance would suppress a delivered raise
+ * that is still pending here, and its recovery with it.
  *
  * @return bool False, with a WARNING, when it failed; the previous copy stays.
  */
