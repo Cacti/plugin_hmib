@@ -62,6 +62,9 @@ if (!function_exists('add_host_dq_graphs')) {
 }
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/thresholds.php';
+	require_once __DIR__ . '/../../includes/thold.php';
+
 	hmib_test_define_function('poller_graphs.php', 'add_host_based_graphs');
 	hmib_test_define_function('poller_graphs.php', 'add_summary_graphs');
 	hmib_test_define_function('poller_graphs.php', 'hmib_gt_graph');
@@ -70,6 +73,7 @@ beforeAll(function () {
 
 beforeEach(function () {
 	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
 	$GLOBALS['__graph_calls'] = array();
 	$GLOBALS['__tds_args']    = array();
 	$GLOBALS['__debug_out']   = array();
@@ -123,6 +127,21 @@ it('adds the disk and processor data query graphs when those queries exist', fun
 	add_host_based_graphs();
 
 	expect($GLOBALS['__graph_calls'])->toBe(array(array('dq', '9', '22'), array('dq', '9', '21')));
+});
+
+it('creates the thresholds of each device after its graphs, in thold mode', function () {
+	hmib_test_templates('11', false);
+	$GLOBALS['__test_disabled_plugins'] = array();
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM thold_template', function () {
+		$GLOBALS['__graph_calls'][] = array('thold');
+
+		return array();
+	});
+
+	add_host_based_graphs();
+
+	expect($GLOBALS['__graph_calls'])->toBe(array(array('gt', 9, 11), array('thold')));
 });
 
 it('skips a device graph template when its Test Data Source check fails', function () {
@@ -270,5 +289,6 @@ it('passes a data query value with shell characters to add_graphs.php as one arg
 });
 
 afterEach(function () {
-	$GLOBALS['__test_config'] = array();
+	$GLOBALS['__test_config']           = array();
+	$GLOBALS['__test_disabled_plugins'] = array();
 });

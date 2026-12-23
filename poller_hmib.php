@@ -37,6 +37,7 @@ require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
+require_once(__DIR__ . '/includes/thold.php');
 require_once(__DIR__ . '/includes/remote.php');
 require_once(__DIR__ . '/includes/alarms.php');
 require_once(__DIR__ . '/includes/watch.php');

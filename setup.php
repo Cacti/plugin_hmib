@@ -29,6 +29,7 @@ require_once(__DIR__ . '/includes/events.php');
 require_once(__DIR__ . '/includes/thresholds.php');
 require_once(__DIR__ . '/includes/alarms.php');
 require_once(__DIR__ . '/includes/watch.php');
+require_once(__DIR__ . '/includes/thold.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -73,6 +74,7 @@ function plugin_hmib_install(): void {
 	api_plugin_register_realm('hmib', 'hmib_types.php,hmib_watch.php', __('Host MIB Admin', 'hmib'), 1);
 
 	hmib_setup_table();
+	hmib_thold_templates_import();
 
 	include_once(__DIR__ . '/includes/intropage.php');
 	hmib_intropage_sync(true);
@@ -233,6 +235,7 @@ function hmib_check_upgrade(): void {
 		hmib_watch_setup();
 		hmib_convert_innodb();
 		hmib_type_frequency_setup();
+		hmib_thold_templates_import();
 
 		// Due checks use each Device's last attempt, so these are unused.
 		foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {

@@ -12,7 +12,7 @@
  */
 
 beforeAll(function () {
-	foreach (array('health', 'thresholds', 'alarms', 'remote') as $file) {
+	foreach (array('health', 'thresholds', 'alarms', 'remote', 'thold') as $file) {
 		require_once __DIR__ . '/../../includes/' . $file . '.php';
 	}
 });

@@ -39,6 +39,7 @@
             <file>includes/remote.php</file>
             <file>includes/summary.php</file>
             <file>includes/thresholds.php</file>
+            <file>includes/thold.php</file>
             <file>includes/types.php</file>
             <file>includes/watch.php</file>
             <file>associate_os_type.php</file>
