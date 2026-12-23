@@ -273,7 +273,8 @@ function hmib_bench_remove(): int {
 }
 
 if (realpath($_SERVER['argv'][0] ?? '') === __FILE__) {
-	$action = $_SERVER['argv'][1] ?? '';
+	// Not $action: plugins such as audit set the global $action while cli_check.php loads.
+	$hmib_bench_action = $_SERVER['argv'][1] ?? '';
 
 	try {
 		$options = hmib_bench_parse_args(array_slice($_SERVER['argv'], 2), ['count', 'target', 'ports', 'dry-run']);
@@ -288,7 +289,7 @@ if (realpath($_SERVER['argv'][0] ?? '') === __FILE__) {
 	$target = $options['target'] ?? '';
 	$dryrun = isset($options['dry-run']);
 
-	if (($action != 'add' && $action != 'remove') || ($action == 'add' && ($count < 1 || $target == ''))) {
+	if (($hmib_bench_action != 'add' && $hmib_bench_action != 'remove') || ($hmib_bench_action == 'add' && ($count < 1 || $target == ''))) {
 		print "usage: bench_devices.php add --count=N --target=<address> [--ports=1161-1166] [--dry-run]\n";
 		print "       bench_devices.php remove\n";
 
@@ -297,7 +298,7 @@ if (realpath($_SERVER['argv'][0] ?? '') === __FILE__) {
 
 	// A dry run needs no Cacti; the site and template ids are not known yet.
 	if ($dryrun) {
-		if ($action == 'add') {
+		if ($hmib_bench_action == 'add') {
 			for ($device = 1; $device <= $count; $device++) {
 				print hmib_bench_command('cli/add_device.php', hmib_bench_add_args($device, $target, $ports, 0, 0)) . "\n";
 			}
@@ -312,5 +313,5 @@ if (realpath($_SERVER['argv'][0] ?? '') === __FILE__) {
 
 	include './include/cli_check.php';
 
-	exit($action == 'add' ? hmib_bench_add($count, $target, $ports) : hmib_bench_remove());
+	exit($hmib_bench_action == 'add' ? hmib_bench_add($count, $target, $ports) : hmib_bench_remove());
 }
