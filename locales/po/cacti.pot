@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-23 01:50+0000\n"
+"POT-Creation-Date: 2026-12-23 02:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1932,11 +1932,16 @@ msgid "Alerting"
 msgstr ""
 
 #: setup.php
+msgid "thold is handling threshold alerts"
+msgstr ""
+
+#: setup.php
 msgid "hmib is handling threshold alerts"
 msgstr ""
 
 #: setup.php
-msgid "thold is handling threshold alerts"
+#, php-format
+msgid "thold %s is older than 2.0: hmib is handling threshold alerts"
 msgstr ""
 
 #: setup.php
