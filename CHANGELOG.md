@@ -2,6 +2,18 @@ ChangeLog
 
 --- develop ---
 * feature: Record when long-running processes start, stop or restart, and when a Device reboots, by comparing each running-process collection with the one before. Short-lived processes are left out: a process is only followed once one of its process ids was seen in two collections in a row. A new Process Events tab lists the events or, in its Stability view, ranks processes by restarts and stops with their average up time; the Device Dashboard has a Process Events card; 'Process Event Retention' (30 days by default) purges old events
+* feature: Alerts through the Alarm Manager plugin when a watched process is missing, SNMP collection keeps failing, a Device reboots, or CPU, memory or storage crosses a warning or critical level; a new Alarms view, a dashboard card and an Intropage panel show them
+* feature: Watch lists (Management, Watch Lists) name the processes that must be running, for any Device, one OS type or one Device
+* feature: CPU, memory and storage warning and critical levels, and a list of storage volumes to ignore, are settings; the dashboard colours follow the levels
+* feature: When thold is enabled it takes over threshold alerting: hmib imports its thold templates, creates thresholds on its graphs and sends them to the chosen thold Notification List
+* feature: Maintenance windows of the maint plugin suppress hmib alerts
+* feature: Remote Data Collectors poll their own Devices and write to the main database; the main server collects for a remote that is not running Host MIB
+* feature: Set the collection frequencies per OS type
+* feature: Auto discovery checks Devices in parallel, newest first
+* feature: The plugin's tables are converted from MyISAM to InnoDB on upgrade
+* feature: A benchmark with simulated SNMP agents (tests/bench) to check collection time at scale
+* issue: Memory use no longer counts buffers and cache, so Linux Devices show lower memory use than before
+* issue: Cacti/cacti#5282 Fall back to SNMP in the Host CPU and Disk scripts when Host MIB has no data for a Device
 
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result
