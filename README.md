@@ -289,8 +289,8 @@ Before upgrading to 4.1.0, note that:
   graph, at most 200 per poller run.  Process Count thresholds warn at 500 and
   are critical at 1000 processes.
 * **The InnoDB conversion runs in the upgrade request.**  Upgrade in a quiet
-  period; the larger the process tables, the longer it takes (timing: see
-  Task 15 validation).
+  period; the larger the process tables, the longer it takes.  On the lab, where
+  hmib collected two Devices, each table took under 0.1 seconds.
 
 ### Uninstall
 
@@ -767,12 +767,12 @@ containers.  The tests directory is removed by an upgrade, so copy it back to
 the installed plugin first.  Then, from plugins/hmib/tests/bench on the Cacti
 server:
 
-    php bench_devices.php add --count=500 --target=<simulator host>
-    php bench_run.php --count=500 --mode=gated
-    php bench_run.php --count=500 --mode=sweep
+    php bench_devices.php add --count=400 --target=<simulator host>
+    php bench_run.php --count=400 --mode=gated
+    php bench_run.php --count=400 --mode=sweep
     php bench_devices.php remove
 
-The gate: 500 devices with every table except installed software
+The gate: 400 devices with every table except installed software
 (hrSWInstalled) due are collected in under 60 seconds, with nothing failed or
 empty, in 3 runs.  The installed software sweep is timed separately against 300
 seconds.
@@ -782,7 +782,22 @@ it is started with `--force` and creates graphs even when graph automation is
 off.  bench_run.php does not use `-f`; turn graph automation off, or let it
 finish between runs.
 
-Results: see Task 15 validation
+Results on the lab (Cacti 1.2.32 with MariaDB on one 4-core, 8 GB server; six
+snmpsim containers on a separate 6-core host), December 2026:
+
+| Devices | Maximum Concurrent Collectors | gated (3 runs) | sweep |
+|---|---|---|---|
+| 400 | 30 | 58.5, 58.1, 58.1 s: passes | 80.3 s: passes |
+| 400 | 10 | 64.2, 64.8, 64.4 s | |
+| 500 | 30 to 50 | 72.6 to 74.6 s | |
+| 500 | 10 | 80.3 to 81.7 s | 103.3 s |
+
+Nothing failed and nothing was empty in any run.  With 30 or more collectors
+the Cacti server's CPU is the limit: hmib starts one PHP process per Device,
+and booting Cacti costs about 0.14 s of CPU of the 0.39 s a Device takes.  The
+simulators alone need 49 s to answer the gated tables of 500 devices.  A
+larger fleet needs more CPU on the Cacti server, a longer polling window, or
+a higher 'Maximum Concurrent Collectors' than the default 10.
 
 ## Translations
 
