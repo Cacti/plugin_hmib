@@ -245,6 +245,34 @@ function hmib_poller_hosts_sql(array &$params): string {
 }
 
 /**
+ * The WHERE fragment, on the LEFT JOINed host table aliased h, of the alarms
+ * this poller may close: those of the Devices it collects, or two servers could
+ * reuse an alarm's sequence number. Alarms of missing Devices are the main
+ * poller's.
+ *
+ * @param array $params Reference, the bound values are appended to it.
+ *
+ * @return string
+ */
+function hmib_alarm_writer_sql(array &$params): string {
+	if (!hmib_is_main()) {
+		$params[] = hmib_poller_id();
+
+		return 'h.poller_id = ?';
+	}
+
+	$active = hmib_active_remotes();
+
+	if (!cacti_sizeof($active)) {
+		return '1 = 1';
+	}
+
+	array_push($params, ...$active);
+
+	return '(h.id IS NULL OR h.poller_id NOT IN (' . implode(', ', array_fill(0, cacti_sizeof($active), '?')) . '))';
+}
+
+/**
  * The name of a setting each poller keeps for itself in the shared settings
  * table; the main poller keeps the plain name.
  *

@@ -41,6 +41,7 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../includes/remote.php';
 	require_once __DIR__ . '/../../includes/alarms.php';
 	require_once __DIR__ . '/../../includes/watch.php';
+	require_once __DIR__ . '/../../includes/thold.php';
 
 	defined('HMIB_MAX_RUNTIME') || define('HMIB_MAX_RUNTIME', 600);
 	defined('HMIB_DISCOVERY_TIMEOUT') || define('HMIB_DISCOVERY_TIMEOUT', 0.4);
@@ -426,7 +427,7 @@ it('treats a remote as active only while its heartbeat is fresh', function () {
 /** Whether the threshold alarms were closed for thold, which hmib_threshold_mode_sync() does in thold mode. */
 function hmib_test_closed_for_thold(array $fetches): bool {
 	foreach ($fetches as $call) {
-		if (strpos($call['sql'], "a.status = 'raised' AND a.kind IN") !== false && $call['params'] === HMIB_THRESHOLD_KINDS) {
+		if (strpos($call['sql'], "a.status = 'raised' AND a.kind IN") !== false && array_slice($call['params'], 0, count(HMIB_THRESHOLD_KINDS)) === HMIB_THRESHOLD_KINDS) {
 			return true;
 		}
 	}
@@ -443,10 +444,11 @@ it('runs summaries, purge, graphs and Intropage only on main', function () {
 	expect(hmib_test_ran($remote, 'cpuPercent'))->toBeFalse();
 	expect(hmib_test_ran($remote, 'WHERE host.id IS NULL'))->toBeFalse();
 	expect(hmib_test_ran($remote, 'DELETE o FROM plugin_hmib_alarm_outbox'))->toBeFalse();
-	expect(hmib_test_ran($remote, 'SELECT DISTINCT a.host_id'))->toBeFalse();
+	// Each poller closes the alarms of the Devices it collects.
+	expect(hmib_test_ran($remote, 'SELECT DISTINCT a.host_id'))->toBeTrue();
 	expect(hmib_test_ran($remote, 'SELECT DISTINCT poller_id'))->toBeFalse();
 	expect(preg_grep('/poller_graphs\.php/', $GLOBALS['__exec_background']))->toBe(array());
-	expect(hmib_test_closed_for_thold($remote))->toBeFalse();
+	expect(hmib_test_closed_for_thold($remote))->toBeTrue();
 	expect(hmib_test_written())->not->toHaveKey('stats_hmib');
 	expect(hmib_test_written())->toHaveKey('stats_hmib_3');
 	expect(hmib_test_written()['hmib_poller_heartbeat_3'])->toBeGreaterThanOrEqual(time() - 5);
@@ -473,6 +475,21 @@ it('runs summaries, purge, graphs and Intropage only on main', function () {
 	expect(hmib_test_closed_for_thold($main))->toBeTrue();
 	expect(hmib_test_written())->toHaveKey('stats_hmib');
 	expect(hmib_test_written())->toHaveKey('hmib_poller_heartbeat_1');
+});
+
+it('closes level alarms on a remote after a switch to thold', function () {
+	$GLOBALS['__test_disabled_plugins'] = array('maint', 'alarmmanager');
+
+	$remote = hmib_test_process_hosts(3, array(), function () {
+		hmib_test_mock_db('db_table_exists', 'thold_template', true);
+	});
+
+	expect(hmib_test_closed_for_thold($remote))->toBeTrue();
+
+	// Importing templates, creating thresholds and syncing their lists stay on main.
+	expect(hmib_test_ran($remote, 'FROM thold_template'))->toBeFalse();
+	expect(hmib_test_ran($remote, 'FROM data_local'))->toBeFalse();
+	expect(hmib_test_ran($remote, 'UPDATE thold_data'))->toBeFalse();
 });
 
 it('keeps the main run lock of each poller apart', function () {

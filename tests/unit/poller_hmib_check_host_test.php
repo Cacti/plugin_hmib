@@ -39,6 +39,7 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
 	require_once __DIR__ . '/../../includes/events.php';
+	require_once __DIR__ . '/../../includes/remote.php';
 	require_once __DIR__ . '/../../includes/alarms.php';
 	require_once __DIR__ . '/../../includes/watch.php';
 
@@ -308,6 +309,25 @@ it('records process events after a running-process collection that returned rows
 	expect($inserts)->toHaveCount(1);
 	expect(array_slice($inserts[0]['params'], 0, 3))->toBe(array(5, 'nginx', 'stop'));
 });
+
+it('records no process events on a Poll Now of a remote\'s Device', function (string $setting, int $poller_id, bool $records) {
+	$GLOBALS['__test_config']    = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRun_freq' => '60', 'hmib_remote_collection' => $setting));
+	$GLOBALS['__hrswrun_status'] = 'ok';
+	$GLOBALS['manual']           = true;
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', array('id' => '5', 'description' => 'host five', 'hostname' => 'h5', 'poller_id' => (string) $poller_id));
+	hmib_test_mock_stopped_nginx();
+
+	checkHost(5);
+	unset($GLOBALS['__hrswrun_status']);
+
+	$writes = array_filter($GLOBALS['__test_db_calls'], fn ($call) => preg_match('/plugin_hmib_hrSWRun_(events|state)\b/', $call['sql']) === 1);
+
+	expect(cacti_sizeof($writes) > 0)->toBe($records);
+})->with(array(
+	'setting on, remote Device'  => array('on', 3, false),
+	'setting off, remote Device' => array('', 3, true),
+	'setting on, main Device'    => array('on', 1, true),
+));
 
 it('records no process events when the running-process collection failed or was empty', function () {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRun_freq' => '60'));

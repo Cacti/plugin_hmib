@@ -620,8 +620,9 @@ function process_hosts(): void {
 		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_setup_', DATABASE()))");
 	}
 
+	hmib_threshold_mode_sync();
+
 	if (hmib_is_main()) {
-		hmib_threshold_mode_sync();
 		hmib_poll_runs_prune();
 	}
 
@@ -756,6 +757,8 @@ function process_hosts(): void {
 		}
 	}
 
+	hmib_alarms_close_removed();
+
 	// Fleet-wide steps: the main poller runs them for every poller.
 	if (hmib_is_main()) {
 		// 0, the default, keeps the Use History rows for good
@@ -775,7 +778,6 @@ function process_hosts(): void {
 
 		hmib_alarms_fail_orphans();
 		hmib_alarms_prune($events_days);
-		hmib_alarms_close_removed();
 
 		print "NOTE: Updating Summary Statistics for Each Host\n";
 
@@ -1203,7 +1205,9 @@ function checkHost(int $host_id): bool {
 			// Compare with the previous collection before the performance
 			// collector rewrites the same rows.
 			$swrun  = $outcomes['hrSWRun'] = collect_hrSWRun($host);
-			$events = $swrun === 'ok' ? hmib_track_process_events((int) $host['id']) : [];
+			// A Poll Now of a remote's Device leaves its process events to that remote.
+			$track  = $swrun === 'ok' && !(!empty($manual) && hmib_remote_collection() && $host['poller_id'] > 1);
+			$events = $track ? hmib_track_process_events((int) $host['id']) : [];
 
 			// A Poll Now never alarms.
 			if (empty($manual)) {

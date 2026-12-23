@@ -42,6 +42,7 @@ beforeEach(function () {
 	hmib_test_mock_db('db_fetch_assoc', 'FROM poller', array(array('id' => '2'), array('id' => '3'), array('id' => '4')));
 	$GLOBALS['__test_submitted'] = array();
 	$GLOBALS['__test_submit_in_txn'] = array();
+	$GLOBALS['__test_poller']    = $GLOBALS['config']['poller_id'] ?? null;
 
 	// hmib_setup_table() include_once()s core's database.php.
 	$stub = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
@@ -64,7 +65,9 @@ beforeEach(function () {
 
 afterEach(function () {
 	unset($GLOBALS['__test_pdo'], $GLOBALS['database_sessions'], $GLOBALS['__test_hooks']);
-	$GLOBALS['__test_config'] = array();
+	$GLOBALS['__test_config']      = array();
+	$GLOBALS['config']['poller_id'] = $GLOBALS['__test_poller'] ?? 1;
+	unset($GLOBALS['__test_poller']);
 
 	if (hmib_test_connect() !== null) {
 		hmib_test_restore(HMIB_DISPATCH_TEST_TABLES);
@@ -205,7 +208,7 @@ it('keeps the transitions of an alarm with the collector that raised it', functi
 	$GLOBALS['__test_sent']      = array();
 	$GLOBALS['__test_submit_ok'] = false;
 
-	// Raised by main while remote 3 ran no hmib, recovered once the remote collects again.
+	// Raised by main with the setting off, recovered once the remote collects again.
 	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
 	hmib_test_dispatch_apply('critical', 9003, 3);
 	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
@@ -241,7 +244,10 @@ it('recovers a remote-raised alarm of a deleted device through that remote', fun
 	// Core only marks a remote's device deleted, and purges the row later.
 	hmib_test_sql("UPDATE host SET deleted = 'on' WHERE id = 9003");
 
+	$GLOBALS['config']['poller_id'] = 3;
 	expect(hmib_alarms_close_removed())->toBe(1);
+	$GLOBALS['config']['poller_id'] = 1;
+
 	expect(hmib_alarms_dispatch(1, null, fn () => false)['delivered'])->toBe(0);
 	expect(hmib_alarms_dispatch(3, null, fn () => false)['delivered'])->toBe(1);
 
@@ -251,6 +257,47 @@ it('recovers a remote-raised alarm of a deleted device through that remote', fun
 	expect($event['transition'])->toBe('recovered');
 	expect($event['collector_id'])->toBe(3);
 	expect($event['context'])->not->toHaveKey('ownership_epoch');
+});
+
+function hmib_test_raised_hosts(): array {
+	return array_map('intval', hmib_test_dispatch_column("SELECT host_id FROM plugin_hmib_alarms WHERE status = 'raised' ORDER BY host_id"));
+}
+
+it('leaves the alarms of a remote\'s Devices to that remote', function () {
+	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9003, 'h3', 'three', 3)");
+
+	foreach (array(9001 => 1, 9003 => 3) as $id => $poller_id) {
+		hmib_alarm_apply(array('id' => $id, 'hostname' => 'h', 'description' => 'd', 'poller_id' => $poller_id), 'process_missing', '5', 'critical', array('summary' => 'gone'));
+	}
+
+	hmib_watch_rule_removed(5);
+	expect(hmib_test_raised_hosts())->toBe(array(9003));
+
+	$GLOBALS['config']['poller_id'] = 3;
+	hmib_watch_rule_removed(5);
+	expect(hmib_test_raised_hosts())->toBe(array());
+});
+
+it('closes a deleted Device\'s alarms from its own collector', function () {
+	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9003, 'h3', 'three', 3)");
+	hmib_test_dispatch_apply('critical', 9003, 3);
+	hmib_test_sql("UPDATE host SET deleted = 'on' WHERE id = 9003");
+
+	expect(hmib_alarms_close_removed())->toBe(0);
+
+	$GLOBALS['config']['poller_id'] = 3;
+	expect(hmib_alarms_close_removed())->toBe(1);
+
+	// A cut-off remote may not have the host row yet, so only main closes on a missing one.
+	$GLOBALS['config']['poller_id'] = 1;
+	hmib_test_dispatch_apply('critical', 9003, 3);
+	hmib_test_sql('DELETE FROM host WHERE id = 9003');
+
+	$GLOBALS['config']['poller_id'] = 3;
+	expect(hmib_alarms_close_removed())->toBe(0);
+
+	$GLOBALS['config']['poller_id'] = 1;
+	expect(hmib_alarms_close_removed())->toBe(1);
 });
 
 it('fails rows that only a remote which stopped running hmib can send', function () {

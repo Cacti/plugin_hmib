@@ -398,7 +398,8 @@ function hmib_alarm_event(array $alarm, string $transition, array $host, array $
 
 /**
  * Recovers every open alarm matching the filter, for example when its rule is
- * removed or threshold alerting moves to thold.
+ * removed or threshold alerting moves to thold. Only alarms of the Devices this
+ * poller collects are closed.
  *
  * Each recovery opens and commits its own transaction; must not be called inside
  * one.
@@ -434,6 +435,8 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 		$sql_params[] = hmib_alarm_subject($subject);
 	}
 
+	$sql_where .= ' AND ' . hmib_alarm_writer_sql($sql_params);
+
 	$closed = 0;
 
 	$rows = db_fetch_assoc_prepared("SELECT a.host_id, a.kind, a.subject, a.summary, h.hostname, h.description, h.poller_id
@@ -461,17 +464,20 @@ function hmib_alarms_close(array $kinds, string $reason, ?int $host_id = null, ?
 /**
  * Recovers the open alarms of devices that have been removed from Cacti,
  * including the devices of remotes that core only marks deleted until its
- * maintenance purges them.
+ * maintenance purges them. A remote leaves alarms without a host row to the
+ * main poller: cut off, it may not have received the row yet.
  *
  * Opens and commits its own transactions; must not be called inside one.
  *
  * @return int The number of alarms recovered.
  */
 function hmib_alarms_close_removed(): int {
+	$removed = hmib_is_main() ? "(h.id IS NULL OR h.deleted = 'on')" : "h.deleted = 'on'";
+
 	$gone = db_fetch_assoc("SELECT DISTINCT a.host_id
 		FROM plugin_hmib_alarms AS a
 		LEFT JOIN host AS h ON h.id = a.host_id
-		WHERE a.status = 'raised' AND (h.id IS NULL OR h.deleted = 'on')");
+		WHERE a.status = 'raised' AND $removed");
 
 	$closed = 0;
 
@@ -874,8 +880,9 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 
 /**
  * Closes the native threshold alarms while thold is enabled. Called on every
- * master run of the main poller, not only when the mode changes: a worker that
- * read the mode just before thold was enabled can still raise afterwards.
+ * master run of every poller, not only when the mode changes: a worker that
+ * read the mode just before thold was enabled can still raise afterwards. The
+ * thold templates, thresholds and lists are the main poller's.
  *
  * Must not be called inside a transaction.
  *
@@ -884,9 +891,12 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 function hmib_threshold_mode_sync(): void {
 	if (hmib_threshold_mode() === 'thold') {
 		hmib_alarms_close(HMIB_THRESHOLD_KINDS, __('threshold alerting moved to thold', 'hmib'));
-		hmib_thold_templates_import();
-		hmib_thold_create_missing();
-		hmib_thold_lists_sync();
+
+		if (hmib_is_main()) {
+			hmib_thold_templates_import();
+			hmib_thold_create_missing();
+			hmib_thold_lists_sync();
+		}
 	}
 }
 
