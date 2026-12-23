@@ -262,13 +262,35 @@ Net-SNMP Device package; where one is missing, those Graphs are skipped.
 Replace the plugin files and open Cacti's Plugin Management page or the Host MIB
 tab.  Upgrading to 4.1.0 also converts the plugin's MyISAM tables to InnoDB,
 creates the alarm and watch list tables, adds hmib_watch.php to the 'Host MIB
-Admin' realm, imports the thold templates when thold is enabled, and removes the
-old `hmib_*_lastrun` settings of the collectors.  When the version in INFO differs from the one Cacti has stored, the plugin
+Admin' realm, imports the thold templates when thold 2.0 or later is enabled,
+and removes the old `hmib_*_lastrun` settings of the collectors.  When the version in INFO differs from the one Cacti has stored, the plugin
 updates the stored version, enables its current hooks, adds the
 `total_time` column to plugin_hmib_hrSWRun_last_seen if it is missing, removes a
 retired `config_form` hook, and deletes the `tests` directory and `phpunit.xml`
 from the plugin directory.  It also writes a warning to the Cacti log for every
 top-level entry of the plugin directory that manifest.json does not list.
+
+Before upgrading to 4.1.0, note that:
+
+* **Threshold alerts start at once.**  The CPU, memory and storage levels
+  default to 70% (warning) and 90% (critical), and are live from the upgrade.
+  Without thold, the first collections can raise warnings across the fleet.  To
+  start with them off, set the levels blank before you upgrade:
+
+  ```sql
+  REPLACE INTO settings (name, value) VALUES
+    ('hmib_alert_cpu_warning', ''), ('hmib_alert_cpu_critical', ''),
+    ('hmib_alert_memory_warning', ''), ('hmib_alert_memory_critical', ''),
+    ('hmib_alert_storage_warning', ''), ('hmib_alert_storage_critical', '');
+  ```
+
+* **thold mode covers existing graphs.**  With thold 2.0 or later enabled, hmib
+  creates thresholds on every existing hmib CPU, storage and Process Count
+  graph, at most 200 per poller run.  Process Count thresholds warn at 500 and
+  are critical at 1000 processes.
+* **The InnoDB conversion runs in the upgrade request.**  Upgrade in a quiet
+  period; the larger the process tables, the longer it takes (timing: see
+  Task 15 validation).
 
 ### Uninstall
 
