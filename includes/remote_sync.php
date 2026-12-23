@@ -495,18 +495,12 @@ function hmib_sync_state_copy(): bool {
  *                          process state of a Device).
  * @param int    $entity_id Its local id; the host id for a baseline.
  *
- * @return bool False, with a WARNING, when it could not be noted. True while
- *              connected, when there is nothing to note.
+ * @return bool False when it could not be noted; the caller logs that. True
+ *              while connected, when there is nothing to note.
  */
 function hmib_sync_note(string $entity, int $entity_id): bool {
 	// Not logged by core, which would retry it: the caller may have a transaction open.
-	if (!hmib_is_cut_off() || db_execute_prepared('INSERT IGNORE INTO plugin_hmib_sync_outbox (entity, entity_id) VALUES (?, ?)', [$entity, $entity_id], false)) {
-		return true;
-	}
-
-	cacti_log('WARNING: Change of ' . $entity . ' ' . $entity_id . ' not noted for the main server: ' . db_error(), false, 'HMIB');
-
-	return false;
+	return !hmib_is_cut_off() || db_execute_prepared('INSERT IGNORE INTO plugin_hmib_sync_outbox (entity, entity_id) VALUES (?, ?)', [$entity, $entity_id], false);
 }
 
 /**
@@ -622,31 +616,46 @@ function hmib_sync_send_batch(PDO $local, PDO $main): bool {
  * @throws RuntimeException When a statement fails.
  */
 function hmib_sync_send_alarms(array $alarms, array $deliveries, PDO $main): void {
+	if (!cacti_sizeof($alarms)) {
+		return;
+	}
+
+	// By that index, as a scan of a small table would lock every alarm of main.
+	$known = array_column(hmib_sync_rows('SELECT id, alarm_key, episode, sequence, suppressed, raise_delivered
+		FROM plugin_hmib_alarms FORCE INDEX (alarm_key)
+		WHERE alarm_key IN (' . implode(', ', array_fill(0, cacti_sizeof($alarms), '?')) . ')
+		FOR UPDATE', array_column($alarms, 'alarm_key'), false, $main), null, 'alarm_key');
 	$main_ids = [];
 
 	foreach ($alarms as $alarm) {
-		$known  = hmib_sync_rows('SELECT id, sequence FROM plugin_hmib_alarms WHERE alarm_key = ? FOR UPDATE', [$alarm['alarm_key']], false, $main)[0] ?? null;
+		$row    = $known[$alarm['alarm_key']] ?? null;
 		$values = array_diff_key($alarm, ['id' => 0]);
 
-		if ($known === null) {
+		if ($row === null) {
 			hmib_sync_insert('INSERT', 'plugin_hmib_alarms', [$values], $main);
-		} elseif ((int) $alarm['sequence'] >= (int) $known['sequence']) {
-			hmib_sync_run('UPDATE plugin_hmib_alarms SET `' . implode('` = ?, `', array_keys($values)) . '` = ? WHERE id = ?', [...array_values($values), $known['id']], $main);
+		} elseif ((int) $alarm['sequence'] >= (int) $row['sequence']) {
+			// Main can have sent or suppressed the raise of this episode meanwhile.
+			if ($alarm['status'] === 'raised' && (int) $alarm['episode'] === (int) $row['episode']) {
+				$values['suppressed']      = max((int) $alarm['suppressed'], (int) $row['suppressed']);
+				$values['raise_delivered'] = max((int) $alarm['raise_delivered'], (int) $row['raise_delivered']);
+			}
+
+			hmib_sync_run('UPDATE plugin_hmib_alarms SET `' . implode('` = ?, `', array_keys($values)) . '` = ? WHERE id = ?', [...array_values($values), $row['id']], $main);
 		}
 
-		$main_ids[$alarm['id']] = $known['id'] ?? db_fetch_insert_id($main);
+		$main_ids[$alarm['id']] = $row['id'] ?? db_fetch_insert_id($main);
 	}
 
 	foreach ($deliveries as $i => $row) {
 		$deliveries[$i] = ['alarm_id' => $main_ids[$row['alarm_id']]] + array_diff_key($row, ['id' => 0]);
 	}
 
-	// Main can have delivered a row that comes up again as pending. The state is
-	// replaced last, as the other columns depend on the old one.
-	$replace = fn (string $column): string => "$column = IF(state = 'delivered' AND VALUES(state) = 'pending', $column, VALUES($column))";
+	// Alarm Manager has what main has as delivered. The state is replaced last,
+	// as the other columns depend on the old one.
+	$replace = fn (string $column): string => "$column = IF(state = 'delivered', $column, VALUES($column))";
 
 	hmib_sync_insert('INSERT', 'plugin_hmib_alarm_outbox', $deliveries, $main,
-		' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map($replace, ['transition', 'payload', 'attempts', 'last_error', 'created', 'updated', 'state'])));
+		' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map($replace, ['poller_id', 'transition', 'payload', 'attempts', 'last_error', 'created', 'updated', 'state'])));
 }
 
 /**

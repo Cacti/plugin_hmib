@@ -134,9 +134,9 @@ if (!function_exists('hmib_test_pdo')) {
 	}
 }
 
-// A fixture's callables also get the connection: the one passed, else the default one.
+// A fixture's callables also get the connection, the one passed or else the default one, and whether core would log.
 if (!function_exists('hmib_test_db_result')) {
-	function hmib_test_db_result($fn, $sql, $params, $default, $db_conn = false) {
+	function hmib_test_db_result($fn, $sql, $params, $default, $db_conn = false, $log = true) {
 		$conn = $db_conn ?: hmib_test_default_connection();
 
 		foreach (array_reverse($GLOBALS['__test_db_fixtures']) as $fixture) {
@@ -147,7 +147,7 @@ if (!function_exists('hmib_test_db_result')) {
 			$match = $fixture['match'];
 
 			if (is_callable($match)) {
-				if (!$match($sql, $params, $conn)) {
+				if (!$match($sql, $params, $conn, $log)) {
 					continue;
 				}
 			} elseif (strpos($sql, $match) === false) {
@@ -162,7 +162,7 @@ if (!function_exists('hmib_test_db_result')) {
 				$GLOBALS['__affected_rows_on'][$pdo] = 0;
 			}
 
-			return is_callable($result) ? $result($sql, $params, $conn) : $result;
+			return is_callable($result) ? $result($sql, $params, $conn, $log) : $result;
 		}
 
 		if (hmib_test_pdo($db_conn) !== null) {
@@ -256,7 +256,7 @@ if (!function_exists('hmib_test_db_execute')) {
 
 		$GLOBALS['__test_db_calls'][] = array('fn' => $fn, 'sql' => $sql, 'params' => $params) + ($conn ? array('conn' => $conn) : array()) + ($log ? array() : array('log' => false));
 
-		return hmib_test_db_result($fn, $sql, $params, true, $db_conn);
+		return hmib_test_db_result($fn, $sql, $params, true, $db_conn, $log);
 	}
 }
 
@@ -293,37 +293,37 @@ if (!function_exists('db_qstr')) {
 
 if (!function_exists('db_fetch_assoc')) {
 	function db_fetch_assoc($sql, $log = true, $db_conn = false) {
-		return hmib_test_db_result('db_fetch_assoc', $sql, array(), array(), $db_conn);
+		return hmib_test_db_result('db_fetch_assoc', $sql, array(), array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_assoc_prepared')) {
 	function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db_conn = false) {
-		return hmib_test_db_result('db_fetch_assoc_prepared', $sql, $params, array(), $db_conn);
+		return hmib_test_db_result('db_fetch_assoc_prepared', $sql, $params, array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_row')) {
 	function db_fetch_row($sql, $log = true, $db_conn = false) {
-		return hmib_test_db_result('db_fetch_row', $sql, array(), array(), $db_conn);
+		return hmib_test_db_result('db_fetch_row', $sql, array(), array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_row_prepared')) {
 	function db_fetch_row_prepared($sql, $params = array(), $log = true, $db_conn = false) {
-		return hmib_test_db_result('db_fetch_row_prepared', $sql, $params, array(), $db_conn);
+		return hmib_test_db_result('db_fetch_row_prepared', $sql, $params, array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_cell')) {
 	function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
-		return hmib_test_db_result('db_fetch_cell', $sql, array(), '', $db_conn);
+		return hmib_test_db_result('db_fetch_cell', $sql, array(), '', $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_cell_prepared')) {
 	function db_fetch_cell_prepared($sql, $params = array(), $col_name = '', $log = true, $db_conn = false) {
-		return hmib_test_db_result('db_fetch_cell_prepared', $sql, $params, '', $db_conn);
+		return hmib_test_db_result('db_fetch_cell_prepared', $sql, $params, '', $db_conn, $log);
 	}
 }
 

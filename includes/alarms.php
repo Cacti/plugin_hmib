@@ -281,6 +281,11 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 		return null;
 	}
 
+	// Read before the transaction, as it can ask the database.
+	$collector = hmib_host_collector((int) ($host['poller_id'] ?? 1));
+
+	// Logged, so that core reconnects an idle connection. Nothing after it is:
+	// core would also retry a statement outside the transaction once that is lost.
 	$ok = db_execute('START TRANSACTION');
 
 	// Creating the row first means the locking read must find it, so a failed
@@ -292,10 +297,10 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 			(alarm_key, host_id, kind, subject)
 			VALUES (?, ?, ?, ?)
 			ON DUPLICATE KEY UPDATE id = id',
-			[$key, $host_id, $kind, $subject]);
+			[$key, $host_id, $kind, $subject], false);
 	}
 
-	$row        = $ok ? db_fetch_row_prepared('SELECT * FROM plugin_hmib_alarms WHERE alarm_key = ? FOR UPDATE', [$key]) : false;
+	$row        = $ok ? db_fetch_row_prepared('SELECT * FROM plugin_hmib_alarms WHERE alarm_key = ? FOR UPDATE', [$key], false) : false;
 	$transition = null;
 
 	if ($row === false || empty($row)) {
@@ -327,18 +332,16 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 		}
 
 		$params[] = $row['id'];
-		$ok       = db_execute_prepared($sql . ' WHERE id = ?', $params) && hmib_sync_note('alarm', (int) $row['id']);
+		$ok       = db_execute_prepared($sql . ' WHERE id = ?', $params, false) && hmib_sync_note('alarm', (int) $row['id']);
 
 		if ($ok && $transition !== null) {
-			$collector = hmib_host_collector((int) ($host['poller_id'] ?? 1));
-
 			// Alarm Manager keeps an alarm's state on the collector that sent its
 			// raise, so the rest of the episode is sent there too, in order.
 			if ($transition === 'updated' || $transition === 'recovered') {
 				$owner     = db_fetch_cell_prepared("SELECT poller_id FROM plugin_hmib_alarm_outbox
 					WHERE alarm_id = ? AND transition = 'raised'
 					ORDER BY id DESC
-					LIMIT 1", [$row['id']]);
+					LIMIT 1", [$row['id']], '', false);
 				$collector = (int) $owner > 0 ? (int) $owner : $collector;
 			}
 			$alarm     = ['episode' => $episode, 'sequence' => $sequence, 'severity' => $next['severity']] + $row;
@@ -347,17 +350,19 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 			$ok = db_execute_prepared('INSERT INTO plugin_hmib_alarm_outbox
 				(alarm_id, host_id, poller_id, transition, payload, created, updated, event_id)
 				VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(?), FROM_UNIXTIME(?), ?)',
-				[$row['id'], $host_id, $collector, $transition, json_encode($event, JSON_INVALID_UTF8_SUBSTITUTE), $now, $now, $event['event_id']])
+				[$row['id'], $host_id, $collector, $transition, json_encode($event, JSON_INVALID_UTF8_SUBSTITUTE), $now, $now, $event['event_id']], false)
 				&& hmib_sync_note('delivery', (int) db_fetch_insert_id());
 		}
 	}
 
-	if ($ok && db_execute('COMMIT')) {
+	if ($ok && db_execute('COMMIT', false)) {
 		return $transition;
 	}
 
-	db_execute('ROLLBACK');
-	cacti_log('ERROR: Unable to store alarm ' . $key, false, 'HMIB');
+	$error = db_error();
+
+	db_execute('ROLLBACK', false);
+	cacti_log('ERROR: Unable to store alarm ' . $key . ': ' . $error, false, 'HMIB');
 
 	return null;
 }
@@ -576,6 +581,11 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 
 	$enabled = api_plugin_is_enabled('alarmmanager');
 	$waiting = [];
+	$note    = function (string $entity, $id): void {
+		if (!hmib_sync_note($entity, (int) $id)) {
+			cacti_log('WARNING: Change of ' . $entity . ' ' . $id . ' not noted for the main server: ' . db_error(), false, 'HMIB');
+		}
+	};
 
 	foreach ($rows as $row) {
 		// Alarm Manager drops a sequence at or below the last one it saw for a
@@ -640,7 +650,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 			[$state, $attempts, $error, $row['id']]);
 
 		if ($state !== 'pending') {
-			hmib_sync_note('delivery', (int) $row['id']);
+			$note('delivery', $row['id']);
 		}
 
 		// The episode keeps a late row from marking a newer raise of the alarm.
@@ -649,7 +659,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		if ($flag !== '') {
 			db_execute_prepared("UPDATE plugin_hmib_alarms SET $flag = 1 WHERE id = ? AND episode = ?",
 				[$row['alarm_id'], (int) ($event['episode_id'] ?? 0)]);
-			hmib_sync_note('alarm', (int) $row['alarm_id']);
+			$note('alarm', $row['alarm_id']);
 		}
 	}
 
@@ -664,7 +674,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		if (!$in_maint((int) $alarm['host_id'])) {
 			db_execute_prepared("UPDATE plugin_hmib_alarms SET status = 'cleared'
 				WHERE id = ? AND status = 'raised' AND suppressed = 1 AND raise_delivered = 0", [$alarm['id']]);
-			hmib_sync_note('alarm', (int) $alarm['id']);
+			$note('alarm', $alarm['id']);
 		}
 	}
 

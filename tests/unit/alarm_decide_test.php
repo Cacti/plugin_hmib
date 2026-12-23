@@ -193,6 +193,38 @@ it('rolls the alarm back when its outbox row cannot be written', function () {
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
 });
 
+it('lets core retry no statement of the alarm transaction', function (bool $fails) {
+	$seen = array();
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FOR UPDATE', hmib_test_alarm_row(array('status' => 'raised', 'severity' => 'major')));
+	hmib_test_mock_db('db_fetch_assoc', 'FROM poller', array(array('id' => '2')));
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+	$GLOBALS['__test_db_error'] = 'Deadlock found';
+
+	if ($fails) {
+		hmib_test_mock_db('db_execute_prepared', 'INSERT INTO plugin_hmib_alarm_outbox', false);
+	}
+
+	foreach (array('db_execute', 'db_execute_prepared', 'db_fetch_row_prepared', 'db_fetch_cell_prepared', 'db_fetch_assoc') as $fn) {
+		hmib_test_mock_db($fn, function ($sql, $params, $conn, $log) use (&$seen) {
+			$seen[] = array(strtok($sql, " \n") . (str_contains($sql, 'FROM poller') ? ' poller' : ''), $log);
+
+			return false;
+		}, null);
+	}
+
+	expect(hmib_alarm_apply(array('id' => 3, 'poller_id' => 2), 'cpu', '', null, array()))->toBe($fails ? null : 'recovered');
+	unset($GLOBALS['__test_db_error']);
+
+	// With logging, core retries a deadlocked statement outside the transaction the server has rolled
+	// back. START TRANSACTION keeps it, as it also lets core reconnect.
+	$start = array_search(array('START', true), $seen, true);
+	expect($start)->toBeInt();
+	expect(array_slice($seen, $start + 1))->toBe(array_map(fn ($verb) => array($verb, false),
+		array('SELECT', 'UPDATE', 'SELECT', 'INSERT', $fails ? 'ROLLBACK' : 'COMMIT')));
+	expect($GLOBALS['__test_cacti_log'])->toBe($fails ? array('ERROR: Unable to store alarm hmib:3:cpu: Deadlock found') : array());
+})->with(array('stored' => array(false), 'refused' => array(true)));
+
 it('keeps a safe subject and hashes one Alarm Manager would reject', function (string $subject) {
 	$key = hmib_alarm_key(3, 'storage', $subject);
 

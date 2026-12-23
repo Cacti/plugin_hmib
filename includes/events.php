@@ -172,6 +172,10 @@ function hmib_process_events_diff(array $state, array $current, int $now): array
  * state, records the events and stores the new state. Called by the poller
  * after a running-process collection that returned rows.
  *
+ * On a cut-off run all of it is stored, with its notes for the main server, or
+ * none: then the next collection finds the changes again. Such a run opens and
+ * commits its own transaction, so do not call this inside one.
+ *
  * @param int      $host_id The Cacti host id.
  * @param int|null $now     The time of the collection; now when omitted.
  *
@@ -224,56 +228,45 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 
 	$result = hmib_process_events_diff($state, $current, $now);
 
+	// Connected, core logs a failed statement and the others still run. Cut off,
+	// nothing runs after a failure, and core does not log it: it would also retry
+	// it, outside the transaction the server has rolled back.
+	$connected = !hmib_is_cut_off();
+	$ok        = $connected || db_execute('START TRANSACTION');
+
 	foreach ($result['events'] as $event) {
-		$stored = db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_events
+		$ok = ($connected || $ok) && db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_events
 			(host_id, name, event, instances_before, instances_after, up_seconds, time)
 			VALUES (?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?))',
-			[$host_id, substr($event['name'], 0, 64), $event['event'], $event['before'], $event['after'], $event['up_seconds'], $now]);
+			[$host_id, substr($event['name'], 0, 64), $event['event'], $event['before'], $event['after'], $event['up_seconds'], $now], $connected)
+			&& hmib_sync_note('event', (int) db_fetch_insert_id());
+	}
 
-		if ($stored) {
-			hmib_sync_note('event', (int) db_fetch_insert_id());
+	$ok = ($connected || $ok) && db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id], $connected);
+
+	// Keep each statement a reasonable size on Devices with many processes.
+	foreach (array_chunk($result['state'], 200, true) as $entries) {
+		$params = [];
+
+		foreach ($entries as $name => $entry) {
+			array_push($params, $host_id, substr((string) $name, 0, 64), implode(',', $entry['pids']), $entry['up'] ? 1 : 0, $entry['since'], $entry['new'] ? 1 : 0);
 		}
+
+		$ok = ($connected || $ok) && db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_state
+			(host_id, name, pids, up, since, is_new)
+			VALUES ' . implode(', ', array_fill(0, cacti_sizeof($entries), '(?, ?, ?, ?, ?, ?)')), $params, $connected);
 	}
 
-	db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id]);
+	if (!$connected && !($ok && hmib_sync_note('baseline', $host_id) && db_execute('COMMIT', false))) {
+		$error = db_error();
 
-	$values = [];
-	$params = [];
+		db_execute('ROLLBACK', false);
+		cacti_log('WARNING: Process events of Device[' . $host_id . '] not recorded, the next collection finds them again: ' . $error, false, 'HMIB');
 
-	foreach ($result['state'] as $name => $entry) {
-		$values[] = '(?, ?, ?, ?, ?, ?)';
-		array_push($params, $host_id, substr((string) $name, 0, 64), implode(',', $entry['pids']), $entry['up'] ? 1 : 0, $entry['since'], $entry['new'] ? 1 : 0);
-
-		// Keep each statement a reasonable size on Devices with many processes.
-		if (count($values) >= 200) {
-			hmib_process_events_store_state($values, $params);
-			$values = [];
-			$params = [];
-		}
+		return [];
 	}
-
-	if (cacti_sizeof($values)) {
-		hmib_process_events_store_state($values, $params);
-	}
-
-	hmib_sync_note('baseline', $host_id);
 
 	return $result['events'];
-}
-
-/**
- * Inserts one batch of state rows.
- *
- * @param string[] $values One '(?, ?, ?, ?, ?, ?)' per row.
- * @param array    $params The bound values of every row, in order.
- *
- * @return void
- */
-function hmib_process_events_store_state(array $values, array $params): void {
-	db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_state
-		(host_id, name, pids, up, since, is_new)
-		VALUES ' . implode(', ', $values),
-		$params);
 }
 
 /**
