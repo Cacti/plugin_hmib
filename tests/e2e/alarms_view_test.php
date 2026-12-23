@@ -133,7 +133,13 @@ it('links an Alarms row to the Device only for a user who may edit Devices', fun
 
 	hmib_e2e_assert_clean($page);
 	expect($page['body'])->toContain($link);
-	expect(hmib_e2e_get($GLOBALS['__hmib_e2e'], $path)['body'])->not->toContain($link);
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], $path);
+
+	hmib_e2e_assert_clean($page);
+	// without the drop downs, which name every Device
+	expect(hmib_e2e_text(preg_replace('/<select.*?<\/select>/s', '', $page['body'])))->toContain('shown-alm-host');
+	expect($page['body'])->not->toContain($link);
 });
 
 it('shows the dashboard card and its empty state', function () {

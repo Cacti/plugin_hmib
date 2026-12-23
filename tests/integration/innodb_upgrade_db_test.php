@@ -94,8 +94,12 @@ it('warns about a table it cannot convert, and goes on', function () {
 	hmib_test_sql('ALTER TABLE plugin_hmib_hrSWRun ENGINE=MyISAM');
 	hmib_test_mock_db('db_execute', 'ALTER TABLE `plugin_hmib_hrSystem`', false);
 
-	expect(hmib_convert_innodb())->toContain('plugin_hmib_hrSWRun')->not->toContain('plugin_hmib_hrSystem');
-	expect($GLOBALS['__test_cacti_log'])->toContain('WARNING: Could not convert table plugin_hmib_hrSystem to InnoDB');
+	try {
+		expect(hmib_convert_innodb())->toContain('plugin_hmib_hrSWRun')->not->toContain('plugin_hmib_hrSystem');
+		expect($GLOBALS['__test_cacti_log'])->toContain('WARNING: Could not convert table plugin_hmib_hrSystem to InnoDB');
+	} finally {
+		hmib_test_sql('ALTER TABLE plugin_hmib_hrSystem ENGINE=InnoDB');
+	}
 });
 
 it('is a no-op the second time', function () {

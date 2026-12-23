@@ -103,7 +103,8 @@ it('filters the Process Events rows', function (string $query, array $shown) {
 ));
 
 it('says that no Process Events were found', function (string $view) {
-	expect(hmib_e2e_evt_results('view=' . $view . '&filter=nomatch'))->toContain('No Process Events Found');
+	expect(hmib_e2e_evt_results('view=' . $view . '&filter=nomatch'))->toContain('No Process Events Found')
+		->toContain('Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added.');
 })->with(array('events', 'stability'));
 
 it('links a Process Events row to the Device only for a user who may edit Devices', function (string $view) {
@@ -119,5 +120,11 @@ it('links a Process Events row to the Device only for a user who may edit Device
 
 	hmib_e2e_assert_clean($page);
 	expect($page['body'])->toContain($link);
-	expect(hmib_e2e_get($GLOBALS['__hmib_e2e'], $path)['body'])->not->toContain($link);
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], $path);
+
+	hmib_e2e_assert_clean($page);
+	// without the drop downs, which name every Device
+	expect(hmib_e2e_text(preg_replace('/<select.*?<\/select>/s', '', $page['body'])))->toContain('shown-evt-host');
+	expect($page['body'])->not->toContain($link);
 })->with(array('events', 'stability'));

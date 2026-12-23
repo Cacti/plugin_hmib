@@ -262,6 +262,8 @@ it('returns to the list when no rule is checked', function () {
 	expect($response['status'])->toBe(302);
 	expect($response['headers']['location'])->toBe(array('hmib_watch.php?header=false'));
 	expect($response['body'])->not->toContain('selected_items');
+	// core's message 40, shown on the next page of the session
+	expect(hmib_e2e_watch_page()['body'])->toContain('You must select at least one object from the list.');
 });
 
 it('keeps the deleted Device of a rule instead of widening it to Any', function () {
@@ -275,9 +277,18 @@ it('keeps the deleted Device of a rule instead of widening it to Any', function 
 
 it('lists as many rules as the row count asks for', function (string $rows, array $shown) {
 	hmib_test_sql("INSERT INTO plugin_hmib_watch (name) VALUES ('cccproc'), ('aaaproc'), ('bbbproc')");
+	$old = hmib_test_sql("SELECT value FROM settings WHERE name = 'num_rows_table'")->fetchColumn();
 	hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('num_rows_table', '2')");
 
-	$list = hmib_e2e_watch_page('hmib_watch.php?header=false&filter=&rows=' . $rows);
+	try {
+		$list = hmib_e2e_watch_page('hmib_watch.php?header=false&filter=&rows=' . $rows);
+	} finally {
+		if ($old === false) {
+			hmib_test_sql("DELETE FROM settings WHERE name = 'num_rows_table'");
+		} else {
+			hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('num_rows_table', ?)", array($old));
+		}
+	}
 
 	hmib_e2e_assert_clean($list);
 	preg_match_all('/(aaa|bbb|ccc)proc/', $list['text'], $names);
