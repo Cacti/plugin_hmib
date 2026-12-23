@@ -26,6 +26,11 @@
 chdir(__DIR__);
 chdir('../..');
 
+// Has core leave out its connection to the main server, which a cut-off worker does not use and may wait seconds for.
+if (in_array('--cut-off', $_SERVER['argv'] ?? [], true)) {
+	$conn_mode = 'offline';
+}
+
 include('./include/cli_check.php');
 include_once('./lib/poller.php');
 
@@ -172,6 +177,13 @@ if ($cut_off) {
 } elseif (!$connected && !$mainrun) {
 	print 'WARNING: The main Cacti database is not reachable from this Data Collector, Device[' . ($discover_id != '' ? $discover_id : $host_id) . "] is not collected\n";
 	exit(0);
+}
+
+// Core skips these hooks on a remote without a connection to main; they set the OID maps and the settings' defaults.
+if (!$connected) {
+	require_once(__DIR__ . '/setup.php');
+	hmib_config_arrays();
+	hmib_config_settings();
 }
 
 // Main would keep the session of a lost link for hours, with its Device lock and

@@ -83,7 +83,8 @@ afterEach(function () {
  *                            or a statement from which on the main server is out of reach, and
  *                            lost_skip, how many of them pass before it is.
  *
- * @return array{exit: int, out: string, log: array<int, array>}
+ * @return array{exit: int, out: string, log: array<int, array>, asked_main: bool} asked_main: whether it
+ *                            tried to connect to the main server.
  */
 function hmib_test_poller_script(array $args, array $harness): array {
 	$root = sys_get_temp_dir() . '/hmib-remote-' . bin2hex(random_bytes(6));
@@ -93,25 +94,34 @@ function hmib_test_poller_script(array $args, array $harness): array {
 	mkdir($root . '/include', 0700);
 	mkdir($root . '/lib', 0700);
 
-	copy(__DIR__ . '/../../poller_hmib.php', $hmib . '/poller_hmib.php');
+	foreach (array('poller_hmib.php', 'setup.php', 'INFO') as $file) {
+		copy(__DIR__ . '/../../' . $file, $hmib . '/' . $file);
+	}
 
 	foreach (glob(__DIR__ . '/../../includes/*.php') as $file) {
 		copy($file, $hmib . '/includes/' . basename($file));
 	}
 
-	foreach (array('poller.php', 'snmp.php', 'ping.php') as $file) {
+	foreach (array('poller.php', 'snmp.php', 'ping.php', 'database.php', 'functions.php') as $file) {
 		file_put_contents($root . '/lib/' . $file, "<?php\n");
 	}
-
-	// For the usage text.
-	file_put_contents($hmib . '/setup.php', "<?php\nconst COPYRIGHT_YEARS = '';\nfunction plugin_hmib_version() { return array('version' => '0'); }\n");
 
 	// Stands in for include/global.php on a remote: both servers connected, settings primed from the local one.
 	file_put_contents($root . '/include/cli_check.php', <<<'PHP'
 <?php
 define('POLLER_VERBOSITY_MEDIUM', 3);
+define('COPYRIGHT_YEARS', '');
 $__harness = json_decode(getenv('HMIB_TEST_HARNESS'), true);
 $config    = array('poller_id' => $__harness['poller_id'], 'connection' => $__harness['connection'], 'base_path' => dirname(__DIR__), 'library_path' => dirname(__DIR__) . '/lib', 'config_options_array' => array('log_verbosity' => '1', 'hmib_enabled' => 'local copy'));
+
+// A remote always tries to connect to main, unless its caller asked for no connection.
+if ($config['poller_id'] > 1) {
+	if (($conn_mode ?? '') === 'offline') {
+		$config['connection'] = 'offline';
+	} else {
+		touch(getenv('HMIB_TEST_LOG') . '.main');
+	}
+}
 
 foreach (array('default', 'hostname', 'username', 'password', 'port', 'ssl', 'ssl_key', 'ssl_cert', 'ssl_ca') as $__field) {
 	${'database_' . $__field}  = 'local_' . $__field;
@@ -133,10 +143,8 @@ class Hmib_Harness_Connection extends PDO {
 }
 
 $local_db_cnn_id   = new Hmib_Harness_Connection('local');
-$remote_db_cnn_id  = $__harness['connection'] === 'online' ? new Hmib_Harness_Connection('main') : false;
+$remote_db_cnn_id  = $config['connection'] === 'online' ? new Hmib_Harness_Connection('main') : false;
 $database_sessions = array('local_hostname:local_port:local_default' => $local_db_cnn_id, 'main_hostname:main_port:main_default' => $remote_db_cnn_id);
-$hrSystem          = array('users' => '.1.3.6.1.2.1.25.1.5.0');
-$hrStorage         = $hrProcessor = array('index' => '.1.3.6.1.2.1.25.2.3.1.1');
 $__lost            = false;
 
 function hmib_harness_log(array $entry) {
@@ -182,17 +190,21 @@ function db_fetch_row($sql, $log = true, $conn = false) { return hmib_harness_db
 function db_fetch_row_prepared($sql, $params = array(), $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, array(), $log, $conn); }
 function db_fetch_cell($sql, $col = '', $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, '', $log, $conn); }
 function db_fetch_cell_prepared($sql, $params = array(), $col = '', $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, '', $log, $conn); }
+function db_table_exists($table) { return true; }
 function db_index_exists($table, $index) { return true; }
 function db_affected_rows() { return 1; }
 function db_fetch_insert_id() { return 77; }
 function db_error() { return ''; }
 
+// Like core, a setting without a row has the default that the config_settings hook gave it, or else is null.
 function read_config_option($name, $force = false) {
-	global $config;
+	global $config, $settings;
 
-	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'db' => hmib_harness_default()->name, 'cached' => array_keys($config['config_options_array'] ?? array())));
+	$value = $GLOBALS['__harness']['settings'][$name] ?? array_merge(...array_values($settings ?? array()))[$name]['default'] ?? null;
 
-	return $GLOBALS['__harness']['settings'][$name] ?? '';
+	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'value' => $value, 'db' => hmib_harness_default()->name, 'cached' => array_keys($config['config_options_array'] ?? array())));
+
+	return $value;
 }
 
 // Like core, a write empties the CLI settings cache, and is always logged.
@@ -215,7 +227,15 @@ function api_plugin_db_add_column($plugin, $table, $column) {}
 function api_plugin_db_table_create($plugin, $table, $data) { db_execute("CREATE TABLE `$table`"); }
 function cacti_sizeof($array) { return is_countable($array) ? count($array) : 0; }
 function cacti_log($message) { hmib_harness_log(array('fn' => 'cacti_log', 'message' => $message)); }
+function get_current_page() { return basename($_SERVER['SCRIPT_NAME']); }
 function __($text) { return $text; }
+
+// As api_plugin_run_plugin_hook() does for a plugin without an offline capability in its INFO.
+if ($config['poller_id'] == 1 || $config['connection'] === 'online') {
+	require_once dirname(__DIR__) . '/plugins/hmib/setup.php';
+	hmib_config_arrays();
+	hmib_config_settings();
+}
 PHP);
 
 	$log = $root . '/calls.log';
@@ -240,7 +260,7 @@ PHP);
 		fclose($pipes[2]);
 		$exit = proc_close($process);
 
-		return array('exit' => $exit, 'out' => $out . $err, 'log' => array_map(fn ($line) => json_decode($line, true), array_filter(explode("\n", (string) file_get_contents($log)))));
+		return array('exit' => $exit, 'out' => $out . $err, 'log' => array_map(fn ($line) => json_decode($line, true), array_filter(explode("\n", (string) file_get_contents($log)))), 'asked_main' => file_exists($log . '.main'));
 	} finally {
 		exec('rm -rf ' . escapeshellarg($root));
 	}
@@ -395,6 +415,11 @@ function hmib_test_script_launches(array $run): array {
 	return array_values(array_column(array_filter($run['log'], fn ($entry) => $entry['fn'] === 'exec_background'), 'args'));
 }
 
+/** The answer that has a script find Device 30, of this remote and up. */
+function hmib_test_script_device(): array {
+	return array('FROM host WHERE id = ?' => array_fill_keys(array('snmp_community', 'snmp_version', 'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1') + array('id' => '30', 'description' => 'd30', 'hostname' => 'h30', 'poller_id' => '3', 'status' => '3'));
+}
+
 /** A remote with collection and discovery on, Devices to collect and to discover, and every lock free. */
 function hmib_test_remote_harness(string $connection, array $collect, array $discover = array()): array {
 	return array(
@@ -469,6 +494,51 @@ it('takes the mode from the master', function () {
 	expect($run['log'])->toBe(array());
 });
 
+it('connects to the main server in every process but the workers of a cut-off run', function (array $args, bool $asks) {
+	$run = hmib_test_poller_script($args, hmib_test_remote_harness('online', array()));
+
+	expect($run['exit'])->toBe(0);
+	expect($run['asked_main'])->toBe($asks);
+})->with(array(
+	'a main run'                 => array(array('-M'), true),
+	'a collector'                => array(array('--host-id=30'), true),
+	'a discovery worker'         => array(array('--discover-host=30'), true),
+	'a cut-off collector'        => array(array('--host-id=30', '--cut-off'), false),
+	'a cut-off discovery worker' => array(array('--discover-host=30', '--cut-off'), false),
+	'an invalid switch'          => array(array('--host-id=30', '--cut-off=0'), true),
+));
+
+it('collects a Device while cut off, though core skips the hook that sets the OID maps', function (string $connection) {
+	$harness             = hmib_test_remote_harness($connection, array());
+	$harness['answers'] += hmib_test_script_device();
+
+	$run = hmib_test_poller_script(array('--host-id=30', '--cut-off'), $harness);
+
+	expect($run['out'])->toBe('');
+	expect($run['exit'])->toBe(0);
+
+	$stored = array_values(array_filter($run['log'], fn ($entry) => ($entry['sql'] ?? '') === 'UPDATE plugin_hmib_hrSystem SET users = ? WHERE host_id = ?'));
+	expect(array_column($stored, 'db'))->toBe(array('local'));
+})->with(array('offline', 'recovery', 'main answers again' => 'online'));
+
+it('reads a setting without a row as its default while cut off', function (string $connection, array $args, array $defaults) {
+	$harness             = hmib_test_remote_harness($connection, array());
+	$harness['settings'] = array('hmib_enabled' => 'on', 'hmib_remote_collection' => 'on');
+	$harness['answers'] += hmib_test_script_device() + array('hmib_remote_config' => '2');
+
+	$run   = hmib_test_poller_script($args, $harness);
+	$reads = array_column(array_filter($run['log'], fn ($entry) => $entry['fn'] === 'read_config_option'), 'value', 'name');
+
+	expect($run['exit'])->toBe(0);
+	expect(array_intersect_key($reads, $defaults))->toEqual($defaults);
+})->with(array(
+	'a main run'                => array('offline', array('-M'), array('hmib_autodiscovery' => 'on', 'hmib_concurrent_processes' => '10', 'hmib_events_retention_days' => '30')),
+	'a main run in recovery'    => array('recovery', array('-M'), array('hmib_autodiscovery' => 'on', 'hmib_concurrent_processes' => '10', 'hmib_events_retention_days' => '30')),
+	// A frequency of null would turn the collector off.
+	'a collector'               => array('offline', array('--host-id=30', '--cut-off'), array('hmib_hrStorage_freq' => '3600', 'hmib_alert_collection_failures' => '3')),
+	'a collector, main is back' => array('online', array('--host-id=30', '--cut-off'), array('hmib_hrStorage_freq' => '3600', 'hmib_alert_collection_failures' => '3')),
+));
+
 it('only sends what is left while the setting is off', function () {
 	$harness             = array('settings' => array('hmib_enabled' => 'on')) + hmib_test_remote_harness('online', array('30'));
 	$harness['answers'] += array('SHOW TABLES LIKE' => 'the table');
@@ -532,10 +602,7 @@ it('stops a connected run when the main database goes away', function (string $l
 it('leaves main alone once a worker has lost it', function () {
 	$harness              = hmib_test_remote_harness('online', array());
 	$harness['settings'] += array('hmib_hrStorage_freq' => '300', 'hmib_hrProcessor_freq' => '300');
-	$harness['answers']  += array(
-		'information_schema.TABLES' => array('engine' => 'InnoDB', 'task_key' => 3),
-		'FROM host WHERE id = ?'    => array_fill_keys(array('snmp_community', 'snmp_version', 'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1') + array('id' => '30', 'description' => 'd30', 'hostname' => 'h30', 'poller_id' => '3', 'status' => '3'),
-	);
+	$harness['answers']  += hmib_test_script_device() + array('information_schema.TABLES' => array('engine' => 'InnoDB', 'task_key' => 3));
 
 	$args = array('--host-id=30', '--manual', '--poll-token=0123456789abcdef');
 	$kept = hmib_test_poller_script($args, $harness);
