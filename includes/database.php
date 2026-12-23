@@ -23,23 +23,12 @@
 */
 
 /**
- * Creates (if not already present) all of this plugin's database
- * tables: plugin_hmib_hrDevices and the other Host Resources data
- * tables, type/system tables, and the process-lock table. Called from
- * plugin_hmib_install().
+ * Creates every table and column of this plugin that is missing, without the
+ * default rows. An install and a remote's local database share it.
  *
  * @return void
- *
- * @global array $config           Cacti global configuration array;
- *                                 used to include the database library.
- * @global mixed $database_default Reserved/declared for parity with
- *                                 other setup functions; not used
- *                                 directly here.
  */
-function hmib_setup_table(): void {
-	global $config, $database_default;
-	include_once($config['library_path'] . '/database.php');
-
+function hmib_tables_create(): void {
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrDevices` (
 		`host_id` int(10) unsigned NOT NULL,
 		`index` int(10) unsigned NOT NULL,
@@ -157,7 +146,7 @@ function hmib_setup_table(): void {
 
 	hmib_processes_setup();
 
-	db_execute("CREATE TABLE `plugin_hmib_types` (
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_types` (
 		`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
 		`oid` varchar(40) NOT NULL,
 		`description` varchar(30) NOT NULL,
@@ -166,7 +155,7 @@ function hmib_setup_table(): void {
 		ENGINE=InnoDB
 		COMMENT='OID Types for the Host MIB Resources';");
 
-	db_execute("CREATE TABLE `plugin_hmib_hrSystemTypes` (
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSystemTypes` (
 		`id` INT(10) unsigned NOT NULL AUTO_INCREMENT,
 		`sysObjectID` VARCHAR(100) NOT NULL,
 		`sysDescrMatch` VARCHAR(100) NOT NULL,
@@ -178,7 +167,7 @@ function hmib_setup_table(): void {
 		ENGINE=InnoDB
 		COMMENT='Maps OS Names and Versions to Object ID';");
 
-	db_execute("CREATE TABLE `plugin_hmib_hrSWRun_ignore` (
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun_ignore` (
 		`name` varchar(64) NOT NULL,
 		`enabled` char(2) NOT NULL default '',
 		`notes` varchar(255) NOT NULL default '',
@@ -186,7 +175,29 @@ function hmib_setup_table(): void {
 		ENGINE=InnoDB
 		COMMENT='The process names that we are interested in tracking at the host level';");
 
-	db_execute("INSERT INTO `plugin_hmib_hrSystemTypes` VALUES
+	hmib_type_frequency_setup();
+}
+
+/**
+ * Creates (if not already present) all of this plugin's database
+ * tables, fills in the default OS types and Host Resources types, and adds
+ * the indexes it needs on core's tables. Called from plugin_hmib_install().
+ *
+ * @return void
+ *
+ * @global array $config           Cacti global configuration array;
+ *                                 used to include the database library.
+ * @global mixed $database_default Reserved/declared for parity with
+ *                                 other setup functions; not used
+ *                                 directly here.
+ */
+function hmib_setup_table(): void {
+	global $config, $database_default;
+	include_once($config['library_path'] . '/database.php');
+
+	hmib_tables_create();
+
+	db_execute("INSERT INTO `plugin_hmib_hrSystemTypes` (id, sysObjectID, sysDescrMatch, name, version) VALUES
 		(1,'.1.3.6.1.4.1.311.1.1.3.1.1',  'Version 6.1','Windows 7','7'),
 		(2,'.1.3.6.1.4.1.311.1.1.3.1.2',  'Version 6.1','Windows 2008 Server','2008'),
 		(3,'.1.3.6.1.4.1.311.1.1.3.1.3',  'Version 6.1','Windows 2008 Domain Contr','2008'),
@@ -215,8 +226,6 @@ function hmib_setup_table(): void {
 		(27,'.1.3', 'UCOS','Cisco Unity','CUC'),
 		(28,'.1.3.6.1.4.1.2.3.1.2.1.1.3', 'IBM%AIX%06.01%','AIX','6.1'),
 		(29,'', 'VMware ESXi','VMware ESXi','ESXi');");
-
-	hmib_type_frequency_setup();
 
 	db_execute("INSERT INTO `plugin_hmib_types` VALUES
 		(1,'.1.3.6.1.2.1.25.3.1.12','Co-Processor'),

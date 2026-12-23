@@ -18,6 +18,8 @@
  * in poller_hmib_check_host_test.php.
  */
 
+require_once __DIR__ . '/../support/remote.php';
+
 if (!function_exists('exec_background')) {
 	function exec_background($filename, $args = '', $redirect_args = '') {
 		$GLOBALS['__exec_background'][] = $filename . $args;
@@ -29,8 +31,6 @@ if (!function_exists('debug')) {
 		$GLOBALS['__debug_out'][] = (string) $message;
 	}
 }
-
-const HMIB_REMOTE_TEST_FIELDS = array('default', 'hostname', 'username', 'password', 'port', 'ssl', 'ssl_key', 'ssl_cert', 'ssl_ca');
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/database.php';
@@ -53,14 +53,7 @@ beforeAll(function () {
 });
 
 beforeEach(function () {
-	$GLOBALS['__remote_restore'] = array('config' => $GLOBALS['config']);
-
-	foreach (array('database_', 'rdatabase_') as $prefix) {
-		foreach (HMIB_REMOTE_TEST_FIELDS as $field) {
-			$GLOBALS['__remote_restore']['globals'][$prefix . $field] = $GLOBALS[$prefix . $field] ?? null;
-		}
-	}
-
+	hmib_test_remote_save();
 	hmib_test_reset_db_mocks();
 	unset($GLOBALS['hmib_local_db'], $GLOBALS['hmib_local_paths'], $GLOBALS['database_sessions']);
 	$GLOBALS['__test_db_calls']         = array();
@@ -72,42 +65,12 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	$GLOBALS['config'] = $GLOBALS['__remote_restore']['config'];
-
-	foreach ($GLOBALS['__remote_restore']['globals'] as $name => $value) {
-		if ($value === null) {
-			unset($GLOBALS[$name]);
-		} else {
-			$GLOBALS[$name] = $value;
-		}
-	}
-
-	unset($GLOBALS['hmib_local_db'], $GLOBALS['hmib_local_paths'], $GLOBALS['database_sessions'], $GLOBALS['hmib_task_registry_converted']);
+	hmib_test_remote_restore();
+	unset($GLOBALS['hmib_task_registry_converted']);
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_config']           = array();
 	$GLOBALS['__test_disabled_plugins'] = array();
 });
-
-/** Sets up a remote's two servers: config.php's local one and the main one. */
-function hmib_test_remote_servers(string $connection, int $poller_id = 3): void {
-	$GLOBALS['config']['poller_id']  = $poller_id;
-	$GLOBALS['config']['connection'] = $connection;
-
-	foreach (HMIB_REMOTE_TEST_FIELDS as $field) {
-		$GLOBALS['database_' . $field]  = 'local_' . $field;
-		$GLOBALS['rdatabase_' . $field] = 'main_' . $field;
-	}
-
-	$GLOBALS['database_sessions'] = array(
-		'local_hostname:local_port:local_default' => 'local connection',
-		'main_hostname:main_port:main_default'    => 'main connection',
-	);
-}
-
-/** The connection Cacti's db_* functions use when none is passed. */
-function hmib_test_default_connection(): ?string {
-	return $GLOBALS['database_sessions'][$GLOBALS['database_hostname'] . ':' . $GLOBALS['database_port'] . ':' . $GLOBALS['database_default']] ?? null;
-}
 
 /**
  * Runs poller_hmib.php as a subprocess in a fake Cacti tree.

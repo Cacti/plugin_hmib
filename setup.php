@@ -30,6 +30,7 @@ require_once(__DIR__ . '/includes/thresholds.php');
 require_once(__DIR__ . '/includes/remote.php');
 require_once(__DIR__ . '/includes/alarms.php');
 require_once(__DIR__ . '/includes/watch.php');
+require_once(__DIR__ . '/includes/remote_sync.php');
 require_once(__DIR__ . '/includes/thold.php');
 
 /**
@@ -110,7 +111,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
-	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes')");
+	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox')");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_processes`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_types`');
 }

@@ -109,6 +109,24 @@ function hmib_test_db_settings() {
 }
 
 /**
+ * Open a new PDO connection to the test database.
+ *
+ * @return PDO The connection.
+ *
+ * @throws PDOException When the database cannot be reached.
+ */
+function hmib_test_open(): PDO {
+	$settings = hmib_test_db_settings();
+	$dsn      = 'mysql:host=' . $settings['host'] . ';port=' . $settings['port'] . ';dbname=' . $settings['name'] . ';charset=utf8mb4';
+
+	return new PDO($dsn, $settings['user'], $settings['pass'], array(
+		PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+		PDO::ATTR_TIMEOUT            => 3,
+		PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+	));
+}
+
+/**
  * Open (once) a PDO connection to a database that has a Cacti schema.
  *
  * @return PDO|null The connection, or null when none is reachable.
@@ -126,21 +144,37 @@ function hmib_test_connect() {
 		return null;
 	}
 
-	$settings = hmib_test_db_settings();
-	$dsn      = 'mysql:host=' . $settings['host'] . ';port=' . $settings['port'] . ';dbname=' . $settings['name'] . ';charset=utf8mb4';
-
 	try {
-		$pdo = new PDO($dsn, $settings['user'], $settings['pass'], array(
-			PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-			PDO::ATTR_TIMEOUT            => 3,
-			PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-		));
+		$pdo = hmib_test_open();
 
 		if (!$pdo->query("SHOW TABLES LIKE 'graph_local'")->fetchColumn()) {
 			$pdo = null;
 		}
 	} catch (PDOException $e) {
 		$pdo = null;
+	}
+
+	return $pdo;
+}
+
+/**
+ * Open a connection that stands in for a remote's local database: each given
+ * table is shadowed there by an empty temporary copy, so what is written to it
+ * stays on that connection and goes when it closes. A table left out is the
+ * main one, for reads and writes alike.
+ *
+ * @param string[] $tables Existing tables to shadow, core's or the plugin's.
+ *
+ * @return PDO The connection.
+ */
+function hmib_test_local_server(array $tables): PDO {
+	$pdo = hmib_test_open();
+
+	foreach ($tables as $table) {
+		$create = $pdo->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1];
+
+		// Its own ids start at 1, as on a new server.
+		$pdo->exec(preg_replace(array('/^CREATE TABLE/', '/ AUTO_INCREMENT=\d+/'), array('CREATE TEMPORARY TABLE', ''), $create));
 	}
 
 	return $pdo;
@@ -162,37 +196,20 @@ function hmib_test_sql($sql, $params = array()) {
 }
 
 /**
- * Create the plugin tables from the install code when they are missing.
+ * Create the plugin tables with the install code when they are missing, and
+ * bring tables from an earlier run up to date, the local-only sync outbox included.
  *
  * @return void
  */
 function hmib_test_create_plugin_tables() {
-	$GLOBALS['__test_db_calls']     = array();
-	$GLOBALS['__test_added_columns'] = array();
-
-	hmib_setup_table();
-
-	foreach ($GLOBALS['__test_db_calls'] as $call) {
-		if (strpos($call['sql'], 'CREATE TABLE') === 0) {
-			hmib_test_connect()->exec(preg_replace('/^CREATE TABLE (?!IF NOT EXISTS)/', 'CREATE TABLE IF NOT EXISTS ', $call['sql']));
-		}
-	}
-
-	// A table from an earlier run needs the columns added since.
-	foreach ($GLOBALS['__test_added_columns'] as list($table, $column)) {
-		$null    = isset($column['NULL']) && $column['NULL'] === false ? ' NOT NULL' : '';
-		$default = isset($column['default']) ? ' DEFAULT ' . hmib_test_connect()->quote($column['default']) : '';
-
-		hmib_test_connect()->exec("ALTER TABLE `$table` ADD COLUMN IF NOT EXISTS `{$column['name']}` {$column['type']}$null$default");
-	}
-
-	// and the keys changed since: the setup's own check, run against the database
 	$pdo = $GLOBALS['__test_pdo'] ?? null;
+
 	$GLOBALS['__test_pdo'] = hmib_test_connect();
 
 	try {
-		hmib_processes_setup();
+		hmib_tables_create();
 		hmib_hrswrun_index_setup();
+		hmib_sync_setup();
 	} finally {
 		$GLOBALS['__test_pdo'] = $pdo;
 

@@ -88,6 +88,9 @@ it('drops every table it owns on uninstall', function () {
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarm_outbox');
 
+	// Core would drop the added columns of these tables, which are gone.
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox')");
+
 	// A kept UUID with restarted sequences would be dropped as stale by Alarm Manager.
 	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 });
@@ -150,6 +153,6 @@ it('adds the frequency columns and drops the global last run settings on upgrade
 	}));
 
 	expect(array_column(array_column($deleted, 'params'), 0))->toBe(array_map(fn ($name) => 'hmib_' . $name . '_lastrun', $collectors));
-	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array_map(fn ($name) => $name . '_freq', $collectors), array('poller_id')));
+	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array('event_id'), array_map(fn ($name) => $name . '_freq', $collectors), array('poller_id')));
 	expect(end($GLOBALS['__test_added_columns'])[0])->toBe('plugin_hmib_processes');
 });

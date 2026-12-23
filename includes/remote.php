@@ -109,15 +109,45 @@ function hmib_remote_use_local_db(): void {
 }
 
 /**
- * Undoes hmib_remote_use_local_db(). A no-op on the main poller.
+ * Undoes hmib_remote_use_local_db(). A no-op on the main poller, and on a
+ * remote that is cut off, which stays on its local database.
  *
  * @return void
  */
 function hmib_remote_restore_main_db(): void {
-	if (!hmib_is_main()) {
+	if (!hmib_is_main() && !hmib_is_cut_off()) {
 		hmib_remote_switch_db(true);
 		hmib_remote_keep_paths();
 	}
+}
+
+/**
+ * Whether this remote collects into its own local database, because the main
+ * one is out of reach or does not hold all of its results yet.
+ *
+ * @return bool
+ */
+function hmib_is_cut_off(): bool {
+	global $hmib_cut_off;
+
+	return (bool) $hmib_cut_off;
+}
+
+/**
+ * Makes this run a cut-off one: everything after it, settings and paths
+ * included, is read from and written to this remote's local database.
+ *
+ * @return void
+ */
+function hmib_remote_go_local(): void {
+	global $config, $hmib_cut_off;
+
+	hmib_remote_switch_db(false);
+
+	$config['config_options_array'] = [];
+	unset($GLOBALS['hmib_local_paths']);
+
+	$hmib_cut_off = true;
 }
 
 /**
@@ -128,23 +158,27 @@ function hmib_remote_restore_main_db(): void {
  *
  * @param bool $main Whether to point at the main server.
  *
- * @return void
+ * @return bool Whether it pointed at the main server before.
  */
-function hmib_remote_switch_db(bool $main): void {
+function hmib_remote_switch_db(bool $main): bool {
 	global $hmib_local_db;
 
 	$fields = ['default', 'hostname', 'username', 'password', 'port', 'ssl', 'ssl_key', 'ssl_cert', 'ssl_ca'];
 
-	// config.php's values, saved before the first switch replaces them.
-	if (!isset($hmib_local_db)) {
-		foreach ($fields as $field) {
-			$hmib_local_db[$field] = $GLOBALS['database_' . $field] ?? null;
-		}
+	$before = [];
+
+	foreach ($fields as $field) {
+		$before[$field] = $GLOBALS['database_' . $field] ?? null;
 	}
+
+	// config.php's values, saved before the first switch replaces them.
+	$hmib_local_db ??= $before;
 
 	foreach ($fields as $field) {
 		$GLOBALS['database_' . $field] = $main ? ($GLOBALS['rdatabase_' . $field] ?? null) : $hmib_local_db[$field];
 	}
+
+	return $before !== $hmib_local_db;
 }
 
 /**

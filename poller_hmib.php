@@ -41,6 +41,7 @@ require_once(__DIR__ . '/includes/thold.php');
 require_once(__DIR__ . '/includes/remote.php');
 require_once(__DIR__ . '/includes/alarms.php');
 require_once(__DIR__ . '/includes/watch.php');
+require_once(__DIR__ . '/includes/remote_sync.php');
 
 // On a remote, everything below reads and writes the main database; global.php
 // left the default connection on the local one.

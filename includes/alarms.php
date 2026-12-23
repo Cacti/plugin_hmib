@@ -82,7 +82,9 @@ function hmib_alarms_setup(): void {
 		`last_error` varchar(255) NOT NULL default '',
 		`created` timestamp NOT NULL default CURRENT_TIMESTAMP,
 		`updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
+		`event_id` char(64) default NULL,
 		PRIMARY KEY (`id`),
+		UNIQUE KEY `event_id` (`event_id`),
 		INDEX `state_poller` (`state`, `poller_id`, `id`),
 		INDEX `alarm_id` (`alarm_id`, `id`))
 		ENGINE=InnoDB
@@ -91,6 +93,16 @@ function hmib_alarms_setup(): void {
 	// For tables created before the index existed.
 	if (!db_index_exists('plugin_hmib_alarm_outbox', 'alarm_id')) {
 		db_execute('ALTER TABLE `plugin_hmib_alarm_outbox` ADD INDEX `alarm_id` (`alarm_id`, `id`)');
+	}
+
+	// The event's id, so that a delivery sent up twice is stored once.
+	api_plugin_db_add_column('hmib', 'plugin_hmib_alarm_outbox', ['name' => 'event_id', 'type' => 'char(64)', 'NULL' => true]);
+
+	// The index goes last: while it is missing, an interrupted fill is done again.
+	if (!db_index_exists('plugin_hmib_alarm_outbox', 'event_id')) {
+		// Every payload starts with {"event_id":" and then the id.
+		db_execute('UPDATE IGNORE plugin_hmib_alarm_outbox SET event_id = SUBSTRING(payload, 14, 64) WHERE event_id IS NULL');
+		db_execute('ALTER TABLE `plugin_hmib_alarm_outbox` ADD UNIQUE KEY `event_id` (`event_id`)');
 	}
 
 	$bytes    = random_bytes(16);
@@ -332,9 +344,9 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 			$event     = hmib_alarm_event($alarm, $transition, $host, ['summary' => $summary] + $detail, $collector, $now);
 
 			$ok = db_execute_prepared('INSERT INTO plugin_hmib_alarm_outbox
-				(alarm_id, host_id, poller_id, transition, payload, created, updated)
-				VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(?), FROM_UNIXTIME(?))',
-				[$row['id'], $host_id, $collector, $transition, json_encode($event, JSON_INVALID_UTF8_SUBSTITUTE), $now, $now]);
+				(alarm_id, host_id, poller_id, transition, payload, created, updated, event_id)
+				VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(?), FROM_UNIXTIME(?), ?)',
+				[$row['id'], $host_id, $collector, $transition, json_encode($event, JSON_INVALID_UTF8_SUBSTITUTE), $now, $now, $event['event_id']]);
 		}
 	}
 

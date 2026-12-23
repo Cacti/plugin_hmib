@@ -37,6 +37,7 @@
             <file>includes/locks.php</file>
             <file>includes/permissions.php</file>
             <file>includes/remote.php</file>
+            <file>includes/remote_sync.php</file>
             <file>includes/summary.php</file>
             <file>includes/thresholds.php</file>
             <file>includes/thold.php</file>
