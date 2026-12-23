@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-23 04:01+0000\n"
+"POT-Creation-Date: 2026-12-23 04:17+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1762,11 +1762,6 @@ msgstr ""
 msgid "Info"
 msgstr ""
 
-#: includes/thold.php
-#, php-format
-msgid "%d Device(s) have Host MIB thresholds that notify no one: choose a thold Notification List with email addresses on the Device page, under Threshold Up/Down Email Notification"
-msgstr ""
-
 #: includes/watch.php
 msgid "rule no longer applies"
 msgstr ""
@@ -1914,35 +1909,6 @@ msgstr ""
 
 #: setup.php
 msgid "Alerting"
-msgstr ""
-
-#: setup.php
-msgid "thold is handling threshold alerts"
-msgstr ""
-
-#: setup.php
-msgid "hmib is handling threshold alerts"
-msgstr ""
-
-#: setup.php
-#, php-format
-msgid "thold %s is older than 2.0: hmib is handling threshold alerts"
-msgstr ""
-
-#: setup.php
-msgid "Alarm Manager: delivering"
-msgstr ""
-
-#: setup.php
-msgid "Alarm Manager: not installed"
-msgstr ""
-
-#: setup.php
-msgid "maint: not installed"
-msgstr ""
-
-#: setup.php
-msgid "maint: suppressing in maintenance windows"
 msgstr ""
 
 #: setup.php
