@@ -30,6 +30,7 @@
  */
 
 require_once(__DIR__ . '/remote.php');
+require_once(__DIR__ . '/remote_sync.php');
 
 const HMIB_ALARM_KINDS = ['process_missing', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage'];
 
@@ -326,7 +327,7 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 		}
 
 		$params[] = $row['id'];
-		$ok       = db_execute_prepared($sql . ' WHERE id = ?', $params);
+		$ok       = db_execute_prepared($sql . ' WHERE id = ?', $params) && hmib_sync_note('alarm', (int) $row['id']);
 
 		if ($ok && $transition !== null) {
 			$collector = hmib_host_collector((int) ($host['poller_id'] ?? 1));
@@ -346,7 +347,8 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 			$ok = db_execute_prepared('INSERT INTO plugin_hmib_alarm_outbox
 				(alarm_id, host_id, poller_id, transition, payload, created, updated, event_id)
 				VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(?), FROM_UNIXTIME(?), ?)',
-				[$row['id'], $host_id, $collector, $transition, json_encode($event, JSON_INVALID_UTF8_SUBSTITUTE), $now, $now, $event['event_id']]);
+				[$row['id'], $host_id, $collector, $transition, json_encode($event, JSON_INVALID_UTF8_SUBSTITUTE), $now, $now, $event['event_id']])
+				&& hmib_sync_note('delivery', (int) db_fetch_insert_id());
 		}
 	}
 
@@ -637,12 +639,17 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		db_execute_prepared('UPDATE plugin_hmib_alarm_outbox SET state = ?, attempts = ?, last_error = ?, updated = NOW() WHERE id = ?',
 			[$state, $attempts, $error, $row['id']]);
 
+		if ($state !== 'pending') {
+			hmib_sync_note('delivery', (int) $row['id']);
+		}
+
 		// The episode keeps a late row from marking a newer raise of the alarm.
 		$flag = $state === 'suppressed' ? 'suppressed' : ($state === 'delivered' && $row['transition'] !== 'recovered' ? 'raise_delivered' : '');
 
 		if ($flag !== '') {
 			db_execute_prepared("UPDATE plugin_hmib_alarms SET $flag = 1 WHERE id = ? AND episode = ?",
 				[$row['alarm_id'], (int) ($event['episode_id'] ?? 0)]);
+			hmib_sync_note('alarm', (int) $row['alarm_id']);
 		}
 	}
 
@@ -657,6 +664,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		if (!$in_maint((int) $alarm['host_id'])) {
 			db_execute_prepared("UPDATE plugin_hmib_alarms SET status = 'cleared'
 				WHERE id = ? AND status = 'raised' AND suppressed = 1 AND raise_delivered = 0", [$alarm['id']]);
+			hmib_sync_note('alarm', (int) $alarm['id']);
 		}
 	}
 

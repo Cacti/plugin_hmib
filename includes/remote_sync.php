@@ -30,6 +30,8 @@
  * every run that reaches the main server.
  */
 
+require_once(__DIR__ . '/remote.php');
+
 /**
  * Creates the plugin's tables, and the sync outbox, in this remote's local
  * database, then points Cacti's default database back at the server it was on.
@@ -117,7 +119,7 @@ function hmib_sync_rows(string $sql, array $params = [], bool $log = true, $cnn 
 	$rows = db_fetch_assoc_prepared($sql, $params, $log, $cnn);
 
 	if ($rows === false) {
-		throw new RuntimeException('failed read: ' . db_error() . ': ' . $sql);
+		throw new RuntimeException('failed read: ' . db_error() . ': ' . substr($sql, 0, 200));
 	}
 
 	return $rows;
@@ -211,6 +213,47 @@ function hmib_sync_maint_table(string $table, PDO $cnn, int $poller_id): void {
 }
 
 /**
+ * Runs one statement of a transaction. Not logged: core would retry a deadlocked
+ * one after the server has rolled back.
+ *
+ * @param string $sql    The statement.
+ * @param array  $params The bound values.
+ * @param PDO    $cnn    The connection.
+ *
+ * @return void
+ *
+ * @throws RuntimeException When it fails.
+ */
+function hmib_sync_run(string $sql, array $params, PDO $cnn): void {
+	if (!db_execute_prepared($sql, $params, false, $cnn)) {
+		throw new RuntimeException('failed statement: ' . strtok($sql, '(') . ': ' . db_error());
+	}
+}
+
+/**
+ * Inserts rows in their order, 200 per statement.
+ *
+ * @param string $verb   INSERT or REPLACE.
+ * @param string $table  The table.
+ * @param array  $rows   The rows, all with the same columns.
+ * @param PDO    $cnn    The connection.
+ * @param string $update What to do with a row that exists, as an ON DUPLICATE KEY UPDATE clause.
+ *
+ * @return void
+ *
+ * @throws RuntimeException When a statement fails.
+ */
+function hmib_sync_insert(string $verb, string $table, array $rows, PDO $cnn, string $update = ''): void {
+	foreach (array_chunk($rows, 200) as $chunk) {
+		$columns = array_keys($chunk[0]);
+		$values  = '(' . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ')';
+
+		hmib_sync_run("$verb INTO `$table` (`" . implode('`, `', $columns) . '`) VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), $values)) . $update,
+			array_merge(...array_map('array_values', $chunk)), $cnn);
+	}
+}
+
+/**
  * Replaces a copy in a remote's local database, all of it or nothing.
  *
  * @param array<string, array> $tables      Every row to hold, by table.
@@ -224,24 +267,7 @@ function hmib_sync_maint_table(string $table, PDO $cnn, int $poller_id): void {
  * @throws RuntimeException When it refuses or a statement fails; the previous copy stays.
  */
 function hmib_sync_write(array $tables, array $settings, PDO $cnn, bool $keep_unsent = false): void {
-	// Not logged: core would retry a deadlocked statement after the server has rolled back.
-	$run = function (string $sql, array $params = []) use ($cnn): void {
-		if (!db_execute_prepared($sql, $params, false, $cnn)) {
-			throw new RuntimeException('failed statement: ' . strtok($sql, '(') . ': ' . db_error());
-		}
-	};
-
-	$insert = function (string $verb, string $table, array $rows) use ($run): void {
-		foreach (array_chunk($rows, 200) as $chunk) {
-			$columns = array_keys($chunk[0]);
-			$values  = '(' . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ')';
-
-			$run("$verb INTO `$table` (`" . implode('`, `', $columns) . '`) VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), $values)),
-				array_merge(...array_map('array_values', $chunk)));
-		}
-	};
-
-	$run('START TRANSACTION');
+	hmib_sync_run('START TRANSACTION', [], $cnn);
 
 	try {
 		// Locked, so that a collector left over from a cut-off run cannot add a change meanwhile.
@@ -251,12 +277,12 @@ function hmib_sync_write(array $tables, array $settings, PDO $cnn, bool $keep_un
 
 		foreach ($tables as $table => $rows) {
 			// Not TRUNCATE, which commits.
-			$run("DELETE FROM `$table`");
-			$insert('INSERT', $table, $rows);
+			hmib_sync_run("DELETE FROM `$table`", [], $cnn);
+			hmib_sync_insert('INSERT', $table, $rows, $cnn);
 		}
 
-		$insert('REPLACE', 'settings', $settings);
-		$run('COMMIT');
+		hmib_sync_insert('REPLACE', 'settings', $settings, $cnn);
+		hmib_sync_run('COMMIT', [], $cnn);
 	} catch (Throwable $e) {
 		db_execute('ROLLBACK', false, $cnn);
 
@@ -458,4 +484,224 @@ function hmib_sync_state_copy(): bool {
 	}
 
 	return true;
+}
+
+/**
+ * Notes a change made while cut off, for hmib_sync_send(). Call after the change
+ * itself, on the same connection: one noted first could be sent without it.
+ *
+ * @param string $entity    What changed: alarm, delivery (a row of the alarm
+ *                          outbox), event (a process event) or baseline (the
+ *                          process state of a Device).
+ * @param int    $entity_id Its local id; the host id for a baseline.
+ *
+ * @return bool False, with a WARNING, when it could not be noted. True while
+ *              connected, when there is nothing to note.
+ */
+function hmib_sync_note(string $entity, int $entity_id): bool {
+	// Not logged by core, which would retry it: the caller may have a transaction open.
+	if (!hmib_is_cut_off() || db_execute_prepared('INSERT IGNORE INTO plugin_hmib_sync_outbox (entity, entity_id) VALUES (?, ?)', [$entity, $entity_id], false)) {
+		return true;
+	}
+
+	cacti_log('WARNING: Change of ' . $entity . ' ' . $entity_id . ' not noted for the main server: ' . db_error(), false, 'HMIB');
+
+	return false;
+}
+
+/**
+ * Sends everything this remote noted while it was cut off to the main server,
+ * oldest first. Call on a connected run before it collects.
+ *
+ * @return bool True when nothing is left. False, with a WARNING, when it
+ *              failed; what was not sent stays noted for the next run.
+ */
+function hmib_sync_send(): bool {
+	global $local_db_cnn_id, $remote_db_cnn_id;
+
+	try {
+		hmib_sync_in_utc([$remote_db_cnn_id, $local_db_cnn_id], function () use ($local_db_cnn_id, $remote_db_cnn_id): void {
+			do {
+				$sent = hmib_sync_send_batch($local_db_cnn_id, $remote_db_cnn_id);
+			} while ($sent);
+		});
+	} catch (Throwable $e) {
+		cacti_log('WARNING: Unable to send all changes made while Data Collector ' . hmib_poller_id() . ' was cut off to the main server, the next run goes on: ' . $e->getMessage(), false, 'HMIB');
+
+		return false;
+	}
+
+	return true;
+}
+
+/**
+ * Sends the 200 oldest changes. They stay noted until the main server has
+ * committed them, so a batch can arrive twice, which changes nothing there.
+ *
+ * @param PDO $local This remote's local database.
+ * @param PDO $main  The main server.
+ *
+ * @return bool False when there was nothing to send.
+ *
+ * @throws RuntimeException When a statement fails.
+ */
+function hmib_sync_send_batch(PDO $local, PDO $main): bool {
+	$batch = hmib_sync_rows('SELECT entity, entity_id FROM plugin_hmib_sync_outbox ORDER BY id LIMIT 200', [], false, $local);
+
+	if (!cacti_sizeof($batch)) {
+		return false;
+	}
+
+	$marks = fn (array $ids): string => implode(', ', array_fill(0, cacti_sizeof($ids), '?'));
+	$read  = fn (string $sql, array $ids): array => cacti_sizeof($ids) ? hmib_sync_rows(sprintf($sql, $marks($ids)), $ids, false, $local) : [];
+
+	try {
+		hmib_sync_run('START TRANSACTION', [], $local);
+
+		// A change noted from here on waits until its old note is deleted, or it
+		// would be ignored and then lost. That takes a lock in the unique key,
+		// where a new note looks for an old one; reading by id locks only the rows.
+		$notes = hmib_sync_rows('SELECT id, entity, entity_id
+			FROM plugin_hmib_sync_outbox FORCE INDEX (entity)
+			WHERE ' . implode(' OR ', array_fill(0, cacti_sizeof($batch), '(entity = ? AND entity_id = ?)')) . '
+			FOR UPDATE', array_merge(...array_map('array_values', $batch)), false, $local);
+
+		$ids = ['alarm' => [], 'delivery' => [], 'event' => [], 'baseline' => []];
+
+		foreach ($notes as $note) {
+			$ids[$note['entity']][] = $note['entity_id'];
+		}
+
+		// Read after the lock, so that they include every change noted before it.
+		$deliveries = $read('SELECT o.*
+			FROM plugin_hmib_alarm_outbox AS o
+			INNER JOIN plugin_hmib_alarms AS a ON a.id = o.alarm_id
+			WHERE o.id IN (%s)
+			ORDER BY o.id', $ids['delivery']);
+		$alarms     = $read('SELECT * FROM plugin_hmib_alarms WHERE id IN (%s)',
+			array_values(array_unique([...$ids['alarm'], ...array_column($deliveries, 'alarm_id')])));
+		$events     = $read('SELECT host_id, name, event, instances_before, instances_after, up_seconds, time
+			FROM plugin_hmib_hrSWRun_events
+			WHERE id IN (%s)
+			ORDER BY id', $ids['event']);
+		$baseline   = hmib_remote_collection() ? $read('SELECT * FROM plugin_hmib_hrSWRun_state WHERE host_id IN (%s)', $ids['baseline']) : [];
+
+		hmib_sync_run('START TRANSACTION', [], $main);
+		hmib_sync_send_alarms($alarms, $deliveries, $main);
+		hmib_sync_send_events($events, $main);
+		hmib_sync_send_baseline($baseline, $main);
+		hmib_sync_run('COMMIT', [], $main);
+
+		foreach (['plugin_hmib_sync_outbox' => array_column($notes, 'id'), 'plugin_hmib_hrSWRun_events' => $ids['event']] as $table => $done) {
+			if (cacti_sizeof($done)) {
+				hmib_sync_run("DELETE FROM $table WHERE id IN (" . $marks($done) . ')', $done, $local);
+			}
+		}
+
+		hmib_sync_run('COMMIT', [], $local);
+	} catch (Throwable $e) {
+		db_execute('ROLLBACK', false, $main);
+		db_execute('ROLLBACK', false, $local);
+
+		throw $e;
+	}
+
+	return true;
+}
+
+/**
+ * Stores alarms and rows of the alarm outbox on the main server. Its ids differ:
+ * an alarm is found by its key, an outbox row by its event id.
+ *
+ * @param array $alarms     Alarm rows, those of $deliveries included.
+ * @param array $deliveries Alarm outbox rows, in the order they were written.
+ * @param PDO   $main       The main server, in a transaction.
+ *
+ * @return void
+ *
+ * @throws RuntimeException When a statement fails.
+ */
+function hmib_sync_send_alarms(array $alarms, array $deliveries, PDO $main): void {
+	$main_ids = [];
+
+	foreach ($alarms as $alarm) {
+		$known  = hmib_sync_rows('SELECT id, sequence FROM plugin_hmib_alarms WHERE alarm_key = ? FOR UPDATE', [$alarm['alarm_key']], false, $main)[0] ?? null;
+		$values = array_diff_key($alarm, ['id' => 0]);
+
+		if ($known === null) {
+			hmib_sync_insert('INSERT', 'plugin_hmib_alarms', [$values], $main);
+		} elseif ((int) $alarm['sequence'] >= (int) $known['sequence']) {
+			hmib_sync_run('UPDATE plugin_hmib_alarms SET `' . implode('` = ?, `', array_keys($values)) . '` = ? WHERE id = ?', [...array_values($values), $known['id']], $main);
+		}
+
+		$main_ids[$alarm['id']] = $known['id'] ?? db_fetch_insert_id($main);
+	}
+
+	foreach ($deliveries as $i => $row) {
+		$deliveries[$i] = ['alarm_id' => $main_ids[$row['alarm_id']]] + array_diff_key($row, ['id' => 0]);
+	}
+
+	// Main can have delivered a row that comes up again as pending. The state is
+	// replaced last, as the other columns depend on the old one.
+	$replace = fn (string $column): string => "$column = IF(state = 'delivered' AND VALUES(state) = 'pending', $column, VALUES($column))";
+
+	hmib_sync_insert('INSERT', 'plugin_hmib_alarm_outbox', $deliveries, $main,
+		' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map($replace, ['transition', 'payload', 'attempts', 'last_error', 'created', 'updated', 'state'])));
+}
+
+/**
+ * Stores the process events the main server does not have yet.
+ *
+ * @param array $events Process event rows, without their ids.
+ * @param PDO   $main   The main server, in a transaction.
+ *
+ * @return void
+ *
+ * @throws RuntimeException When a statement fails.
+ */
+function hmib_sync_send_events(array $events, PDO $main): void {
+	if (!cacti_sizeof($events)) {
+		return;
+	}
+
+	$keys  = fn (array $rows): array => array_map(fn (array $row): string => implode('|', [$row['host_id'], $row['time'], $row['event'], $row['name']]), $rows);
+	$where = [];
+
+	foreach ($events as $event) {
+		array_push($where, $event['host_id'], $event['time']);
+	}
+
+	// Names are compared here: the table's collation ignores case.
+	$known = hmib_sync_rows('SELECT host_id, time, event, name
+		FROM plugin_hmib_hrSWRun_events FORCE INDEX (host_time)
+		WHERE ' . implode(' OR ', array_fill(0, cacti_sizeof($events), '(host_id = ? AND time = ?)')), $where, false, $main);
+
+	hmib_sync_insert('INSERT', 'plugin_hmib_hrSWRun_events', array_diff_key(array_combine($keys($events), $events), array_flip($keys($known))), $main);
+}
+
+/**
+ * Replaces the process state of the Devices this remote still collects, so that
+ * the next collection does not find the changes of the outage again.
+ *
+ * @param array $rows Process state rows.
+ * @param PDO   $main The main server, in a transaction.
+ *
+ * @return void
+ *
+ * @throws RuntimeException When a statement fails.
+ */
+function hmib_sync_send_baseline(array $rows, PDO $main): void {
+	if (!cacti_sizeof($rows)) {
+		return;
+	}
+
+	$marks = fn (array $ids): string => implode(', ', array_fill(0, cacti_sizeof($ids), '?'));
+	$hosts = array_values(array_unique(array_column($rows, 'host_id')));
+	$own   = array_column(hmib_sync_rows("SELECT id FROM host WHERE poller_id = ? AND deleted = '' AND id IN (" . $marks($hosts) . ')',
+		[hmib_poller_id(), ...$hosts], false, $main), 'id', 'id');
+
+	if (cacti_sizeof($own)) {
+		hmib_sync_run('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id IN (' . $marks($own) . ')', array_values($own), $main);
+		hmib_sync_insert('INSERT', 'plugin_hmib_hrSWRun_state', array_filter($rows, fn (array $row): bool => isset($own[$row['host_id']])), $main);
+	}
 }

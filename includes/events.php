@@ -43,6 +43,8 @@
  * what shows an unstable service.
  */
 
+require_once(__DIR__ . '/remote_sync.php');
+
 // A reboot is assumed when at least this many up processes...
 const HMIB_EVENTS_REBOOT_MIN = 5;
 
@@ -223,10 +225,14 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 	$result = hmib_process_events_diff($state, $current, $now);
 
 	foreach ($result['events'] as $event) {
-		db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_events
+		$stored = db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_events
 			(host_id, name, event, instances_before, instances_after, up_seconds, time)
 			VALUES (?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?))',
 			[$host_id, substr($event['name'], 0, 64), $event['event'], $event['before'], $event['after'], $event['up_seconds'], $now]);
+
+		if ($stored) {
+			hmib_sync_note('event', (int) db_fetch_insert_id());
+		}
 	}
 
 	db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id]);
@@ -249,6 +255,8 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 	if (cacti_sizeof($values)) {
 		hmib_process_events_store_state($values, $params);
 	}
+
+	hmib_sync_note('baseline', $host_id);
 
 	return $result['events'];
 }

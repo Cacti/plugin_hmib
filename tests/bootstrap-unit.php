@@ -232,6 +232,19 @@ if (!function_exists('db_affected_rows')) {
 	}
 }
 
+if (!function_exists('db_fetch_insert_id')) {
+	// The id of a test database's last insert, or that of the fake processes table of tests/support/registry.php.
+	function db_fetch_insert_id($db_conn = false) {
+		$pdo = hmib_test_pdo($db_conn);
+
+		if ($pdo instanceof HmibFakeRegistry) {
+			return $pdo->insert_id ?? $pdo->last_insert;
+		}
+
+		return $pdo instanceof PDO ? $pdo->lastInsertId() : false;
+	}
+}
+
 /*
  * Records a statement, with the connection it runs on under 'conn' when one is
  * passed or $database_sessions has the default one, and runs it. A test makes
