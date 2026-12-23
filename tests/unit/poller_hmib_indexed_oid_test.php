@@ -262,3 +262,39 @@ it('records the start of the collection attempt with the status', function (stri
 
 	expect(hmib_test_status_writes()[0]['params'])->toContain(1000);
 })->with(array('ok' => '', 'failed' => 'Timeout'));
+
+/**
+ * Walk answers for one hrStorage row, without the given columns.
+ *
+ * @param string[] $without Column names whose walk returns nothing.
+ *
+ * @return array The tree the collector walks.
+ */
+function hmib_test_storage_walks(array $without): array {
+	$tree    = array('baseOID' => '.1.3.6.1.2.1.25.2.3');
+	$columns = array('index', 'type', 'description', 'allocationUnits', 'size', 'used', 'failures');
+
+	foreach ($columns as $i => $column) {
+		$tree[$column] = '.1.3.6.1.2.1.25.2.3.1.' . ($i + 1);
+
+		if (!in_array($column, $without, true)) {
+			$GLOBALS['__walks'][$tree[$column]] = array(array('oid' => $tree[$column] . '.1', 'value' => '1'));
+		}
+	}
+
+	return $tree;
+}
+
+it('fails the collection when a column alerting needs comes back empty', function (string $column) {
+	$host = hmib_test_storage_host();
+
+	expect(collectHostIndexedOid($host, hmib_test_storage_walks(array($column)), 'plugin_hmib_hrStorage', 'hrStorage'))->toBe('failed');
+	expect(hmib_test_table_writes())->toBe(array());
+	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
+})->with(array('type', 'description', 'allocationUnits', 'size', 'used'));
+
+it('stores the table of an agent without the index or allocation failure columns', function () {
+	$host = hmib_test_storage_host();
+
+	expect(collectHostIndexedOid($host, hmib_test_storage_walks(array('index', 'failures')), 'plugin_hmib_hrStorage', 'hrStorage'))->toBe('ok');
+});

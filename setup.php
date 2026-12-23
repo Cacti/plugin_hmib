@@ -305,6 +305,20 @@ function hmib_global_settings_update(): void {
 }
 
 /**
+ * Validates a warning or critical level on the settings page. FILTER_VALIDATE_FLOAT
+ * would refuse a blank, which turns the level off.
+ *
+ * @param string $value The submitted value.
+ *
+ * @return string|false The value when blank or 0 to 100, otherwise false.
+ */
+function hmib_filter_level(string $value): string|false {
+	$valid = $value === '' || filter_var($value, FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => 0, 'max_range' => 100]]) !== false;
+
+	return $valid ? $value : false;
+}
+
+/**
  * Config_settings hook: registers this plugin's 'Host MIB' settings tab
  * and all of its configuration fields (poller enable/autodiscovery/
  * autopurge toggles, row-count/top-N display defaults, concurrency
@@ -442,63 +456,63 @@ function hmib_config_settings(): void {
 			],
 		'hmib_alert_cpu_warning' => [
 			'friendly_name' => __('CPU Warning Level (%)', 'hmib'),
-			'description'   => __('CPU use at or above this percentage is a warning.', 'hmib'),
+			'description'   => __('CPU use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
 			'method'        => 'textbox',
 			'default'       => '70',
 			'max_length'    => '5',
 			'size'          => '5',
-			'filter'        => FILTER_VALIDATE_FLOAT,
-			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
 			],
 		'hmib_alert_cpu_critical' => [
 			'friendly_name' => __('CPU Critical Level (%)', 'hmib'),
-			'description'   => __('CPU use at or above this percentage is critical.', 'hmib'),
+			'description'   => __('CPU use at or above this percentage is critical.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
 			'method'        => 'textbox',
 			'default'       => '90',
 			'max_length'    => '5',
 			'size'          => '5',
-			'filter'        => FILTER_VALIDATE_FLOAT,
-			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
 			],
 		'hmib_alert_memory_warning' => [
 			'friendly_name' => __('Memory Warning Level (%)', 'hmib'),
-			'description'   => __('Memory use at or above this percentage is a warning.', 'hmib'),
+			'description'   => __('Memory use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
 			'method'        => 'textbox',
 			'default'       => '70',
 			'max_length'    => '5',
 			'size'          => '5',
-			'filter'        => FILTER_VALIDATE_FLOAT,
-			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
 			],
 		'hmib_alert_memory_critical' => [
 			'friendly_name' => __('Memory Critical Level (%)', 'hmib'),
-			'description'   => __('Memory use at or above this percentage is critical.', 'hmib'),
+			'description'   => __('Memory use at or above this percentage is critical.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
 			'method'        => 'textbox',
 			'default'       => '90',
 			'max_length'    => '5',
 			'size'          => '5',
-			'filter'        => FILTER_VALIDATE_FLOAT,
-			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
 			],
 		'hmib_alert_storage_warning' => [
 			'friendly_name' => __('Storage Warning Level (%)', 'hmib'),
-			'description'   => __('Storage use at or above this percentage is a warning.', 'hmib'),
+			'description'   => __('Storage use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
 			'method'        => 'textbox',
 			'default'       => '70',
 			'max_length'    => '5',
 			'size'          => '5',
-			'filter'        => FILTER_VALIDATE_FLOAT,
-			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
 			],
 		'hmib_alert_storage_critical' => [
 			'friendly_name' => __('Storage Critical Level (%)', 'hmib'),
-			'description'   => __('Storage use at or above this percentage is critical.', 'hmib'),
+			'description'   => __('Storage use at or above this percentage is critical.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
 			'method'        => 'textbox',
 			'default'       => '90',
 			'max_length'    => '5',
 			'size'          => '5',
-			'filter'        => FILTER_VALIDATE_FLOAT,
-			'options'       => ['options' => ['min_range' => 0, 'max_range' => 100]]
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
 			],
 		'hmib_alert_storage_ignore' => [
 			'friendly_name' => __('Ignored Storage Volumes', 'hmib'),

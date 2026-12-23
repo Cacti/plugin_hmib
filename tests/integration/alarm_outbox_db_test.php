@@ -240,5 +240,4 @@ it('raises threshold alarms from the stored rows and hands them over to thold', 
 
 	expect($open)->toBe(array('hmib:9001:cpu', 'hmib:9001:storage:31'));
 	expect($left)->toBe(0);
-	expect($GLOBALS['__test_config']['hmib_threshold_mode_last'])->toBe('thold');
 });

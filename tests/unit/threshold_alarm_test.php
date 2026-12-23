@@ -51,9 +51,6 @@ beforeEach(function () {
 
 		return $rows;
 	});
-	hmib_test_mock_db('db_fetch_row', 'COUNT(*) AS alarms', function () {
-		return array('alarms' => count(hmib_test_th_open()));
-	});
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrStorage', function () {
 		return $GLOBALS['__th_storage'];
 	});
@@ -65,10 +62,15 @@ beforeEach(function () {
 afterEach(function () {
 	$GLOBALS['__test_config']           = array();
 	$GLOBALS['__test_disabled_plugins'] = array();
+	unset($GLOBALS['__test_format_i18n']);
 	unset($GLOBALS['__th_rows'], $GLOBALS['__th_storage'], $GLOBALS['__th_cpu']);
 });
 
-/** Applies the alarm writes made so far to the fake rows. */
+/**
+ * Rebuilds the fake alarm rows from the writes made so far.
+ *
+ * @return void
+ */
 function hmib_test_th_replay(): void {
 	$rows = array();
 
@@ -91,6 +93,11 @@ function hmib_test_th_replay(): void {
 	$GLOBALS['__th_rows'] = $rows;
 }
 
+/**
+ * The fake alarms that are raised.
+ *
+ * @return array Rows keyed by alarm key.
+ */
 function hmib_test_th_open(): array {
 	hmib_test_th_replay();
 
@@ -99,7 +106,11 @@ function hmib_test_th_open(): array {
 	});
 }
 
-/** 'transition key severity' of every event written, in order. */
+/**
+ * 'transition key severity' of every event written, in order.
+ *
+ * @return string[]
+ */
 function hmib_test_th_events(): array {
 	$events = array();
 
@@ -113,10 +124,29 @@ function hmib_test_th_events(): array {
 	return $events;
 }
 
+/**
+ * A plugin_hmib_hrStorage row.
+ *
+ * @param int    $index       The storage index.
+ * @param int    $type        The plugin_hmib_types id.
+ * @param string $description The volume.
+ * @param int    $size        Size in units.
+ * @param int    $used        Used units.
+ *
+ * @return array
+ */
 function hmib_test_th_volume(int $index, int $type, string $description, int $size, int $used): array {
 	return array('index' => $index, 'type' => $type, 'description' => $description, 'size' => $size, 'used' => $used, 'allocationUnits' => 1024);
 }
 
+/**
+ * Evaluates the thresholds of Device 5, up unless overridden.
+ *
+ * @param array $outcomes collector => outcome.
+ * @param array $host     Host row overrides.
+ *
+ * @return string[] Every event written so far.
+ */
 function hmib_test_th_run(array $outcomes = array('hrStorage' => 'ok'), array $host = array()): array {
 	hmib_alarms_evaluate_thresholds($host + array('id' => '5', 'description' => 'host five', 'hostname' => 'h5', 'poller_id' => 1, 'status' => '3'), $outcomes);
 
@@ -268,44 +298,134 @@ it('closes threshold alarms when thold is enabled', function () {
 	hmib_test_th_run(array('hrProcessor' => 'ok'));
 
 	hmib_threshold_mode_sync();
-	expect($GLOBALS['__test_config']['hmib_threshold_mode_last'])->toBe('native');
 	expect(hmib_test_th_events())->toHaveCount(1);
 
 	$GLOBALS['__test_disabled_plugins'] = array();
 	hmib_threshold_mode_sync();
 
 	expect(hmib_test_th_events())->toBe(array('raised cpu critical', 'recovered cpu clear'));
-	expect($GLOBALS['__test_config']['hmib_threshold_mode_last'])->toBe('thold');
-
-	// only on the change, not on every run
-	$GLOBALS['__test_db_calls'] = array();
-	hmib_threshold_mode_sync();
-	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 
-it('tries the hand over again while alarms are still open', function () {
-	hmib_test_mock_db('db_fetch_row', 'COUNT(*) AS alarms', false);
+it('closes an alarm raised after the hand over on the next run', function () {
 	$GLOBALS['__test_disabled_plugins'] = array();
-
 	hmib_threshold_mode_sync();
 
-	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_threshold_mode_last');
+	// a worker that read the mode just before thold was enabled
+	hmib_alarm_apply(array('id' => '5', 'poller_id' => 1), 'cpu', '', 'critical', array());
+	hmib_threshold_mode_sync();
+
+	expect(hmib_test_th_events())->toBe(array('raised cpu critical', 'recovered cpu clear'));
 });
 
 it('ignores an invalid stored pattern quietly', function () {
 	$GLOBALS['__test_config'] = array('hmib_alert_storage_ignore' => '([');
 	$GLOBALS['__th_storage']  = array(hmib_test_th_volume(31, 14, '/var', 100, 99));
 
-	// swallows the warning the @ on the compile check already hides
-	set_error_handler(function () {
+	$warnings = array();
+	set_error_handler(function ($errno, $message) use (&$warnings) {
+		// an @-silenced warning is not one
+		if (error_reporting() & $errno) {
+			$warnings[] = $message;
+		}
+
 		return true;
 	});
+	// the harness leaves E_WARNING off, which would hide an unsilenced warning too
+	$level  = error_reporting(E_ALL);
 	$events = hmib_test_th_run();
+	error_reporting($level);
 	restore_error_handler();
 
 	expect($events)->toBe(array('raised storage:31 critical'));
+	expect($warnings)->toBe(array());
 	expect($GLOBALS['__test_cacti_log'])->toBe(array());
 });
+
+it('gives 70 and 90 to levels never saved', function () {
+	$GLOBALS['__th_cpu'] = array(array('load' => '75'));
+
+	expect(hmib_test_th_run(array('hrProcessor' => 'ok')))->toBe(array('raised cpu warning'));
+});
+
+it('raises nothing for levels saved blank and closes what was open', function () {
+	$GLOBALS['__th_storage'] = array(hmib_test_th_volume(31, 14, '/var', 100, 99));
+	hmib_test_th_run();
+	$GLOBALS['__test_config'] = array('hmib_alert_storage_warning' => '', 'hmib_alert_storage_critical' => '');
+
+	$expected = array('raised storage:31 critical', 'recovered storage:31 clear');
+
+	expect(hmib_test_th_run())->toBe($expected);
+	expect(hmib_test_th_run())->toBe($expected);
+});
+
+it('updates from critical back to warning', function () {
+	foreach (array(95, 75) as $used) {
+		$GLOBALS['__th_storage'] = array(hmib_test_th_volume(31, 14, '/var', 100, $used));
+		hmib_test_th_run();
+	}
+
+	expect(hmib_test_th_events())->toBe(array('raised storage:31 critical', 'updated storage:31 warning'));
+});
+
+it('keeps an open alarm when the storage rows cannot be read', function () {
+	$GLOBALS['__th_storage'] = array(hmib_test_th_volume(31, 14, '/var', 100, 99));
+	hmib_test_th_run();
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrStorage', false);
+
+	expect(hmib_test_th_run())->toBe(array('raised storage:31 critical'));
+});
+
+/**
+ * 'summary | threshold' of every event written, in order.
+ *
+ * @return string[]
+ */
+function hmib_test_th_texts(): array {
+	$texts = array();
+
+	foreach ($GLOBALS['__test_db_calls'] as $call) {
+		if (str_contains($call['sql'], 'INSERT INTO plugin_hmib_alarm_outbox')) {
+			$event   = json_decode($call['params'][4], true);
+			$texts[] = $event['summary'] . ' | ' . $event['context']['threshold'];
+		}
+	}
+
+	return $texts;
+}
+
+it('writes the levels that are on into the alert, and the one crossed', function () {
+	$GLOBALS['__test_format_i18n'] = true;
+	$GLOBALS['__test_config']      = array('hmib_alert_cpu_warning' => '70.5', 'hmib_alert_cpu_critical' => '85.5');
+
+	foreach (array('90', '75', '10') as $load) {
+		$GLOBALS['__th_cpu'] = array(array('load' => $load));
+		hmib_test_th_run(array('hrProcessor' => 'ok'));
+	}
+
+	expect(hmib_test_th_texts())->toBe(array(
+		'CPU at 90.0% on host five (warning 70.5%, critical 85.5%) | 85.5',
+		'CPU at 75.0% on host five (warning 70.5%, critical 85.5%) | 70.5',
+		'CPU at 10.0% on host five (warning 70.5%, critical 85.5%) | 70.5',
+	));
+});
+
+it('leaves a level that is off out of the alert', function (string $off, string $on, string $text) {
+	$GLOBALS['__test_format_i18n'] = true;
+	$GLOBALS['__test_config']      = array('hmib_alert_cpu_' . $off => '');
+
+	foreach (array('95', '10') as $load) {
+		$GLOBALS['__th_cpu'] = array(array('load' => $load));
+		hmib_test_th_run(array('hrProcessor' => 'ok'));
+	}
+
+	expect(hmib_test_th_texts())->toBe(array(
+		"CPU at 95.0% on host five ($text) | $on",
+		"CPU at 10.0% on host five ($text) | $on",
+	));
+})->with(array(
+	array('warning', '90', 'critical 90.0%'),
+	array('critical', '70', 'warning 70.0%'),
+));
 
 it('knows the main poller', function () {
 	global $config;

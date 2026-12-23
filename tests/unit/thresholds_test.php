@@ -40,6 +40,44 @@ it('defaults every metric to 70 and 90', function (string $metric) {
 	expect(hmib_threshold_levels($metric))->toBe(array('warning' => 70.0, 'critical' => 90.0));
 })->with(array('cpu', 'memory', 'storage'));
 
+it('takes a level saved blank as off, unlike one never saved', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_cpu_warning' => '', 'hmib_alert_cpu_critical' => false);
+
+	expect(hmib_threshold_levels('cpu'))->toBe(array('warning' => 0.0, 'critical' => 90.0));
+});
+
+it('colours nothing for a level saved blank', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_cpu_warning' => '', 'hmib_alert_cpu_critical' => '');
+
+	foreach (array(0, 75, 100) as $percent) {
+		expect(hmib_dashboard_severity($percent, 'cpu'))->toBe('up');
+	}
+});
+
+it('lets the settings page save a level blank and says what that does', function () {
+	$GLOBALS['settings']  = array();
+	$GLOBALS['item_rows'] = array();
+
+	hmib_config_settings();
+
+	foreach (array('cpu', 'memory', 'storage') as $metric) {
+		foreach (array('warning', 'critical') as $level) {
+			$field = $GLOBALS['settings']['hmib']['hmib_alert_' . $metric . '_' . $level];
+
+			// as settings.php validates a textbox: false refuses the save
+			foreach (array('', '0', '85.5', '100') as $good) {
+				expect(filter_var($good, $field['filter'], $field['options']))->toBe($field['filter'] === FILTER_CALLBACK ? $good : false);
+			}
+
+			foreach (array('abc', '101', '-1') as $bad) {
+				expect(filter_var($bad, $field['filter'], $field['options']))->toBeFalse();
+			}
+
+			expect($field['description'])->toContain('Leave blank or set to 0 to turn this level off.');
+		}
+	}
+});
+
 it('reads the configured levels and ignores values that are not numbers', function () {
 	$GLOBALS['__test_config'] = array('hmib_alert_cpu_warning' => '50', 'hmib_alert_cpu_critical' => 'abc');
 

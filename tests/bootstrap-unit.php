@@ -359,7 +359,8 @@ if (!function_exists('test_set_current_page')) {
 
 if (!function_exists('read_config_option')) {
 	function read_config_option($name, $force = false) {
-		return $GLOBALS['__test_config'][$name] ?? '';
+		// Like core, null for a setting never saved, which differs from one saved blank.
+		return $GLOBALS['__test_config'][$name] ?? null;
 	}
 }
 
@@ -380,6 +381,11 @@ if (!function_exists('html_escape')) {
 if (!function_exists('__')) {
 	// variadic like core's __(), which takes printf arguments before the domain
 	function __($text, ...$args) {
+		// A test that checks a message sets this; the last argument is the domain.
+		if (!empty($GLOBALS['__test_format_i18n']) && cacti_sizeof($args) > 1) {
+			return vsprintf($text, array_slice($args, 0, -1));
+		}
+
 		return $text;
 	}
 }

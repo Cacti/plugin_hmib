@@ -34,7 +34,8 @@ const HMIB_STORAGE_IGNORE_DEFAULT = '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmp
  *
  * @param string $metric One of 'cpu', 'memory' or 'storage'.
  *
- * @return array{warning: float, critical: float} The levels, 70 and 90 when unset.
+ * @return array{warning: float, critical: float} The levels: 70 and 90 when never
+ *                                                saved, 0 (off) when saved blank.
  */
 function hmib_threshold_levels(string $metric): array {
 	$levels = ['warning' => 70.0, 'critical' => 90.0];
@@ -42,7 +43,10 @@ function hmib_threshold_levels(string $metric): array {
 	foreach ($levels as $level => $default) {
 		$value = read_config_option('hmib_alert_' . $metric . '_' . $level);
 
-		if (is_numeric($value)) {
+		// never saved gives null, false or the settings default; '' was saved blank
+		if ($value === '') {
+			$levels[$level] = 0.0;
+		} elseif (is_numeric($value)) {
 			$levels[$level] = (float) $value;
 		}
 	}
@@ -61,7 +65,7 @@ function hmib_threshold_levels(string $metric): array {
 function hmib_threshold_severity(float $percent, string $metric): ?string {
 	$levels = hmib_threshold_levels($metric);
 
-	// A level of 0 is not set: no threshold, no alarm.
+	// A level of 0 is off: no threshold, no alarm.
 	foreach (['critical', 'warning'] as $level) {
 		if ($levels[$level] > 0 && $percent >= $levels[$level]) {
 			return $level;

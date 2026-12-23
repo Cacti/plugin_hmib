@@ -757,6 +757,20 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 			continue;
 		}
 
+		// A level that is off is not mentioned.
+		$on = array_filter($levels, function (float $level): bool {
+			return $level > 0;
+		});
+		$text = [];
+
+		if (isset($on['warning'])) {
+			$text[] = __('warning %.1f%%', $on['warning'], 'hmib');
+		}
+
+		if (isset($on['critical'])) {
+			$text[] = __('critical %.1f%%', $on['critical'], 'hmib');
+		}
+
 		$seen = [];
 
 		foreach ($samples[$metric] as $subject => $sample) {
@@ -772,10 +786,11 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 			}
 
 			hmib_alarm_apply($host, $metric, $subject, $want, [
-				'summary'   => __('%s at %.1f%% on %s (warning %d%%, critical %d%%)', $label, $percent, $host['description'], $levels['warning'], $levels['critical'], 'hmib'),
+				'summary'   => __('%s at %.1f%% on %s (%s)', $label, $percent, $host['description'], implode(', ', $text), 'hmib'),
 				'metric'    => $metric . '_percent',
 				'value'     => round($percent, 2),
-				'threshold' => $levels[$want ?? 'warning'],
+				// the level crossed, or for a recovery the lowest one that is on
+				'threshold' => $want === null ? min($on) : $levels[$want],
 			]);
 		}
 
@@ -786,35 +801,18 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 }
 
 /**
- * Closes the native threshold alarms when thold has been enabled. Called once
- * per master run of the main poller.
+ * Closes the native threshold alarms while thold is enabled. Called on every
+ * master run of the main poller, not only when the mode changes: a worker that
+ * read the mode just before thold was enabled can still raise afterwards.
  *
  * Must not be called inside a transaction.
  *
  * @return void
  */
 function hmib_threshold_mode_sync(): void {
-	$mode = hmib_threshold_mode();
-
-	if ((string) read_config_option('hmib_threshold_mode_last', true) === $mode) {
-		return;
-	}
-
-	if ($mode === 'thold') {
+	if (hmib_threshold_mode() === 'thold') {
 		hmib_alarms_close(HMIB_THRESHOLD_KINDS, __('threshold alerting moved to thold', 'hmib'));
-
-		$left = db_fetch_row("SELECT COUNT(*) AS alarms
-			FROM plugin_hmib_alarms
-			WHERE status = 'raised'
-			AND kind IN ('cpu', 'memory', 'storage')");
-
-		// The mode is only stored once nothing is left open, so a failed close is retried.
-		if ((int) ($left['alarms'] ?? 1) > 0) {
-			return;
-		}
 	}
-
-	set_config_option('hmib_threshold_mode_last', $mode);
 }
 
 /**

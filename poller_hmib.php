@@ -1520,9 +1520,10 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 	if (cacti_sizeof($host)) {
 		debug("Polling $name from '" . $host['description'] . '[' . $host['hostname'] . "]'");
-		$hostMib     = [];
-		$walk_failed = false;
-		$walk_error  = '';
+		$hostMib       = [];
+		$walk_failed   = false;
+		$walk_error    = '';
+		$empty_columns = [];
 
 		foreach ($tree as $mname => $oid) {
 			// baseOID is a container node, not a pollable branch.
@@ -1547,6 +1548,10 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 				$walk = array();
 			}
 
+			if (!cacti_sizeof($walk) && in_array($mname, ['type', 'description', 'allocationUnits', 'size', 'used'], true)) {
+				$empty_columns[] = $mname;
+			}
+
 			$hostMib = array_merge($hostMib, $walk);
 		}
 
@@ -1565,6 +1570,13 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 				$walk_failed = true;
 				$walk_error  = hmib_snmp_error_text($uptime);
 			}
+		}
+
+		// An empty column amid returned rows would be stored as zeros, and storage
+		// alarms would recover falsely. Only columns every agent must have.
+		if (!$walk_failed && $name == 'hrStorage' && cacti_sizeof($empty_columns) && cacti_sizeof($hostMib)) {
+			$walk_failed = true;
+			$walk_error  = __('No data for column %s', implode(', ', $empty_columns), 'hmib');
 		}
 
 		if ($walk_failed) {
