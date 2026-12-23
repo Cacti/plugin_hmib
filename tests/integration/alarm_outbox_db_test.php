@@ -229,6 +229,9 @@ it('raises threshold alarms from the stored rows and hands them over to thold', 
 	hmib_test_sql("INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, size, used, allocationUnits) VALUES (9001, 31, 14, '/var', 100, 95, 1024)");
 	hmib_test_sql('INSERT INTO plugin_hmib_hrProcessor (host_id, `index`, `load`) VALUES (9001, 1, 100), (9001, 2, 50)');
 
+	// cpu raises on the second collection at or over a level
+	hmib_alarms_evaluate_thresholds($host, array('hrStorage' => 'ok', 'hrProcessor' => 'ok'));
+	$first = hmib_test_sql("SELECT alarm_key FROM plugin_hmib_alarms WHERE status = 'raised' ORDER BY alarm_key")->fetchAll(PDO::FETCH_COLUMN);
 	hmib_alarms_evaluate_thresholds($host, array('hrStorage' => 'ok', 'hrProcessor' => 'ok'));
 	$open = hmib_test_sql("SELECT alarm_key FROM plugin_hmib_alarms WHERE status = 'raised' ORDER BY alarm_key")->fetchAll(PDO::FETCH_COLUMN);
 
@@ -240,6 +243,7 @@ it('raises threshold alarms from the stored rows and hands them over to thold', 
 
 	hmib_test_restore($tables);
 
+	expect($first)->toBe(array('hmib:9001:storage:31'));
 	expect($open)->toBe(array('hmib:9001:cpu', 'hmib:9001:storage:31'));
 	expect($left)->toBe(0);
 });

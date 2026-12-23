@@ -484,14 +484,15 @@ own.  It raises these alarms:
 | process_missing | a watch rule's process count is too low two collections in a row; see 'Watch lists' | the rule's | the count is met again |
 | collection_failed | a collector fails (or a table comes back empty) 'Collection Failures Before Alerting' times in a row while Cacti shows the Device up | major | it succeeds |
 | device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
-| cpu, memory, storage | use reaches the warning or critical level, while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
+| cpu, memory, storage | use reaches the warning or critical level (CPU two collections in a row), while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
 
 Collection failures count for the system group on every Device, for running
 processes only when a watch rule applies to the Device, and for storage and
 processors only while hmib handles the thresholds.
 
 **Thresholds.**  These apply only while thold 2.0 or later is not enabled.  CPU is the
-average load of the processors.  Memory is the used RAM without buffers and
+average load of the processors, and raises an alarm only when it is at or over
+a level two collections in a row.  Memory is the used RAM without buffers and
 cache, as on the dashboard.  Storage is checked for each fixed disk or file
 system volume that does not match 'Ignored Storage Volumes'.  A level saved
 blank or 0 is off: no threshold, no alarm.  Settings changes take effect on the

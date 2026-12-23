@@ -749,10 +749,10 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 	$failed  = [];
 	$samples = []; // metric => subject => [percent, label]
 
-	$rows = db_fetch_assoc_prepared("SELECT kind, subject
+	$rows = db_fetch_assoc_prepared("SELECT kind, subject, status
 		FROM plugin_hmib_alarms
 		WHERE host_id = ?
-		AND status = 'raised'
+		AND (status = 'raised' OR streak > 0)
 		AND kind IN ('cpu', 'memory', 'storage')",
 		[$host_id]);
 
@@ -763,10 +763,15 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 		return;
 	}
 
-	$open = [];
+	$open = []; // raised
+	$live = []; // raised, or counting towards a raise
 
 	foreach ($rows as $row) {
-		$open[$row['kind']][] = (string) $row['subject'];
+		$live[$row['kind']][(string) $row['subject']] = true;
+
+		if ($row['status'] === 'raised') {
+			$open[$row['kind']][] = (string) $row['subject'];
+		}
 	}
 
 	if (($outcomes['hrProcessor'] ?? '') === 'ok') {
@@ -850,18 +855,19 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 			$seen[]  = $subject;
 			$want    = hmib_threshold_severity($percent, $metric);
 
-			// Healthy and nothing open: no transaction needed.
-			if ($want === null && !in_array($subject, $raised, true)) {
+			// Healthy and no row to change: no transaction needed.
+			if ($want === null && !isset($live[$metric][$subject])) {
 				continue;
 			}
 
+			// One CPU mean per collection flaps: CPU raises on the second in a row.
 			hmib_alarm_apply($host, $metric, $subject, $want, [
 				'summary'   => __('%s at %.1f%% on %s (%s)', $label, $percent, $host['description'], implode(', ', $text), 'hmib'),
 				'metric'    => $metric . '_percent',
 				'value'     => round($percent, 2),
 				// the level crossed, or for a recovery the lowest one that is on
 				'threshold' => $want === null ? min($on) : $levels[$want],
-			]);
+			], $metric === 'cpu' ? 2 : 1);
 		}
 
 		foreach (array_diff($raised, $seen) as $subject) {

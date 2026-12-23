@@ -35,8 +35,13 @@ beforeEach(function () {
 
 		return $GLOBALS['__th_rows'][$params[0]] ?? array();
 	});
+	// raised or with a streak, as the evaluation reads them
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'SELECT kind, subject', function () {
-		return array_values(hmib_test_th_open());
+		hmib_test_th_replay();
+
+		return array_values(array_filter($GLOBALS['__th_rows'], function ($row) {
+			return $row['status'] === 'raised' || $row['streak'] > 0;
+		}));
 	});
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'LEFT JOIN host', function ($sql, $params) {
 		$kinds   = array_values(array_intersect($params, HMIB_THRESHOLD_KINDS));
@@ -219,7 +224,23 @@ it('alarms on memory without buffers and cache', function () {
 it('evaluates cpu as the average hrProcessor load', function () {
 	$GLOBALS['__th_cpu'] = array(array('load' => '100'), array('load' => '50'));
 
+	hmib_test_th_run(array('hrProcessor' => 'ok'));
 	expect(hmib_test_th_run(array('hrProcessor' => 'ok')))->toBe(array('raised cpu warning'));
+});
+
+it('raises a cpu alarm only after two collections in a row at or over a level', function () {
+	$load = function (string $load): array {
+		$GLOBALS['__th_cpu'] = array(array('load' => $load));
+
+		return hmib_test_th_run(array('hrProcessor' => 'ok'));
+	};
+
+	expect($load('95'))->toBe(array());
+	// a healthy collection starts the count again
+	expect($load('10'))->toBe(array());
+	expect($load('95'))->toBe(array());
+	expect($load('95'))->toBe(array('raised cpu critical'));
+	expect($load('10'))->toBe(array('raised cpu critical', 'recovered cpu clear'));
 });
 
 it('evaluates only the tables collected ok', function (array $outcomes) {
@@ -241,6 +262,7 @@ it('closes the alarm of a volume that disappears, only on an ok collection', fun
 it('raises nothing without a threshold and closes what was open', function () {
 	$GLOBALS['__th_cpu'] = array(array('load' => '100'));
 	hmib_test_th_run(array('hrProcessor' => 'ok'));
+	hmib_test_th_run(array('hrProcessor' => 'ok'));
 	$GLOBALS['__test_config'] = array('hmib_alert_cpu_warning' => '0', 'hmib_alert_cpu_critical' => '0');
 
 	$expected = array('raised cpu critical', 'recovered cpu clear');
@@ -258,6 +280,7 @@ it('takes a level of 0 as not set', function () {
 
 it('closes an alarm once its collector is disabled', function () {
 	$GLOBALS['__th_cpu'] = array(array('load' => '100'));
+	hmib_test_th_run(array('hrProcessor' => 'ok'));
 	hmib_test_th_run(array('hrProcessor' => 'ok'));
 
 	$GLOBALS['__test_config'] = array('hmib_hrProcessor_freq' => '300');
@@ -305,6 +328,7 @@ it('is reached at the end of a collection', function () {
 
 it('closes threshold alarms when thold is enabled', function () {
 	$GLOBALS['__th_cpu'] = array(array('load' => '100'));
+	hmib_test_th_run(array('hrProcessor' => 'ok'));
 	hmib_test_th_run(array('hrProcessor' => 'ok'));
 
 	hmib_threshold_mode_sync();
@@ -373,6 +397,7 @@ it('ignores an invalid stored pattern quietly', function () {
 it('gives 70 and 90 to levels never saved', function () {
 	$GLOBALS['__th_cpu'] = array(array('load' => '75'));
 
+	hmib_test_th_run(array('hrProcessor' => 'ok'));
 	expect(hmib_test_th_run(array('hrProcessor' => 'ok')))->toBe(array('raised cpu warning'));
 });
 
@@ -426,7 +451,7 @@ it('writes the levels that are on into the alert, and the one crossed', function
 	$GLOBALS['__test_format_i18n'] = true;
 	$GLOBALS['__test_config']      = array('hmib_alert_cpu_warning' => '70.5', 'hmib_alert_cpu_critical' => '85.5');
 
-	foreach (array('90', '75', '10') as $load) {
+	foreach (array('90', '90', '75', '10') as $load) {
 		$GLOBALS['__th_cpu'] = array(array('load' => $load));
 		hmib_test_th_run(array('hrProcessor' => 'ok'));
 	}
@@ -442,7 +467,7 @@ it('leaves a level that is off out of the alert', function (string $off, string 
 	$GLOBALS['__test_format_i18n'] = true;
 	$GLOBALS['__test_config']      = array('hmib_alert_cpu_' . $off => '');
 
-	foreach (array('95', '10') as $load) {
+	foreach (array('95', '95', '10') as $load) {
 		$GLOBALS['__th_cpu'] = array(array('load' => $load));
 		hmib_test_th_run(array('hrProcessor' => 'ok'));
 	}
