@@ -24,6 +24,7 @@ beforeEach(function () {
 afterEach(function () {
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_disabled_plugins'] = array();
+	unset($GLOBALS['__test_hooks']);
 });
 
 function hmib_test_dispatch_row(int $id, string $transition = 'raised', array $over = array()): array {
@@ -228,32 +229,54 @@ it('never submits inside a transaction', function () use ($no_maint) {
 	expect(hmib_test_outcomes())->toBe(array());
 });
 
-it('loads maint so the default check can see it', function () {
-	$config = $GLOBALS['config'];
-	$base   = sys_get_temp_dir() . '/hmib_maint_' . getmypid();
-	$file   = $base . '/plugins/maint/functions.php';
-	mkdir(dirname($file), 0700, true);
-	// PHP cannot undeclare a function, so this one is inert once the global goes.
-	file_put_contents($file, '<?php function plugin_maint_check_cacti_host($host_id) { return $host_id === ($GLOBALS["__test_maint_host"] ?? null); }');
+it('suppresses the rows of a Device maint says is in maintenance', function () {
+	$asked = array();
+	// maint 1.3 and 2.x answer through this hook, and only for one Device here
+	$GLOBALS['__test_hooks'] = array('is_device_in_maintenance' => array(function ($host_id) use (&$asked) {
+		$asked[] = $host_id;
 
-	try {
-		$GLOBALS['config']['base_path']  = $base;
-		$GLOBALS['__test_maint_host']    = 7;
-		hmib_test_pending(array(hmib_test_dispatch_row(1)));
+		return $host_id === 7;
+	}));
+	hmib_test_pending(array(hmib_test_dispatch_row(1), hmib_test_dispatch_row(2, 'raised', array('host_id' => 8))));
 
-		$result = hmib_alarms_dispatch(1, function () {
-			return array('status' => 'accepted');
-		});
+	$result = hmib_alarms_dispatch(1, function () {
+		return array('status' => 'accepted');
+	});
 
-		expect($result['suppressed'])->toBe(1);
-	} finally {
-		unset($GLOBALS['__test_maint_host']);
-		$GLOBALS['config'] = $config;
-		unlink($file);
-		rmdir(dirname($file));
-		rmdir($base . '/plugins');
-		rmdir($base);
-	}
+	expect($result['suppressed'])->toBe(1);
+	expect($result['delivered'])->toBe(1);
+	expect(array_values(array_unique($asked)))->toBe(array(7, 8));
+});
+
+it('suppresses nothing, warning once per process, when no plugin answers the maintenance hook', function () {
+	unset($GLOBALS['hmib_maint_warned']);
+	$GLOBALS['__test_hooks'] = array();
+	$submit = function () {
+		return array('status' => 'accepted');
+	};
+
+	// with no answer the hook hands the host id back: not a yes
+	hmib_test_pending(array(hmib_test_dispatch_row(1), hmib_test_dispatch_row(2)));
+	expect(hmib_alarms_dispatch(1, $submit)['delivered'])->toBe(2);
+	hmib_alarms_dispatch(1, $submit);
+
+	expect(preg_grep('/maint/', $GLOBALS['__test_cacti_log']))->toHaveCount(1);
+});
+
+it('does not ask maint while it is disabled', function () {
+	unset($GLOBALS['hmib_maint_warned']);
+	$GLOBALS['__test_disabled_plugins'] = array('maint');
+	$GLOBALS['__test_hooks'] = array('is_device_in_maintenance' => array(function () {
+		throw new RuntimeException('must not ask');
+	}));
+	hmib_test_pending(array(hmib_test_dispatch_row(1)));
+
+	$result = hmib_alarms_dispatch(1, function () {
+		return array('status' => 'accepted');
+	});
+
+	expect($result['delivered'])->toBe(1);
+	expect(preg_grep('/maint/', $GLOBALS['__test_cacti_log']))->toBe(array());
 });
 
 it('holds a recovery for 24 hours while Alarm Manager is off, after a delivered raise', function () use ($no_maint) {

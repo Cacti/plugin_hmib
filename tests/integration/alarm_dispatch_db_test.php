@@ -9,25 +9,12 @@
 
 /*
  * Runs the dispatcher of includes/alarms.php against MariaDB, delivering through
- * a stub alarmmanager_submit hook registered in the test database.
+ * a stub alarmmanager_submit hook.
  */
 
 require_once __DIR__ . '/../support/db.php';
 
 const HMIB_DISPATCH_TEST_TABLES = array('host', 'settings', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
-
-// The unit bootstrap has no hook runner; this one reads plugin_hooks like core.
-if (!function_exists('api_plugin_hook_function')) {
-	function api_plugin_hook_function($name, $parm = null) {
-		foreach (hmib_test_sql('SELECT `function` FROM plugin_hooks WHERE status = 1 AND hook = ?', array($name))->fetchAll(PDO::FETCH_COLUMN) as $function) {
-			if (function_exists($function)) {
-				$parm = $function($parm);
-			}
-		}
-
-		return $parm;
-	}
-}
 
 function hmib_test_alarm_submit_hook(array $envelope): array {
 	$GLOBALS['__test_submitted'][]      = $envelope;
@@ -72,16 +59,14 @@ beforeEach(function () {
 	$GLOBALS['database_sessions']  = array('::' => $GLOBALS['__test_pdo']);
 
 	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9001, 'h1', 'one', 1)");
-	hmib_test_sql("DELETE FROM plugin_hooks WHERE name = 'hmib_test'");
-	hmib_test_sql("INSERT INTO plugin_hooks (name, hook, file, `function`, status) VALUES ('hmib_test', 'alarmmanager_submit', '', 'hmib_test_alarm_submit_hook', 1)");
+	$GLOBALS['__test_hooks'] = array('alarmmanager_submit' => array('hmib_test_alarm_submit_hook'));
 });
 
 afterEach(function () {
-	unset($GLOBALS['__test_pdo'], $GLOBALS['database_sessions']);
+	unset($GLOBALS['__test_pdo'], $GLOBALS['database_sessions'], $GLOBALS['__test_hooks']);
 	$GLOBALS['__test_config'] = array();
 
 	if (hmib_test_connect() !== null) {
-		hmib_test_sql("DELETE FROM plugin_hooks WHERE name = 'hmib_test'");
 		hmib_test_restore(HMIB_DISPATCH_TEST_TABLES);
 	}
 });

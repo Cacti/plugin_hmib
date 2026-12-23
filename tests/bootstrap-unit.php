@@ -335,6 +335,17 @@ if (!function_exists('api_plugin_is_enabled')) {
 	}
 }
 
+if (!function_exists('api_plugin_hook_function')) {
+	// A test lists the callables answering a hook, in order, in $GLOBALS['__test_hooks'][$name].
+	function api_plugin_hook_function($name, $parm = null) {
+		foreach ($GLOBALS['__test_hooks'][$name] ?? array() as $function) {
+			$parm = $function($parm);
+		}
+
+		return $parm;
+	}
+}
+
 $GLOBALS['__test_enabled_hooks_calls'] = array();
 
 if (!function_exists('api_plugin_enable_hooks')) {

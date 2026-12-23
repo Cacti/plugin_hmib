@@ -507,8 +507,6 @@ function hmib_alarms_close_removed(): int {
  * @return array{delivered: int, suppressed: int, skipped: int, failed: int, retry: int}
  */
 function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callable $in_maint = null): array {
-	global $config;
-
 	$counts = ['delivered' => 0, 'suppressed' => 0, 'skipped' => 0, 'failed' => 0, 'retry' => 0];
 
 	if (hmib_alarm_in_transaction()) {
@@ -534,16 +532,24 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 	}
 
 	if ($in_maint === null) {
-		// The poller does not load maint's functions by itself.
-		if (api_plugin_is_enabled('maint')) {
-			$file = $config['base_path'] . '/plugins/maint/functions.php';
+		// maint 1.3 and 2.x answer this hook; core includes the file they register for it.
+		$in_maint = function (int $host_id): bool {
+			global $hmib_maint_warned;
 
-			if (is_file($file)) {
-				include_once($file);
+			if (!api_plugin_is_enabled('maint')) {
+				return false;
 			}
-		}
 
-		$in_maint = fn (int $host_id) => api_plugin_is_enabled('maint') && function_exists('plugin_maint_check_cacti_host') && plugin_maint_check_cacti_host($host_id);
+			$answer = api_plugin_hook_function('is_device_in_maintenance', $host_id);
+
+			// Unanswered, the hook hands the host id back.
+			if (!is_bool($answer) && empty($hmib_maint_warned)) {
+				cacti_log('WARNING: maint is enabled but answers no is_device_in_maintenance check: alarms are not suppressed', false, 'HMIB');
+				$hmib_maint_warned = true;
+			}
+
+			return $answer === true;
+		};
 	}
 
 	$rows = db_fetch_assoc_prepared("SELECT id, alarm_id, host_id, transition, payload, attempts, UNIX_TIMESTAMP(created) AS created_ts
