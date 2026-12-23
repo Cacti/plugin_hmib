@@ -358,17 +358,20 @@ if (!function_exists('test_set_current_page')) {
 }
 
 if (!function_exists('read_config_option')) {
+	// Like core's CLI, a value in $config['config_options_array'] wins.
 	function read_config_option($name, $force = false) {
 		// Like core, null for a setting never saved, which differs from one saved blank.
-		return $GLOBALS['__test_config'][$name] ?? null;
+		return $GLOBALS['config']['config_options_array'][$name] ?? $GLOBALS['__test_config'][$name] ?? null;
 	}
 }
 
 if (!function_exists('set_config_option')) {
-	// Like core, the new value is what a later read_config_option() returns.
+	// Like core, the new value is what a later read_config_option() returns,
+	// and the CLI settings cache is emptied (lib/functions.php set_config_option()).
 	function set_config_option($config_name, $value, $remote = false) {
 		$GLOBALS['__test_config_writes'][] = array($config_name, $value);
 		$GLOBALS['__test_config'][$config_name] = $value;
+		$GLOBALS['config']['config_options_array'] = array();
 	}
 }
 

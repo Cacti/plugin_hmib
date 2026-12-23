@@ -58,7 +58,7 @@ function hmib_is_main(): bool {
  * @return bool False on a remote that cannot reach the main server.
  */
 function hmib_remote_use_main_db(): bool {
-	global $config;
+	global $config, $hmib_local_paths;
 
 	if (hmib_is_main()) {
 		return true;
@@ -69,13 +69,31 @@ function hmib_remote_use_main_db(): bool {
 	}
 
 	// The patterns lib/poller.php replicate_out() leaves out of the copy.
-	$paths = db_fetch_assoc("SELECT name, value FROM settings WHERE name LIKE 'path_%' OR name LIKE '%_path'");
+	$paths            = db_fetch_assoc("SELECT name, value FROM settings WHERE name LIKE 'path_%' OR name LIKE '%_path'");
+	$hmib_local_paths = array_column($paths ?: [], 'value', 'name');
 
 	hmib_remote_switch_db(true);
 
-	$config['config_options_array'] = array_column($paths ?: [], 'value', 'name');
+	$config['config_options_array'] = [];
+	hmib_remote_keep_paths();
 
 	return true;
+}
+
+/**
+ * Puts this remote's own paths, kept by hmib_remote_use_main_db(), back into
+ * the settings cache. Core's set_config_option() empties that cache, and a
+ * path read again would come from the main server. Call after every setting
+ * written on a remote. A no-op on the main poller.
+ *
+ * @return void
+ */
+function hmib_remote_keep_paths(): void {
+	global $config, $hmib_local_paths;
+
+	if (isset($hmib_local_paths)) {
+		$config['config_options_array'] = $hmib_local_paths + ($config['config_options_array'] ?? []);
+	}
 }
 
 /**
@@ -98,6 +116,7 @@ function hmib_remote_use_local_db(): void {
 function hmib_remote_restore_main_db(): void {
 	if (!hmib_is_main()) {
 		hmib_remote_switch_db(true);
+		hmib_remote_keep_paths();
 	}
 }
 
@@ -129,17 +148,18 @@ function hmib_remote_switch_db(bool $main): void {
 }
 
 /**
- * Records that this poller's main run finished, for hmib_remote_active().
+ * Records that this poller runs Host MIB, for hmib_remote_active().
  *
  * @return void
  */
 function hmib_poller_heartbeat(): void {
 	set_config_option('hmib_poller_heartbeat_' . hmib_poller_id(), time());
+	hmib_remote_keep_paths();
 }
 
 /**
- * Whether a remote poller collects its own Devices: its main run finished
- * within the last three poller intervals.
+ * Whether a remote poller collects its own Devices: its main run wrote its
+ * heartbeat within the last three poller intervals.
  *
  * @param int $poller_id The remote poller.
  *
@@ -152,24 +172,40 @@ function hmib_remote_active(int $poller_id): bool {
 }
 
 /**
+ * The remote pollers that collect their own Devices. A run works this out
+ * once and passes it on, so its host list and its on-behalf set agree.
+ *
+ * @return int[] Poller ids; none on a remote, which collects only its own.
+ */
+function hmib_active_remotes(): array {
+	if (!hmib_is_main()) {
+		return [];
+	}
+
+	$ids = array_column(db_fetch_assoc('SELECT id FROM poller WHERE id > 1') ?: [], 'id');
+
+	return array_values(array_filter(array_map('intval', $ids), 'hmib_remote_active'));
+}
+
+/**
  * The WHERE fragment, on the host table, of the Devices this poller collects:
  * a remote its own, the main poller every Device but those of remotes that
  * collect their own. Deleted Devices, which core keeps on a remote until its
  * maintenance purges them, are never collected.
  *
- * @param array $params Reference, the bound values are appended to it.
+ * @param array      $params Reference, the bound values are appended to it.
+ * @param int[]|null $active hmib_active_remotes() of this run; read now when null.
  *
  * @return string
  */
-function hmib_poller_hosts_sql(array &$params): string {
+function hmib_poller_hosts_sql(array &$params, ?array $active = null): string {
 	if (!hmib_is_main()) {
 		$params[] = hmib_poller_id();
 
 		return "host.deleted = '' AND host.poller_id = ?";
 	}
 
-	$ids    = array_column(db_fetch_assoc('SELECT id FROM poller WHERE id > 1') ?: [], 'id');
-	$active = array_values(array_filter(array_map('intval', $ids), 'hmib_remote_active'));
+	$active = $active ?? hmib_active_remotes();
 
 	if (!cacti_sizeof($active)) {
 		return "host.deleted = ''";
@@ -184,15 +220,17 @@ function hmib_poller_hosts_sql(array &$params): string {
  * The Devices the main poller collects on behalf of a remote that does not
  * collect them itself; those collections count towards no alarm.
  *
+ * @param int[]|null $active hmib_active_remotes() of this run; read now when null.
+ *
  * @return int[] Host ids; none on a remote.
  */
-function hmib_on_behalf_hosts(): array {
+function hmib_on_behalf_hosts(?array $active = null): array {
 	if (!hmib_is_main()) {
 		return [];
 	}
 
 	$params = [];
-	$hosts  = db_fetch_assoc_prepared('SELECT id FROM host WHERE poller_id > 1 AND ' . hmib_poller_hosts_sql($params), $params);
+	$hosts  = db_fetch_assoc_prepared('SELECT id FROM host WHERE poller_id > 1 AND ' . hmib_poller_hosts_sql($params, $active), $params);
 
 	return array_map('intval', array_column($hosts ?: [], 'id'));
 }

@@ -417,6 +417,7 @@ function autoDiscoverHosts(?float $deadline = null): bool {
 	// remove the process lock
 	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE pid = ? AND poller_id = ?', [getmypid(), hmib_poller_id()]);
 	set_config_option(hmib_poller_setting('hmib_autodiscovery_lastrun'), time());
+	hmib_remote_keep_paths();
 
 	return true;
 }
@@ -589,9 +590,9 @@ function hmib_wait_workers(float $deadline): int {
  * finish. Once complete, the main poller alone purges data for hosts removed
  * from Cacti (when auto-purge is enabled), recomputes summary statistics
  * (CPU/memory/swap) in plugin_hmib_hrSystem, re-detects host OS types, and
- * launches the graph automation process. Every poller then sends its alarms
- * and records its heartbeat. Called from this script's main flow when run
- * with the '-M' (main run) flag.
+ * launches the graph automation process. Every poller records its heartbeat
+ * once it tries the run lock and again at the end, and sends its alarms.
+ * Called from this script's main flow when run with the '-M' (main run) flag.
  *
  * @return void
  *
@@ -607,12 +608,20 @@ function process_hosts(): void {
 
 	print "NOTE: Processing Hosts Begins\n";
 
-	if (!hmib_poller_lock()) {
+	$locked = hmib_poller_lock();
+
+	// Either way this poller runs Host MIB: a refused lock is held by its own earlier run.
+	hmib_poller_heartbeat();
+
+	if (!$locked) {
 		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
 		exit(0);
 	}
 
 	// A source update that keeps the version number skips the upgrade code.
+	// Every poller runs it on the main server, one at a time, or two could add the same column.
+	$setup_locked = db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_setup_', DATABASE()), 60)") == 1;
+
 	hmib_collector_status_setup();
 	hmib_process_events_setup();
 	hmib_type_frequency_setup();
@@ -620,11 +629,14 @@ function process_hosts(): void {
 	hmib_watch_setup();
 	hmib_processes_setup();
 
-	if (hmib_is_main()) {
-		hmib_threshold_mode_sync();
+	if ($setup_locked) {
+		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_setup_', DATABASE()))");
 	}
 
-	hmib_poll_runs_prune();
+	if (hmib_is_main()) {
+		hmib_threshold_mode_sync();
+		hmib_poll_runs_prune();
+	}
 
 	// Purge collectors that run longer than 10 minutes
 	db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE (UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started)) > ?', [HMIB_MAX_RUNTIME]);
@@ -661,6 +673,7 @@ function process_hosts(): void {
 	 *  4) Still have SNMP enabled
 	 *  5) Be this poller's to collect
 	 */
+	$active = hmib_active_remotes();
 	$params = [];
 	$hosts  = db_fetch_assoc_prepared("SELECT hm.host_id, host.description, host.hostname FROM plugin_hmib_hrSystem AS hm
 		INNER JOIN host
@@ -668,40 +681,42 @@ function process_hosts(): void {
 		WHERE host.disabled!='on'
 		AND host.status!=1
 		AND host.snmp_version>0
-		AND " . hmib_poller_hosts_sql($params), $params);
+		AND " . hmib_poller_hosts_sql($params, $active), $params);
 
-	// Remove entries from  down and disabled hosts
-	db_execute("DELETE FROM plugin_hmib_hrSWRun
-		WHERE host_id IN(
-			SELECT id
-			FROM host
-			WHERE disabled='on'
-			OR host.status=1
-		)");
+	// Remove entries from down and disabled hosts, every poller's
+	if (hmib_is_main()) {
+		db_execute("DELETE FROM plugin_hmib_hrSWRun
+			WHERE host_id IN(
+				SELECT id
+				FROM host
+				WHERE disabled='on'
+				OR host.status=1
+			)");
 
-	db_execute("DELETE FROM plugin_hmib_hrDevices
-		WHERE host_id IN(
-			SELECT id
-			FROM host
-			WHERE disabled='on'
-			OR host.status=1
-		)");
+		db_execute("DELETE FROM plugin_hmib_hrDevices
+			WHERE host_id IN(
+				SELECT id
+				FROM host
+				WHERE disabled='on'
+				OR host.status=1
+			)");
 
-	db_execute("DELETE FROM plugin_hmib_hrStorage
-		WHERE host_id IN(
-			SELECT id
-			FROM host
-			WHERE disabled='on'
-			OR host.status=1
-		)");
+		db_execute("DELETE FROM plugin_hmib_hrStorage
+			WHERE host_id IN(
+				SELECT id
+				FROM host
+				WHERE disabled='on'
+				OR host.status=1
+			)");
 
-	db_execute("DELETE FROM plugin_hmib_hrProcessor
-		WHERE host_id IN(
-			SELECT id
-			FROM host
-			WHERE disabled='on'
-			OR host.status=1
-		)");
+		db_execute("DELETE FROM plugin_hmib_hrProcessor
+			WHERE host_id IN(
+				SELECT id
+				FROM host
+				WHERE disabled='on'
+				OR host.status=1
+			)");
+	}
 
 	$concurrent_processes = read_config_option('hmib_concurrent_processes');
 
@@ -718,7 +733,7 @@ function process_hosts(): void {
 		}
 	}
 
-	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline, $names, hmib_on_behalf_hosts()) < cacti_sizeof($host_ids)) {
+	if (hmib_launch_workers($host_ids, 'host-id', (int) $concurrent_processes, $deadline, $names, hmib_on_behalf_hosts($active)) < cacti_sizeof($host_ids)) {
 		print 'WARNING: No free collector after ' . HMIB_MAX_RUNTIME . " seconds, not launching the remaining hosts\n";
 	}
 
@@ -755,23 +770,23 @@ function process_hosts(): void {
 		}
 	}
 
-	// 0, the default, keeps the Use History rows for good
-	$history_days = (int) read_config_option('hmib_history_retention_days');
-
-	if ($history_days > 0) {
-		db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE last_seen < NOW() - INTERVAL ? DAY', [$history_days]);
-	}
-
-	// Process events are kept 30 days unless set otherwise; 0 keeps them all.
-	$events_days = read_config_option('hmib_events_retention_days');
-	$events_days = $events_days === '' || $events_days === false || $events_days === null ? 30 : (int) $events_days;
-
-	if ($events_days > 0) {
-		db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_events WHERE time < NOW() - INTERVAL ? DAY', [$events_days]);
-	}
-
 	// Fleet-wide steps: the main poller runs them for every poller.
 	if (hmib_is_main()) {
+		// 0, the default, keeps the Use History rows for good
+		$history_days = (int) read_config_option('hmib_history_retention_days');
+
+		if ($history_days > 0) {
+			db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_last_seen WHERE last_seen < NOW() - INTERVAL ? DAY', [$history_days]);
+		}
+
+		// Process events are kept 30 days unless set otherwise; 0 keeps them all.
+		$events_days = read_config_option('hmib_events_retention_days');
+		$events_days = $events_days === '' || $events_days === false || $events_days === null ? 30 : (int) $events_days;
+
+		if ($events_days > 0) {
+			db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_events WHERE time < NOW() - INTERVAL ? DAY', [$events_days]);
+		}
+
 		hmib_alarms_fail_orphans();
 		hmib_alarms_prune($events_days);
 		hmib_alarms_close_removed();
@@ -794,6 +809,7 @@ function process_hosts(): void {
 
 	// log to the database
 	set_config_option(hmib_poller_setting('stats_hmib'), $cacti_stats);
+	hmib_remote_keep_paths();
 
 	// log to the logfile
 	cacti_log('HMIB STATS: ' . $cacti_stats , true, 'SYSTEM');
