@@ -133,6 +133,21 @@ it('suppresses the recovery of a raise that maintenance swallowed, and prunes ol
 	expect(hmib_test_dispatch_column('SELECT COUNT(*) FROM plugin_hmib_alarms'))->toEqual(array(1));
 });
 
+it('shows a reboot as suppressed only while its latest occurrence was', function () {
+	$host       = array('id' => 9001, 'hostname' => 'h1', 'description' => 'one', 'poller_id' => 1);
+	$suppressed = function (): int {
+		return (int) hmib_test_dispatch_column("SELECT suppressed FROM plugin_hmib_alarms WHERE kind = 'device_reboot'")[0];
+	};
+
+	hmib_alarm_occurrence($host, 'device_reboot', 'warning', array('summary' => 'rebooted in maintenance'));
+	expect(hmib_alarms_dispatch(1, null, fn () => true)['suppressed'])->toBe(1);
+	expect($suppressed())->toBe(1);
+
+	hmib_alarm_occurrence($host, 'device_reboot', 'warning', array('summary' => 'rebooted'));
+	expect(hmib_alarms_dispatch(1, null, fn () => false)['delivered'])->toBe(1);
+	expect($suppressed())->toBe(0);
+});
+
 it('re-arms on-behalf and poller 0 alarms, even after their rows aged past retention', function () {
 	hmib_test_sql("INSERT INTO host (id, hostname, description, poller_id) VALUES (9002, 'h2', 'two', 0), (9003, 'h3', 'three', 2)");
 	hmib_test_dispatch_apply('critical', 9002, 0);

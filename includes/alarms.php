@@ -321,6 +321,9 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 		if ($transition === 'raised') {
 			$sql .= ', first_raised = FROM_UNIXTIME(?), suppressed = 0, raise_delivered = 0';
 			$params[] = $now;
+		} elseif ($transition === 'occurrence') {
+			// Each occurrence is delivered alone: the badge is that of the latest.
+			$sql .= ', suppressed = 0';
 		}
 
 		$params[] = $row['id'];
