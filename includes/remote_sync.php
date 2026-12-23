@@ -27,10 +27,162 @@
  * outbox that lists what it changed while it was cut off from the main server
  * and has not sent there yet, the configuration the main server sends it to
  * keep collecting with, and the state of its own Devices, which it copies on
- * every run that reaches the main server.
+ * every run that reaches the main server. From these, each run decides where it
+ * collects.
  */
 
 require_once(__DIR__ . '/remote.php');
+
+/**
+ * Decides what a main run does, and readies this remote for it: it collects into
+ * the main database, or into its own while main is out of reach or lacks what an
+ * earlier cut-off run noted.
+ *
+ * A run that goes on holds a lock on the local connection until its process
+ * ends. The run lock on main cannot tell a remote's connected and cut-off runs
+ * apart, and a slow cut-off one would note changes behind the upload.
+ *
+ * @param bool $connected Whether the default connection is the main server's.
+ *
+ * @return string 'collect', 'deliver' to only send this remote's alarms, or
+ *                'stop'. After 'collect', hmib_is_cut_off() says where to.
+ */
+function hmib_remote_begin(bool $connected): string {
+	global $local_db_cnn_id;
+
+	if (hmib_is_main()) {
+		return 'collect';
+	}
+
+	$skipped = "NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB collection skipped\n";
+	$on      = hmib_remote_collection();
+
+	if ($connected && !$on) {
+		// Main collects these Devices now, so the copy of their state is outdated.
+		if (db_fetch_cell("SELECT COUNT(*) FROM settings WHERE name = 'hmib_remote_state'", '', true, $local_db_cnn_id) > 0) {
+			db_execute("DELETE FROM settings WHERE name = 'hmib_remote_state'", true, $local_db_cnn_id);
+		}
+
+		if (!hmib_remote_unfinished()) {
+			return 'stop';
+		}
+	}
+
+	// Without both it has no Devices or no rules to work from.
+	$copied = $on && db_fetch_cell("SELECT COUNT(*) FROM settings WHERE name IN ('hmib_remote_config', 'hmib_remote_state') AND value != ''", '', true, $local_db_cnn_id) == 2;
+
+	if (!$connected && !$copied) {
+		print $skipped;
+
+		return 'stop';
+	}
+
+	$locked = db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_remote_run_', DATABASE()), 0)", '', true, $local_db_cnn_id) == 1;
+
+	if ($locked) {
+		// The connection sits idle while the workers run, and the lock goes with it.
+		db_execute('SET SESSION wait_timeout = ' . HMIB_TASK_TIMEOUT, true, $local_db_cnn_id);
+
+		if ($on) {
+			hmib_remote_tables();
+		}
+	}
+
+	// Whatever follows, Host MIB runs here: main fails the alarms of a remote that is gone.
+	if ($connected) {
+		hmib_poller_heartbeat();
+	}
+
+	if (!$locked || hmib_remote_collectors_left()) {
+		print "WARNING: Another Host Mib Collector is still running!  Exiting\n";
+
+		return 'stop';
+	}
+
+	if ($connected) {
+		hmib_remote_clear_lost();
+
+		if (hmib_sync_table_exists('plugin_hmib_sync_outbox', $local_db_cnn_id) && !hmib_sync_send()) {
+			if (!$on) {
+				return 'stop';
+			}
+
+			if (!$copied) {
+				print $skipped;
+
+				return 'stop';
+			}
+
+			$connected = false;
+		}
+	}
+
+	if (!$connected) {
+		hmib_remote_go_local();
+		print "NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB is collecting into the local database\n";
+	}
+
+	return $on ? 'collect' : 'deliver';
+}
+
+/**
+ * Whether this remote still has work with remote collection off: changes noted
+ * while it was cut off, or an alarm on the main server that it has to send or
+ * to close, as Alarm Manager keeps an alarm on the collector that sent its raise.
+ *
+ * @return bool
+ */
+function hmib_remote_unfinished(): bool {
+	global $local_db_cnn_id;
+
+	if (hmib_sync_table_exists('plugin_hmib_sync_outbox', $local_db_cnn_id)
+		&& db_fetch_cell('SELECT COUNT(*) FROM plugin_hmib_sync_outbox', '', true, $local_db_cnn_id) > 0) {
+		return true;
+	}
+
+	// Main makes its table on its first run after an update.
+	return hmib_sync_table_exists('plugin_hmib_alarm_outbox', false) && db_fetch_cell_prepared("SELECT EXISTS (
+			SELECT 1 FROM plugin_hmib_alarm_outbox
+			WHERE state = 'pending' AND poller_id = ?
+		) OR EXISTS (
+			SELECT 1 FROM plugin_hmib_alarms AS a
+			WHERE a.status = 'raised' AND ? = (
+				SELECT o.poller_id FROM plugin_hmib_alarm_outbox AS o
+				WHERE o.alarm_id = a.id AND o.transition = 'raised'
+				ORDER BY o.id DESC
+				LIMIT 1
+			)
+		)", [hmib_poller_id(), hmib_poller_id()]) == 1;
+}
+
+/**
+ * Whether a collector of a cut-off run is still at work. One older than
+ * HMIB_MAX_RUNTIME has died.
+ *
+ * @return bool
+ */
+function hmib_remote_collectors_left(): bool {
+	global $local_db_cnn_id;
+
+	return hmib_sync_table_exists('plugin_hmib_processes', $local_db_cnn_id)
+		&& db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_processes WHERE UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started) <= ?', [HMIB_MAX_RUNTIME], '', true, $local_db_cnn_id) > 0;
+}
+
+/**
+ * Removes the process rows that a run which lost the main server left there, or
+ * this one would take them for running collectors. Only after such a run: a Poll
+ * Now can own one.
+ *
+ * @return void
+ */
+function hmib_remote_clear_lost(): void {
+	global $local_db_cnn_id;
+
+	if (db_fetch_cell("SELECT COUNT(*) FROM settings WHERE name = 'hmib_remote_lost'", '', true, $local_db_cnn_id) > 0
+		&& db_execute_prepared('DELETE FROM plugin_hmib_processes WHERE poller_id = ?', [hmib_poller_id()])) {
+		db_execute("DELETE FROM settings WHERE name = 'hmib_remote_lost'", true, $local_db_cnn_id);
+	}
+}
 
 /**
  * Creates the plugin's tables, and the sync outbox, in this remote's local

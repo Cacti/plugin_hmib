@@ -54,7 +54,7 @@ function hmib_test_remote_restore(): void {
 		}
 	}
 
-	unset($GLOBALS['hmib_local_db'], $GLOBALS['hmib_local_paths'], $GLOBALS['hmib_cut_off'], $GLOBALS['database_sessions'], $GLOBALS['local_db_cnn_id'], $GLOBALS['remote_db_cnn_id']);
+	unset($GLOBALS['hmib_local_db'], $GLOBALS['hmib_local_paths'], $GLOBALS['hmib_cut_off'], $GLOBALS['hmib_main_lost'], $GLOBALS['database_sessions'], $GLOBALS['local_db_cnn_id'], $GLOBALS['remote_db_cnn_id']);
 }
 
 /**

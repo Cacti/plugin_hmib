@@ -39,6 +39,7 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
 	require_once __DIR__ . '/../../includes/events.php';
+	require_once __DIR__ . '/../../includes/thresholds.php';
 	require_once __DIR__ . '/../../includes/remote.php';
 	require_once __DIR__ . '/../../includes/alarms.php';
 	require_once __DIR__ . '/../../includes/watch.php';
@@ -96,6 +97,39 @@ it('renews the Device lease before each due collector, and stops without further
 	}))->toHaveCount(2);
 	expect(hmib_test_last_seen_call())->toBeNull();
 	expect(end($statements))->toContain('DELETE FROM plugin_hmib_processes');
+});
+
+it('stops at the next collector when the main database goes away', function () {
+	$config = $GLOBALS['config'];
+
+	$GLOBALS['config']['poller_id'] = 3;
+	$GLOBALS['__test_config']       = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRun_freq' => '300', 'hmib_hrStorage_freq' => '300', 'hmib_alert_collection_failures' => '1'));
+	$answers                        = array('1', false);
+	$before                         = null;
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', array('id' => '5', 'description' => 'host five', 'hostname' => 'h5', 'poller_id' => '3', 'status' => '3'));
+	hmib_test_mock_db('db_fetch_cell', fn ($sql, $params, $conn, $log) => $sql === 'SELECT 1' && $log === false, function () use (&$answers, &$before) {
+		$before = cacti_sizeof($GLOBALS['__test_db_calls']);
+
+		return array_shift($answers);
+	});
+
+	try {
+		expect(checkHost(5))->toBeFalse();
+	} finally {
+		$GLOBALS['config'] = $config;
+		unset($GLOBALS['hmib_main_lost']);
+	}
+
+	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrDevices'));
+	expect($answers)->toBe(array());
+	// No alarm, no use time and no row clean-up on a dead connection.
+	expect(array_slice($GLOBALS['__test_db_calls'], $before))->toBe(array());
+
+	// The main poller has nothing to lose.
+	hmib_test_mock_db('db_fetch_cell', 'SELECT 1', false);
+	expect(checkHost(5))->toBeTrue();
+	expect(hmib_main_lost())->toBeFalse();
 });
 
 it('collects as before under a named Device lock, which needs no renewal', function () {

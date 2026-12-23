@@ -77,7 +77,9 @@ afterEach(function () {
  * Runs poller_hmib.php as a subprocess in a fake Cacti tree.
  *
  * @param string[] $args      Command line arguments.
- * @param array    $harness   poller_id, connection and settings for the stub bootstrap.
+ * @param array    $harness   poller_id, connection and settings for the stub bootstrap; answers,
+ *                            what a query containing the key returns; lost_at, the text in a launch
+ *                            or a statement from which on the main server is out of reach.
  *
  * @return array{exit: int, out: string, log: array<int, array>}
  */
@@ -99,9 +101,13 @@ function hmib_test_poller_script(array $args, array $harness): array {
 		file_put_contents($root . '/lib/' . $file, "<?php\n");
 	}
 
+	// For the usage text.
+	file_put_contents($hmib . '/setup.php', "<?php\nconst COPYRIGHT_YEARS = '';\nfunction plugin_hmib_version() { return array('version' => '0'); }\n");
+
 	// Stands in for include/global.php on a remote: both servers connected, settings primed from the local one.
 	file_put_contents($root . '/include/cli_check.php', <<<'PHP'
 <?php
+define('POLLER_VERBOSITY_MEDIUM', 3);
 $__harness = json_decode(getenv('HMIB_TEST_HARNESS'), true);
 $config    = array('poller_id' => $__harness['poller_id'], 'connection' => $__harness['connection'], 'base_path' => dirname(__DIR__), 'library_path' => dirname(__DIR__) . '/lib', 'config_options_array' => array('log_verbosity' => '1', 'hmib_enabled' => 'local copy'));
 
@@ -110,44 +116,99 @@ foreach (array('default', 'hostname', 'username', 'password', 'port', 'ssl', 'ss
 	${'rdatabase_' . $__field} = 'main_' . $__field;
 }
 
-$database_sessions = array('local_hostname:local_port:local_default' => 'local', 'main_hostname:main_port:main_default' => 'main');
+// These extensions are not loaded here, and the plugin declares its connections as PDO.
+if (!function_exists('ctype_xdigit')) {
+	function ctype_xdigit($text) { return preg_match('/^[0-9a-f]+$/i', $text) === 1; }
+}
+
+if (!class_exists('PDO')) {
+	class PDO {}
+}
+
+class Hmib_Harness_Connection extends PDO {
+	public function __construct(public string $name) {}
+	public function inTransaction(): bool { return false; }
+}
+
+$local_db_cnn_id   = new Hmib_Harness_Connection('local');
+$remote_db_cnn_id  = $__harness['connection'] === 'online' ? new Hmib_Harness_Connection('main') : false;
+$database_sessions = array('local_hostname:local_port:local_default' => $local_db_cnn_id, 'main_hostname:main_port:main_default' => $remote_db_cnn_id);
+$hrSystem          = array('users' => '.1.3.6.1.2.1.25.1.5.0');
+$hrStorage         = $hrProcessor = array('index' => '.1.3.6.1.2.1.25.2.3.1.1');
+$__lost            = false;
 
 function hmib_harness_log(array $entry) {
 	file_put_contents(getenv('HMIB_TEST_LOG'), json_encode($entry) . "\n", FILE_APPEND);
 }
 
-function hmib_harness_db($fn, $sql) {
+function hmib_harness_default() {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
 
-	hmib_harness_log(array('fn' => $fn, 'sql' => $sql, 'db' => $database_sessions["$database_hostname:$database_port:$database_default"] ?? null));
+	return ($database_sessions["$database_hostname:$database_port:$database_default"] ?? false) ?: null;
 }
 
-function db_execute($sql) { hmib_harness_db(__FUNCTION__, $sql); return true; }
-function db_execute_prepared($sql, $params = array()) { hmib_harness_db(__FUNCTION__, $sql); return true; }
-function db_fetch_assoc($sql) { hmib_harness_db(__FUNCTION__, $sql); return array(); }
-function db_fetch_assoc_prepared($sql, $params = array()) { hmib_harness_db(__FUNCTION__, $sql); return array(); }
-function db_fetch_row($sql) { hmib_harness_db(__FUNCTION__, $sql); return array(); }
-function db_fetch_row_prepared($sql, $params = array()) { hmib_harness_db(__FUNCTION__, $sql); return array(); }
-function db_fetch_cell($sql) { hmib_harness_db(__FUNCTION__, $sql); return ''; }
-function db_fetch_cell_prepared($sql, $params = array()) { hmib_harness_db(__FUNCTION__, $sql); return ''; }
+function hmib_harness_lost($text) {
+	return $GLOBALS['__lost'] = $GLOBALS['__lost'] || strpos($text, $GLOBALS['__harness']['lost_at'] ?? 'never') !== false;
+}
+
+function hmib_harness_db($fn, $sql, $default, $log, $conn) {
+	$db   = ($conn ?: hmib_harness_default())->name;
+	$lost = $db === 'main' && hmib_harness_lost($sql);
+
+	hmib_harness_log(array('fn' => $fn, 'sql' => $sql, 'db' => $db, 'logged' => $log, 'lost' => $lost));
+
+	if ($lost) {
+		return false;
+	}
+
+	foreach ($GLOBALS['__harness']['answers'] ?? array() as $needle => $answer) {
+		if (strpos($sql, $needle) !== false) {
+			return $answer;
+		}
+	}
+
+	return $default;
+}
+
+function db_execute($sql, $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, true, $log, $conn); }
+function db_execute_prepared($sql, $params = array(), $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, true, $log, $conn); }
+function db_fetch_assoc($sql, $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, array(), $log, $conn); }
+function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, array(), $log, $conn); }
+function db_fetch_row($sql, $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, array(), $log, $conn); }
+function db_fetch_row_prepared($sql, $params = array(), $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, array(), $log, $conn); }
+function db_fetch_cell($sql, $col = '', $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, '', $log, $conn); }
+function db_fetch_cell_prepared($sql, $params = array(), $col = '', $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, '', $log, $conn); }
+function db_index_exists($table, $index) { return true; }
+function db_affected_rows() { return 1; }
+function db_fetch_insert_id() { return 77; }
+function db_error() { return ''; }
 
 function read_config_option($name, $force = false) {
-	global $config, $database_hostname, $database_port, $database_default, $database_sessions;
+	global $config;
 
-	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'db' => $database_sessions["$database_hostname:$database_port:$database_default"] ?? null, 'cached' => array_keys($config['config_options_array'] ?? array())));
+	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'db' => hmib_harness_default()->name, 'cached' => array_keys($config['config_options_array'] ?? array())));
 
 	return $GLOBALS['__harness']['settings'][$name] ?? '';
 }
 
-// Like core, a write empties the CLI settings cache.
+// Like core, a write empties the CLI settings cache, and is always logged.
 function set_config_option($name, $value) {
-	global $config, $database_hostname, $database_port, $database_default, $database_sessions;
+	global $config;
 
-	hmib_harness_log(array('fn' => 'set_config_option', 'name' => $name, 'db' => $database_sessions["$database_hostname:$database_port:$database_default"] ?? null));
+	$db = hmib_harness_default()->name;
+
+	hmib_harness_log(array('fn' => 'set_config_option', 'name' => $name, 'db' => $db, 'logged' => true, 'lost' => $db === 'main' && hmib_harness_lost($name)));
 	$config['config_options_array'] = array();
 }
 
-function api_plugin_is_enabled($plugin) { return true; }
+function exec_background($filename, $args = '') { hmib_harness_lost($args); hmib_harness_log(array('fn' => 'exec_background', 'args' => $args)); }
+// Only the system group answers.
+function cacti_snmp_walk(...$args) { return $args[2] === '.1.3.6.1.2.1.25.1' ? array(array('oid' => '.1.3.6.1.2.1.25.1.5.0', 'value' => '2')) : false; }
+function db_get_table_column_types($table) { return array(); }
+function array_rekey($array, $key, $values) { return array(); }
+function api_plugin_is_enabled($plugin) { return $plugin === 'hmib'; }
+function api_plugin_db_add_column($plugin, $table, $column) {}
+function api_plugin_db_table_create($plugin, $table, $data) { db_execute("CREATE TABLE `$table`"); }
 function cacti_sizeof($array) { return is_countable($array) ? count($array) : 0; }
 function cacti_log($message) { hmib_harness_log(array('fn' => 'cacti_log', 'message' => $message)); }
 function __($text) { return $text; }
@@ -318,18 +379,168 @@ it('reads no setting before it points at the main database', function () {
 	expect($local[0]['sql'])->toStartWith('SELECT name, value FROM settings');
 });
 
-it('exits without errors when the remote is offline', function () {
+/** The database calls of a script run; every one when $lost is null, else those made while main was, or was not, out of reach. */
+function hmib_test_script_calls(array $run, ?bool $lost = null): array {
+	return array_values(array_filter($run['log'], fn ($entry) => isset($entry['lost']) && ($lost === null || $entry['lost'] === $lost)));
+}
+
+/** What a script run launched. */
+function hmib_test_script_launches(array $run): array {
+	return array_values(array_column(array_filter($run['log'], fn ($entry) => $entry['fn'] === 'exec_background'), 'args'));
+}
+
+/** A remote with collection and discovery on, Devices to collect and to discover, and every lock free. */
+function hmib_test_remote_harness(string $connection, array $collect, array $discover = array()): array {
+	return array(
+		'poller_id'  => 3,
+		'connection' => $connection,
+		'settings'   => array('hmib_enabled' => 'on', 'hmib_remote_collection' => 'on', 'hmib_concurrent_processes' => '5', 'hmib_autodiscovery' => 'on', 'hmib_autodiscovery_freq' => '300', 'hmib_autodiscovery_lastrun' => '1', 'hmib_autodiscovery_lastrun_3' => '1'),
+		'answers'    => array(
+			'GET_LOCK'                        => '1',
+			'@@session.time_zone'             => '+00:00',
+			'FROM plugin_hmib_hrSystem AS hm' => array_map(fn ($id) => array('host_id' => $id, 'description' => "d$id", 'hostname' => "h$id"), $collect),
+			'WHERE hs.host_id IS NULL'        => array_map(fn ($id) => array('id' => $id), $discover),
+		),
+	);
+}
+
+it('collects into the local database while cut off', function () {
 	hmib_test_remote_servers('offline');
 
 	expect(hmib_remote_use_main_db())->toBeFalse();
 	expect(hmib_test_default_connection())->toBe('local connection');
 
-	$run = hmib_test_poller_script(array('-M'), array('poller_id' => 3, 'connection' => 'offline', 'settings' => array('hmib_enabled' => 'on')));
+	$harness = hmib_test_remote_harness('offline', array('30'), array('40'));
+	$copies  = array('hmib_remote_config' => '2');
+	$run     = hmib_test_poller_script(array('-M'), array('answers' => $copies + $harness['answers']) + $harness);
 
 	expect($run['exit'])->toBe(0);
-	expect(preg_match_all('/^NOTE: /m', $run['out']))->toBe(1);
-	expect(trim($run['out']))->toStartWith('NOTE: ');
+	expect(preg_grep('/main Cacti database/', explode("\n", $run['out'])))->toHaveCount(1);
+	expect($run['out'])->toContain("NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB is collecting into the local database\n");
+	expect($run['out'])->toContain('NOTE: Host Mib Polling Completed')->not->toContain('PHP ');
+	expect(array_unique(array_filter(array_column($run['log'], 'db'))))->toBe(array('local'));
+
+	// Its workers go where it went.
+	$launches = hmib_test_script_launches($run);
+	expect($launches)->toHaveCount(2);
+	expect($launches[0])->toContain('--discover-host=40 ')->toEndWith(' --cut-off');
+	expect($launches[1])->toContain('--host-id=30 ')->toEndWith(' --cut-off');
+
+	// Without the copies it has no Devices or rules to work from.
+	$run = hmib_test_poller_script(array('-M'), $harness);
+
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->toBe("NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB collection skipped\n");
+	expect(array_unique(array_filter(array_column($run['log'], 'db'))))->toBe(array('local'));
+	expect(array_unique(array_column($run['log'], 'fn')))->not->toContain('db_execute', 'db_execute_prepared', 'set_config_option');
+});
+
+it('takes the mode from the master', function () {
+	$online  = hmib_test_remote_harness('online', array());
+	$offline = hmib_test_remote_harness('offline', array());
+
+	foreach (array('--host-id=30', '--discover-host=30') as $worker) {
+		// The master was cut off; main is back since, or its outbox was not sent.
+		$run = hmib_test_poller_script(array($worker, '--seed=7', '--cut-off'), $online);
+
+		expect($run['exit'])->toBe(0);
+		expect($run['out'])->toBe('');
+		expect(array_unique(array_filter(array_column($run['log'], 'db'))))->toBe(array('local'));
+		expect(array_filter($run['log'], fn ($entry) => str_starts_with($entry['sql'] ?? '', 'REPLACE INTO plugin_hmib_processes')))->toHaveCount(1);
+
+		// The master was connected, or this is a Poll Now.
+		$run = hmib_test_poller_script(array($worker, '--manual'), $offline);
+
+		expect($run['exit'])->toBe(0);
+		expect($run['out'])->toStartWith('WARNING: ')->toContain('Device[30]');
+		expect(substr_count($run['out'], "\n"))->toBe(1);
+		expect($run['log'])->toBe(array());
+	}
+
+	$run = hmib_test_poller_script(array('--host-id=30', '--cut-off=0'), $online);
+
+	expect($run['out'])->toStartWith('ERROR: Invalid Parameter --cut-off=0');
 	expect($run['log'])->toBe(array());
+});
+
+it('only sends what is left while the setting is off', function () {
+	$harness             = array('settings' => array('hmib_enabled' => 'on')) + hmib_test_remote_harness('online', array('30'));
+	$harness['answers'] += array('SHOW TABLES LIKE' => 'the table');
+
+	$run = hmib_test_poller_script(array('-M'), $harness);
+
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->toBe('');
+	expect(preg_grep('/^(db_execute|set_config)/', array_column($run['log'], 'fn')))->toBe(array());
+	expect(preg_grep('/GET_LOCK/', array_column($run['log'], 'sql')))->toBe(array());
+
+	// Main holds an alarm that this remote has to send or close.
+	$harness['answers'] = array('SELECT EXISTS' => '1') + $harness['answers'];
+	$run                = hmib_test_poller_script(array('-M'), $harness);
+	$sql                = array_column($run['log'], 'sql');
+
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->toBe('');
+	expect(array_values(array_unique(array_column(array_filter($run['log'], fn ($entry) => $entry['fn'] === 'set_config_option'), 'name'))))->toBe(array('hmib_poller_heartbeat_3'));
+
+	$sending = array_values(array_filter($run['log'], fn ($entry) => str_contains($entry['sql'] ?? '', "WHERE state = 'pending' AND poller_id = ?") && str_contains($entry['sql'], 'LIMIT 500')));
+	expect(array_column($sending, 'db'))->toBe(array('main'));
+	expect(preg_grep('/CREATE TABLE|plugin_hmib_hrSystem/', $sql))->toBe(array());
+	expect(hmib_test_script_launches($run))->toBe(array());
+});
+
+it('stops a connected run when the main database goes away', function (string $lost_at, int $launches, int $copies, array $discover = array(), array $extra = array()) {
+	$harness            = array('lost_at' => $lost_at) + hmib_test_remote_harness('online', array('30', '31'), $discover);
+	$harness['answers'] = $extra + $harness['answers'];
+
+	$run   = hmib_test_poller_script(array('-M'), $harness);
+	$calls = hmib_test_script_calls($run);
+	$late  = hmib_test_script_calls($run, true);
+
+	expect($run['exit'])->toBe(0);
+	expect($late)->not->toBe(array());
+
+	// Core answers a logged statement on a lost connection with a slow reconnect.
+	expect(array_filter($late, fn ($entry) => $entry['logged']))->toBe(array());
+
+	expect(hmib_test_script_launches($run))->toHaveCount($launches);
+	expect(preg_grep('/CONSISTENT SNAPSHOT/', array_column($calls, 'sql')))->toHaveCount($copies);
+	expect(preg_grep('/LIMIT 500/', array_column($calls, 'sql')))->toBe(array());
+
+	$mark = array_values(array_filter($calls, fn ($entry) => str_contains($entry['sql'] ?? '', 'INTO settings') && str_contains($entry['sql'], 'hmib_remote_lost')));
+	expect(array_column($mark, 'db'))->toBe(array('local'));
+
+	// A failed copy has a line of its own.
+	$log = array_column($run['log'], 'message');
+	expect(preg_grep('/^WARNING.*main Cacti database/', $log))->toHaveCount(1);
+	expect(preg_grep('/^(WARNING|ERROR)/', $log))->toHaveCount(1 + $copies);
+	expect($run['out'])->not->toContain('No free collector')->not->toContain('Stopped waiting')->not->toContain('AutoDiscovery stopped');
+	expect(str_contains($run['out'], 'All Processes Complete'))->toBe($copies > 0);
+})->with(array(
+	'while launching'   => array('--host-id=30 ', 1, 0),
+	'while waiting'     => array('--host-id=31 ', 2, 0),
+	'while discovering' => array('--discover-host=40 ', 1, 0, array('40', '41')),
+	'in the state copy' => array('CONSISTENT SNAPSHOT', 2, 1),
+	// The run lock is a row of main's process registry.
+	'with a registry'   => array('--host-id=30 ', 1, 0, array(), array('information_schema.TABLES' => array('engine' => 'InnoDB', 'task_key' => 3))),
+));
+
+it('leaves main alone once a worker has lost it', function () {
+	$harness              = array('lost_at' => 'SELECT 1') + hmib_test_remote_harness('online', array());
+	$harness['settings'] += array('hmib_hrStorage_freq' => '300', 'hmib_hrProcessor_freq' => '300');
+	$harness['answers']  += array(
+		'information_schema.TABLES' => array('engine' => 'InnoDB', 'task_key' => 3),
+		'FROM host WHERE id = ?'    => array_fill_keys(array('snmp_community', 'snmp_version', 'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1') + array('id' => '30', 'description' => 'd30', 'hostname' => 'h30', 'poller_id' => '3', 'status' => '3'),
+	);
+
+	$run  = hmib_test_poller_script(array('--host-id=30', '--manual', '--poll-token=0123456789abcdef'), $harness);
+	$late = hmib_test_script_calls($run, true);
+
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->toBe('');
+	// Only the check itself: no mark, summary, lock or row clean-up.
+	expect(array_column($late, 'logged', 'sql'))->toBe(array('SELECT 1' => false));
+	expect(preg_grep('/settings SET value/', array_column($run['log'], 'sql')))->toHaveCount(1);
 });
 
 it('selects only its own hosts on a remote', function () {
@@ -554,15 +765,20 @@ it('writes its heartbeat as soon as it holds the run lock, and while its earlier
 	expect($seen)->toBeTrue();
 
 	// The lock is refused: this poller's previous run is still collecting.
-	$run = hmib_test_poller_script(array('-M'), array('poller_id' => 3, 'connection' => 'online', 'settings' => array('hmib_enabled' => 'on')));
+	foreach (array('hmib_poller_', 'hmib_remote_run_') as $held) {
+		$harness            = hmib_test_remote_harness('online', array('30'));
+		$harness['answers'] = array("GET_LOCK(CONCAT('$held" => '0') + $harness['answers'];
 
-	expect($run['exit'])->toBe(0);
-	expect($run['out'])->toContain('Another Host Mib Collector is still running');
+		$run = hmib_test_poller_script(array('-M'), $harness);
 
-	$writes = array_values(array_filter($run['log'], fn ($entry) => $entry['fn'] === 'set_config_option'));
+		expect($run['exit'])->toBe(0);
+		expect($run['out'])->toContain('Another Host Mib Collector is still running');
 
-	expect(array_column($writes, 'name'))->toBe(array('hmib_poller_heartbeat_3'));
-	expect($writes[0]['db'])->toBe('main');
+		$writes = array_filter($run['log'], fn ($entry) => $entry['fn'] === 'set_config_option');
+
+		expect(array_unique(array_column($writes, 'name')))->toBe(array('hmib_poller_heartbeat_3'));
+		expect(array_unique(array_column($writes, 'db')))->toBe(array('main'));
+	}
 });
 
 it('sets up the shared tables one poller at a time', function (int $poller_id) {
@@ -604,6 +820,37 @@ it('leaves the fleet-wide cleanup to main', function () {
 
 	foreach (array('OR host.status=1', 'DELETE FROM plugin_hmib_hrSWRun_events', 'DELETE FROM plugin_hmib_hrSWRun_last_seen', 'hmib\_poll\_run') as $needle) {
 		expect(hmib_test_ran($main, $needle))->toBeTrue();
+	}
+});
+
+it('applies the retention to local rows while cut off', function () {
+	$retention = array('DELETE FROM plugin_hmib_hrSWRun_events', 'DELETE o FROM plugin_hmib_alarm_outbox');
+
+	hmib_test_remote_servers('online');
+	hmib_remote_use_main_db();
+	$connected = hmib_test_process_hosts(3, array());
+
+	foreach ($retention as $needle) {
+		expect(hmib_test_ran($connected, $needle))->toBeFalse();
+	}
+
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_db_calls'] = array();
+	$GLOBALS['__test_config']   = array('hmib_events_retention_days' => '7', 'hmib_history_retention_days' => '90');
+	hmib_remote_go_local();
+	$cut_off = hmib_test_process_hosts(3, array());
+
+	foreach ($retention as $needle) {
+		$calls = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], $needle)));
+
+		expect($calls)->toHaveCount(1);
+		expect($calls[0]['params'])->toBe(array(7));
+		expect($calls[0]['conn'])->toBe('local connection');
+	}
+
+	// The rest stays main's.
+	foreach (array('OR host.status=1', 'DELETE FROM plugin_hmib_hrSWRun_last_seen', 'SELECT DISTINCT poller_id', 'cpuPercent') as $needle) {
+		expect(hmib_test_ran($cut_off, $needle))->toBeFalse();
 	}
 });
 

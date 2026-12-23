@@ -527,7 +527,7 @@ const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRu
 function hmib_test_state_servers(array $real_main = array(), array $real_local = array()): array {
 	$tables = array_merge(HMIB_STATE_TEST_TABLES, array('settings', 'plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_events'));
 	$main   = hmib_test_local_server(array_diff(array_merge($tables, array('host', 'plugin_hmib_processes')), $real_main));
-	$local  = hmib_test_local_server(array_diff(array_merge($tables, array('plugin_hmib_sync_outbox')), $real_local));
+	$local  = hmib_test_local_server(array_diff(array_merge($tables, array('plugin_hmib_sync_outbox', 'plugin_hmib_processes')), $real_local));
 
 	hmib_test_remote_servers('online', 3, $local, $main);
 	hmib_remote_use_main_db();
@@ -1696,3 +1696,248 @@ it('raises missing processes but no levels in thold mode while cut off', functio
 	'thold'  => array(true, array('process_missing')),
 	'native' => array(false, array('process_missing', 'storage')),
 ));
+
+/**
+ * The servers of hmib_test_upload_servers() for a run that is about to start:
+ * both local copies are there, and nothing is left to send or close.
+ *
+ * @return PDO[] The main and the local server.
+ */
+function hmib_test_idle_servers(): array {
+	[$main, $local] = hmib_test_upload_servers();
+
+	$local->exec("INSERT INTO settings (name, value) VALUES ('hmib_remote_config', 'digest')");
+	$main->exec("UPDATE plugin_hmib_alarms SET status = 'cleared' WHERE host_id != 9001");
+	// Main's own: an open alarm, raised by this remote once and by main last, with its raise still to send.
+	$main->exec("INSERT INTO plugin_hmib_alarm_outbox (alarm_id, host_id, poller_id, transition, payload)
+		SELECT id, 9001, 1, 'raised', '{}' FROM plugin_hmib_alarms WHERE host_id = 9001");
+	$GLOBALS['__test_cacti_log']     = array();
+	$GLOBALS['__test_config_writes'] = array();
+
+	return array($main, $local);
+}
+
+/** Starts a run of this remote as poller_hmib.php does, and returns its mode and what it printed. */
+function hmib_test_begin(string $connection, PDO $main, PDO $local): array {
+	hmib_test_remote_servers($connection, 3, $local, $main);
+	unset($GLOBALS['hmib_cut_off']);
+	$GLOBALS['__test_db_calls'] = array();
+
+	ob_start();
+
+	try {
+		return array(hmib_remote_begin(hmib_remote_use_main_db()), ob_get_contents());
+	} finally {
+		ob_end_clean();
+	}
+}
+
+/** The connection that holds this remote's run lock, 0 for none. */
+function hmib_test_run_lock(): int {
+	return (int) hmib_test_sql("SELECT IS_USED_LOCK(CONCAT('hmib_remote_run_', DATABASE()))")->fetchColumn();
+}
+
+const HMIB_TEST_SKIPPED = "NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB collection skipped\n";
+const HMIB_TEST_CUT_OFF = "NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB is collecting into the local database\n";
+const HMIB_TEST_RUNNING = "WARNING: Another Host Mib Collector is still running!  Exiting\n";
+
+it('starts a remote run in the right mode', function (string $connection, string $setting, Closure $arrange, string $mode, string $out = '', bool $cut_off = false, int $unsent = 0, int $sent = 0) {
+	[$main, $local] = hmib_test_idle_servers();
+	$GLOBALS['__test_config']['hmib_remote_collection'] = $setting;
+	$arrange($main, $local);
+
+	$connected = $connection === 'online';
+	$idle      = $mode === 'stop' && $unsent === 0;
+
+	expect(hmib_test_begin($connection, $main, $local))->toBe(array($mode, $out));
+
+	expect(hmib_is_cut_off())->toBe($cut_off);
+	expect(hmib_test_default_connection())->toBe($cut_off || !$connected ? $local : $main);
+	expect(hmib_test_notes($local))->toHaveCount($unsent);
+	expect(hmib_test_rows_on($main, 'SELECT id FROM plugin_hmib_hrSWRun_events'))->toHaveCount($sent);
+
+	if ($idle) {
+		expect($GLOBALS['__test_db_calls'])->toBe(array());
+	}
+
+	// Tables only with the setting on, the lock for as long as the run lasts.
+	expect(preg_grep('/^CREATE/', array_column($GLOBALS['__test_db_calls'], 'sql')) !== array())->toBe($setting === 'on' && !$idle);
+	expect(hmib_test_run_lock() > 0)->toBe(!$idle);
+
+	// Main sees that Host MIB runs here; a failed upload is logged.
+	expect(array_unique(array_column($GLOBALS['__test_config_writes'], 0)))->toBe($connected && !$idle ? array('hmib_poller_heartbeat_3') : array());
+	expect(preg_grep('/^WARNING/', $GLOBALS['__test_cacti_log']))->toHaveCount($unsent);
+})->with(array(
+	'connected, off, nothing left'          => array('online', '', hmib_test_no_state(...), 'stop'),
+	'connected, off, unsent changes'        => array('online', '', hmib_test_unsent(...), 'deliver', '', false, 0, 1),
+	'connected, off, a row to send'         => array('online', '', function (PDO $main) {
+		$main->exec("UPDATE plugin_hmib_alarm_outbox SET state = 'pending' WHERE host_id = 9002");
+	}, 'deliver'),
+	'connected, off, an open alarm'         => array('online', '', function (PDO $main) {
+		$main->exec("UPDATE plugin_hmib_alarms SET status = 'raised' WHERE host_id = 9002");
+	}, 'deliver'),
+	'connected, off, upload failed'         => array('online', '', hmib_test_unsendable(...), 'stop', '', false, 1),
+	'connected, on, nothing unsent'         => array('online', 'on', fn () => null, 'collect'),
+	'connected, on, sent in full'           => array('online', 'on', hmib_test_unsent(...), 'collect', '', false, 0, 1),
+	'connected, on, upload failed'          => array('online', 'on', hmib_test_unsendable(...), 'collect', HMIB_TEST_CUT_OFF, true, 1),
+	'connected, on, upload failed, no copy' => array('online', 'on', function (PDO $main, PDO $local) {
+		hmib_test_unsendable($main, $local);
+		hmib_test_no_state($main, $local);
+	}, 'stop', HMIB_TEST_SKIPPED, false, 1),
+	'cut off, off'                          => array('offline', '', fn () => null, 'stop', HMIB_TEST_SKIPPED),
+	'cut off, on, no configuration'         => array('offline', 'on', function (PDO $main, PDO $local) {
+		$local->exec("DELETE FROM settings WHERE name = 'hmib_remote_config'");
+	}, 'stop', HMIB_TEST_SKIPPED),
+	'cut off, on, no state'                 => array('offline', 'on', hmib_test_no_state(...), 'stop', HMIB_TEST_SKIPPED),
+	'cut off, on, both copies'              => array('offline', 'on', fn () => null, 'collect', HMIB_TEST_CUT_OFF, true),
+	'in recovery, on, both copies'          => array('recovery', 'on', fn () => null, 'collect', HMIB_TEST_CUT_OFF, true),
+));
+
+/** Leaves a change of an outage to send. */
+function hmib_test_unsent(PDO $main, PDO $local): void {
+	hmib_test_noted_events($local, 1);
+}
+
+/** Leaves a change of an outage that main refuses. */
+function hmib_test_unsendable(PDO $main, PDO $local): void {
+	hmib_test_noted_events($local, 1);
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO `plugin_hmib_hrSWRun_events`', false);
+}
+
+/** Leaves no copied state, as after a run with the setting off. */
+function hmib_test_no_state(PDO $main, PDO $local): void {
+	$local->exec("DELETE FROM settings WHERE name = 'hmib_remote_state'");
+}
+
+it('collects on main without the lock and tables of a remote', function () {
+	hmib_test_idle_servers();
+	$GLOBALS['__test_config']['hmib_remote_collection'] = 'on';
+	$GLOBALS['__test_db_calls'] = array();
+
+	expect(hmib_test_as_main(fn () => hmib_remote_begin(true)))->toBe('collect');
+	expect(hmib_test_run_lock())->toBe(0);
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+	expect($GLOBALS['__test_config_writes'])->toBe(array());
+});
+
+it('creates nothing and asks nothing of missing tables while the setting is off', function () {
+	[$main, $local] = hmib_test_idle_servers();
+	hmib_test_no_state($main, $local);
+	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
+
+	$asked = array();
+	hmib_test_mock_db('db_fetch_cell_prepared', function ($sql, $params, $conn) use (&$asked, $local) {
+		$asked[] = $sql;
+
+		return $conn === $local && str_starts_with($sql, 'SHOW TABLES');
+	}, '');
+
+	expect(hmib_test_begin('online', $main, $local))->toBe(array('stop', ''));
+
+	$main->exec("UPDATE plugin_hmib_alarms SET status = 'raised' WHERE host_id = 9002");
+
+	expect(hmib_test_begin('online', $main, $local))->toBe(array('deliver', ''));
+	expect(preg_grep('/FROM plugin_hmib_(sync_outbox|processes)/', $asked))->toBe(array());
+	expect(preg_grep('/^CREATE/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
+
+it('forgets its copied state while the setting is off', function () {
+	[$main, $local] = hmib_test_idle_servers();
+	$GLOBALS['__test_config']['hmib_remote_collection'] = '';
+
+	expect(hmib_test_begin('online', $main, $local))->toBe(array('stop', ''));
+	expect(hmib_test_rows_on($local, "SELECT name FROM settings WHERE name LIKE 'hmib\\_remote\\_%'"))->toBe(array(array('name' => 'hmib_remote_config')));
+	expect(array_column($GLOBALS['__test_db_calls'], 'conn'))->toBe(array($local));
+
+	expect(hmib_test_begin('online', $main, $local))->toBe(array('stop', ''));
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+});
+
+it('holds one lock for connected and cut-off runs', function (string $first, string $second) {
+	[$main, $local] = hmib_test_idle_servers();
+	$id = (int) $local->query('SELECT CONNECTION_ID()')->fetchColumn();
+
+	expect(hmib_test_begin($first, $main, $local)[0])->toBe('collect');
+	expect(hmib_test_run_lock())->toBe($id);
+
+	// The connection may sit idle while the workers run.
+	expect((int) $local->query('SELECT @@session.wait_timeout')->fetchColumn())->toBe(HMIB_TASK_TIMEOUT);
+
+	// The run's own locks come and go on it, or on main's.
+	$GLOBALS['__test_disabled_plugins'] = array('maint', 'alarmmanager', 'thold');
+	hmib_test_connected_run($main);
+	expect(hmib_test_run_lock())->toBe($id);
+
+	// The next run, another process, before the first one ends.
+	$other = hmib_test_local_server(array('settings', 'plugin_hmib_sync_outbox', 'plugin_hmib_processes'));
+	$other->exec("INSERT INTO settings (name, value) VALUES ('hmib_remote_config', '1'), ('hmib_remote_state', '1')");
+	hmib_test_noted_events($other, 1);
+	$GLOBALS['__test_config_writes'] = array();
+
+	expect(hmib_test_begin($second, $main, $other))->toBe(array('stop', HMIB_TEST_RUNNING));
+	expect(hmib_is_cut_off())->toBeFalse();
+	expect(hmib_test_notes($other))->toHaveCount(1);
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toBe(array());
+	expect(array_column($GLOBALS['__test_config_writes'], 0))->toBe($second === 'online' ? array('hmib_poller_heartbeat_3') : array());
+})->with(array(
+	'a slow cut-off run, then a connected one' => array('offline', 'online'),
+	'a slow connected run, then a cut-off one' => array('online', 'offline'),
+));
+
+it('waits for a collector left over from a cut-off run', function (string $connection, string $setting) {
+	[$main, $local] = hmib_test_idle_servers();
+	$GLOBALS['__test_config']['hmib_remote_collection'] = $setting;
+	hmib_test_noted_events($local, 1);
+	$local->exec('INSERT INTO plugin_hmib_processes (pid, taskid, poller_id, started) VALUES (4242, 7, 3, NOW() - INTERVAL 500 SECOND)');
+
+	expect(hmib_test_begin($connection, $main, $local))->toBe(array('stop', HMIB_TEST_RUNNING));
+	expect(hmib_test_notes($local))->toHaveCount(1);
+	expect(array_column($GLOBALS['__test_config_writes'], 0))->toBe($connection === 'online' ? array('hmib_poller_heartbeat_3') : array());
+
+	// One that died is no reason to wait.
+	$local->exec('UPDATE plugin_hmib_processes SET started = NOW() - INTERVAL 601 SECOND');
+
+	expect(hmib_test_begin($connection, $main, $local)[0])->toBe($setting === 'on' ? 'collect' : 'deliver');
+	expect(hmib_test_notes($local))->toHaveCount($connection === 'online' ? 0 : 1);
+})->with(array(
+	'connected'                  => array('online', 'on'),
+	'connected, the setting off' => array('online', ''),
+	'cut off'                    => array('offline', 'on'),
+));
+
+it('clears its stale process rows on main after the link was lost', function () {
+	[$main, $local] = hmib_test_idle_servers();
+	$main->exec('INSERT INTO plugin_hmib_processes (pid, taskid, poller_id) VALUES (101, 7, 3), (2147483649, 7, 3), (101, 8, 1)');
+	$pollers = fn () => array_column(hmib_test_rows_on($main, 'SELECT poller_id FROM plugin_hmib_processes ORDER BY poller_id'), 'poller_id');
+	$marks   = fn () => hmib_test_rows_on($local, "SELECT name FROM settings WHERE name = 'hmib_remote_lost'");
+
+	// Without the mark a Poll Now may own one of them.
+	expect(hmib_test_begin('online', $main, $local)[0])->toBe('collect');
+	expect($pollers())->toEqual(array(1, 3, 3));
+
+	expect(hmib_remote_run_lost())->toBeFalse();
+	expect($marks())->toBe(array());
+
+	$GLOBALS['hmib_main_lost'] = true;
+	expect(hmib_remote_run_lost())->toBeTrue();
+	unset($GLOBALS['hmib_main_lost']);
+	expect($marks())->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toStartWith('WARNING');
+
+	// Cut off, main's rows are out of reach.
+	expect(hmib_test_begin('offline', $main, $local)[0])->toBe('collect');
+	expect($pollers())->toEqual(array(1, 3, 3));
+	expect($marks())->toHaveCount(1);
+
+	// Main refuses: the next run tries again.
+	hmib_test_mock_db('db_execute_prepared', 'DELETE FROM plugin_hmib_processes', false);
+	hmib_test_begin('online', $main, $local);
+	expect($marks())->toHaveCount(1);
+	hmib_test_reset_db_mocks();
+
+	expect(hmib_test_begin('online', $main, $local)[0])->toBe('collect');
+	expect($pollers())->toEqual(array(1));
+	expect($marks())->toBe(array());
+});
