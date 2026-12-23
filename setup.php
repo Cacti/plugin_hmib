@@ -816,10 +816,10 @@ function hmib_show_tab(): void {
  * @param array $host_index The script-server argument array containing
  *                          'host_id' and 'index'.
  *
- * @return array|string The unmodified $host_index array when not
- *                      called by the script server, when the table
- *                      doesn't exist or when it has no row for the
- *                      processor, otherwise the CPU load value.
+ * @return array|string The unmodified $host_index array on a remote Data
+ *                      Collector, when not called by the script server,
+ *                      when the table doesn't exist or when it has no row
+ *                      for the processor, otherwise the CPU load value.
  *
  * @global bool $called_by_script_server Whether this call originated
  *                                      from Cacti's script server;
@@ -829,7 +829,8 @@ function hmib_show_tab(): void {
 function hmib_get_cpu(array $host_index): array|string {
 	global $called_by_script_server;
 
-	if (!db_table_exists('plugin_hmib_hrProcessor')) {
+	// A remote's local rows are only current while it is cut off; SNMP is always right there.
+	if (!hmib_is_main() || !db_table_exists('plugin_hmib_hrProcessor')) {
 		return $host_index;
 	}
 
@@ -874,9 +875,9 @@ function hmib_get_cpu(array $host_index): array|string {
  * @param array $host_index The script-server argument array containing
  *                          'host_id'.
  *
- * @return array|mixed The unmodified $host_index argument when the
- *                     plugin_hmib_hrProcessor table doesn't exist,
- *                     otherwise an array of available processor
+ * @return array|mixed The unmodified $host_index argument on a remote Data
+ *                     Collector or when the plugin_hmib_hrProcessor table
+ *                     doesn't exist, otherwise an array of available processor
  *                     indexes plus the 'Total' entry.
  *
  * @global bool $called_by_script_server Reserved/declared for parity
@@ -886,7 +887,7 @@ function hmib_get_cpu(array $host_index): array|string {
 function hmib_get_cpu_indexes(array $host_index) {
 	global $called_by_script_server;
 
-	if (!db_table_exists('plugin_hmib_hrProcessor')) {
+	if (!hmib_is_main() || !db_table_exists('plugin_hmib_hrProcessor')) {
 		return $host_index;
 	}
 
@@ -923,10 +924,10 @@ function hmib_get_cpu_indexes(array $host_index) {
  *                          'host_id', 'index', and 'arg' ('total' for
  *                          size, otherwise used space).
  *
- * @return array|string The unmodified $host_index array when not
- *                      called by the script server, when the table
- *                      doesn't exist or when it has no row for the
- *                      volume, otherwise the requested storage value.
+ * @return array|string The unmodified $host_index array on a remote Data
+ *                      Collector, when not called by the script server,
+ *                      when the table doesn't exist or when it has no row
+ *                      for the volume, otherwise the requested storage value.
  *
  * @global bool $called_by_script_server Whether this call originated
  *                                      from Cacti's script server;
@@ -936,7 +937,7 @@ function hmib_get_cpu_indexes(array $host_index) {
 function hmib_get_disk(array $host_index): array|string {
 	global $called_by_script_server;
 
-	if (!db_table_exists('plugin_hmib_hrStorage')) {
+	if (!hmib_is_main() || !db_table_exists('plugin_hmib_hrStorage')) {
 		return $host_index;
 	}
 

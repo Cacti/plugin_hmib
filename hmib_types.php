@@ -27,6 +27,12 @@ include('./include/auth.php');
 include_once('./lib/snmp.php');
 require_once(__DIR__ . '/includes/types.php');
 
+// A cut-off remote does not run the hook that lists the frequencies.
+if (!isset($hmib_frequencies)) {
+	require_once(__DIR__ . '/setup.php');
+	hmib_config_arrays();
+}
+
 $host_types_actions = [
 	1 => __('Delete', 'hmib'),
 	2 => __('Duplicate', 'hmib')

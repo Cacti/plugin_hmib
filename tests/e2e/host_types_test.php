@@ -366,6 +366,25 @@ it('saves and clears a per-type frequency', function () {
 	expect($save(array('hrStorage_freq' => '', 'hrSWRun_freq' => '')))->toBe(array(null, null));
 });
 
+it('shows and saves a frequency when core skips the hook that lists them', function () {
+	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
+
+	// As on a remote that is cut off: core does not run config_arrays there.
+	hmib_test_sql("UPDATE plugin_hooks SET status = 0 WHERE name = 'hmib' AND hook = 'config_arrays'");
+
+	try {
+		hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array('action' => 'save', 'save_component_host_type' => '1', 'id' => '20', 'name' => 'Windows', 'version' => '1', 'sysDescrMatch' => 'Windows', 'sysObjectID' => '.1.3.5', 'hrStorage_freq' => '86400'));
+		$form = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?action=edit&header=false&id=20');
+	} finally {
+		// A fatal error on the page makes core disable the plugin and its hooks.
+		hmib_test_sql("UPDATE plugin_config SET status = 1 WHERE directory = 'hmib'");
+		hmib_test_sql("UPDATE plugin_hooks SET status = 1 WHERE name = 'hmib'");
+	}
+
+	expect((int) hmib_test_sql('SELECT hrStorage_freq FROM plugin_hmib_hrSystemTypes WHERE id = 20')->fetchColumn())->toBe(86400);
+	expect($form['body'])->toMatch('/<option value=[\'"]86400[\'"] selected/');
+});
+
 it('copies the frequencies when it duplicates a type', function () {
 	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
 	hmib_test_sql('UPDATE plugin_hmib_hrSystemTypes SET hrStorage_freq = 7200 WHERE id = 20');
