@@ -166,6 +166,16 @@ it('treats filesystem-typed rows as disks', function () {
 	expect(array_column(hmib_storage_candidates($rows, hmib_storage_regex(HMIB_STORAGE_IGNORE_DEFAULT)), 'index'))->toBe(array(1, 3, 4));
 });
 
+it('never alerts on a mounted ISO, which is always full, but keeps NFS', function () {
+	$rows = array(
+		hmib_test_th_volume(1, 38, '/media/cdrom', 100, 100),
+		hmib_test_th_volume(2, 39, '/media/iso', 100, 100),
+		hmib_test_th_volume(3, 40, '/mnt/nfs', 100, 100),
+	);
+
+	expect(array_column(hmib_storage_candidates($rows, null), 'index'))->toBe(array(3));
+});
+
 it('skips zero-size rows', function () {
 	expect(hmib_storage_candidates(array(hmib_test_th_volume(1, 14, '/', 0, 0)), null))->toBe(array());
 	expect(hmib_storage_percent(hmib_test_th_volume(1, 14, '/', 0, 0)))->toBeNull();

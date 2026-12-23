@@ -110,7 +110,8 @@ function hmib_memory_used_percent(array $rows): ?float {
 
 /**
  * The storage rows that can be alerted on: fixed disks and filesystem-typed
- * volumes with a size, not matching the ignore pattern.
+ * volumes with a size, not matching the ignore pattern. A mounted ISO
+ * (iso9660, RockRidge) is always full, so it is never one.
  *
  * @param array       $rows   plugin_hmib_hrStorage rows (type, description, size).
  * @param string|null $ignore A delimited regex, or null to ignore nothing.
@@ -121,8 +122,8 @@ function hmib_storage_candidates(array $rows, ?string $ignore): array {
 	return array_values(array_filter($rows, function (array $row) use ($ignore): bool {
 		$type = (int) $row['type'];
 
-		// plugin_hmib_types ids: fixed disk, or a filesystem type
-		return ($type === 14 || ($type >= 29 && $type <= 51))
+		// plugin_hmib_types ids: fixed disk, or a filesystem type but iso9660 (38) and RockRidge (39)
+		return ($type === 14 || ($type >= 29 && $type <= 51 && $type !== 38 && $type !== 39))
 			&& (float) $row['size'] != 0
 			&& ($ignore === null || !preg_match($ignore, (string) $row['description']));
 	}));
