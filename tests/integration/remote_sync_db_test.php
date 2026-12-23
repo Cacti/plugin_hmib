@@ -465,6 +465,25 @@ it('keeps a maint table it cannot first mark as a half copy', function () {
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
 });
 
+it('logs what it could not do to a maint table, and marks no copy as sent', function (bool $old, Closure $fail, string $error, string $sent) {
+	$remote = hmib_test_sync_servers();
+
+	if ($old) {
+		hmib_test_old_maint_tables($remote);
+	}
+
+	$fail($remote);
+
+	hmib_test_replicate($remote);
+
+	expect($GLOBALS['__test_cacti_log'])->toBe(array('ERROR: Unable to send the Host MIB configuration to Data Collector 3: ' . $error));
+	expect($GLOBALS['__test_config']['hmib_remote_sent_3'] ?? '')->toBe($sent);
+})->with(array(
+	'read its columns' => array(true, fn (PDO $remote) => hmib_test_mock_db('db_fetch_assoc', fn ($sql, $params, $conn) => $conn === $remote && str_starts_with($sql, 'SHOW COLUMNS'), false), 'unable to read the columns of plugin_maint_hosts', 'old'),
+	'drop it'          => array(true, fn () => hmib_test_mock_db('db_execute', 'DROP TABLE `plugin_maint_', false), 'unable to drop plugin_maint_hosts', ''),
+	'create it'        => array(false, fn () => hmib_test_mock_db('db_execute', fn ($sql) => preg_match('/^CREATE (TEMPORARY )?TABLE `plugin_maint_/', $sql) === 1, false), 'unable to create plugin_maint_hosts', ''),
+));
+
 it('does not make a maint table anew for integer display widths', function () {
 	$remote = hmib_test_sync_servers();
 	$main   = $GLOBALS['__test_pdo'];

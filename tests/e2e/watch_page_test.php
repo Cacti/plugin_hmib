@@ -230,3 +230,78 @@ it('rejects a name with a slash, which no stored process name has', function (st
 	hmib_e2e_assert_clean($edit);
 	expect($edit['body'])->toContain('cannot contain');
 })->with(array('exact', 'wildcard'));
+
+it('says that a save the database refuses has failed', function () {
+	hmib_test_sql("ALTER TABLE plugin_hmib_watch ADD CONSTRAINT hmib_test_refused CHECK (name <> 'refused')");
+
+	try {
+		$response = hmib_e2e_watch_save(array('name' => 'refused'));
+		$edit     = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=0');
+	} finally {
+		hmib_test_sql('ALTER TABLE plugin_hmib_watch DROP CONSTRAINT hmib_test_refused');
+	}
+
+	expect($response['headers']['location'])->toBe(array('hmib_watch.php?header=false&action=edit&id=0'));
+	expect(hmib_e2e_watch_rules())->toBe(array());
+	expect($edit['body'])->toContain('Save Failed')->not->toContain('Save Successful');
+});
+
+it('returns to the list and changes nothing for a bulk action sent as a GET', function () {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name) VALUES (70, 'keptproc')");
+
+	$response = hmib_e2e_watch_page('hmib_watch.php?action=actions&drp_action=1&selected_items=' . rawurlencode(serialize(array('70'))));
+
+	expect($response['status'])->toBe(302);
+	expect($response['headers']['location'])->toBe(array('hmib_watch.php?header=false'));
+	expect(array_column(hmib_e2e_watch_rules(), 'name'))->toBe(array('keptproc'));
+});
+
+it('returns to the list when no rule is checked', function () {
+	$response = hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_watch.php', array('action' => 'actions', 'drp_action' => '1'));
+
+	expect($response['status'])->toBe(302);
+	expect($response['headers']['location'])->toBe(array('hmib_watch.php?header=false'));
+	expect($response['body'])->not->toContain('selected_items');
+});
+
+it('keeps the deleted Device of a rule instead of widening it to Any', function () {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, host_id) VALUES (80, 'nginx', 9999)");
+
+	$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=80');
+
+	hmib_e2e_assert_clean($edit);
+	expect($edit['body'])->toMatch('/value=.9999.[^>]*selected[^>]*>Deleted Device \(9999\)/');
+});
+
+it('lists as many rules as the row count asks for', function (string $rows, array $shown) {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (name) VALUES ('cccproc'), ('aaaproc'), ('bbbproc')");
+	hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('num_rows_table', '2')");
+
+	$list = hmib_e2e_watch_page('hmib_watch.php?header=false&filter=&rows=' . $rows);
+
+	hmib_e2e_assert_clean($list);
+	preg_match_all('/(aaa|bbb|ccc)proc/', $list['text'], $names);
+	expect(array_values(array_unique($names[0])))->toBe($shown);
+})->with(array(
+	'the default' => array('-1', array('aaaproc', 'bbbproc')),
+	'all'         => array('-2', array('aaaproc', 'bbbproc', 'cccproc')),
+	'a number'    => array('1', array('aaaproc')),
+));
+
+it('searches the names and the descriptions of the rules', function (string $search) {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (name, description) VALUES ('aaaproc', 'first'), ('bbbproc', 'second')");
+
+	$list = hmib_e2e_watch_page('hmib_watch.php?header=false&filter=' . $search);
+
+	hmib_e2e_assert_clean($list);
+	expect($list['text'])->toContain('bbbproc')->not->toContain('aaaproc');
+})->with(array('name' => 'bbbpr', 'description' => 'secon'));
+
+it('orders by name when asked for a column the list does not have', function () {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (name) VALUES ('bbbproc'), ('aaaproc')");
+
+	$list = hmib_e2e_watch_page('hmib_watch.php?header=false&filter=&sort_column=nosuchcolumn&sort_direction=ASC');
+
+	hmib_e2e_assert_clean($list);
+	expect($list['text'])->toMatch('/aaaproc.*bbbproc/');
+});

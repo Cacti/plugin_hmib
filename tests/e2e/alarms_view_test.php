@@ -91,6 +91,51 @@ it('hides alarms of devices the user cannot see', function () {
 	expect($page['text'])->not->toContain('hiddensubj')->not->toContain('hidden-alm-host');
 });
 
+it('filters the Alarms rows', function (string $query, string $shown, string $hidden) {
+	hmib_test_sql('UPDATE host SET host_template_id = id - 9240 WHERE id IN (9311, 9312)');
+	// 9312 is of no known OS type
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET host_type = 0 WHERE host_id = 9312');
+	hmib_fx_alarm(9311, 'firstsubj');
+	hmib_fx_alarm(9312, 'secondsubj');
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=events&view=alarms&reset=1&header=false&' . $query);
+
+	hmib_e2e_assert_clean($page);
+	expect($page['text'])->toContain($shown)->not->toContain($hidden);
+})->with(array(
+	'template'        => array('template=71', 'firstsubj', 'secondsubj'),
+	'Device'          => array('device=9312', 'secondsubj', 'firstsubj'),
+	'OS type'         => array('ostype=1', 'firstsubj', 'secondsubj'),
+	'unknown OS type' => array('ostype=0', 'secondsubj', 'firstsubj'),
+));
+
+it('marks an occurrence, which was never open, as an event', function () {
+	hmib_fx_alarm(9311, 'bootsubj', array('kind' => 'reboot', 'status' => 'cleared', 'episode' => 0));
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=events&view=alarms&reset=1&header=false');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain('<span class="ccPill ccPill--none">Event</span>')->not->toContain('>Recovered<');
+});
+
+it('links an Alarms row to the Device only for a user who may edit Devices', function () {
+	hmib_fx_alarm(9311, 'linksubj');
+
+	// Realm 3 is Cacti's Device management.
+	$password = hmib_e2e_create_user('hmibe2ealmedit', array(102, 3));
+
+	$GLOBALS['__hmib_e2e']['cookies']['edit'] = hmib_e2e_login($GLOBALS['__hmib_e2e']['server'], 'hmibe2ealmedit', $password);
+
+	$path = 'hmib.php?action=events&view=alarms&reset=1&header=false';
+	$link = 'host.php?action=edit&amp;id=9311';
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], $path, 'edit');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain($link);
+	expect(hmib_e2e_get($GLOBALS['__hmib_e2e'], $path)['body'])->not->toContain($link);
+});
+
 it('shows the dashboard card and its empty state', function () {
 	for ($i = 1; $i <= 11; $i++) {
 		hmib_fx_alarm(9311, 'cardsubj' . sprintf('%02d', $i), array('severity' => 'warning', 'ago' => $i * 60));

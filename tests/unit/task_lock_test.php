@@ -114,6 +114,35 @@ print "locked " . var_export(' . $site . ', true) . "\n";
 	return implode("\n", $output);
 }
 
+/**
+ * Loads hmib_host_lock() in a namespace of its own, where the shutdown
+ * function it registers can be caught and run by a test.
+ */
+function task_lock_load_captured(): void {
+	if (function_exists('HmibShutdown\\hmib_host_lock')) {
+		return;
+	}
+
+	eval('namespace HmibShutdown; function register_shutdown_function(callable $callback) { $GLOBALS["__shutdown"][] = $callback; }');
+
+	$source = plugin_test_read_source('poller_hmib.php');
+
+	preg_match('/^function hmib_host_lock\(.*?^}\n/ms', $source, $match, PREG_OFFSET_CAPTURE);
+
+	$path = tempnam(sys_get_temp_dir(), 'hmib');
+
+	try {
+		file_put_contents($path, "<?php namespace HmibShutdown;\n" . $match[0][0]);
+
+		// as hmib_test_define_function() does, so that the lines count for poller_hmib.php
+		$GLOBALS['__hmib_function_map'][$path] = array('poller_hmib.php', 1 + substr_count(substr($source, 0, $match[0][1]), "\n"));
+
+		require $path;
+	} finally {
+		unlink($path);
+	}
+}
+
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/locks.php';
 	require_once __DIR__ . '/../../includes/remote.php';
@@ -462,6 +491,24 @@ it('holds a Device in the registry, or reports it busy, without a named lock', f
 	expect(hmib_host_lock(49))->toBeTrue();
 	expect($GLOBALS['__named'])->toBe(array());
 });
+
+it('releases the Device lock when its process ends, unless the main server is lost', function (bool $lost, int $left) {
+	task_lock_load_captured();
+	$GLOBALS['__shutdown'] = array();
+
+	expect(\HmibShutdown\hmib_host_lock(49))->toBeTrue();
+	expect($GLOBALS['__shutdown'])->toHaveCount(1);
+
+	$GLOBALS['hmib_main_lost'] = $lost;
+
+	try {
+		$GLOBALS['__shutdown'][0]();
+	} finally {
+		unset($GLOBALS['hmib_main_lost'], $GLOBALS['__shutdown']);
+	}
+
+	expect($GLOBALS['__registry']->find(null, 'hmib', 'host', 49, getmypid()))->toHaveCount($left);
+})->with(array('connected' => array(false, 0), 'main lost' => array(true, 1)));
 
 it('keeps the named Device lock when the registry is not ready', function ($answer, bool $locked) {
 	$GLOBALS['__registry_core_ready'] = false;

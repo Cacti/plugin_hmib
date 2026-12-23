@@ -483,3 +483,26 @@ it('raises hrSWRun through the poller after the configured failed walks where a 
 
 	expect(hmib_test_coll_events())->toBe(array('raised hrSWRun'));
 });
+
+it('asks a core that has db_current_connection() whether a transaction is open', function () {
+	// Declared here, so that the tests before this one run as on a core without it; it finds the same connection.
+	if (!function_exists('db_current_connection')) {
+		function db_current_connection($log = true) {
+			global $database_sessions, $database_hostname, $database_port, $database_default;
+
+			return $GLOBALS['__test_current_connection'] ?? $database_sessions["$database_hostname:$database_port:$database_default"] ?? false;
+		}
+	}
+
+	$GLOBALS['__test_current_connection'] = new class {
+		public function inTransaction(): bool {
+			return true;
+		}
+	};
+
+	try {
+		expect(hmib_alarm_in_transaction())->toBeTrue();
+	} finally {
+		unset($GLOBALS['__test_current_connection']);
+	}
+});

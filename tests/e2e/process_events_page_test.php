@@ -67,3 +67,57 @@ it('renders both Process Events views cleanly for an admin', function (string $v
 	expect($page['text'])->toContain('shownsvc');
 	expect($page['text'])->toContain('hiddensvc');
 })->with(array('events', 'stability'));
+
+/** The page's text without the filter drop downs, which name every Device and OS type. */
+function hmib_e2e_evt_results(string $query): string {
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=events&reset=1&header=false&' . $query);
+
+	hmib_e2e_assert_clean($page);
+
+	return hmib_e2e_text(preg_replace('/<select.*?<\/select>/s', '', $page['body']));
+}
+
+it('filters the Process Events rows', function (string $query, array $shown) {
+	hmib_test_sql('UPDATE host SET host_template_id = id - 9240 WHERE id IN (9311, 9312)');
+	// 9312 is of no known OS type
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET host_type = 0 WHERE host_id = 9312');
+	hmib_fx_event(9311, 'oldsvc', 'stop', 10 * 86400);
+
+	$text = hmib_e2e_evt_results($query);
+
+	foreach (array('shownsvc', 'hiddensvc', 'oldsvc') as $name) {
+		expect(str_contains($text, $name))->toBe(in_array($name, $shown, true), $name);
+	}
+})->with(array(
+	'last 7 days'     => array('range=7', array('shownsvc', 'hiddensvc')),
+	'all time'        => array('range=0', array('shownsvc', 'hiddensvc', 'oldsvc')),
+	'template'        => array('range=7&template=71', array('shownsvc')),
+	'Device'          => array('range=7&device=9312', array('hiddensvc')),
+	'OS type'         => array('range=7&ostype=1', array('shownsvc')),
+	'unknown OS type' => array('range=7&ostype=0', array('hiddensvc')),
+	'process'         => array('range=0&process=oldsvc', array('oldsvc')),
+	'event'           => array('range=0&event=stop', array('oldsvc')),
+	'process search'  => array('range=0&filter=oldsv', array('oldsvc')),
+	'Device search'   => array('range=0&filter=hidden-evt', array('hiddensvc')),
+	'hostname search' => array('range=0&filter=host9312', array('hiddensvc')),
+));
+
+it('says that no Process Events were found', function (string $view) {
+	expect(hmib_e2e_evt_results('view=' . $view . '&filter=nomatch'))->toContain('No Process Events Found');
+})->with(array('events', 'stability'));
+
+it('links a Process Events row to the Device only for a user who may edit Devices', function (string $view) {
+	// Realm 3 is Cacti's Device management.
+	$password = hmib_e2e_create_user('hmibe2eevtedit', array(102, 3));
+
+	$GLOBALS['__hmib_e2e']['cookies']['edit'] = hmib_e2e_login($GLOBALS['__hmib_e2e']['server'], 'hmibe2eevtedit', $password);
+
+	$path = 'hmib.php?action=events&reset=1&header=false&device=9311&view=' . $view;
+	$link = 'host.php?action=edit&amp;id=9311';
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], $path, 'edit');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain($link);
+	expect(hmib_e2e_get($GLOBALS['__hmib_e2e'], $path)['body'])->not->toContain($link);
+})->with(array('events', 'stability'));

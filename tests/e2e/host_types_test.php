@@ -329,6 +329,14 @@ it('does not save a type from a GET request, which carries no CSRF token', funct
 	expect(hmib_e2e_types())->toBe(array());
 });
 
+it('returns to the list, and draws nothing, for a save that names no form', function () {
+	$response = hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array('action' => 'save'));
+
+	expect($response['status'])->toBe(302);
+	expect($response['headers']['location'])->toBe(array('hmib_types.php?header=false'));
+	expect($response['body'])->toBe('');
+});
+
 it('deletes types only from a POST request, which carries the CSRF token', function () {
 	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
 

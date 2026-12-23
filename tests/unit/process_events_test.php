@@ -217,3 +217,15 @@ it('records nothing when the state or the processes cannot be read', function (s
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
 })->with(array('FROM plugin_hmib_hrSWRun_state', 'System Idle Process'));
+
+it('reads no process ids from an empty list', function () {
+	expect(hmib_process_events_pids(''))->toBe(array());
+});
+
+it('labels every event type, in display order', function () {
+	$types = hmib_process_event_types();
+
+	expect(array_keys($types))->toBe(array('restart', 'stop', 'start', 'reboot'));
+	expect(array_column($types, 'label'))->toBe(array('Restart', 'Stop', 'Start', 'Reboot'));
+	expect(array_column($types, 'class'))->toBe(array('ccPill--warn', 'ccPill--down', 'ccPill--up', 'ccPill--none'));
+});

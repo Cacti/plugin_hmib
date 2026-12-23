@@ -488,3 +488,20 @@ it('knows the main poller', function () {
 	expect(hmib_is_main())->toBeFalse();
 	$config = $before;
 });
+
+it('keeps an open alarm, and says so, when the processor rows cannot be read', function () {
+	$GLOBALS['__th_cpu'] = array(array('load' => '100'));
+	hmib_test_th_run(array('hrProcessor' => 'ok'));
+	hmib_test_th_run(array('hrProcessor' => 'ok'));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrProcessor', false);
+
+	expect(hmib_test_th_run(array('hrProcessor' => 'ok')))->toBe(array('raised cpu critical'));
+	expect($GLOBALS['__test_cacti_log'])->toBe(array('WARNING: Device[5] CPU thresholds not evaluated: unable to read the collected rows'));
+});
+
+it('calls no thold outdated while thold is disabled', function () {
+	unset($GLOBALS['hmib_thold_version']);
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_config', '1.8.2');
+
+	expect(hmib_thold_outdated())->toBeNull();
+});

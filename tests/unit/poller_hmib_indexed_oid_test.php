@@ -342,3 +342,20 @@ it('collects processes as before with every name, or with no rows at all', funct
 	'no path or parameters columns' => array(array('path', 'parameters'), 'ok'),
 	'no rows'                       => array(array('index', 'name', 'path', 'parameters', 'type', 'status'), 'empty'),
 ));
+
+it('reports a failed collection, and writes nothing, for a Device row that is gone', function () {
+	$host = array();
+
+	// the debug line reads the description of the missing row
+	set_error_handler(static fn (): bool => true);
+
+	try {
+		$result = collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage');
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($result)->toBe('failed');
+	expect(hmib_test_table_writes())->toBe(array());
+	expect(hmib_test_status_writes())->toBe(array());
+});
