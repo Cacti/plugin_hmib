@@ -402,18 +402,15 @@ function hmib_thold_create_missing(): int {
 
 /**
  * The settings fields of thold mode: the notification list of hmib's thresholds,
- * and a warning while the chosen one can notify no one.
+ * and a warning while the chosen one can notify no one. Off the settings page
+ * the list offers only None, so no other process reads thold's tables.
  *
  * @return array<string, array> Cacti settings fields; empty outside thold mode.
  */
 function hmib_thold_settings(): array {
-	if (hmib_threshold_mode() !== 'thold' || !db_table_exists('plugin_notification_lists')) {
+	if (hmib_threshold_mode() !== 'thold') {
 		return [];
 	}
-
-	$rows  = db_fetch_assoc('SELECT id, name, enabled, emails FROM plugin_notification_lists ORDER BY name');
-	$rows  = is_array($rows) ? $rows : [];
-	$lists = array_column($rows, 'name', 'id');
 
 	$fields = [
 		'hmib_alert_thold_list' => [
@@ -421,9 +418,24 @@ function hmib_thold_settings(): array {
 			'description'   => __('Who thold notifies about the thresholds hmib creates.', 'hmib'),
 			'method'        => 'drop_array',
 			'default'       => '0',
-			'array'         => [0 => __('None', 'hmib')] + $lists
+			'array'         => [0 => __('None', 'hmib')]
 		],
 	];
+
+	// Every Cacti process registers the settings, each collector worker too; only this page lists them.
+	if (get_current_page() !== 'settings.php') {
+		return $fields;
+	}
+
+	if (!db_table_exists('plugin_notification_lists')) {
+		return [];
+	}
+
+	$rows  = db_fetch_assoc('SELECT id, name, enabled, emails FROM plugin_notification_lists ORDER BY name');
+	$rows  = is_array($rows) ? $rows : [];
+	$lists = array_column($rows, 'name', 'id');
+
+	$fields['hmib_alert_thold_list']['array'] += $lists;
 
 	$chosen = (int) read_config_option('hmib_alert_thold_list');
 	$note   = null;

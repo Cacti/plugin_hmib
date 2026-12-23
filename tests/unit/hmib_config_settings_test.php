@@ -20,6 +20,11 @@ beforeEach(function () {
 	$GLOBALS['tabs']      = array();
 	$GLOBALS['settings']  = array();
 	$GLOBALS['item_rows'] = array(10 => '10');
+	test_set_current_page('settings.php');
+});
+
+afterEach(function () {
+	test_set_current_page('');
 });
 
 it('keeps process history unless a retention period is chosen', function () {
@@ -85,3 +90,29 @@ it('warns when the chosen thold list cannot reach anyone', function (string $ena
 	'disabled'     => array('', 'ops@example.invalid', true),
 	'no addresses' => array('on', '  ', true),
 ));
+
+it('reads no thold lists outside the settings page, and still defaults the list to None', function () {
+	$reads = array();
+	hmib_test_reset_db_mocks();
+	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', function ($table) use (&$reads) {
+		$reads[] = $table;
+
+		return true;
+	});
+	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', function ($sql) use (&$reads) {
+		$reads[] = $sql;
+
+		return array(array('id' => '4', 'name' => 'Operators', 'enabled' => 'on', 'emails' => 'ops@example.invalid'));
+	});
+
+	// every Cacti process registers the settings, each collector worker too
+	test_set_current_page('poller_hmib.php');
+	hmib_config_settings();
+	hmib_test_reset_db_mocks();
+
+	$field = $GLOBALS['settings']['hmib']['hmib_alert_thold_list'];
+	expect($reads)->toBe(array());
+	expect($field['default'])->toBe('0');
+	expect($field['array'])->toBe(array(0 => 'None'));
+	expect($GLOBALS['settings']['hmib'])->not->toHaveKey('hmib_alert_note_thold_list');
+});
