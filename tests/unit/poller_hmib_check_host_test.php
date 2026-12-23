@@ -382,3 +382,24 @@ it('keeps a table on pace when the device moves in the queue', function () {
 
 	expect($GLOBALS['__collected'])->toContain('hrDevices');
 });
+
+it('updates the other summaries when the memory rows cannot be read', function () {
+	// false is a failed query: no foreach warning, and no memory written from it
+	hmib_test_mock_db('db_fetch_assoc_prepared', "description IN ('Memory buffers', 'Cached memory')", false);
+	$warnings = array();
+	set_error_handler(function ($errno, $message) use (&$warnings) {
+		$warnings[] = $message;
+
+		return true;
+	});
+
+	try {
+		hmib_update_summaries(5);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($warnings)->toBe(array());
+	expect(preg_grep('/\(host_id, memUsed\)/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	expect(preg_grep('/memUsed=0/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toHaveCount(1);
+});

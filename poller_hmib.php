@@ -1061,7 +1061,8 @@ function hmib_update_summaries(int $host_id = 0): void {
 
 	$storage = [];
 
-	foreach ($rows as $row) {
+	// false is a failed query: no memory to update
+	foreach (is_array($rows) ? $rows : [] as $row) {
 		$storage[$row['host_id']][] = $row;
 	}
 
