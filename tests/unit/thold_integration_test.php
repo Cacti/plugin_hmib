@@ -41,7 +41,7 @@ if (!function_exists('thold_template_import')) {
 
 if (!function_exists('thold_create_from_template')) {
 	function thold_create_from_template($local_data_id, $local_graph_id, $data_template_rrd_id, $template, &$message) {
-		if (($GLOBALS['__thold_throw'] ?? '') === 'create') {
+		if (($GLOBALS['__thold_throw'] ?? '') === 'create' || in_array($local_data_id, $GLOBALS['__thold_throw_ids'] ?? array(), true)) {
 			throw new RuntimeException('create broke');
 		}
 
@@ -83,7 +83,8 @@ beforeEach(function () {
 afterEach(function () {
 	$GLOBALS['__test_config']           = array();
 	$GLOBALS['__test_disabled_plugins'] = array();
-	unset($GLOBALS['__thold_throw'], $GLOBALS['__thold_create_result'], $GLOBALS['hmib_thold_functions']);
+	unset($GLOBALS['__thold_throw'], $GLOBALS['__thold_create_result'], $GLOBALS['hmib_thold_functions'],
+		$GLOBALS['__thold_throw_ids'], $GLOBALS['hmib_thold_load_logged']);
 });
 
 /**
@@ -415,4 +416,49 @@ it('creates nothing when the data source query fails', function () {
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM data_local', false);
 
 	expect(hmib_thold_create_missing())->toBe(0);
+});
+
+it('goes on to the next data source when one throws, and names it once', function () {
+	hmib_test_thold_imported();
+	hmib_test_thold_sources(array(hmib_test_thold_ds('cpu', 41), hmib_test_thold_ds('cpu', 42)));
+	$GLOBALS['__thold_throw_ids'] = array(41);
+
+	expect(hmib_thold_create_missing())->toBe(1);
+	expect($GLOBALS['__thold_creates'])->toBe(array(array(42, 1042, 2042, 1)));
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('DS[41]');
+});
+
+it('writes a template again when the update failed', function () {
+	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
+	hmib_test_thold_imported();
+	hmib_test_mock_db('db_execute_prepared', 'UPDATE thold_template', false);
+
+	hmib_thold_templates_import();
+	expect($GLOBALS['__thold_pushes'])->toBe(array());
+	expect($GLOBALS['__test_config'])->not->toHaveKey('hmib_thold_applied');
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('could not be updated');
+
+	hmib_test_mock_db('db_execute_prepared', 'UPDATE thold_template', true);
+	hmib_thold_templates_import();
+	expect($GLOBALS['__thold_pushes'])->toBe(array(1, 2, 3));
+});
+
+it('logs once that thold cannot be loaded for creating thresholds', function () {
+	$real = $GLOBALS['config']['base_path'];
+
+	$GLOBALS['config']['base_path']  = '/nonexistent';
+	$GLOBALS['hmib_thold_functions'] = array('hmib_test_no_such_function');
+	hmib_test_thold_imported();
+	hmib_test_thold_sources(array(hmib_test_thold_ds('cpu', 1)));
+
+	try {
+		expect(hmib_thold_create_for_host(5))->toBe(0);
+		expect(hmib_thold_create_for_host(6))->toBe(0);
+	} finally {
+		$GLOBALS['config']['base_path'] = $real;
+	}
+
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('thold cannot be loaded');
 });

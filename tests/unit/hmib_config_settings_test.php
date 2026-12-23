@@ -42,7 +42,7 @@ it('describes auto purge as removing devices, not process history', function () 
 it('offers the thold notification lists, and warns while none is chosen', function () {
 	hmib_test_reset_db_mocks();
 	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', true);
-	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', array(array('id' => '4', 'name' => 'Operators')));
+	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', array(array('id' => '4', 'name' => 'Operators', 'enabled' => 'on', 'emails' => 'ops@example.invalid')));
 
 	hmib_config_settings();
 
@@ -65,3 +65,23 @@ it('offers the thold notification lists, and warns while none is chosen', functi
 	$GLOBALS['__test_disabled_plugins'] = array();
 	hmib_test_reset_db_mocks();
 });
+
+it('warns when the chosen thold list cannot reach anyone', function (string $enabled, string $emails, bool $warns) {
+	hmib_test_reset_db_mocks();
+	hmib_test_mock_db('db_table_exists', 'plugin_notification_lists', true);
+	hmib_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', array(
+		array('id' => '4', 'name' => 'Operators', 'enabled' => $enabled, 'emails' => $emails),
+	));
+	$GLOBALS['__test_config'] = array('hmib_alert_thold_list' => '4');
+
+	hmib_config_settings();
+
+	expect(isset($GLOBALS['settings']['hmib']['hmib_alert_note_thold_list']))->toBe($warns);
+
+	$GLOBALS['__test_config'] = array();
+	hmib_test_reset_db_mocks();
+})->with(array(
+	'usable'       => array('on', 'ops@example.invalid', false),
+	'disabled'     => array('', 'ops@example.invalid', true),
+	'no addresses' => array('on', '  ', true),
+));

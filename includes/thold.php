@@ -233,8 +233,14 @@ function hmib_thold_templates_apply(): array {
 		}
 
 		try {
-			db_execute_prepared('UPDATE thold_template SET ' . implode(' = ?, ', array_keys($set)) . ' = ? WHERE id = ?',
-				[...array_values($set), $row['id']]);
+			// not recorded as applied, so the next run tries again
+			if (!db_execute_prepared('UPDATE thold_template SET ' . implode(' = ?, ', array_keys($set)) . ' = ? WHERE id = ?',
+				[...array_values($set), $row['id']])) {
+				$errors[] = $metric . ': the template could not be updated';
+
+				continue;
+			}
+
 			thold_template_update_thresholds($row['id']);
 		} catch (Throwable $e) {
 			$errors[] = $metric . ': ' . $e->getMessage();
@@ -338,10 +344,18 @@ function hmib_thold_eligible(int $host_id): array {
  * @return int The number of thresholds created.
  */
 function hmib_thold_create(array $sources): int {
+	global $hmib_thold_load_logged;
+
 	$created = 0;
 
 	foreach ($sources as $source) {
 		if (!hmib_thold_load()) {
+			// once per process: graph automation comes here for every Device
+			if (empty($hmib_thold_load_logged)) {
+				cacti_log('WARNING: No thresholds created: thold cannot be loaded', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+				$hmib_thold_load_logged = true;
+			}
+
 			break;
 		}
 
@@ -356,7 +370,7 @@ function hmib_thold_create(array $sources): int {
 		} catch (Throwable $e) {
 			cacti_log('WARNING: Unable to create a threshold for DS[' . $source['local_data_id'] . ']: ' . $e->getMessage(), false, 'HMIB');
 
-			break;
+			continue;
 		}
 	}
 
@@ -381,14 +395,14 @@ function hmib_thold_create_for_host(int $host_id): int {
  * @return int The number of thresholds created.
  */
 function hmib_thold_create_missing(): int {
-	// shortcut: a source thold always refuses keeps its place in the batch;
-	// remember refusals if 200 of them ever pile up
+	// shortcut: a source thold always refuses or throws on keeps its place in the
+	// batch and is tried every run; remember failures if 200 of them ever pile up
 	return hmib_thold_create(array_slice(hmib_thold_sources(null, true), 0, HMIB_THOLD_BATCH));
 }
 
 /**
  * The settings fields of thold mode: the notification list of hmib's thresholds,
- * and a warning while there is none.
+ * and a warning while the chosen one can notify no one.
  *
  * @return array<string, array> Cacti settings fields; empty outside thold mode.
  */
@@ -397,8 +411,9 @@ function hmib_thold_settings(): array {
 		return [];
 	}
 
-	$rows  = db_fetch_assoc('SELECT id, name FROM plugin_notification_lists ORDER BY name');
-	$lists = is_array($rows) ? array_column($rows, 'name', 'id') : [];
+	$rows  = db_fetch_assoc('SELECT id, name, enabled, emails FROM plugin_notification_lists ORDER BY name');
+	$rows  = is_array($rows) ? $rows : [];
+	$lists = array_column($rows, 'name', 'id');
 
 	$fields = [
 		'hmib_alert_thold_list' => [
@@ -410,11 +425,22 @@ function hmib_thold_settings(): array {
 		],
 	];
 
-	if (!isset($lists[(int) read_config_option('hmib_alert_thold_list')])) {
-		$fields['hmib_alert_note_thold_list'] = [
-			'friendly_name' => __('No thold Notification List is chosen: hmib\'s thold thresholds will notify no one', 'hmib'),
-			'method'        => 'spacer',
-		];
+	$chosen = (int) read_config_option('hmib_alert_thold_list');
+	$note   = null;
+
+	if (!isset($lists[$chosen])) {
+		$note = __('No thold Notification List is chosen: hmib\'s thold thresholds will notify no one', 'hmib');
+	} else {
+		$list = array_column($rows, null, 'id')[$chosen];
+
+		// thold sends nothing for a disabled list, or one without To addresses
+		if ($list['enabled'] !== 'on' || trim((string) $list['emails']) === '') {
+			$note = __('The chosen thold Notification List is disabled or has no email addresses: hmib\'s thold thresholds will notify no one', 'hmib');
+		}
+	}
+
+	if ($note !== null) {
+		$fields['hmib_alert_note_thold_list'] = ['friendly_name' => $note, 'method' => 'spacer'];
 	}
 
 	return $fields;
