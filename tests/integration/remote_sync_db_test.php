@@ -475,3 +475,345 @@ it('does not make a maint table anew for integer display widths', function () {
 	expect(preg_grep('/^(DROP|CREATE)/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 	expect($GLOBALS['__test_cacti_log'])->toBe(array());
 });
+
+it('sends the configuration without maint windows while maint is disabled', function () {
+	$remote = hmib_test_sync_servers();
+	$main   = $GLOBALS['__test_pdo'];
+	$maint  = array();
+
+	$GLOBALS['__test_disabled_plugins'] = array('maint');
+
+	foreach (array('db_fetch_assoc', 'db_fetch_assoc_prepared', 'db_fetch_row', 'db_fetch_cell_prepared') as $fn) {
+		hmib_test_mock_db($fn, function ($sql, $params) use (&$maint) {
+			if (str_contains($sql . implode('', $params), 'maint')) {
+				$maint[] = $sql;
+			}
+
+			return false;
+		}, null);
+	}
+
+	hmib_test_replicate($remote);
+
+	foreach (array('plugin_hmib_types', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_watch') as $table) {
+		expect(hmib_test_rows_on($remote, "SELECT * FROM $table ORDER BY id"))->not->toBe(array())->toBe(hmib_test_rows_on($main, "SELECT * FROM $table ORDER BY id"));
+	}
+
+	expect($GLOBALS['__test_config']['hmib_remote_sent_3'])->toHaveLength(64);
+	expect($maint)->toBe(array());
+	expect(preg_grep('/plugin_maint_/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
+
+const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_collector_status', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+
+/**
+ * Makes this remote 3, connected, with Devices of its own (9002, 9003), one
+ * main collects (9001) and a deleted one (9004), each with a state and an open
+ * alarm on main. The local server holds an earlier copy, of Device 9005.
+ *
+ * @param string[] $real_main  Tables main has in the test database itself.
+ * @param string[] $real_local Tables the local server has there.
+ *
+ * @return PDO[] The main and the local server.
+ */
+function hmib_test_state_servers(array $real_main = array(), array $real_local = array()): array {
+	$main  = hmib_test_local_server(array_diff(array_merge(HMIB_STATE_TEST_TABLES, array('host', 'settings')), $real_main));
+	$local = hmib_test_local_server(array_diff(array_merge(HMIB_STATE_TEST_TABLES, array('plugin_hmib_sync_outbox', 'settings')), $real_local));
+
+	hmib_test_remote_servers('online', 3, $local, $main);
+	hmib_remote_use_main_db();
+
+	$main->exec("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
+	$main->exec("INSERT INTO settings (name, value) VALUES ('hmib_instance_uuid', 'of main')");
+	$main->exec("INSERT INTO host (id, description, poller_id, deleted) VALUES (9001, 'main', 1, ''), (9002, 'a', 3, ''), (9003, 'b', 3, ''), (9004, 'gone', 3, 'on')");
+
+	foreach (array(9001, 9002, 9003, 9004) as $id) {
+		hmib_test_state_rows($main, $id);
+		expect(hmib_alarm_apply(array('id' => $id, 'poller_id' => $id === 9001 ? 1 : 3), 'cpu', '', 'critical', array()))->toBe('raised');
+	}
+
+	hmib_test_state_rows($local, 9005);
+	$local->exec("INSERT INTO plugin_hmib_alarms (id, alarm_key, host_id) VALUES (1, 'hmib:9005:cpu', 9005)");
+	$local->exec("INSERT INTO plugin_hmib_alarm_outbox (id, alarm_id, host_id, payload) VALUES (1, 1, 9005, '{}')");
+	$local->exec("INSERT INTO settings (name, value) VALUES ('hmib_instance_uuid', 'of the remote'), ('hmib_remote_state', '1')");
+
+	$GLOBALS['__test_db_calls'] = array();
+
+	return array($main, $local);
+}
+
+/** Gives a Device a row in each collection state table, with times in the past. */
+function hmib_test_state_rows(PDO $server, int $host_id): void {
+	$server->exec("INSERT INTO plugin_hmib_hrSystem (host_id, host_type, date) VALUES ($host_id, 20, FROM_UNIXTIME(1700000000))");
+	$server->exec("INSERT INTO plugin_hmib_hrSWRun_state (host_id, name, pids, up, since) VALUES ($host_id, 'sshd', '7,8', 1, 1690000000), ($host_id, 'cron', '9', 0, 1)");
+	$server->exec("INSERT INTO plugin_hmib_collector_status (host_id, collector, last_attempt, last_success) VALUES ($host_id, 'hrSWRun', FROM_UNIXTIME(1700000060), FROM_UNIXTIME(1700000000)), ($host_id, 'hrStorage', FROM_UNIXTIME(1700000060), NULL)");
+}
+
+/** Everything the state copy may change on a server. */
+function hmib_test_state_of(PDO $server): array {
+	$state = array('settings' => hmib_test_rows_on($server, "SELECT name, value FROM settings WHERE name IN ('hmib_instance_uuid', 'hmib_remote_state') ORDER BY name"));
+
+	foreach (HMIB_STATE_TEST_TABLES as $table) {
+		$state[$table] = hmib_test_rows_on($server, "SELECT * FROM $table ORDER BY 1, 2");
+	}
+
+	return $state;
+}
+
+/** The outbox rows of a server, as "device kind transition state", oldest first. */
+function hmib_test_outbox_of(PDO $server): array {
+	return array_column(hmib_test_rows_on($server, "SELECT CONCAT_WS(' ', o.host_id, a.kind, o.transition, o.state) AS line
+		FROM plugin_hmib_alarm_outbox AS o
+		INNER JOIN plugin_hmib_alarms AS a ON a.id = o.alarm_id
+		ORDER BY o.id"), 'line');
+}
+
+it('copies only its own Devices\' state', function () {
+	[$main, $local] = hmib_test_state_servers();
+
+	expect(hmib_sync_state_copy())->toBeTrue();
+
+	foreach (HMIB_STATE_TEST_TABLES as $table) {
+		$rows = hmib_test_rows_on($local, "SELECT * FROM $table ORDER BY 1, 2");
+
+		expect(array_values(array_unique(array_column($rows, 'host_id'))))->toEqual(array(9002, 9003));
+		expect($rows)->toBe(hmib_test_rows_on($main, "SELECT * FROM $table WHERE host_id IN (9002, 9003) ORDER BY 1, 2"));
+	}
+
+	expect(array_column(hmib_test_rows_on($local, 'SELECT id FROM plugin_hmib_alarms ORDER BY id'), 'id'))->toEqual(array(2, 3));
+	expect((int) hmib_test_rows_on($local, "SELECT value FROM settings WHERE name = 'hmib_remote_state'")[0]['value'])->toBeGreaterThan(time() - 60)->toBeLessThanOrEqual(time());
+
+	// The rest of the run goes on in main's database, outside a transaction.
+	expect(hmib_test_default_connection())->toBe($main);
+	expect($main->inTransaction())->toBeFalse();
+	expect(hmib_test_rows_on($main, "SELECT value FROM settings WHERE name = 'hmib_remote_state'"))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
+
+it('takes main\'s instance id', function () {
+	[, $local] = hmib_test_state_servers();
+
+	hmib_sync_state_copy();
+
+	expect(hmib_test_rows_on($local, "SELECT value FROM settings WHERE name = 'hmib_instance_uuid'"))->toBe(array(array('value' => 'of main')));
+});
+
+it('copies the raise of an open alarm and what is still to send', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$main->exec("UPDATE plugin_hmib_alarm_outbox SET state = 'delivered'");
+
+	$change = fn (int $id, string $kind, ?string $want) => hmib_alarm_apply(array('id' => $id, 'poller_id' => 3), $kind, '', $want, array());
+
+	// 9002 cpu: recovered, not sent yet. 9003 cpu: open, all of it sent, in its second episode.
+	$change(9002, 'cpu', 'major');
+	$change(9003, 'cpu', null);
+	$change(9003, 'cpu', 'critical');
+	$change(9003, 'cpu', 'major');
+	// 9002 memory: closed and sent.
+	$change(9002, 'memory', 'critical');
+	$change(9002, 'memory', null);
+	$main->exec("UPDATE plugin_hmib_alarm_outbox SET state = 'delivered'");
+	$change(9002, 'cpu', null);
+	// Reboots, which follow no raise: the first is sent.
+	hmib_alarm_occurrence(array('id' => 9002, 'poller_id' => 3), 'device_reboot', 'warning', array());
+	$main->exec("UPDATE plugin_hmib_alarm_outbox SET state = 'delivered' WHERE transition = 'occurrence'");
+	hmib_alarm_occurrence(array('id' => 9002, 'poller_id' => 3), 'device_reboot', 'warning', array());
+
+	expect(hmib_sync_state_copy())->toBeTrue();
+
+	expect(hmib_test_outbox_of($local))->toBe(array(
+		'9002 cpu raised delivered',
+		'9002 cpu updated delivered',
+		'9003 cpu raised delivered',
+		'9003 cpu updated delivered',
+		'9002 cpu recovered pending',
+		'9002 device_reboot occurrence pending',
+	));
+});
+
+it('sends from the copy what the connected run would have sent', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$main->exec("UPDATE plugin_hmib_alarm_outbox SET state = 'suppressed' WHERE host_id = 9002");
+	$main->exec("UPDATE plugin_hmib_alarm_outbox SET state = 'delivered', poller_id = 1 WHERE host_id = 9003");
+
+	// Raised in maintenance, recovered and raised again: two episodes, the first with a row still to send.
+	$cpu = fn (int $id, ?string $want) => hmib_alarm_apply(array('id' => $id, 'poller_id' => 3), 'cpu', '', $want, array());
+	$cpu(9002, null);
+	$cpu(9002, 'critical');
+
+	$sent   = array();
+	$submit = function (array $event) use (&$sent) {
+		$sent[] = $event;
+
+		return array('status' => 'accepted');
+	};
+
+	expect(hmib_sync_state_copy())->toBeTrue();
+
+	$raise = json_decode($main->query('SELECT payload FROM plugin_hmib_alarm_outbox ORDER BY id DESC LIMIT 1')->fetchColumn(), true);
+
+	hmib_remote_go_local();
+	$counts = hmib_alarms_dispatch(3, $submit, fn () => false);
+
+	// The recovery of a suppressed raise is not sent; the second raise is, as main has it.
+	expect($counts['suppressed'])->toBe(1);
+	expect($sent)->toBe(array($raise));
+
+	// The next change goes on from main's sequence, and to the collector that raised it.
+	expect($cpu(9002, null))->toBe('recovered');
+	expect($cpu(9003, null))->toBe('recovered');
+	expect(hmib_test_rows_on($local, 'SELECT sequence FROM plugin_hmib_alarms ORDER BY id'))->toEqual(array(array('sequence' => 4), array('sequence' => 2)));
+	expect(hmib_test_rows_on($local, 'SELECT poller_id FROM plugin_hmib_alarm_outbox ORDER BY id DESC LIMIT 2'))->toEqual(array(array('poller_id' => 1), array('poller_id' => 3)));
+	expect($main->query('SELECT sequence FROM plugin_hmib_alarms WHERE id = 2')->fetchColumn())->toEqual(3);
+});
+
+it('keeps the previous copy when a read or write fails', function (string $fn, string $needle, bool $on_local = false) {
+	[$main, $local] = hmib_test_state_servers();
+	$before = hmib_test_state_of($local);
+	$zones  = array(hmib_test_rows_on($main, 'SELECT @@session.time_zone'), hmib_test_rows_on($local, 'SELECT @@session.time_zone'));
+
+	hmib_test_mock_db($fn, fn ($sql, $params, $conn) => str_contains($sql, $needle) && $conn === ($on_local ? $local : $main), false);
+	$GLOBALS['__test_db_error'] = 'server has gone away';
+
+	$copied = hmib_sync_state_copy();
+	unset($GLOBALS['__test_db_error']);
+	hmib_test_reset_db_mocks();
+
+	expect($copied)->toBeFalse();
+	expect(hmib_test_state_of($local))->toBe($before);
+	expect(array(hmib_test_rows_on($main, 'SELECT @@session.time_zone'), hmib_test_rows_on($local, 'SELECT @@session.time_zone')))->toBe($zones);
+	expect($main->inTransaction())->toBeFalse();
+	expect($local->inTransaction())->toBeFalse();
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toStartWith('WARNING')->toContain('server has gone away');
+})->with(array(
+	'time zone of main'        => array('db_fetch_cell', 'time_zone'),
+	'time zone of the remote'  => array('db_fetch_cell', 'time_zone', true),
+	'setting the time zone'    => array('db_execute', 'SET time_zone', true),
+	'snapshot'                 => array('db_execute', 'START TRANSACTION'),
+	'read of hrSystem'         => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSystem'),
+	'read of hrSWRun_state'    => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_state'),
+	'read of collector_status' => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_collector_status'),
+	'read of alarms'           => array('db_fetch_assoc_prepared', 'SELECT * FROM plugin_hmib_alarms'),
+	'read of alarm_outbox'     => array('db_fetch_assoc_prepared', 'SELECT o.*'),
+	'read of the instance id'  => array('db_fetch_assoc_prepared', 'FROM settings'),
+	'read of the sync outbox'  => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_sync_outbox', true),
+	'delete'                   => array('db_execute_prepared', 'DELETE FROM `plugin_hmib_alarms`', true),
+	'insert'                   => array('db_execute_prepared', 'INSERT INTO `plugin_hmib_alarm_outbox`', true),
+	'settings'                 => array('db_execute_prepared', 'REPLACE INTO `settings`', true),
+	'commit'                   => array('db_execute_prepared', 'COMMIT', true),
+));
+
+it('keeps the previous copy of the same alarms when a write fails', function () {
+	// Real tables, see hmib_test_local_server().
+	$real = array('plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+	hmib_test_snapshot($real);
+
+	try {
+		[, $local] = hmib_test_state_servers(array(), $real);
+		$alarms = fn (): array => array_intersect_key(hmib_test_state_of($local), array_flip($real));
+
+		expect(hmib_sync_state_copy())->toBeTrue();
+		$before = $alarms();
+
+		hmib_alarm_apply(array('id' => 9002, 'poller_id' => 3), 'cpu', '', null, array());
+		hmib_test_mock_db('db_execute_prepared', fn ($sql, $params, $conn) => $sql === 'COMMIT' && $conn === $local, false);
+
+		expect(hmib_sync_state_copy())->toBeFalse();
+		expect($alarms())->toBe($before);
+		expect($before['plugin_hmib_alarms'])->toHaveCount(2);
+
+		hmib_test_reset_db_mocks();
+		expect(hmib_sync_state_copy())->toBeTrue();
+		expect(array_column($alarms()['plugin_hmib_alarms'], 'status'))->toBe(array('cleared', 'raised'));
+	} finally {
+		hmib_test_restore($real);
+	}
+});
+
+it('refuses to overwrite changes not sent yet', function () {
+	[, $local] = hmib_test_state_servers();
+	$local->exec("INSERT INTO plugin_hmib_sync_outbox (entity, entity_id) VALUES ('alarm', 1)");
+	$before = hmib_test_state_of($local);
+
+	expect(hmib_sync_state_copy())->toBeFalse();
+
+	expect(hmib_test_state_of($local))->toBe($before);
+	expect(hmib_test_rows_on($local, 'SELECT entity FROM plugin_hmib_sync_outbox'))->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toStartWith('WARNING');
+});
+
+it('keeps times across servers in different time zones', function (string $zone) {
+	[$main, $local] = hmib_test_state_servers();
+	$main->exec("SET time_zone = '$zone'");
+	$local->exec("SET time_zone = '-05:00'");
+	$main->exec('UPDATE plugin_hmib_alarms SET first_raised = FROM_UNIXTIME(1700000000 + id)');
+
+	expect(hmib_sync_state_copy())->toBeTrue();
+
+	foreach (array(
+		'SELECT UNIX_TIMESTAMP(first_raised) AS a, UNIX_TIMESTAMP(last_changed) AS b FROM plugin_hmib_alarms WHERE host_id IN (9002, 9003) ORDER BY id',
+		'SELECT UNIX_TIMESTAMP(created) AS a, UNIX_TIMESTAMP(updated) AS b FROM plugin_hmib_alarm_outbox WHERE host_id IN (9002, 9003) ORDER BY id',
+		'SELECT UNIX_TIMESTAMP(date) AS a FROM plugin_hmib_hrSystem WHERE host_id IN (9002, 9003) ORDER BY host_id',
+		'SELECT UNIX_TIMESTAMP(last_attempt) AS a, UNIX_TIMESTAMP(last_success) AS b FROM plugin_hmib_collector_status WHERE host_id IN (9002, 9003) ORDER BY host_id, collector',
+	) as $sql) {
+		expect(hmib_test_rows_on($local, $sql))->not->toBe(array())->toBe(hmib_test_rows_on($main, $sql));
+	}
+
+	expect($main->query('SELECT @@session.time_zone')->fetchColumn())->toBe($zone);
+	expect($local->query('SELECT @@session.time_zone')->fetchColumn())->toBe('-05:00');
+})->with(array('main on UTC' => array('+00:00'), 'neither on UTC' => array('+02:00')));
+
+it('gives each session its time zone back, also when the work fails', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$main->exec("SET time_zone = '+02:00'");
+	$local->exec("SET time_zone = '-05:00'");
+	$zones = fn (): array => array($main->query('SELECT @@session.time_zone')->fetchColumn(), $local->query('SELECT @@session.time_zone')->fetchColumn());
+
+	expect(hmib_sync_in_utc(array($main, $local), $zones))->toBe(array('+00:00', '+00:00'));
+	expect($zones())->toBe(array('+02:00', '-05:00'));
+
+	expect(fn () => hmib_sync_in_utc(array($main, $local), fn () => throw new RuntimeException('boom')))->toThrow(RuntimeException::class, 'boom');
+	expect($zones())->toBe(array('+02:00', '-05:00'));
+});
+
+it('copies alarms and their events as of one moment', function () {
+	$shared = array('plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+	hmib_test_snapshot($shared);
+
+	try {
+		[$main, $local] = hmib_test_state_servers($shared);
+		$other  = hmib_test_open();
+		$before = hmib_test_outbox_of($main);
+
+		// Another process changes an alarm between the two reads.
+		hmib_test_mock_db('db_fetch_assoc_prepared', function ($sql) use ($other) {
+			if (str_contains($sql, 'SELECT o.*')) {
+				$other->exec("INSERT INTO plugin_hmib_alarm_outbox (alarm_id, host_id, transition, payload) SELECT id, host_id, 'recovered', '{}' FROM plugin_hmib_alarms");
+			}
+
+			return false;
+		}, null);
+
+		expect(hmib_sync_state_copy())->toBeTrue();
+
+		expect(hmib_test_outbox_of($main))->toHaveCount(2 * cacti_sizeof($before));
+		expect(array_column(hmib_test_rows_on($local, 'SELECT transition FROM plugin_hmib_alarm_outbox'), 'transition'))->toBe(array('raised', 'raised'));
+	} finally {
+		hmib_test_restore($shared);
+	}
+});
+
+it('writes its copy in batches of 200, with no statement logged', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$main->exec('INSERT INTO plugin_hmib_hrSWRun_state (host_id, name, pids) VALUES ' . implode(', ', array_map(fn ($i) => "(9002, 'p$i', '$i')", range(1, 397))));
+
+	expect(hmib_sync_state_copy())->toBeTrue();
+
+	// 397 and the 2 rows each of the two Devices.
+	expect(hmib_test_rows_on($local, 'SELECT name FROM plugin_hmib_hrSWRun_state'))->toHaveCount(401);
+	expect(array_map(fn ($call) => cacti_sizeof($call['params']) / 6, array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO `plugin_hmib_hrSWRun_state`')))))->toEqual(array(200, 200, 1));
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => ($call['log'] ?? true) !== false))->toBe(array());
+});

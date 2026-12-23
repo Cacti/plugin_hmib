@@ -606,3 +606,28 @@ it('leaves the fleet-wide cleanup to main', function () {
 		expect(hmib_test_ran($main, $needle))->toBeTrue();
 	}
 });
+
+it('copies its state before it sends its alarms', function (int $poller_id, string $setting, bool $cut_off, bool $copies) {
+	hmib_test_remote_servers($cut_off ? 'offline' : 'online', $poller_id);
+	$cut_off ? hmib_remote_go_local() : hmib_remote_use_main_db();
+	$GLOBALS['__test_config'] = array('hmib_remote_collection' => $setting);
+
+	$fetches = hmib_test_process_hosts($poller_id, array(), fn () => hmib_test_mock_db('db_fetch_cell', '@@session.time_zone', '-05:00'));
+	$copy    = array_keys(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['sql'] === 'START TRANSACTION WITH CONSISTENT SNAPSHOT'));
+	$sending = array_values(array_filter($fetches, fn ($call) => str_contains($call['sql'], "state = 'pending' AND poller_id = ?")));
+
+	expect($sending)->toHaveCount(1);
+	expect($copy)->toHaveCount($copies ? 1 : 0);
+	expect(hmib_test_ran($fetches, '@@session.time_zone'))->toBe($copies);
+
+	if ($copies) {
+		expect($copy[0])->toBeLessThan($sending[0]['statements']);
+		// The run goes on, though these servers are only names and the copy fails.
+		expect(preg_grep('/^WARNING/', $GLOBALS['__test_cacti_log']))->toHaveCount(1);
+	}
+})->with(array(
+	'a remote'                      => array(3, 'on', false, true),
+	'a remote with the setting off' => array(3, '', false, false),
+	'a remote that is cut off'      => array(3, 'on', true, false),
+	'main'                          => array(1, 'on', false, false),
+));

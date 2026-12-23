@@ -161,7 +161,9 @@ function hmib_test_connect() {
  * Open a connection that stands in for a remote's local database: each given
  * table is shadowed there by an empty temporary copy, so what is written to it
  * stays on that connection and goes when it closes. A table left out is the
- * main one, for reads and writes alike.
+ * main one, for reads and writes alike. Leave one out to test a rollback that
+ * undoes a delete and insert of the same key: MariaDB 11.4 loses that row of a
+ * temporary table, not of a real one.
  *
  * @param string[] $tables Existing tables to shadow, core's or the plugin's.
  *

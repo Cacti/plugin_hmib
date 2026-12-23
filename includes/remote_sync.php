@@ -25,8 +25,9 @@
 /*
  * A remote Data Collector's local copy of the plugin: its tables, the sync
  * outbox that lists what it changed while it was cut off from the main server
- * and has not sent there yet, and the configuration the main server sends it
- * to keep collecting with.
+ * and has not sent there yet, the configuration the main server sends it to
+ * keep collecting with, and the state of its own Devices, which it copies on
+ * every run that reaches the main server.
  */
 
 /**
@@ -100,21 +101,23 @@ function hmib_sync_table_exists(string $table, $cnn): bool {
 }
 
 /**
- * The rows of one query on the main server, for hmib_sync_config().
+ * The rows of one query, for a copy.
  *
  * @param string $sql    The query.
  * @param array  $params The bound values.
+ * @param bool   $log    Whether core logs, and retries, a failure; false inside a transaction.
+ * @param mixed  $cnn    The connection; a falsy value reads from the default one.
  *
  * @return array
  *
  * @throws RuntimeException When the read fails: an empty copy sent to a remote
  *                          would close every alarm its watch rules hold open.
  */
-function hmib_sync_rows(string $sql, array $params = []): array {
-	$rows = db_fetch_assoc_prepared($sql, $params);
+function hmib_sync_rows(string $sql, array $params = [], bool $log = true, $cnn = false): array {
+	$rows = db_fetch_assoc_prepared($sql, $params, $log, $cnn);
 
 	if ($rows === false) {
-		throw new RuntimeException('failed read: ' . $sql);
+		throw new RuntimeException('failed read: ' . db_error() . ': ' . $sql);
 	}
 
 	return $rows;
@@ -208,17 +211,19 @@ function hmib_sync_maint_table(string $table, PDO $cnn, int $poller_id): void {
 }
 
 /**
- * Replaces a remote's copy of the configuration, all of it or none, and records
- * its digest there.
+ * Replaces a copy in a remote's local database, all of it or nothing.
  *
- * @param array $config What hmib_sync_config() returned.
- * @param PDO   $cnn    The remote's local database.
+ * @param array<string, array> $tables      Every row to hold, by table.
+ * @param array                $settings    The settings to store, as name and value rows.
+ * @param PDO                  $cnn         The remote's local database.
+ * @param bool                 $keep_unsent Whether to refuse while the sync outbox
+ *                                          there lists changes not sent yet.
  *
  * @return void
  *
- * @throws RuntimeException When a statement fails; the previous copy stays.
+ * @throws RuntimeException When it refuses or a statement fails; the previous copy stays.
  */
-function hmib_sync_config_write(array $config, PDO $cnn): void {
+function hmib_sync_write(array $tables, array $settings, PDO $cnn, bool $keep_unsent = false): void {
 	// Not logged: core would retry a deadlocked statement after the server has rolled back.
 	$run = function (string $sql, array $params = []) use ($cnn): void {
 		if (!db_execute_prepared($sql, $params, false, $cnn)) {
@@ -227,7 +232,7 @@ function hmib_sync_config_write(array $config, PDO $cnn): void {
 	};
 
 	$insert = function (string $verb, string $table, array $rows) use ($run): void {
-		foreach (array_chunk($rows, 500) as $chunk) {
+		foreach (array_chunk($rows, 200) as $chunk) {
 			$columns = array_keys($chunk[0]);
 			$values  = '(' . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ')';
 
@@ -239,14 +244,18 @@ function hmib_sync_config_write(array $config, PDO $cnn): void {
 	$run('START TRANSACTION');
 
 	try {
-		foreach ($config['tables'] as $table => $rows) {
+		// Locked, so that a collector left over from a cut-off run cannot add a change meanwhile.
+		if ($keep_unsent && cacti_sizeof(hmib_sync_rows('SELECT id FROM plugin_hmib_sync_outbox LIMIT 1 FOR UPDATE', [], false, $cnn))) {
+			throw new RuntimeException('changes made while cut off are not sent yet');
+		}
+
+		foreach ($tables as $table => $rows) {
 			// Not TRUNCATE, which commits.
 			$run("DELETE FROM `$table`");
 			$insert('INSERT', $table, $rows);
 		}
 
-		$insert('REPLACE', 'settings', $config['settings']);
-		$run("REPLACE INTO settings (name, value) VALUES ('hmib_remote_config', ?)", [$config['digest']]);
+		$insert('REPLACE', 'settings', $settings);
 		$run('COMMIT');
 	} catch (Throwable $e) {
 		db_execute('ROLLBACK', false, $cnn);
@@ -286,7 +295,7 @@ function hmib_replicate_out(mixed $data): mixed {
 			hmib_sync_maint_table($table, $cnn, $poller_id);
 		}
 
-		hmib_sync_config_write($config, $cnn);
+		hmib_sync_write($config['tables'], [...$config['settings'], ['name' => 'hmib_remote_config', 'value' => $config['digest']]], $cnn);
 		set_config_option('hmib_remote_sent_' . $poller_id, $config['digest']);
 	} catch (Throwable $e) {
 		cacti_log('ERROR: Unable to send the Host MIB configuration to Data Collector ' . $poller_id . ': ' . $e->getMessage(), false, 'HMIB');
@@ -325,4 +334,122 @@ function hmib_sync_request(): void {
 	} catch (Throwable $e) {
 		cacti_log('ERROR: Unable to check the configuration of the remote Data Collectors: ' . $e->getMessage(), false, 'HMIB');
 	}
+}
+
+/**
+ * Runs $work with the session of each connection on UTC, so that a time read on
+ * one server and written on the other stays the same moment.
+ *
+ * @param array    $connections The connections.
+ * @param callable $work        What to run.
+ *
+ * @return mixed What $work returns.
+ *
+ * @throws RuntimeException When a session's time zone cannot be read or set.
+ */
+function hmib_sync_in_utc(array $connections, callable $work): mixed {
+	$zones = [];
+
+	try {
+		foreach ($connections as $i => $cnn) {
+			$zone = db_fetch_cell('SELECT @@session.time_zone', '', false, $cnn);
+
+			if (!$zone) {
+				throw new RuntimeException('unable to read a time zone: ' . db_error());
+			}
+
+			$zones[$i] = $zone;
+
+			if (!db_execute("SET time_zone = '+00:00'", false, $cnn)) {
+				throw new RuntimeException('unable to set a time zone: ' . db_error());
+			}
+		}
+
+		return $work();
+	} finally {
+		foreach ($zones as $i => $zone) {
+			db_execute_prepared('SET time_zone = ?', [$zone], false, $connections[$i]);
+		}
+	}
+}
+
+/**
+ * What this remote needs from the main server to go on with its own Devices
+ * while cut off, all read as of one moment.
+ *
+ * @param mixed $cnn The connection to the main server.
+ *
+ * @return array{tables: array<string, array>, settings: array} Every row to hold,
+ *         by table, and the settings that go with them.
+ *
+ * @throws RuntimeException When a read fails.
+ */
+function hmib_sync_state($cnn): array {
+	$own    = "host_id IN (SELECT id FROM host WHERE poller_id = ? AND deleted = '')";
+	$params = [hmib_poller_id()];
+	$tables = [];
+
+	if (!db_execute('START TRANSACTION WITH CONSISTENT SNAPSHOT', false, $cnn)) {
+		throw new RuntimeException('unable to start reading: ' . db_error());
+	}
+
+	try {
+		foreach (['plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_collector_status', 'plugin_hmib_alarms'] as $table) {
+			$tables[$table] = hmib_sync_rows("SELECT * FROM $table WHERE $own", $params, false, $cnn);
+		}
+
+		// Of each alarm that is open or has a row to send, the rows from the raise
+		// its oldest pending row follows, or from its latest raise: the sender
+		// looks up there who owns the alarm and whether the raise was suppressed.
+		$tables['plugin_hmib_alarm_outbox'] = hmib_sync_rows("SELECT o.*
+			FROM plugin_hmib_alarm_outbox AS o
+			INNER JOIN (
+				SELECT a.id, COALESCE(MAX(r.id), p.id) AS first_id
+				FROM plugin_hmib_alarms AS a
+				LEFT JOIN (
+					SELECT alarm_id, MIN(id) AS id
+					FROM plugin_hmib_alarm_outbox
+					WHERE state = 'pending'
+					GROUP BY alarm_id
+				) AS p ON p.alarm_id = a.id
+				LEFT JOIN plugin_hmib_alarm_outbox AS r
+				ON r.alarm_id = a.id AND r.transition = 'raised' AND r.id <= COALESCE(p.id, r.id)
+				WHERE a.$own AND (a.status = 'raised' OR p.id IS NOT NULL)
+				GROUP BY a.id, p.id
+			) AS s ON s.id = o.alarm_id AND o.id >= s.first_id
+			ORDER BY o.id", $params, false, $cnn);
+
+		$settings   = hmib_sync_rows("SELECT name, value FROM settings WHERE name = 'hmib_instance_uuid'", [], false, $cnn);
+		$settings[] = ['name' => 'hmib_remote_state', 'value' => time()];
+	} finally {
+		db_execute('COMMIT', false, $cnn);
+	}
+
+	return ['tables' => $tables, 'settings' => $settings];
+}
+
+/**
+ * Copies the state of this remote's own Devices from the main server into its
+ * local database, for a run that finds the main server out of reach. Call
+ * before the run sends its alarms: that run then sends the same events again,
+ * never another one under a sequence number already used.
+ *
+ * @return bool False, with a WARNING, when it failed; the previous copy stays.
+ */
+function hmib_sync_state_copy(): bool {
+	global $local_db_cnn_id, $remote_db_cnn_id;
+
+	try {
+		hmib_sync_in_utc([$remote_db_cnn_id, $local_db_cnn_id], function () use ($local_db_cnn_id, $remote_db_cnn_id): void {
+			$state = hmib_sync_state($remote_db_cnn_id);
+
+			hmib_sync_write($state['tables'], $state['settings'], $local_db_cnn_id, true);
+		});
+	} catch (Throwable $e) {
+		cacti_log('WARNING: Unable to copy the state of the Devices of Data Collector ' . hmib_poller_id() . ' to its local database, the previous copy stays: ' . $e->getMessage(), false, 'HMIB');
+
+		return false;
+	}
+
+	return true;
 }

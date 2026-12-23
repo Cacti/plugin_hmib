@@ -579,7 +579,9 @@ function hmib_wait_workers(float $deadline): int {
  * from Cacti (when auto-purge is enabled), recomputes summary statistics
  * (CPU/memory/swap) in plugin_hmib_hrSystem, re-detects host OS types, and
  * launches the graph automation process. Every poller records its heartbeat
- * once it tries the run lock and again at the end, and sends its alarms.
+ * once it tries the run lock and again at the end, and sends its alarms; a
+ * remote that collects its own Devices first copies their state to its local
+ * database.
  * Called from this script's main flow when run with the '-M' (main run) flag.
  *
  * @return void
@@ -808,6 +810,11 @@ function process_hosts(): void {
 	// launch the graph creation process
 	if (hmib_is_main()) {
 		process_graphs();
+	}
+
+	// Before the alarms are sent, see hmib_sync_state_copy().
+	if (!hmib_is_main() && !hmib_is_cut_off() && hmib_remote_collection()) {
+		hmib_sync_state_copy();
 	}
 
 	// each poller sends its own devices' alarms
