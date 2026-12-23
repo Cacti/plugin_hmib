@@ -633,9 +633,11 @@ sends alarms as usual.  While thold 2.0 or later handles the thresholds, it
 raises no CPU, memory or storage alarms.  The main server's pages keep showing
 what they held before the outage, except for a Device you Poll Now there.
 
-**After reconnecting**, the remote's next run sends its alarms and process
-events to the main server, then collects into the main database again.  The main
-server does not send again what the remote's Alarm Manager already accepted.
+**After reconnecting**, the remote sends its alarms and process events to the
+main server, then collects into the main database again.  That is usually one or
+two runs later, as Cacti first sends its own stored data and the remote stays on
+its local database until then.  The main server does not send again what the
+remote's Alarm Manager already accepted.
 What the remote collected during the outage (such as storage, processor and
 process figures, and installed software) stays on the remote and never appears
 on the main server.
@@ -644,7 +646,8 @@ Limits:
 
 * When the network drops packets instead of refusing the connection, the run in
   progress gives up after about 2 minutes, and local collection starts after
-  that.
+  that.  Each run then starts about 12 seconds late, as Cacti tries the main
+  server first.
 
 * Use History does not count the time a remote was cut off.
 
