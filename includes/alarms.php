@@ -498,14 +498,16 @@ function hmib_alarms_close_removed(): int {
 /**
  * Sends this poller's pending outbox rows to Alarm Manager, in order. Rows that
  * maint suppresses are not sent; a suppressed alarm still open when its
- * maintenance ends is re-armed so the next evaluation raises it again.
+ * maintenance ends is re-armed so the next evaluation raises it again. A run
+ * that handled any row logs its counts.
  *
  * Alarm Manager refuses submissions made inside a transaction, so this must not
  * be called inside one.
  *
  * @param int           $poller_id This poller; only its rows are sent.
  * @param callable|null $submit    Given the event, returns Alarm Manager's envelope.
- * @param callable|null $in_maint  Given a host id, whether it is in maintenance.
+ * @param callable|null $in_maint  Given a host id, whether it is in maintenance;
+ *                                 by default maint's is_device_in_maintenance hook.
  *
  * @return array{delivered: int, suppressed: int, skipped: int, failed: int, retry: int}
  */
@@ -736,7 +738,8 @@ function hmib_alarms_after_collection(array $host, array $outcomes): void {
 
 /**
  * Native CPU, memory and storage alarms from the rows just collected, while
- * thold is not enabled. A metric whose levels are both 0 raises nothing.
+ * thold mode is off. A metric whose levels are both 0 raises nothing; CPU
+ * raises on the second collection in a row at or over a level.
  *
  * Must not be called inside a transaction.
  *
