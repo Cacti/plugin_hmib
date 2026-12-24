@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 18:15-0500\n"
+"POT-Creation-Date: 2026-12-23 19:39-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Kinyarwanda\n"
@@ -57,7 +57,7 @@ msgstr "Ntibyemewe"
 msgid "Present"
 msgstr "Bihari"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/summary.php
 msgid "Warning"
 msgstr "Iburira"
 
@@ -69,15 +69,15 @@ msgstr "Mu isuzuma"
 msgid "Down"
 msgstr "Ntigikora"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "OS Type"
 msgstr "Ubwoko bwa OS"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "All"
 msgstr "Byose"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/intropage.php
 msgid "Device"
 msgstr "Igikoresho"
 
@@ -86,36 +86,212 @@ msgid "Template"
 msgstr "Inyandikorugero"
 
 #: hmib.php
-msgid "Running Process History"
-msgstr "Amateka y'ibikorwa biri gukora"
+msgid "Last 24 Hours"
+msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "Last %d Days"
+msgstr "Iminsi %d"
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "Porosesi"
+
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Go"
 msgstr "Komeza"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Clear"
 msgstr "Siba"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Search"
 msgstr "Shakisha"
+
+#: hmib.php
+msgid "View"
+msgstr ""
+
+#: hmib.php
+msgid "Events"
+msgstr ""
+
+#: hmib.php
+msgid "Stability"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Igikorwa"
 
 #: hmib.php
+msgid "Event"
+msgstr ""
+
+#: hmib.php
+msgid "Range"
+msgstr ""
+
+#: hmib.php
 msgid "Entries"
 msgstr "Ibyinjijwe"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Default"
 msgstr "Mburabuzi"
 
 #: hmib.php
 msgid "Hostname"
 msgstr "Izina ku muyoboro"
+
+#: hmib.php
+msgid "Restarts"
+msgstr ""
+
+#: hmib.php
+msgid "Stops"
+msgstr ""
+
+#: hmib.php
+msgid "Starts"
+msgstr ""
+
+#: hmib.php
+msgid "Average Up Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process ran, on average, before it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Event"
+msgstr "Igihe cya nyuma byagaragaye"
+
+#: hmib.php
+msgid "Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process had been running when it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+msgid "Was Up For"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Installed"
+msgid "Instances"
+msgstr "Byashyizwemo"
+
+#: hmib.php
+msgid "The number of processes of this name before and after the event."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "(Device reboot)"
+msgstr "Porogaramu iyobora Igikoresho"
+
+#: hmib.php
+msgid "Edit Device"
+msgstr "Hindura igikoresho"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "Nta mateka y'ibikorwa yabonetse"
+
+#: hmib.php
+msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr ""
+
+#: hmib.php
+msgid "Delivered"
+msgstr ""
+
+#: hmib.php
+msgid "Suppressed"
+msgstr ""
+
+#: hmib.php
+msgid "Skipped"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr ""
+
+#: hmib.php includes/intropage.php
+msgid "Kind"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "SNMP ObjectID"
+msgid "Subject"
+msgstr "SNMP ObjectID"
+
+#: hmib.php hmib_watch.php includes/intropage.php
+#, fuzzy
+#| msgid "Never"
+msgid "Severity"
+msgstr "Nta na rimwe"
+
+#: hmib.php
+msgid "Status"
+msgstr "Imiterere"
+
+#: hmib.php
+msgid "Since"
+msgstr ""
+
+#: hmib.php
+msgid "Value / Threshold"
+msgstr ""
+
+#: hmib.php
+msgid "Delivery"
+msgstr ""
+
+#: hmib.php
+msgid "Open"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Recovering"
+msgid "Recovered"
+msgstr "Kirimo gusubira mu buryo"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Hardware Found"
+msgid "No Alarms Found"
+msgstr "Nta bikoresho bya hardware byabonetse"
+
+#: hmib.php
+msgid "Running Process History"
+msgstr "Amateka y'ibikorwa biri gukora"
 
 #: hmib.php
 msgid "Last Seen"
@@ -128,10 +304,6 @@ msgstr "Igihe cyakoreshejwe (d:h:m)"
 #: hmib.php
 msgid "History"
 msgstr "Amateka"
-
-#: hmib.php
-msgid "Edit Device"
-msgstr "Hindura igikoresho"
 
 #: hmib.php
 msgid "No Process History Found"
@@ -160,10 +332,6 @@ msgstr "Ububiko (MB)"
 #: hmib.php
 msgid "Type"
 msgstr "Ubwoko"
-
-#: hmib.php
-msgid "Status"
-msgstr "Imiterere"
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -392,7 +560,7 @@ msgstr "Imbonerahamwe y'Itsinda"
 msgid "Summary"
 msgstr "Incamake"
 
-#: hmib.php includes/health.php
+#: hmib.php includes/health.php includes/summary.php
 msgid "Storage"
 msgstr "Ububiko"
 
@@ -506,7 +674,7 @@ msgstr "Nta moko y'ibikoresho"
 msgid "Process Summary Filter"
 msgstr "Akayunguruzo k'incamake y'ibikorwa"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Process Name"
 msgstr "Izina ry'igikorwa"
 
@@ -593,12 +761,34 @@ msgid "Process Use History"
 msgstr "Amateka y'ikoreshwa ry'igikorwa"
 
 #: hmib.php
+msgid "Open Alarms"
+msgstr ""
+
+#: hmib.php
 msgid "Hardware Devices"
 msgstr "Ibikoresho fatizo"
 
 #: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "Porogaramu zashyizwemo"
+
+#: hmib.php includes/intropage.php
+msgid "No open alarms"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts (7 days)"
+msgstr ""
+
+#: hmib.php
+msgid "Stops (7 days)"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No running processes recorded."
+msgid "No long-running process has started, stopped or restarted."
+msgstr "Nta bikorwa biri gukora byanditswe."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -612,7 +802,7 @@ msgstr "Aderesi y'Imicungire"
 msgid "System Name"
 msgstr "Izina rya sisitemu"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Description"
 msgstr "Ibisobanuro"
 
@@ -670,7 +860,7 @@ msgstr "Ibikorwa ntarengwa"
 msgid "Unlimited"
 msgstr "Nta mupaka"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "CPU"
 msgstr "CPU"
 
@@ -715,7 +905,7 @@ msgstr "Nta bice by'ububiko byabonetse."
 msgid "CPU (s)"
 msgstr "CPU (Amasegonda)"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "Memory"
 msgstr "Ububiko"
 
@@ -731,7 +921,7 @@ msgstr "Nta bikoresho by'ikoranabuhanga bifatika byabonetse."
 msgid "Installed Packages"
 msgstr "Paki zashyizwemo"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Name"
 msgstr "Izina"
 
@@ -757,10 +947,6 @@ msgid "No Data"
 msgstr ""
 
 #: hmib.php
-msgid "Failed"
-msgstr ""
-
-#: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
 msgstr ""
 
@@ -783,10 +969,6 @@ msgstr ""
 #| msgid "Last Seen"
 msgid "Last Success"
 msgstr "Igihe cya nyuma byagaragaye"
-
-#: hmib.php includes/health.php
-msgid "Pending"
-msgstr ""
 
 #: hmib.php setup.php
 msgid "Never"
@@ -972,7 +1154,7 @@ msgstr "Urwego rw'ibirebwa"
 msgid "All Types"
 msgstr "Ubwoko bwose"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Delete"
 msgstr "Siba"
 
@@ -980,15 +1162,39 @@ msgstr "Siba"
 msgid "Duplicate"
 msgstr "Kora kopi"
 
+#: hmib_types.php setup.php
+msgid "Running Programs Frequency"
+msgstr "Inshuro porogaramu zikora"
+
+#: hmib_types.php setup.php
+msgid "Running Programs CPU/Memory Frequency"
+msgstr "Inshuro porogaramu zikora zikoresha CPU/Ububiko"
+
+#: hmib_types.php setup.php
+msgid "Installed Software Frequency"
+msgstr "Inshuro za porogaramu zashyizwemo"
+
+#: hmib_types.php setup.php
+msgid "Storage Frequency"
+msgstr "Inshuro zo kubika"
+
+#: hmib_types.php setup.php
+msgid "Device Frequency"
+msgstr "Inshuro z'Igikoresho"
+
+#: hmib_types.php setup.php
+msgid "Processor Frequency"
+msgstr "Umuvuduko wa poroseseri"
+
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "Kanda 'Komeza' kugira ngo usibe Ubwoko bwa Mwakirizi bukurikira"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Cancel"
 msgstr "Hagarika"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Continue"
 msgstr "Komeza"
 
@@ -1115,6 +1321,20 @@ msgid "Vendor snmp Object ID"
 msgstr "Indangakintu ya snmp y'umucuruzi"
 
 #: hmib_types.php
+#, fuzzy
+#| msgid "Host MIB Table Collection Frequencies"
+msgid "Collection Frequencies"
+msgstr "Inshuro z'Ikusanya ry'Imbonerahamwe ya Mwakirizi MIB"
+
+#: hmib_types.php
+msgid "How often to collect this table from Devices of this type."
+msgstr ""
+
+#: hmib_types.php
+msgid "Use global setting"
+msgstr ""
+
+#: hmib_types.php
 #, php-format
 msgid "Host MIB OS Types [edit: %s]"
 msgstr "Ubwoko bwa OS bwa Mwakirizi MIB [hindura: %s]"
@@ -1174,6 +1394,251 @@ msgstr "Sohora"
 #: hmib_types.php
 msgid "Export Host Types to Share with Others"
 msgstr "Kohereza hanze ubwoko bwa Mwakirizi kugira ngo ubusangize abandi"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enable"
+msgstr "Gishobora gukoreshwa"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "Disable"
+msgstr "Byahagaritswe"
+
+#: hmib_watch.php
+msgid "Exact"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Add card"
+msgid "Wildcard"
+msgstr "Ongeraho ikarita"
+
+#: hmib_watch.php includes/summary.php
+msgid "Critical"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Major"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Minor"
+msgstr ""
+
+#: hmib_watch.php
+msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Delete the following Watch Rule(s)"
+msgstr "Kanda 'Komeza' kugira ngo usibe Ubwoko bwa Mwakirizi bukurikira"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Enable the following Watch Rule(s)"
+msgstr "Kanda 'Komeza' kugira ngo usibe Ubwoko bwa Mwakirizi bukurikira"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Disable the following Watch Rule(s)"
+msgstr "Kanda 'Komeza' kugira ngo usibe Ubwoko bwa Mwakirizi bukurikira"
+
+#: hmib_watch.php
+msgid "Watch Rule not found"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Any"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type (%d)"
+msgstr "Siba Ubwoko bwa Mwakirizi"
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Device %d"
+msgid "Deleted Device (%d)"
+msgstr "Igikoresho %d"
+
+#: hmib_watch.php
+msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Match"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No process use history recorded."
+msgid "How the process name is compared."
+msgstr "Nta mateka y'ikoreshwa ry'ibikorwa yanditswe."
+
+#: hmib_watch.php
+msgid "Only watch Devices of this OS type."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only watch this Device."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Running"
+msgid "Minimum Running"
+msgstr "Biri gukora"
+
+#: hmib_watch.php
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+msgstr ""
+
+#: hmib_watch.php
+msgid "The severity of the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enabled"
+msgstr "Gishobora gukoreshwa"
+
+#: hmib_watch.php
+msgid "Disabling a rule recovers its open alarms."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Sent with the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types [edit: %s]"
+msgid "Host MIB Watch Rule [edit: %s]"
+msgstr "Ubwoko bwa OS bwa Mwakirizi MIB [hindura: %s]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Types [new]"
+msgid "Host MIB Watch Rule [new]"
+msgstr "Ubwoko bwa OS bwa Mwakirizi MIB [gishya]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Type Filters"
+msgid "Host MIB Watch List Filters"
+msgstr "Utuyunguruzo tw'Ubwoko bwa OS bwa Mwakirizi MIB"
+
+#: hmib_watch.php
+msgid "Minimum"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Watch Rules"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type"
+msgstr "Siba Ubwoko bwa Mwakirizi"
+
+#: hmib_watch.php
+msgid "No"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Yes"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No Devices Found"
+msgid "No Watch Rules Found"
+msgstr "Nta bikoresho byabonetse"
+
+#: hmib_watch.php
+msgid "Rules"
+msgstr ""
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "device removed"
+msgstr "Porogaramu iyobora Igikoresho"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Storage"
+msgid "Storage %s"
+msgstr "Ububiko"
+
+#: includes/alarms.php
+msgid "no threshold is set"
+msgstr ""
+
+#: includes/alarms.php
+msgid "collector no longer checked"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "warning %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "critical %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s at %.1f%% on %s (%s)"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported or monitored"
+msgstr ""
+
+#: includes/alarms.php
+msgid "threshold alerting moved to thold"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s keeps failing"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s succeeded"
+msgstr ""
+
+#: includes/events.php
+msgid "Restart"
+msgstr ""
+
+#: includes/events.php
+msgid "Stop"
+msgstr ""
+
+#: includes/events.php
+msgid "Start"
+msgstr ""
+
+#: includes/events.php
+msgid "Reboot"
+msgstr ""
 
 #: includes/health.php
 #, fuzzy
@@ -1240,6 +1705,16 @@ msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
 msgstr ""
 
 #: includes/intropage.php
+#, fuzzy
+#| msgid "Host MIB Details"
+msgid "Host MIB alarms"
+msgstr "Amakuru arambuye ya Mwakirizi MIB"
+
+#: includes/intropage.php
+msgid "The open Host MIB alarms of the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
 msgid "This card is too large to show here."
 msgstr ""
 
@@ -1248,6 +1723,17 @@ msgstr ""
 #| msgid "View Fleet Dashboard"
 msgid "Open the Fleet Dashboard"
 msgstr "Reba imbonerahamwe y'ibikoresho byose"
+
+#: includes/intropage.php includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Hardware"
+msgid "View alarms"
+msgstr "Reba ibikoresho bifatika"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
@@ -1288,11 +1774,6 @@ msgstr "Ibikorwa bya mbere hakurikijwe CPU"
 #: includes/summary.php
 msgid "Top Processes by Memory"
 msgstr "Ibikorwa bya mbere hakurikijwe Ububiko"
-
-#: includes/summary.php
-#, php-format
-msgid "+%s more"
-msgstr ""
 
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
@@ -1348,6 +1829,55 @@ msgstr "Bigendanye"
 msgid "No process statistics recorded."
 msgstr "Nta mibare y'ibikorwa yanditswe."
 
+#: includes/summary.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Missing"
+msgstr "Porosesi"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Device %d"
+msgid "Device Reboot"
+msgstr "Igikoresho %d"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Location"
+msgid "Collection Failed"
+msgstr "Ahantu"
+
+#: includes/summary.php
+msgid "Info"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule no longer applies"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: %d of %d required \"%s\" processes running"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule removed"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "%s appears to have rebooted (%d of %d long-running processes restarted)"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "No data for column %s"
+msgstr ""
+
+#: poller_hmib.php
+msgid "Database error, see the Cacti log"
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "Imboni ya Mwakirizi MIB"
@@ -1355,6 +1885,10 @@ msgstr "Imboni ya Mwakirizi MIB"
 #: setup.php
 msgid "Host MIB Admin"
 msgstr "Ubuyobozi bwa Mwakirizi MIB"
+
+#: setup.php
+msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
 
 #: setup.php
 msgid "Host MIB"
@@ -1371,6 +1905,14 @@ msgstr "Ikusanyamakuru rya Mwakirizi MIB Byafunguwe"
 #: setup.php
 msgid "Check this box, if you want Host MIB polling to be enabled.  Otherwise, the poller will not function."
 msgstr "Hitamo aka gasanduku, niba wifuza ko ikusanyamakuru rya Host MIB rifungurwa. Bitabaye ibyo, ikusanyamakuru ntirizakora."
+
+#: setup.php
+msgid "Remote Data Collectors Collect Their Own Devices"
+msgstr ""
+
+#: setup.php
+msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
+msgstr ""
 
 #: setup.php
 msgid "Automatically Discover Cacti Devices"
@@ -1416,6 +1958,16 @@ msgid "%d Years"
 msgstr "Imyaka %d"
 
 #: setup.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Event Retention"
+msgstr "Igihe cyo kubika amateka y'ibikorwa"
+
+#: setup.php
+msgid "How long should the Process Events tab keep the start, stop, restart and reboot events of a process?"
+msgstr ""
+
+#: setup.php
 msgid "Default Row Count"
 msgstr "Umubare mburabuzi w'imirongo"
 
@@ -1457,6 +2009,82 @@ msgstr "Ni uwuhe mubare ntarengwa w'ibikorwa byo gukusanya bikorera rimwe ushaka
 #, php-format
 msgid "%d Process"
 msgstr "Igikorwa %d"
+
+#: setup.php
+#, fuzzy
+#| msgid "Testing"
+msgid "Alerting"
+msgstr "Mu isuzuma"
+
+#: setup.php
+msgid "CPU Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Leave blank or set to 0 to turn this level off."
+msgstr ""
+
+#: setup.php
+msgid "CPU Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Memory Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Memory Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Storage Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Storage Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Storage Volumes"
+msgid "Ignored Storage Volumes"
+msgstr "Ibice by'ububiko"
+
+#: setup.php
+msgid "Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none."
+msgstr ""
+
+#: setup.php
+msgid "Collection Failures Before Alerting"
+msgstr ""
+
+#: setup.php
+msgid "How many collections in a row must fail before an alert is raised?"
+msgstr ""
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -1502,48 +2130,24 @@ msgid "Host MIB Table Collection Frequencies"
 msgstr "Inshuro z'Ikusanya ry'Imbonerahamwe ya Mwakirizi MIB"
 
 #: setup.php
-msgid "Running Programs Frequency"
-msgstr "Inshuro porogaramu zikora"
-
-#: setup.php
 msgid "How often do you want to scan running software?"
 msgstr "Ni kangahe wifuza gusikana porogaramu zirimo gukora?"
-
-#: setup.php
-msgid "Running Programs CPU/Memory Frequency"
-msgstr "Inshuro porogaramu zikora zikoresha CPU/Ububiko"
 
 #: setup.php
 msgid "How often do you want to scan running software for performance data?"
 msgstr "Ni kangahe wifuza gusikana porogaramu zirimo gukora ushaka amakuru y'imikorere?"
 
 #: setup.php
-msgid "Installed Software Frequency"
-msgstr "Inshuro za porogaramu zashyizwemo"
-
-#: setup.php
 msgid "How often do you want to scan for installed software?"
 msgstr "Ni kangahe wifuza gusikana porogaramu zashyizwemo?"
-
-#: setup.php
-msgid "Storage Frequency"
-msgstr "Inshuro zo kubika"
 
 #: setup.php
 msgid "How often do you want to scan for Storage performance data?"
 msgstr "Ni kangahe wifuza gusikana amakuru y'imikorere y'Ububiko?"
 
 #: setup.php
-msgid "Device Frequency"
-msgstr "Inshuro z'Igikoresho"
-
-#: setup.php
 msgid "How often do you want to scan for Device performance data?"
 msgstr "Ni kangahe wifuza gusikana amakuru y'imikorere y'Igikoresho?"
-
-#: setup.php
-msgid "Processor Frequency"
-msgstr "Umuvuduko wa poroseseri"
 
 #: setup.php
 msgid "How often do you want to scan for Processor performance data?"
@@ -1562,6 +2166,10 @@ msgstr "Iminota %d"
 #: setup.php
 msgid "Management"
 msgstr "Imicungire"
+
+#: setup.php
+msgid "Watch Lists"
+msgstr ""
 
 #: setup.php
 msgid "Normal User"
@@ -1604,6 +2212,12 @@ msgid "Host MIB Process Use History"
 msgstr "Amateka y'Ikoreshwa rya Porosesi za Mwakirizi MIB"
 
 #: setup.php
+#, fuzzy
+#| msgid "Host MIB Process Use History"
+msgid "Host MIB Process Events"
+msgstr "Amateka y'Ikoreshwa rya Porosesi za Mwakirizi MIB"
+
+#: setup.php
 msgid "Host MIB Software Inventory"
 msgstr "Urutonde rwa Porogaramu za Mwakirizi MIB"
 
@@ -1618,6 +2232,12 @@ msgstr "Ubwoko bwa OS bwa Mwakirizi MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Hindura)"
+
+#: setup.php
+#, fuzzy
+#| msgid "Host MIB Graphs"
+msgid "Host MIB Watch Lists"
+msgstr "Ibishushanyo bya Mwakirizi MIB"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Hitamo igikorwa:"
