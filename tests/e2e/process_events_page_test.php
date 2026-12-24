@@ -128,3 +128,13 @@ it('links a Process Events row to the Device only for a user who may edit Device
 	expect(hmib_e2e_text(preg_replace('/<select.*?<\/select>/s', '', $page['body'])))->toContain('shown-evt-host');
 	expect($page['body'])->not->toContain($link);
 })->with(array('events', 'stability'));
+
+it('lists the events of the Device on its dashboard card', function () {
+	hmib_fx_event(9311, '', 'reboot', 30);
+	hmib_test_sql("UPDATE plugin_hmib_hrSWRun_events SET up_seconds = NULL WHERE event = 'reboot'");
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=dashboard&reset=1&device=9311&header=false');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['text'])->toMatch('/\(Device reboot\)Reboot-.*shownsvcRestart1h 0m/')->not->toContain('hiddensvc');
+});
