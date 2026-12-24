@@ -30,12 +30,19 @@
         <include>
             <file>setup.php</file>
             <file>includes/database.php</file>
+            <file>includes/events.php</file>
+            <file>includes/alarms.php</file>
             <file>includes/compat.php</file>
             <file>includes/intropage.php</file>
             <file>includes/locks.php</file>
             <file>includes/permissions.php</file>
+            <file>includes/remote.php</file>
+            <file>includes/remote_sync.php</file>
             <file>includes/summary.php</file>
+            <file>includes/thresholds.php</file>
+            <file>includes/thold.php</file>
             <file>includes/types.php</file>
+            <file>includes/watch.php</file>
             <file>associate_os_type.php</file>
             <file>templates/scripts/ss_hmib_apps.php</file>
             <file>templates/scripts/ss_hmib_htypes.php</file>

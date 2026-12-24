@@ -150,6 +150,21 @@ it('replaces the stored rows of the device when the walk answers', function () {
 	expect($writes[2]['params'])->toBe(array(7));
 });
 
+it('keeps the stored rows, and records a failed collection, when the database refuses the new ones', function () {
+	$host = hmib_test_storage_host();
+
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.2.3.1.3'] = array(array('oid' => '.1.3.6.1.2.1.25.2.3.1.3.1', 'value' => '/'));
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO plugin_hmib_hrStorage', false);
+
+	expect(collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage'))->toBe('failed');
+	expect(preg_grep('/^DELETE/', array_column(hmib_test_table_writes(), 'sql')))->toBe(array());
+
+	$writes = hmib_test_status_writes();
+
+	expect($writes)->toHaveCount(1);
+	expect(array_slice($writes[0]['params'], 0, 5))->toBe(array(7, 'hrStorage', 'failed', 0, 'Database error, see the Cacti log'));
+});
+
 it('asks once per device whether it runs Linux, not once per processor row', function () {
 	$host = hmib_test_storage_host();
 
@@ -250,4 +265,112 @@ it('gives the SNMP error, a timeout a GET returned, or no answer as the reason a
 
 	expect(hmib_snmp_error_text('Timeout: No Response from host'))->toBe('Timeout');
 	expect(hmib_snmp_error_text(false))->toBe('No answer');
+});
+
+it('records the start of the collection attempt with the status', function (string $error) {
+	$host = hmib_test_storage_host() + array('hmib_attempt_start' => 1000);
+
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.2.3.1.3'] = array(array('oid' => '.1.3.6.1.2.1.25.2.3.1.3.1', 'value' => '/'));
+	$GLOBALS['__walk_error']                       = $error;
+
+	collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage');
+
+	expect(hmib_test_status_writes()[0]['params'])->toContain(1000);
+})->with(array('ok' => '', 'failed' => 'Timeout'));
+
+/**
+ * Walk answers for one hrStorage row, without the given columns.
+ *
+ * @param string[] $without Column names whose walk returns nothing.
+ *
+ * @return array The tree the collector walks.
+ */
+function hmib_test_storage_walks(array $without): array {
+	$tree    = array('baseOID' => '.1.3.6.1.2.1.25.2.3');
+	$columns = array('index', 'type', 'description', 'allocationUnits', 'size', 'used', 'failures');
+
+	foreach ($columns as $i => $column) {
+		$tree[$column] = '.1.3.6.1.2.1.25.2.3.1.' . ($i + 1);
+
+		if (!in_array($column, $without, true)) {
+			$GLOBALS['__walks'][$tree[$column]] = array(array('oid' => $tree[$column] . '.1', 'value' => '1'));
+		}
+	}
+
+	return $tree;
+}
+
+it('fails the collection when a column alerting needs comes back empty', function (string $column) {
+	$host = hmib_test_storage_host();
+
+	expect(collectHostIndexedOid($host, hmib_test_storage_walks(array($column)), 'plugin_hmib_hrStorage', 'hrStorage'))->toBe('failed');
+	expect(hmib_test_table_writes())->toBe(array());
+	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
+})->with(array('type', 'description', 'allocationUnits', 'size', 'used'));
+
+it('stores the table of an agent without the index or allocation failure columns', function () {
+	$host = hmib_test_storage_host();
+
+	expect(collectHostIndexedOid($host, hmib_test_storage_walks(array('index', 'failures')), 'plugin_hmib_hrStorage', 'hrStorage'))->toBe('ok');
+});
+
+/**
+ * Walk answers for one running process, without the given columns.
+ *
+ * @param string[] $without Column names whose walk returns nothing.
+ *
+ * @return array The tree the collector walks.
+ */
+function hmib_test_swrun_walks(array $without): array {
+	$tree    = array('baseOID' => '.1.3.6.1.2.1.25.4.2.1');
+	$columns = array('index' => 1, 'name' => 2, 'path' => 4, 'parameters' => 5, 'type' => 6, 'status' => 7);
+
+	foreach ($columns as $column => $i) {
+		$tree[$column] = '.1.3.6.1.2.1.25.4.2.1.' . $i;
+
+		if (!in_array($column, $without, true)) {
+			$GLOBALS['__walks'][$tree[$column]] = array(array('oid' => $tree[$column] . '.1', 'value' => '1'));
+		}
+	}
+
+	return $tree;
+}
+
+it('fails the process collection when only the name column comes back empty', function () {
+	$host = hmib_test_storage_host();
+
+	expect(collectHostIndexedOid($host, hmib_test_swrun_walks(array('name')), 'plugin_hmib_hrSWRun', 'hrSWRun'))->toBe('failed');
+	expect(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return str_contains($call['sql'], 'plugin_hmib_hrSWRun');
+	}))->toBe(array());
+	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
+});
+
+it('collects processes as before with every name, or with no rows at all', function (array $without, string $outcome) {
+	$host = hmib_test_storage_host();
+
+	$GLOBALS['__gets']['.1.3.6.1.2.1.1.3.0'] = '4210614';
+
+	expect(collectHostIndexedOid($host, hmib_test_swrun_walks($without), 'plugin_hmib_hrSWRun', 'hrSWRun'))->toBe($outcome);
+})->with(array(
+	'healthy'                       => array(array(), 'ok'),
+	'no path or parameters columns' => array(array('path', 'parameters'), 'ok'),
+	'no rows'                       => array(array('index', 'name', 'path', 'parameters', 'type', 'status'), 'empty'),
+));
+
+it('reports a failed collection, and writes nothing, for a Device row that is gone', function () {
+	$host = array();
+
+	// the debug line reads the description of the missing row
+	set_error_handler(static fn (): bool => true);
+
+	try {
+		$result = collectHostIndexedOid($host, HMIB_TEST_STORAGE_TREE, 'plugin_hmib_hrStorage', 'hrStorage');
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($result)->toBe('failed');
+	expect(hmib_test_table_writes())->toBe(array());
+	expect(hmib_test_status_writes())->toBe(array());
 });

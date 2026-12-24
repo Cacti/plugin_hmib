@@ -101,7 +101,8 @@ it('answers 0 for a processor position that is not a plain number, without query
 })->with(array('union' => '0,1 UNION SELECT 99', 'negative' => '-1', 'empty' => ''));
 
 it('compares a device id shaped like SQL as a value, not as a condition', function () {
-	expect(hmib_get_cpu(array('host_id' => '0 OR 1=1', 'index' => '4000')))->toBe('0');
+	// matching no device, the hook hands the arguments back for the SNMP fallback
+	expect(hmib_get_cpu(array('host_id' => '0 OR 1=1', 'index' => '4000')))->toBe(array('host_id' => '0 OR 1=1', 'index' => '4000'));
 	expect(hmib_get_cpu_indexes(array('host_id' => '0 OR 1=1')))->toBe(array(4000 => 'Total'));
 });
 

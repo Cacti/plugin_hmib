@@ -11,6 +11,7 @@
         "examples/",
         "hmib.php",
         "hmib_types.php",
+        "hmib_watch.php",
         "images/",
         "includes/",
         "index.php",

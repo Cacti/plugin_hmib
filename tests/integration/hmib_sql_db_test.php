@@ -41,6 +41,18 @@ if (!function_exists('cacti_snmp_walk')) {
 	}
 }
 
+if (!function_exists('array_rekey')) {
+	function array_rekey($array, $key, $key_value) {
+		return array();
+	}
+}
+
+if (!function_exists('db_get_table_column_types')) {
+	function db_get_table_column_types($table) {
+		return array();
+	}
+}
+
 const HMIB_SQL_TEST_TABLES = array(
 	'graph_local',
 	'plugin_hmib_collector_status',
@@ -71,6 +83,8 @@ beforeAll(function () {
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_request_failed');
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
 	hmib_test_define_function('poller_hmib.php', 'hmib_dateParse');
+	hmib_test_define_function('poller_hmib.php', 'hmib_splitBaseIndex');
+	hmib_test_define_function('poller_hmib.php', 'collectHostIndexedOid');
 
 	// tests/unit/poller_hmib_check_host_test.php replaces collect_hrSystem() with a recorder.
 	hmib_test_define_function('poller_hmib.php', 'collect_hrSystem', 'hmib_test_collect_hrSystem');
@@ -207,13 +221,12 @@ it('adds the performance interval to the stored time seen only when it was colle
 	$GLOBALS['seed']  = 77;
 	$GLOBALS['key']   = '';
 
-	$due     = array('hmib_hrSWRunPerf_freq' => '300', 'hmib_hrSWRunPerf_lastrun' => '0');
-	$not_due = array('hmib_hrSWRunPerf_freq' => '3600', 'hmib_hrSWRunPerf_lastrun' => '999900');
+	$due     = array('hmib_hrSWRunPerf_freq' => '300');
+	$not_due = array('hmib_hrSWRunPerf_freq' => '-1');
 	$zero    = array();
 
 	foreach (array('hrDevices', 'hrSWRun', 'hrSWInstalled', 'hrStorage', 'hrProcessor') as $name) {
-		$zero['hmib_' . $name . '_freq']    = '0';
-		$zero['hmib_' . $name . '_lastrun'] = '0';
+		$zero['hmib_' . $name . '_freq'] = '0';
 	}
 
 	$total = function () {
@@ -298,3 +311,73 @@ it('keeps the last success of the system collection when the MIB-II system group
 	expect(hmib_collection_summary($statuses))->toBe('partial');
 	expect(hmib_collector_status_explanation('hrSystem', $second))->toContain('The other collectors still ran.');
 })->with('sql modes');
+
+it('keeps a slow table on pace when its walk outlasts the slack', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	// The collection started 40 seconds before its walk was recorded.
+	$start = time() - 40;
+	$host  = array('id' => 6, 'description' => 'host six', 'hostname' => 'h6', 'snmp_community' => 'public', 'snmp_version' => 2,
+		'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '', 'snmp_priv_passphrase' => '',
+		'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161, 'snmp_timeout' => 500, 'max_oids' => 10,
+		'hmib_attempt_start' => $start);
+
+	$GLOBALS['__walk_error'] = '';
+	$GLOBALS['__walks']      = array();
+
+	// Twice: the insert and the update of the status row.
+	hmib_test_collect_hrSystem($host);
+	hmib_test_collect_hrSystem($host);
+
+	$attempts = hmib_collector_last_attempts(6);
+
+	expect(strtotime($attempts['hrSystem']))->toBe($start);
+	expect(hmib_collector_due($attempts['hrSystem'], 60, $start + 60, false))->toBeTrue();
+
+	// The last success stays the time the collection finished.
+	hmib_record_collector_status(6, 'hrStorage', 'ok', 1, '', $start);
+
+	expect((int) hmib_test_sql("SELECT UNIX_TIMESTAMP(last_success) - UNIX_TIMESTAMP(last_attempt) FROM plugin_hmib_collector_status WHERE host_id = 6 AND collector = 'hrStorage'")->fetchColumn())->toBeGreaterThanOrEqual(40);
+})->with('sql modes');
+
+it('keeps the stored volumes, and their open alarm, when the database refuses the new ones', function () {
+	$tables = array('plugin_hmib_hrStorage', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+	$host   = array('id' => 9001, 'description' => 'one', 'poller_id' => 1, 'status' => 3) + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+	$tree   = array();
+
+	foreach (array('type', 'description', 'allocationUnits', 'size', 'used') as $i => $column) {
+		$tree[$column]                      = '.1.3.6.1.2.1.25.2.3.1.' . ($i + 2);
+		$GLOBALS['__walks'][$tree[$column]] = array(array('oid' => $tree[$column] . '.31', 'value' => '1'));
+	}
+
+	$GLOBALS['__test_config']           = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555');
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+	$GLOBALS['database_sessions']       = array('::' => $GLOBALS['__test_pdo']);
+	hmib_test_snapshot($tables);
+
+	try {
+		hmib_test_sql("INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, allocationUnits, size, used) VALUES (9001, 31, 14, '/var', 1024, 100, 95)");
+		hmib_alarms_after_collection($host, array('hrStorage' => 'ok'));
+
+		$open   = fn (): array => hmib_test_sql("SELECT kind, subject FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchAll(PDO::FETCH_ASSOC);
+		$stored = fn (): array => hmib_test_sql('SELECT `index`, description, used FROM plugin_hmib_hrStorage')->fetchAll(PDO::FETCH_ASSOC);
+		$alarm  = array(array('kind' => 'storage', 'subject' => '31'));
+		$volume = array(array('index' => 31, 'description' => '/var', 'used' => 95));
+
+		expect($open())->toBe($alarm);
+
+		hmib_test_mock_db('db_execute_prepared', 'INSERT INTO plugin_hmib_hrStorage', false);
+		hmib_alarms_after_collection($host, array('hrStorage' => collectHostIndexedOid($host, $tree, 'plugin_hmib_hrStorage', 'hrStorage')));
+
+		expect($stored())->toEqual($volume);
+		expect($open())->toBe($alarm);
+		expect(hmib_test_sql('SELECT collector, status, last_success FROM plugin_hmib_collector_status')->fetchAll(PDO::FETCH_ASSOC))
+			->toBe(array(array('collector' => 'hrStorage', 'status' => 'failed', 'last_success' => null)));
+	} finally {
+		hmib_test_restore($tables);
+		$GLOBALS['__walks']                 = array();
+		$GLOBALS['__test_disabled_plugins'] = array();
+		unset($GLOBALS['database_sessions']);
+	}
+});

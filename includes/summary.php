@@ -29,6 +29,8 @@
  * card bodies without the dashboard page.
  */
 
+require_once(__DIR__ . '/thresholds.php');
+
 /**
  * Normalize a Site filter value to the list of Cacti site ids it selects.
  * The value is a comma separated string or an array; -1 or an empty value
@@ -184,20 +186,20 @@ function hmib_format_uptime(int $d, int $h, int $m): string {
  * Map a utilization percentage to a severity token (up/recovering/down) used to
  * colour gauges, bars and card headers.
  *
- * @param float $percent The utilization percentage (0-100).
+ * @param float  $percent The utilization percentage (0-100).
+ * @param string $metric  Whose levels apply: 'cpu', 'memory' or 'storage'.
  *
  * @return string One of 'up', 'recovering' or 'down'.
  */
-function hmib_dashboard_severity(float $percent): string {
-	if ($percent >= 90) {
-		return 'down';
+function hmib_dashboard_severity(float $percent, string $metric = 'storage'): string {
+	switch (hmib_threshold_severity($percent, $metric)) {
+		case 'critical':
+			return 'down';
+		case 'warning':
+			return 'recovering';
+		default:
+			return 'up';
 	}
-
-	if ($percent >= 70) {
-		return 'recovering';
-	}
-
-	return 'up';
 }
 
 /**
@@ -436,7 +438,7 @@ function hmib_summary_card_state(string $key, int $ostype, array $sites = []): s
 
 	switch ($key) {
 		case 'utilization':
-			return $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu']) : '';
+			return $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu'], 'cpu') : '';
 		case 'storage':
 			$storage = hmib_summary_storage_stats($ostype, $sites);
 
@@ -606,9 +608,9 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 			break;
 		case 'utilization':
-			$cpu_sev  = $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu']) : 'none';
-			$mem_sev  = $stats['avgMem'] !== null ? hmib_dashboard_severity((float) $stats['avgMem']) : 'none';
-			$swap_sev = $stats['avgSwap'] !== null ? hmib_dashboard_severity((float) $stats['avgSwap']) : 'none';
+			$cpu_sev  = $stats['avgCpu'] !== null ? hmib_dashboard_severity((float) $stats['avgCpu'], 'cpu') : 'none';
+			$mem_sev  = $stats['avgMem'] !== null ? hmib_dashboard_severity((float) $stats['avgMem'], 'memory') : 'none';
+			$swap_sev = $stats['avgSwap'] !== null ? hmib_dashboard_severity((float) $stats['avgSwap'], 'memory') : 'none';
 
 			$bullets   = [];
 			$bullets[] = hmib_summary_bullet(__('CPU %', 'hmib'), $stats['minCpu'], $stats['avgCpu'], $stats['maxCpu'], 100.0, $cpu_sev, 'percent');
@@ -803,3 +805,102 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 	return (string) ob_get_clean();
 }
+
+/**
+ * The translated name of an alarm kind.
+ *
+ * @param string $kind One of HMIB_ALARM_KINDS.
+ *
+ * @return string The name, or the kind itself when unknown.
+ */
+function hmib_alarm_kind_label(string $kind): string {
+	$labels = [
+		'process_missing'   => __('Process Missing', 'hmib'),
+		'device_reboot'     => __('Device Reboot', 'hmib'),
+		'collection_failed' => __('Collection Failed', 'hmib'),
+		'cpu'               => __('CPU', 'hmib'),
+		'memory'            => __('Memory', 'hmib'),
+		'storage'           => __('Storage', 'hmib'),
+	];
+
+	return $labels[$kind] ?? $kind;
+}
+
+/**
+ * The card colour an alarm severity stands for.
+ *
+ * @param string $severity One of HMIB_ALARM_SEVERITIES, or '' for none.
+ *
+ * @return string 'down', 'recovering' or '' (neutral).
+ */
+function hmib_alarm_state(string $severity): string {
+	switch ($severity) {
+		case 'critical':
+		case 'major':
+			return 'down';
+		case 'minor':
+		case 'warning':
+			return 'recovering';
+	}
+
+	return '';
+}
+
+/**
+ * The pill HTML of an alarm severity.
+ *
+ * @param string $severity One of HMIB_ALARM_SEVERITIES.
+ *
+ * @return string
+ */
+function hmib_alarm_severity_pill(string $severity): string {
+	$labels = [
+		'critical' => __('Critical', 'hmib'),
+		'major'    => __('Major', 'hmib'),
+		'minor'    => __('Minor', 'hmib'),
+		'warning'  => __('Warning', 'hmib'),
+		'info'     => __('Info', 'hmib'),
+	];
+	$classes = ['down' => 'ccPill--down', 'recovering' => 'ccPill--warn', '' => 'ccPill--none'];
+
+	return '<span class="ccPill ' . $classes[hmib_alarm_state($severity)] . '">' . html_escape($labels[$severity] ?? $severity) . '</span>';
+}
+
+/**
+ * An alarm's subject with its summary below it, as escaped HTML.
+ *
+ * @param array $alarm A row with subject and summary.
+ *
+ * @return string
+ */
+function hmib_alarm_subject_html(array $alarm): string {
+	return html_escape($alarm['subject'] !== '' ? $alarm['subject'] : '-')
+		. ($alarm['summary'] !== '' ? '<br><span class="hmibCollectionReason">' . html_escape($alarm['summary']) . '</span>' : '');
+}
+
+/**
+ * The open alarms of the Devices the user may see, most severe first.
+ *
+ * @param string $sql_where More conditions on the alarm alias al, starting with AND.
+ * @param array  $params    Their bound values.
+ * @param int    $limit     The most rows returned.
+ *
+ * @return array{rows: array, total: int}
+ */
+function hmib_open_alarms(string $sql_where, array $params, int $limit): array {
+	$sql_from = "FROM plugin_hmib_alarms AS al
+		INNER JOIN host
+		ON host.id = al.host_id
+		WHERE al.status = 'raised'" . hmib_host_filter_sql('al.host_id') . $sql_where;
+
+	$rows = db_fetch_assoc_prepared("SELECT al.host_id, al.kind, al.subject, al.severity, al.summary, al.first_raised, host.description
+		$sql_from
+		ORDER BY FIELD(al.severity, 'critical', 'major', 'minor', 'warning', 'info'), al.first_raised DESC, al.id DESC
+		LIMIT " . $limit, $params);
+
+	$rows  = cacti_sizeof($rows) ? $rows : [];
+	$total = cacti_sizeof($rows) < $limit ? cacti_sizeof($rows) : (int) db_fetch_cell_prepared("SELECT COUNT(*) $sql_from", $params);
+
+	return ['rows' => $rows, 'total' => $total];
+}
+

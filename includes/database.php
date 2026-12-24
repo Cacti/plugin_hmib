@@ -23,23 +23,12 @@
 */
 
 /**
- * Creates (if not already present) all of this plugin's database
- * tables: plugin_hmib_hrDevices and the other Host Resources data
- * tables, type/system tables, and the process-lock table. Called from
- * plugin_hmib_install().
+ * Creates every table and column of this plugin that is missing, without the
+ * default rows. An install and a remote's local database share it.
  *
  * @return void
- *
- * @global array $config           Cacti global configuration array;
- *                                 used to include the database library.
- * @global mixed $database_default Reserved/declared for parity with
- *                                 other setup functions; not used
- *                                 directly here.
  */
-function hmib_setup_table(): void {
-	global $config, $database_default;
-	include_once($config['library_path'] . '/database.php');
-
+function hmib_tables_create(): void {
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrDevices` (
 		`host_id` int(10) unsigned NOT NULL,
 		`index` int(10) unsigned NOT NULL,
@@ -51,7 +40,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY (`host_id`,`index`),
 		INDEX `description` (`description`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Stores Device Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWInstalled` (
@@ -64,7 +53,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `name` (`name`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Catalogue of Installed Software';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrProcessor` (
@@ -74,7 +63,7 @@ function hmib_setup_table(): void {
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Stores Processor Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrStorage` (
@@ -90,7 +79,7 @@ function hmib_setup_table(): void {
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `description` (`description`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Stores the Storage Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun` (
@@ -105,9 +94,10 @@ function hmib_setup_table(): void {
 		`perfMemory` int(10) unsigned NOT NULL default '0',
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`index`,`host_id`),
+		INDEX `host_id` (`host_id`),
 		INDEX `name` (`name`),
 		INDEX `index` (`index`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Displays Running Process Information';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun_last_seen` (
@@ -117,7 +107,7 @@ function hmib_setup_table(): void {
 		`last_seen` timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 		PRIMARY KEY  (`host_id`, `name`),
 		INDEX `name` (`name`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Displays when a binary was last seen running on the host';");
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSystem` (
@@ -146,29 +136,26 @@ function hmib_setup_table(): void {
 		PRIMARY KEY  (`host_id`),
 		INDEX `host_type` (`host_type`),
 		INDEX `host_status` (`host_status`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Contains all Hosts that support hostMib';");
 
 	hmib_collector_status_setup();
+	hmib_process_events_setup();
+	hmib_alarms_setup();
+	hmib_watch_setup();
 
-	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_processes` (
-		`pid` int(10) unsigned NOT NULL,
-		`taskid` int(10) unsigned NOT NULL,
-		`started` timestamp NOT NULL default CURRENT_TIMESTAMP,
-		PRIMARY KEY  (`pid`))
-		ENGINE=MEMORY
-		COMMENT='Running collector processes';");
+	hmib_processes_setup();
 
-	db_execute("CREATE TABLE `plugin_hmib_types` (
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_types` (
 		`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
 		`oid` varchar(40) NOT NULL,
 		`description` varchar(30) NOT NULL,
 		PRIMARY KEY (`oid`),
 		INDEX `id`(`id`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='OID Types for the Host MIB Resources';");
 
-	db_execute("CREATE TABLE `plugin_hmib_hrSystemTypes` (
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSystemTypes` (
 		`id` INT(10) unsigned NOT NULL AUTO_INCREMENT,
 		`sysObjectID` VARCHAR(100) NOT NULL,
 		`sysDescrMatch` VARCHAR(100) NOT NULL,
@@ -177,18 +164,40 @@ function hmib_setup_table(): void {
 		PRIMARY KEY (`sysObjectID`, `sysDescrMatch`),
 		INDEX `name`(`name`),
 		INDEX `id`(`id`))
-		ENGINE = MyISAM
+		ENGINE=InnoDB
 		COMMENT='Maps OS Names and Versions to Object ID';");
 
-	db_execute("CREATE TABLE `plugin_hmib_hrSWRun_ignore` (
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun_ignore` (
 		`name` varchar(64) NOT NULL,
 		`enabled` char(2) NOT NULL default '',
 		`notes` varchar(255) NOT NULL default '',
 		PRIMARY KEY  (`name`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='The process names that we are interested in tracking at the host level';");
 
-	db_execute("INSERT INTO `plugin_hmib_hrSystemTypes` VALUES
+	hmib_type_frequency_setup();
+}
+
+/**
+ * Creates (if not already present) all of this plugin's database
+ * tables, fills in the default OS types and Host Resources types, and adds
+ * the indexes it needs on core's tables. Called from plugin_hmib_install().
+ *
+ * @return void
+ *
+ * @global array $config           Cacti global configuration array;
+ *                                 used to include the database library.
+ * @global mixed $database_default Reserved/declared for parity with
+ *                                 other setup functions; not used
+ *                                 directly here.
+ */
+function hmib_setup_table(): void {
+	global $config, $database_default;
+	include_once($config['library_path'] . '/database.php');
+
+	hmib_tables_create();
+
+	db_execute("INSERT INTO `plugin_hmib_hrSystemTypes` (id, sysObjectID, sysDescrMatch, name, version) VALUES
 		(1,'.1.3.6.1.4.1.311.1.1.3.1.1',  'Version 6.1','Windows 7','7'),
 		(2,'.1.3.6.1.4.1.311.1.1.3.1.2',  'Version 6.1','Windows 2008 Server','2008'),
 		(3,'.1.3.6.1.4.1.311.1.1.3.1.3',  'Version 6.1','Windows 2008 Domain Contr','2008'),
@@ -286,5 +295,92 @@ function hmib_setup_table(): void {
 
 	if (!db_index_exists('snmp_query_graph', 'snmp_query_id')) {
 		db_execute('ALTER TABLE snmp_query_graph ADD INDEX snmp_query_id(snmp_query_id)');
+	}
+}
+
+/**
+ * Indexes the running processes by Device. The collector marks and prunes a
+ * Device's rows by host_id, which the primary key (index, host_id) cannot serve,
+ * so each Device scanned, and on InnoDB locked, the rows of every Device. Called
+ * on upgrade.
+ *
+ * @return void
+ */
+function hmib_hrswrun_index_setup(): void {
+	if (!db_index_exists('plugin_hmib_hrSWRun', 'host_id')) {
+		db_execute('ALTER TABLE `plugin_hmib_hrSWRun` ADD INDEX `host_id` (`host_id`)');
+	}
+}
+
+/**
+ * Converts the plugin tables that older versions created as MyISAM to InnoDB.
+ * Called on upgrade; the MEMORY process table is left alone.
+ *
+ * @return array<int, string> The names of the tables converted.
+ */
+function hmib_convert_innodb(): array {
+	$tables = db_fetch_assoc("SELECT TABLE_NAME AS name
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME LIKE 'plugin\_hmib\_%'
+		AND ENGINE = 'MyISAM'");
+
+	$converted = [];
+
+	foreach ($tables as $table) {
+		$name = $table['name'];
+
+		// The name goes into the statement, which cannot bind identifiers.
+		if (!preg_match('/^plugin_hmib_[A-Za-z0-9_]+$/D', $name)) {
+			continue;
+		}
+
+		$start = microtime(true);
+
+		if (db_execute("ALTER TABLE `$name` ENGINE=InnoDB")) {
+			cacti_log(sprintf('NOTE: Converted table %s to InnoDB in %.2f seconds', $name, microtime(true) - $start), false, 'HMIB');
+			$converted[] = $name;
+		} else {
+			cacti_log(sprintf('WARNING: Could not convert table %s to InnoDB', $name), false, 'HMIB');
+		}
+	}
+
+	return $converted;
+}
+
+/**
+ * Adds the per OS type collection frequency columns when they are missing.
+ * NULL means the global setting applies. Signed, as Disabled is -1.
+ *
+ * @return void
+ */
+function hmib_type_frequency_setup(): void {
+	foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
+		api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystemTypes', ['name' => $collector . '_freq', 'type' => 'int(10)', 'NULL' => true]);
+	}
+}
+
+/**
+ * Creates the table of running collector processes, which every poller shares
+ * in the main database, and adds the poller to one from an earlier version:
+ * each poller numbers its launch placeholders from the same start, and two
+ * hosts can run the same process id.
+ *
+ * @return void
+ */
+function hmib_processes_setup(): void {
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_processes` (
+		`pid` int(10) unsigned NOT NULL,
+		`taskid` int(10) unsigned NOT NULL,
+		`started` timestamp NOT NULL default CURRENT_TIMESTAMP,
+		`poller_id` int(10) unsigned NOT NULL default '1',
+		PRIMARY KEY (`pid`, `poller_id`))
+		ENGINE=MEMORY
+		COMMENT='Running collector processes';");
+
+	api_plugin_db_add_column('hmib', 'plugin_hmib_processes', ['name' => 'poller_id', 'type' => 'int(10) unsigned', 'NULL' => false, 'default' => '1']);
+
+	if (!cacti_sizeof(db_fetch_row("SHOW KEYS FROM `plugin_hmib_processes` WHERE Key_name = 'PRIMARY' AND Column_name = 'poller_id'"))) {
+		db_execute('ALTER TABLE `plugin_hmib_processes` DROP PRIMARY KEY, ADD PRIMARY KEY (`pid`, `poller_id`)');
 	}
 }

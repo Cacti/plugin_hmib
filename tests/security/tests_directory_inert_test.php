@@ -20,6 +20,7 @@ const HMIB_INERT_FILES = array(
 	'support/db.php',
 	'support/e2e.php',
 	'support/fixtures.php',
+	'support/remote.php',
 	'support/coverage.php',
 	'bin/coverage-prepend.php',
 	'bin/merge-coverage.php',

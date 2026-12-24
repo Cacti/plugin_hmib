@@ -49,7 +49,37 @@ it('creates every table the plugin owns', function () {
 		'plugin_hmib_hrSystemTypes',
 		'plugin_hmib_hrSWRun_ignore',
 		'plugin_hmib_collector_status',
+		'plugin_hmib_hrSWRun_events',
+		'plugin_hmib_hrSWRun_state',
+		'plugin_hmib_alarms',
+		'plugin_hmib_alarm_outbox',
+		'plugin_hmib_watch',
 	) as $table) {
 		expect($sql)->toContain($table);
 	}
+
+	// A remote's local database alone has this one.
+	expect($sql)->not->toContain('plugin_hmib_sync_outbox');
+});
+
+it('creates InnoDB tables, except the MEMORY process table', function () {
+	hmib_setup_table();
+
+	foreach (array_column($GLOBALS['__test_db_calls'], 'sql') as $sql) {
+		if (preg_match('/^CREATE TABLE (?:IF NOT EXISTS )?`(\w+)`/', $sql, $match)) {
+			$engine = $match[1] === 'plugin_hmib_processes' ? 'MEMORY' : 'InnoDB';
+
+			expect($sql)->toMatch('/ENGINE\s*=\s*' . $engine . '\b/');
+		}
+	}
+});
+
+it('adds the event id of the alarm outbox, the poller of the process table and the frequency columns of the OS types', function () {
+	$GLOBALS['__test_added_columns'] = array();
+
+	hmib_setup_table();
+
+	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))
+		->toBe(array('event_id', 'poller_id', 'hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq'));
+	expect(array_slice(array_column($GLOBALS['__test_added_columns'], 0), 0, 2))->toBe(array('plugin_hmib_alarm_outbox', 'plugin_hmib_processes'));
 });

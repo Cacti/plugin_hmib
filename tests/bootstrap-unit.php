@@ -112,8 +112,33 @@ if (!function_exists('hmib_test_reset_db_mocks')) {
 	}
 }
 
+/*
+ * The default connection, found as core does: the $database_* globals name it
+ * in $database_sessions. Null when a test sets neither.
+ */
+if (!function_exists('hmib_test_default_connection')) {
+	function hmib_test_default_connection() {
+		return $GLOBALS['database_sessions'][($GLOBALS['database_hostname'] ?? '') . ':' . ($GLOBALS['database_port'] ?? '') . ':' . ($GLOBALS['database_default'] ?? '')] ?? null;
+	}
+}
+
+/*
+ * The database a statement runs on: the connection passed, else the default
+ * one, else $GLOBALS['__test_pdo']. Null when the test has no database.
+ */
+if (!function_exists('hmib_test_pdo')) {
+	function hmib_test_pdo($db_conn = false) {
+		$db_conn = $db_conn ?: hmib_test_default_connection();
+
+		return $db_conn instanceof PDO ? $db_conn : ($GLOBALS['__test_pdo'] ?? null);
+	}
+}
+
+// A fixture's callables also get the connection, the one passed or else the default one, and whether core would log.
 if (!function_exists('hmib_test_db_result')) {
-	function hmib_test_db_result($fn, $sql, $params, $default) {
+	function hmib_test_db_result($fn, $sql, $params, $default, $db_conn = false, $log = true) {
+		$conn = $db_conn ?: hmib_test_default_connection();
+
 		foreach (array_reverse($GLOBALS['__test_db_fixtures']) as $fixture) {
 			if ($fixture['fn'] !== $fn) {
 				continue;
@@ -122,7 +147,7 @@ if (!function_exists('hmib_test_db_result')) {
 			$match = $fixture['match'];
 
 			if (is_callable($match)) {
-				if (!$match($sql, $params)) {
+				if (!$match($sql, $params, $conn, $log)) {
 					continue;
 				}
 			} elseif (strpos($sql, $match) === false) {
@@ -131,11 +156,17 @@ if (!function_exists('hmib_test_db_result')) {
 
 			$result = $fixture['result'];
 
-			return is_callable($result) ? $result($sql, $params) : $result;
+			// The statement did not run, so the count of the one before it goes.
+			if (str_starts_with($fn, 'db_execute') && ($pdo = hmib_test_pdo($db_conn)) !== null) {
+				$GLOBALS['__affected_rows_on'] ??= new WeakMap();
+				$GLOBALS['__affected_rows_on'][$pdo] = 0;
+			}
+
+			return is_callable($result) ? $result($sql, $params, $conn, $log) : $result;
 		}
 
-		if (isset($GLOBALS['__test_pdo'])) {
-			return hmib_test_pdo_fetch($fn, $sql, $params, $default);
+		if (hmib_test_pdo($db_conn) !== null) {
+			return hmib_test_pdo_fetch($fn, $sql, $params, $default, $db_conn);
 		}
 
 		return $default;
@@ -146,23 +177,35 @@ if (!function_exists('hmib_test_db_result')) {
  * Database-backed tests (tests/integration/hmib_sql_db_test.php) set
  * $GLOBALS['__test_pdo'] to a PDO connection. While it is set, the db_*
  * stubs below run their SQL against it instead of returning canned values,
- * unless a hmib_test_mock_db() fixture matches first.
+ * unless a hmib_test_mock_db() fixture matches first. A test with two servers
+ * puts their connections in $database_sessions; see tests/support/remote.php.
  */
 if (!function_exists('hmib_test_pdo_run')) {
-	function hmib_test_pdo_run($sql, $params) {
-		$statement = $GLOBALS['__test_pdo']->prepare($sql);
+	function hmib_test_pdo_run($sql, $params, $db_conn = false) {
+		$pdo       = hmib_test_pdo($db_conn);
+		$statement = $pdo->prepare($sql);
 
 		$GLOBALS['__test_pdo_executed'] = $statement->execute(array_values($params));
 
-		$GLOBALS['__affected_rows'] = $statement->rowCount();
+		// Like core, each connection keeps its own count.
+		$GLOBALS['__affected_rows_on'] ??= new WeakMap();
+		$GLOBALS['__affected_rows_on'][$pdo] = $statement->rowCount();
 
 		return $statement;
 	}
 }
 
 if (!function_exists('hmib_test_pdo_fetch')) {
-	function hmib_test_pdo_fetch($fn, $sql, $params, $default) {
-		$statement = hmib_test_pdo_run($sql, $params);
+	function hmib_test_pdo_fetch($fn, $sql, $params, $default, $db_conn = false) {
+		if ($fn === 'db_table_exists') {
+			return hmib_test_pdo_run('SHOW TABLES LIKE ?', array($sql), $db_conn)->fetchColumn() !== false;
+		}
+
+		$statement = hmib_test_pdo_run($sql, $params, $db_conn);
+
+		if (strpos($fn, 'db_execute') === 0) {
+			return $GLOBALS['__test_pdo_executed'];
+		}
 
 		if (substr($fn, -5) === '_cell' || substr($fn, -14) === '_cell_prepared') {
 			$value = $statement->fetchColumn();
@@ -181,43 +224,67 @@ if (!function_exists('hmib_test_pdo_fetch')) {
 }
 
 if (!function_exists('db_affected_rows')) {
-	function db_affected_rows() {
-		return $GLOBALS['__affected_rows'] ?? 0;
+	// Without a database, a test sets the count in $GLOBALS['__affected_rows'].
+	function db_affected_rows($db_conn = false) {
+		$pdo = hmib_test_pdo($db_conn);
+
+		return $pdo === null ? ($GLOBALS['__affected_rows'] ?? 0) : ($GLOBALS['__affected_rows_on'][$pdo] ?? 0);
+	}
+}
+
+if (!function_exists('db_fetch_insert_id')) {
+	// The id of a test database's last insert, or that of the fake processes table of tests/support/registry.php.
+	function db_fetch_insert_id($db_conn = false) {
+		$pdo = hmib_test_pdo($db_conn);
+
+		if ($pdo instanceof HmibFakeRegistry) {
+			return $pdo->insert_id ?? $pdo->last_insert;
+		}
+
+		return $pdo instanceof PDO ? $pdo->lastInsertId() : false;
+	}
+}
+
+/*
+ * Records a statement, with the connection it runs on under 'conn' when one is
+ * passed or $database_sessions has the default one, and runs it. A test makes
+ * one statement fail with a hmib_test_mock_db() fixture, also on a database.
+ */
+if (!function_exists('hmib_test_db_execute')) {
+	function hmib_test_db_execute($fn, $sql, $params, $db_conn, $log = true) {
+		$conn = $db_conn ?: hmib_test_default_connection();
+
+		$GLOBALS['__test_db_calls'][] = array('fn' => $fn, 'sql' => $sql, 'params' => $params) + ($conn ? array('conn' => $conn) : array()) + ($log ? array() : array('log' => false));
+
+		return hmib_test_db_result($fn, $sql, $params, true, $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_execute')) {
-	function db_execute($sql) {
-		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_execute', 'sql' => $sql, 'params' => array());
-
-		if (isset($GLOBALS['__test_pdo'])) {
-			hmib_test_pdo_run($sql, array());
-
-			return $GLOBALS['__test_pdo_executed'];
-		}
-
-		return true;
+	function db_execute($sql, $log = true, $db_conn = false) {
+		return hmib_test_db_execute('db_execute', $sql, array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_execute_prepared')) {
-	function db_execute_prepared($sql, $params = array()) {
-		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_execute_prepared', 'sql' => $sql, 'params' => $params);
+	function db_execute_prepared($sql, $params = array(), $log = true, $db_conn = false) {
+		return hmib_test_db_execute('db_execute_prepared', $sql, $params, $db_conn, $log);
+	}
+}
 
-		if (isset($GLOBALS['__test_pdo'])) {
-			hmib_test_pdo_run($sql, $params);
-
-			return $GLOBALS['__test_pdo_executed'];
-		}
-
-		return true;
+if (!function_exists('db_error')) {
+	// A test sets the text of the last error in $GLOBALS['__test_db_error'].
+	function db_error() {
+		return $GLOBALS['__test_db_error'] ?? '';
 	}
 }
 
 if (!function_exists('db_qstr')) {
-	function db_qstr($value) {
-		if (isset($GLOBALS['__test_pdo'])) {
-			return $GLOBALS['__test_pdo']->quote((string) $value);
+	function db_qstr($value, $db_conn = false) {
+		$pdo = hmib_test_pdo($db_conn);
+
+		if ($pdo !== null) {
+			return $pdo->quote((string) $value);
 		}
 
 		return "'" . addslashes((string) $value) . "'";
@@ -225,68 +292,115 @@ if (!function_exists('db_qstr')) {
 }
 
 if (!function_exists('db_fetch_assoc')) {
-	function db_fetch_assoc($sql) {
-		return hmib_test_db_result('db_fetch_assoc', $sql, array(), array());
+	function db_fetch_assoc($sql, $log = true, $db_conn = false) {
+		return hmib_test_db_result('db_fetch_assoc', $sql, array(), array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_assoc_prepared')) {
-	function db_fetch_assoc_prepared($sql, $params = array()) {
-		return hmib_test_db_result('db_fetch_assoc_prepared', $sql, $params, array());
+	function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db_conn = false) {
+		return hmib_test_db_result('db_fetch_assoc_prepared', $sql, $params, array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_row')) {
-	function db_fetch_row($sql) {
-		return hmib_test_db_result('db_fetch_row', $sql, array(), array());
+	function db_fetch_row($sql, $log = true, $db_conn = false) {
+		return hmib_test_db_result('db_fetch_row', $sql, array(), array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_row_prepared')) {
-	function db_fetch_row_prepared($sql, $params = array()) {
-		return hmib_test_db_result('db_fetch_row_prepared', $sql, $params, array());
+	function db_fetch_row_prepared($sql, $params = array(), $log = true, $db_conn = false) {
+		return hmib_test_db_result('db_fetch_row_prepared', $sql, $params, array(), $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_cell')) {
-	function db_fetch_cell($sql) {
-		return hmib_test_db_result('db_fetch_cell', $sql, array(), '');
+	function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
+		return hmib_test_db_result('db_fetch_cell', $sql, array(), '', $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_fetch_cell_prepared')) {
-	function db_fetch_cell_prepared($sql, $params = array()) {
-		return hmib_test_db_result('db_fetch_cell_prepared', $sql, $params, '');
+	function db_fetch_cell_prepared($sql, $params = array(), $col_name = '', $log = true, $db_conn = false) {
+		return hmib_test_db_result('db_fetch_cell_prepared', $sql, $params, '', $db_conn, $log);
 	}
 }
 
 if (!function_exists('db_index_exists')) {
-	function db_index_exists($table, $index) {
-		return false;
+	// Without a database, a test lists existing indexes as "table.index" in $GLOBALS['__test_indexes'].
+	function db_index_exists($table, $index, $log = true, $db_conn = false) {
+		if (hmib_test_pdo($db_conn) !== null) {
+			return hmib_test_pdo_run("SHOW KEYS FROM `$table` WHERE Key_name = ?", array($index), $db_conn)->fetch() !== false;
+		}
+
+		return in_array($table . '.' . $index, $GLOBALS['__test_indexes'] ?? array(), true);
 	}
 }
 
 if (!function_exists('db_column_exists')) {
-	function db_column_exists($table, $column) {
-		return false;
+	function db_column_exists($table, $column, $log = true, $db_conn = false) {
+		return hmib_test_pdo($db_conn) !== null
+			&& hmib_test_pdo_run("SHOW COLUMNS FROM `$table` WHERE Field = ?", array($column), $db_conn)->fetch() !== false;
 	}
 }
 
 if (!function_exists('db_table_exists')) {
-	function db_table_exists($table) {
-		return hmib_test_db_result('db_table_exists', $table, array(), false);
+	/*
+	 * A temporary table never hides a real one from this question, so a test
+	 * that needs a table to be missing mocks it: hmib_test_mock_db(
+	 * 'db_table_exists', fn ($table, $params, $conn) => ..., false).
+	 */
+	function db_table_exists($table, $log = true, $db_conn = false) {
+		return hmib_test_db_result('db_table_exists', $table, array(), false, $db_conn);
 	}
 }
 
+// One column definition of core's api_plugin_db_*() calls, as SQL.
+if (!function_exists('hmib_test_column_sql')) {
+	function hmib_test_column_sql($column) {
+		$default = $column['default'] ?? null;
+
+		return "`{$column['name']}` {$column['type']}"
+			. (isset($column['unsigned']) ? ' unsigned' : '')
+			. (($column['NULL'] ?? null) === false ? ' NOT NULL' : '')
+			. ($default === null ? '' : ' DEFAULT ' . ($default === 'CURRENT_TIMESTAMP' ? $default : db_qstr($default)))
+			. (isset($column['auto_increment']) ? ' AUTO_INCREMENT' : '');
+	}
+}
+
+/*
+ * Like core, these two work on the default connection only. They leave out the
+ * plugin_db_changes row core writes for uninstall.
+ */
 if (!function_exists('api_plugin_db_add_column')) {
 	function api_plugin_db_add_column($plugin, $table, $data) {
+		$GLOBALS['__test_added_columns'][] = array($table, $data);
+
+		if (hmib_test_pdo() !== null && !db_column_exists($table, $data['name'])) {
+			db_execute("ALTER TABLE `$table` ADD " . hmib_test_column_sql($data));
+		}
+
 		return true;
 	}
 }
 
 if (!function_exists('api_plugin_db_table_create')) {
 	function api_plugin_db_table_create($plugin, $table, $data) {
-		return true;
+		if (db_table_exists($table)) {
+			return;
+		}
+
+		$lines   = array_map('hmib_test_column_sql', $data['columns']);
+		$lines[] = "PRIMARY KEY (`{$data['primary']}`)";
+
+		foreach (array('KEY' => $data['keys'] ?? array(), 'UNIQUE KEY' => $data['unique_keys'] ?? array()) as $type => $keys) {
+			foreach ($keys as $key) {
+				$lines[] = "$type `{$key['name']}` (`" . implode('`, `', (array) $key['columns']) . '`)';
+			}
+		}
+
+		db_execute("CREATE TABLE `$table` (" . implode(', ', $lines) . ") ENGINE={$data['type']}");
 	}
 }
 
@@ -321,8 +435,20 @@ if (!function_exists('api_plugin_register_realm')) {
 }
 
 if (!function_exists('api_plugin_is_enabled')) {
+	// A test lists plugins in $GLOBALS['__test_disabled_plugins'] to turn them off.
 	function api_plugin_is_enabled($plugin) {
-		return true;
+		return !in_array($plugin, $GLOBALS['__test_disabled_plugins'] ?? array(), true);
+	}
+}
+
+if (!function_exists('api_plugin_hook_function')) {
+	// A test lists the callables answering a hook, in order, in $GLOBALS['__test_hooks'][$name].
+	function api_plugin_hook_function($name, $parm = null) {
+		foreach ($GLOBALS['__test_hooks'][$name] ?? array() as $function) {
+			$parm = $function($parm);
+		}
+
+		return $parm;
 	}
 }
 
@@ -349,16 +475,22 @@ if (!function_exists('test_set_current_page')) {
 }
 
 if (!function_exists('read_config_option')) {
+	// Like core's CLI, a value in $config['config_options_array'] wins.
 	function read_config_option($name, $force = false) {
-		return $GLOBALS['__test_config'][$name] ?? '';
+		// Like core, null for a setting never saved, which differs from one saved blank.
+		return $GLOBALS['config']['config_options_array'][$name] ?? $GLOBALS['__test_config'][$name] ?? null;
 	}
 }
 
 if (!function_exists('set_config_option')) {
-	// Like core, the new value is what a later read_config_option() returns.
+	// Like core, the new value is what a later read_config_option() returns,
+	// and the CLI settings cache is emptied (lib/functions.php set_config_option()).
+	// Cacti 1.2.31 and older leave the value itself in place of the cache: a test
+	// sets $GLOBALS['__test_released_core'] for that.
 	function set_config_option($config_name, $value, $remote = false) {
 		$GLOBALS['__test_config_writes'][] = array($config_name, $value);
 		$GLOBALS['__test_config'][$config_name] = $value;
+		$GLOBALS['config']['config_options_array'] = empty($GLOBALS['__test_released_core']) ? array() : $value;
 	}
 }
 
@@ -371,6 +503,11 @@ if (!function_exists('html_escape')) {
 if (!function_exists('__')) {
 	// variadic like core's __(), which takes printf arguments before the domain
 	function __($text, ...$args) {
+		// A test that checks a message sets this; the last argument is the domain.
+		if (!empty($GLOBALS['__test_format_i18n']) && cacti_sizeof($args) > 1) {
+			return vsprintf($text, array_slice($args, 0, -1));
+		}
+
 		return $text;
 	}
 }

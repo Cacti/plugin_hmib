@@ -219,6 +219,52 @@ function hmib_fx_history($host_id, $name, $total_time) {
 }
 
 /**
+ * One process event row for a device.
+ *
+ * @param int    $host_id Device id.
+ * @param string $name    Process name; '' for a Device reboot.
+ * @param string $event   start, stop, restart or reboot.
+ * @param int    $ago     Seconds before now the event happened.
+ *
+ * @return void
+ */
+function hmib_fx_event($host_id, $name, $event, $ago = 60) {
+	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun_events (host_id, name, event, instances_before, instances_after, up_seconds, time) VALUES (?, ?, ?, 1, 0, 3600, NOW() - INTERVAL ? SECOND)', array($host_id, $name, $event, $ago));
+}
+
+/**
+ * Alarm row.
+ *
+ * @param int    $host_id Device id.
+ * @param string $subject Alarm subject; unique per host in a test.
+ * @param array  $extra   Overrides for kind, status, severity, sequence, episode, value, threshold, summary, suppressed and ago (seconds since raised/changed).
+ *
+ * @return int The alarm id.
+ */
+function hmib_fx_alarm($host_id, $subject, $extra = array()) {
+	$values = array_merge(array('kind' => 'process_missing', 'status' => 'raised', 'severity' => 'major', 'sequence' => 1, 'episode' => 1, 'value' => null, 'threshold' => null, 'summary' => '', 'suppressed' => 0, 'ago' => 60), $extra);
+
+	hmib_test_sql('INSERT INTO plugin_hmib_alarms
+		(alarm_key, host_id, kind, subject, status, severity, sequence, episode, value, threshold, summary, suppressed, first_raised, last_changed)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW() - INTERVAL ? SECOND, NOW() - INTERVAL ? SECOND)', array('hmib:' . $host_id . ':' . $values['kind'] . ':' . $subject, $host_id, $values['kind'], $subject, $values['status'], $values['severity'], $values['sequence'], $values['episode'], $values['value'], $values['threshold'], $values['summary'], $values['suppressed'], $values['ago'], $values['ago']));
+
+	return (int) hmib_test_connect()->lastInsertId();
+}
+
+/**
+ * Alarm outbox row.
+ *
+ * @param int    $alarm_id Alarm id.
+ * @param int    $host_id  Device id.
+ * @param string $state    Delivery state.
+ *
+ * @return void
+ */
+function hmib_fx_outbox($alarm_id, $host_id, $state) {
+	hmib_test_sql("INSERT INTO plugin_hmib_alarm_outbox (alarm_id, host_id, transition, payload, state) VALUES (?, ?, 'raised', '{}', ?)", array($alarm_id, $host_id, $state));
+}
+
+/**
  * Many running-process rows for one device, to exercise paging.
  *
  * @param int $host_id Device id.

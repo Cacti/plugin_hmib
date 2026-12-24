@@ -41,6 +41,8 @@ require_once($config['base_path'] . '/lib/snmp.php');
 require_once($config['base_path'] . '/lib/sort.php');
 require_once($config['base_path'] . '/lib/template.php');
 require_once($config['base_path'] . '/lib/utility.php');
+require_once(__DIR__ . '/includes/thresholds.php');
+require_once(__DIR__ . '/includes/thold.php');
 
 // process calling arguments
 $parms = $_SERVER['argv'];
@@ -237,6 +239,9 @@ function add_host_based_graphs(): void {
 				add_host_dq_graphs($h['host_id'], $host_cpu_dq);
 			}
 			debug('Processing CPU');
+
+			// after the graphs: thresholds are made for graphed data sources only
+			hmib_thold_create_for_host((int) $h['host_id']);
 		}
 	} else {
 		debug('No Hosts Found');

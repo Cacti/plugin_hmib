@@ -1,0 +1,47 @@
+# Six snmpsim agents (UDP 1161-1166), one per core, serving every .snmprec file in ./data;
+# the file name is the community. Run from a directory holding ./data.
+x-snmpsim: &snmpsim
+  image: hmib-snmpsim:local
+  build:
+    context: .
+    dockerfile_inline: |
+      FROM python:3.12-alpine
+      RUN pip install --no-cache-dir snmpsim-lextudio==1.1.1
+      USER nobody
+  # The index cache is rebuilt at start; keep it off the disk.
+  tmpfs: /tmp
+  restart: unless-stopped
+  volumes:
+    - ./data:/data:ro
+  command:
+    - snmpsim-command-responder
+    - --data-dir=/data
+    - --cache-dir=/tmp/snmpsim
+    - --agent-udpv4-endpoint=0.0.0.0:1161
+    - --log-level=error
+
+services:
+  snmpsim1:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-1
+    ports: ["1161:1161/udp"]
+  snmpsim2:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-2
+    ports: ["1162:1161/udp"]
+  snmpsim3:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-3
+    ports: ["1163:1161/udp"]
+  snmpsim4:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-4
+    ports: ["1164:1161/udp"]
+  snmpsim5:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-5
+    ports: ["1165:1161/udp"]
+  snmpsim6:
+    <<: *snmpsim
+    container_name: hmib-snmpsim-6
+    ports: ["1166:1161/udp"]

@@ -25,6 +25,13 @@
 require_once(__DIR__ . '/includes/database.php');
 require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
+require_once(__DIR__ . '/includes/events.php');
+require_once(__DIR__ . '/includes/thresholds.php');
+require_once(__DIR__ . '/includes/remote.php');
+require_once(__DIR__ . '/includes/alarms.php');
+require_once(__DIR__ . '/includes/watch.php');
+require_once(__DIR__ . '/includes/remote_sync.php');
+require_once(__DIR__ . '/includes/thold.php');
 
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
@@ -63,11 +70,14 @@ function plugin_hmib_install(): void {
 	api_plugin_register_hook('hmib', 'hmib_get_cpu',          'hmib_get_cpu',               'setup.php');
 	api_plugin_register_hook('hmib', 'hmib_get_cpu_indexes',  'hmib_get_cpu_indexes',       'setup.php');
 	api_plugin_register_hook('hmib', 'hmib_get_disk',         'hmib_get_disk',              'setup.php');
+	api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
+	api_plugin_register_hook('hmib', 'replicate_out',         'hmib_replicate_out',         'setup.php');
 
 	api_plugin_register_realm('hmib', 'hmib.php', __('Host MIB Viewer', 'hmib'), 1);
-	api_plugin_register_realm('hmib', 'hmib_types.php', __('Host MIB Admin', 'hmib'), 1);
+	api_plugin_register_realm('hmib', 'hmib_types.php,hmib_watch.php', __('Host MIB Admin', 'hmib'), 1);
 
 	hmib_setup_table();
+	hmib_thold_templates_import();
 
 	include_once(__DIR__ . '/includes/intropage.php');
 	hmib_intropage_sync(true);
@@ -92,9 +102,18 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_ignore`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_collector_status`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarms`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarm_outbox`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch`');
+	// Sequences restart with new tables, so the next install needs a new identity.
+	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
+	db_execute("DELETE FROM settings WHERE name LIKE 'hmib\_remote\_sent\_%' OR name LIKE 'hmib\_remote\_asked\_%'");
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_state`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
+	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox')");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_processes`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_types`');
 }
@@ -184,6 +203,13 @@ function hmib_check_upgrade(): void {
 	$old     = db_fetch_cell("SELECT version FROM plugin_config WHERE directory='hmib'");
 
 	if ($current != $old) {
+		// adds hmib_watch.php to the existing admin realm, keeping its grants
+		api_plugin_register_realm('hmib', 'hmib_types.php,hmib_watch.php', __('Host MIB Admin', 'hmib'), 1);
+
+		// hooks added since the installed version; registered before they are enabled below
+		api_plugin_register_hook('hmib', 'global_settings_update', 'hmib_global_settings_update', 'setup.php');
+		api_plugin_register_hook('hmib', 'replicate_out', 'hmib_replicate_out', 'setup.php');
+
 		if (api_plugin_is_enabled('hmib')) {
 			// may sound ridiculous, but enables new hooks
 			api_plugin_enable_hooks('hmib');
@@ -209,6 +235,19 @@ function hmib_check_upgrade(): void {
 		db_execute('DELETE FROM plugin_hooks WHERE name="hmib" AND hook="config_form"');
 
 		hmib_collector_status_setup();
+		hmib_process_events_setup();
+		hmib_alarms_setup();
+		hmib_watch_setup();
+		hmib_convert_innodb();
+		hmib_hrswrun_index_setup();
+		hmib_type_frequency_setup();
+		hmib_processes_setup();
+		hmib_thold_templates_import();
+
+		// Due checks use each Device's last attempt, so these are unused.
+		foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
+			db_execute_prepared('DELETE FROM settings WHERE name = ?', ['hmib_' . $collector . '_lastrun']);
+		}
 	}
 }
 
@@ -241,10 +280,55 @@ function hmib_poller_bottom(): void {
 	global $config;
 	include_once($config['base_path'] . '/lib/poller.php');
 
-	exec_background(read_config_option('path_php_binary'), ' -q ' . $config['base_path'] . '/plugins/hmib/poller_hmib.php -M');
+	exec_background(read_config_option('path_php_binary'), ' -q' . hmib_remote_php_options() . ' ' . $config['base_path'] . '/plugins/hmib/poller_hmib.php -M');
 
-	include_once(__DIR__ . '/includes/intropage.php');
-	hmib_intropage_sync();
+	// The panels live in the main database, which a remote's poller does not use.
+	if (hmib_is_main()) {
+		include_once(__DIR__ . '/includes/intropage.php');
+		hmib_intropage_sync();
+	}
+}
+
+/**
+ * Global_settings_update hook: keeps the previous storage ignore pattern when the
+ * one just saved does not compile. Core has already stored the new value here, so
+ * the last good one is kept in a second setting.
+ *
+ * @return void
+ */
+function hmib_global_settings_update(): void {
+	if (!isset_request_var('hmib_alert_storage_ignore')) {
+		return;
+	}
+
+	$pattern = (string) get_nfilter_request_var('hmib_alert_storage_ignore');
+
+	if ($pattern === '' || hmib_storage_regex($pattern) !== null) {
+		set_config_option('hmib_alert_storage_ignore_valid', $pattern);
+
+		return;
+	}
+
+	// read as a row: a saved empty pattern differs from one never saved
+	$previous = db_fetch_row_prepared('SELECT value FROM settings WHERE name = ?', ['hmib_alert_storage_ignore_valid']);
+
+	set_config_option('hmib_alert_storage_ignore', $previous['value'] ?? HMIB_STORAGE_IGNORE_DEFAULT);
+
+	raise_message('hmib_alert_storage_ignore', __('The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept.', 'hmib'), MESSAGE_LEVEL_ERROR);
+}
+
+/**
+ * Validates a warning or critical level on the settings page. FILTER_VALIDATE_FLOAT
+ * would refuse a blank, which turns the level off.
+ *
+ * @param string $value The submitted value.
+ *
+ * @return string|false The value when blank or 0 to 100, otherwise false.
+ */
+function hmib_filter_level(string $value): string|false {
+	$valid = $value === '' || filter_var($value, FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => 0, 'max_range' => 100]]) !== false;
+
+	return $valid ? $value : false;
 }
 
 /**
@@ -282,6 +366,12 @@ function hmib_config_settings(): void {
 			'method'        => 'checkbox',
 			'default'       => ''
 			],
+		'hmib_remote_collection' => [
+			'friendly_name' => __('Remote Data Collectors Collect Their Own Devices', 'hmib'),
+			'description'   => __('Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device.', 'hmib'),
+			'method'        => 'checkbox',
+			'default'       => ''
+			],
 		'hmib_autodiscovery' => [
 			'friendly_name' => __('Automatically Discover Cacti Devices', 'hmib'),
 			'description'   => __('Do you wish to automatically scan for and add devices which support the Host Resource MIB from the Cacti host table?', 'hmib'),
@@ -306,6 +396,19 @@ function hmib_config_settings(): void {
 				180 => __('%d Days', 180, 'hmib'),
 				365 => __('%d Year', 1, 'hmib'),
 				730 => __('%d Years', 2, 'hmib')]
+			],
+		'hmib_events_retention_days' => [
+			'friendly_name' => __('Process Event Retention', 'hmib'),
+			'description'   => __('How long should the Process Events tab keep the start, stop, restart and reboot events of a process?', 'hmib'),
+			'method'        => 'drop_array',
+			'default'       => '30',
+			'array'         => [
+				0   => __('Never Purge', 'hmib'),
+				7   => __('%d Days', 7, 'hmib'),
+				30  => __('%d Days', 30, 'hmib'),
+				90  => __('%d Days', 90, 'hmib'),
+				180 => __('%d Days', 180, 'hmib'),
+				365 => __('%d Year', 1, 'hmib')]
 			],
 		'hmib_os_type_rows' => [
 			'friendly_name' => __('Default Row Count', 'hmib'),
@@ -352,6 +455,88 @@ function hmib_config_settings(): void {
 				30 => __('%d Processes', 30, 'hmib'),
 				40 => __('%d Processes', 40, 'hmib'),
 				50 => __('%d Processes', 50, 'hmib')]
+			],
+		'hmib_alert_header' => [
+			'friendly_name' => __('Alerting', 'hmib'),
+			'method'        => 'spacer',
+			],
+		'hmib_alert_cpu_warning' => [
+			'friendly_name' => __('CPU Warning Level (%)', 'hmib'),
+			'description'   => __('CPU use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '70',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
+			],
+		'hmib_alert_cpu_critical' => [
+			'friendly_name' => __('CPU Critical Level (%)', 'hmib'),
+			'description'   => __('CPU use at or above this percentage is critical.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '90',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
+			],
+		'hmib_alert_memory_warning' => [
+			'friendly_name' => __('Memory Warning Level (%)', 'hmib'),
+			'description'   => __('Memory use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '70',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
+			],
+		'hmib_alert_memory_critical' => [
+			'friendly_name' => __('Memory Critical Level (%)', 'hmib'),
+			'description'   => __('Memory use at or above this percentage is critical.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '90',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
+			],
+		'hmib_alert_storage_warning' => [
+			'friendly_name' => __('Storage Warning Level (%)', 'hmib'),
+			'description'   => __('Storage use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '70',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
+			],
+		'hmib_alert_storage_critical' => [
+			'friendly_name' => __('Storage Critical Level (%)', 'hmib'),
+			'description'   => __('Storage use at or above this percentage is critical.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '90',
+			'max_length'    => '5',
+			'size'          => '5',
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_level']
+			],
+		'hmib_alert_storage_ignore' => [
+			'friendly_name' => __('Ignored Storage Volumes', 'hmib'),
+			'description'   => __('Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => HMIB_STORAGE_IGNORE_DEFAULT,
+			'max_length'    => '255',
+			'size'          => '60'
+			],
+		'hmib_alert_collection_failures' => [
+			'friendly_name' => __('Collection Failures Before Alerting', 'hmib'),
+			'description'   => __('How many collections in a row must fail before an alert is raised?', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '3',
+			'max_length'    => '3',
+			'size'          => '5',
+			'filter'        => FILTER_VALIDATE_INT,
+			'options'       => ['options' => ['min_range' => 1]]
 			],
 		'hmib_autodiscovery_header' => [
 			'friendly_name' => __('Host Auto Discovery Frequency', 'hmib'),
@@ -552,10 +737,11 @@ function hmib_config_arrays(): void {
 	}
 
 	$menu[__('Management')]['plugins/hmib/hmib_types.php'] = __('OS Types', 'hmib');
+	$menu[__('Management')]['plugins/hmib/hmib_watch.php'] = __('Watch Lists', 'hmib');
 
 	if (function_exists('auth_augment_roles')) {
 		auth_augment_roles(__('Normal User'), ['hmib.php']);
-		auth_augment_roles(__('General Administration'), ['hmib_types.php']);
+		auth_augment_roles(__('General Administration'), ['hmib_types.php', 'hmib_watch.php']);
 	}
 
 	hmib_check_upgrade();
@@ -581,6 +767,7 @@ function hmib_draw_navigation_text($nav): array {
 	$nav['hmib.php:hardware']  = ['title' => __('Host MIB Hardware', 'hmib'), 'mapping' => '', 'url' => '', 'level' => '0'];
 	$nav['hmib.php:running']   = ['title' => __('Host MIB Running Processes', 'hmib'), 'mapping' => '', 'url' => '', 'level' => '0'];
 	$nav['hmib.php:history']   = ['title' => __('Host MIB Process Use History', 'hmib'), 'mapping' => '', 'url' => '', 'level' => '0'];
+	$nav['hmib.php:events']    = ['title' => __('Host MIB Process Events', 'hmib'), 'mapping' => '', 'url' => '', 'level' => '0'];
 	$nav['hmib.php:software']  = ['title' => __('Host MIB Software Inventory', 'hmib'), 'mapping' => '', 'url' => '', 'level' => '0'];
 	$nav['hmib.php:graphs']    = ['title' => __('Host MIB Graphs', 'hmib'), 'mapping' => '', 'url' => '', 'level' => '0'];
 
@@ -588,6 +775,11 @@ function hmib_draw_navigation_text($nav): array {
 	$nav['hmib_types.php:actions'] = ['title' => __('Actions', 'hmib'), 'mapping' => 'index.php:,hmib_types.php:', 'url' => 'hmib_types.php', 'level' => '2'];
 	$nav['hmib_types.php:edit']    = ['title' => __('(Edit)', 'hmib'), 'mapping' => 'index.php:,hmib_types.php:', 'url' => 'hmib_types.php', 'level' => '2'];
 	$nav['hmib_types.php:import']  = ['title' => __('Import', 'hmib'), 'mapping' => 'index.php:,hmib_types.php:', 'url' => 'hmib_types.php', 'level' => '2'];
+
+
+	$nav['hmib_watch.php:']        = ['title' => __('Host MIB Watch Lists', 'hmib'), 'mapping' => 'index.php:', 'url' => 'hmib_watch.php', 'level' => '1'];
+	$nav['hmib_watch.php:actions'] = ['title' => __('Actions', 'hmib'), 'mapping' => 'index.php:,hmib_watch.php:', 'url' => 'hmib_watch.php', 'level' => '2'];
+	$nav['hmib_watch.php:edit']    = ['title' => __('(Edit)', 'hmib'), 'mapping' => 'index.php:,hmib_watch.php:', 'url' => 'hmib_watch.php', 'level' => '2'];
 
 	return $nav;
 }
@@ -625,10 +817,10 @@ function hmib_show_tab(): void {
  * @param array $host_index The script-server argument array containing
  *                          'host_id' and 'index'.
  *
- * @return array|string The unmodified $host_index array when not
- *                      called by the script server or when the table
- *                      doesn't exist, otherwise the CPU load value (or
- *                      '0' if none found).
+ * @return array|string The unmodified $host_index array on a remote Data
+ *                      Collector, when not called by the script server,
+ *                      when the table doesn't exist or when it has no row
+ *                      for the processor, otherwise the CPU load value.
  *
  * @global bool $called_by_script_server Whether this call originated
  *                                      from Cacti's script server;
@@ -638,7 +830,8 @@ function hmib_show_tab(): void {
 function hmib_get_cpu(array $host_index): array|string {
 	global $called_by_script_server;
 
-	if (!db_table_exists('plugin_hmib_hrProcessor')) {
+	// A remote's local rows are only current while it is cut off; SNMP is always right there.
+	if (!hmib_is_main() || !db_table_exists('plugin_hmib_hrProcessor')) {
 		return $host_index;
 	}
 
@@ -668,11 +861,8 @@ function hmib_get_cpu(array $host_index): array|string {
 				[$host_id]);
 		}
 
-		if (empty($value)) {
-			return '0';
-		} else {
-			return $value;
-		}
+		// No row: ss_host_cpu.php then asks the device over SNMP (Cacti issue 5282).
+		return $value === false || $value === null ? $host_index : ($value ?: '0');
 	}
 }
 
@@ -686,9 +876,9 @@ function hmib_get_cpu(array $host_index): array|string {
  * @param array $host_index The script-server argument array containing
  *                          'host_id'.
  *
- * @return array|mixed The unmodified $host_index argument when the
- *                     plugin_hmib_hrProcessor table doesn't exist,
- *                     otherwise an array of available processor
+ * @return array|mixed The unmodified $host_index argument on a remote Data
+ *                     Collector or when the plugin_hmib_hrProcessor table
+ *                     doesn't exist, otherwise an array of available processor
  *                     indexes plus the 'Total' entry.
  *
  * @global bool $called_by_script_server Reserved/declared for parity
@@ -698,7 +888,7 @@ function hmib_get_cpu(array $host_index): array|string {
 function hmib_get_cpu_indexes(array $host_index) {
 	global $called_by_script_server;
 
-	if (!db_table_exists('plugin_hmib_hrProcessor')) {
+	if (!hmib_is_main() || !db_table_exists('plugin_hmib_hrProcessor')) {
 		return $host_index;
 	}
 
@@ -735,10 +925,10 @@ function hmib_get_cpu_indexes(array $host_index) {
  *                          'host_id', 'index', and 'arg' ('total' for
  *                          size, otherwise used space).
  *
- * @return array|string The unmodified $host_index array when not
- *                      called by the script server or when the table
- *                      doesn't exist, otherwise the requested storage
- *                      value (or '0' if none found).
+ * @return array|string The unmodified $host_index array on a remote Data
+ *                      Collector, when not called by the script server,
+ *                      when the table doesn't exist or when it has no row
+ *                      for the volume, otherwise the requested storage value.
  *
  * @global bool $called_by_script_server Whether this call originated
  *                                      from Cacti's script server;
@@ -748,7 +938,7 @@ function hmib_get_cpu_indexes(array $host_index) {
 function hmib_get_disk(array $host_index): array|string {
 	global $called_by_script_server;
 
-	if (!db_table_exists('plugin_hmib_hrStorage')) {
+	if (!hmib_is_main() || !db_table_exists('plugin_hmib_hrStorage')) {
 		return $host_index;
 	}
 
@@ -773,11 +963,8 @@ function hmib_get_disk(array $host_index): array|string {
 				[$host_id, $index]);
 		}
 
-		if (empty($value)) {
-			return '0';
-		} else {
-			return $value;
-		}
+		// No row: ss_host_disk.php then asks the device over SNMP (Cacti issue 5282).
+		return $value === false || $value === null ? $host_index : ($value ?: '0');
 	}
 }
 

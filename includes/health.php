@@ -33,7 +33,8 @@
  *   ok     the walk answered with rows
  *   empty  the agent answered, but the table came back with no rows; on a real
  *          host this is nearly always an SNMP view that hides the table
- *   failed the walk failed or timed out; the rows of the last good walk are kept
+ *   failed the walk failed or timed out, or the database refused its rows; the
+ *          rows of the last good walk are kept
  * A collector with no row has not run since the Device was added.
  */
 
@@ -55,7 +56,7 @@ function hmib_collector_status_setup(): void {
 		`last_success` timestamp NULL default NULL,
 		PRIMARY KEY (`host_id`, `collector`),
 		INDEX `status` (`status`))
-		ENGINE=MyISAM
+		ENGINE=InnoDB
 		COMMENT='Outcome of the last run of each Host MIB collector per Device';");
 }
 
@@ -80,26 +81,85 @@ function hmib_collectors(): array {
 /**
  * Records the outcome of one collector run for a Device. The last success time
  * only moves on an 'ok' run, so a failing collector shows how stale its data is.
+ * The last attempt is when the collection started, so a slow walk does not push
+ * the next due time back; the last success is when it was recorded.
  *
  * @param int    $host_id   The Cacti host id.
  * @param string $collector A key of hmib_collectors().
  * @param string $status    'ok', 'empty' or 'failed'.
  * @param int    $row_count The number of rows the walk returned.
- * @param string $message   The SNMP error, if any; shortened to fit.
+ * @param string $message   The reason of a failure, if any; shortened to fit.
+ * @param int|null $attempted When the attempt started, or null for now.
  *
  * @return void
  */
-function hmib_record_collector_status(int $host_id, string $collector, string $status, int $row_count = 0, string $message = ''): void {
+function hmib_record_collector_status(int $host_id, string $collector, string $status, int $row_count = 0, string $message = '', ?int $attempted = null): void {
 	db_execute_prepared('INSERT INTO plugin_hmib_collector_status
 		(host_id, collector, status, row_count, message, last_attempt, last_success)
-		VALUES (?, ?, ?, ?, ?, NOW(), IF(? = \'ok\', NOW(), NULL))
+		VALUES (?, ?, ?, ?, ?, FROM_UNIXTIME(COALESCE(?, UNIX_TIMESTAMP())), IF(? = \'ok\', NOW(), NULL))
 		ON DUPLICATE KEY UPDATE
 			status = VALUES(status),
 			row_count = VALUES(row_count),
 			message = VALUES(message),
-			last_attempt = NOW(),
+			last_attempt = VALUES(last_attempt),
 			last_success = IF(VALUES(status) = \'ok\', NOW(), last_success)',
-		[$host_id, $collector, $status, max(0, $row_count), substr(trim($message), 0, 255), $status]);
+		[$host_id, $collector, $status, max(0, $row_count), substr(trim($message), 0, 255), $attempted, $status]);
+}
+
+/**
+ * The collection frequency of one collector for a Device: the override of its
+ * OS type when set, otherwise the global setting.
+ *
+ * @param string     $collector A key of hmib_collectors().
+ * @param array|null $type_row  The Device's plugin_hmib_hrSystemTypes row, or null.
+ *
+ * @return int Seconds; 0 or less means the collector is disabled.
+ */
+function hmib_collector_frequency(string $collector, ?array $type_row): int {
+	return (int) ($type_row[$collector . '_freq'] ?? read_config_option('hmib_' . $collector . '_freq'));
+}
+
+/**
+ * Whether a collector should run now, judged from its last attempt, so a
+ * failing table keeps its own pace.
+ *
+ * @param string|null $last_attempt When it last ran, or null when never.
+ * @param int         $frequency    Seconds; 0 or less means disabled.
+ * @param int         $now          The current Unix time.
+ * @param bool        $force        Whether to run regardless, as with --force.
+ *
+ * @return bool
+ */
+function hmib_collector_due(?string $last_attempt, int $frequency, int $now, bool $force): bool {
+	if ($force) {
+		return true;
+	}
+
+	// 30 seconds of slack: a run starting slightly early must not skip a whole interval.
+	return $frequency > 0 && ($last_attempt === null || $now - strtotime($last_attempt) >= $frequency - 30);
+}
+
+/**
+ * When each collector of a Device last ran.
+ *
+ * @param int $host_id The Cacti host id.
+ *
+ * @return array<string, string> collector => ISO 8601 time.
+ */
+function hmib_collector_last_attempts(int $host_id): array {
+	$rows = db_fetch_assoc_prepared('SELECT collector, UNIX_TIMESTAMP(last_attempt) AS attempted
+		FROM plugin_hmib_collector_status
+		WHERE host_id = ?',
+		[$host_id]);
+
+	$attempts = [];
+
+	foreach ((array) $rows as $row) {
+		// With the offset, so the database and PHP time zones need not match.
+		$attempts[$row['collector']] = date('c', (int) $row['attempted']);
+	}
+
+	return $attempts;
 }
 
 /**
@@ -152,9 +212,14 @@ function hmib_get_collector_status(int $host_id): array {
 			WHERE host_id = ?',
 			[$host_id]);
 
+		// A failed read is not cached as a Device without rows.
+		if (!is_array($rows)) {
+			return [];
+		}
+
 		$cache[$host_id] = [];
 
-		foreach ((array) $rows as $row) {
+		foreach ($rows as $row) {
 			$cache[$host_id][$row['collector']] = $row;
 		}
 	}

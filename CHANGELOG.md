@@ -1,5 +1,26 @@
 ChangeLog
 
+--- develop ---
+* feature: Record when long-running processes start, stop or restart, and when a Device reboots, by comparing each running-process collection with the one before. Short-lived processes are left out: a process is only followed once one of its process ids was seen in two collections in a row. A new Process Events tab lists the events or, in its Stability view, ranks processes by restarts and stops with their average up time; the Device Dashboard has a Process Events card; 'Process Event Retention' (30 days by default) purges old events
+* feature: Alerts through the Alarm Manager plugin when a watched process is missing, SNMP collection keeps failing, a Device reboots, or CPU, memory or storage crosses a warning or critical level; a new Alarms view, a dashboard card and an Intropage panel show them
+* feature: Watch lists (Management, Watch Lists) name the processes that must be running, for any Device, one OS type or one Device
+* feature: CPU, memory and storage warning and critical levels, and a list of storage volumes to ignore, are settings; the dashboard colours follow the levels
+* feature: When thold 2.0 or later is enabled it takes over threshold alerting: hmib imports its thold templates, creates thresholds on its graphs and sends their alerts to each Device's thold Notification List
+* feature: Maintenance windows of the maint plugin suppress hmib alerts
+* feature: Remote Data Collectors can collect their own Devices ('Remote Data Collectors Collect Their Own Devices', off by default); a remote that cannot reach the main server keeps collecting and alerting through its own Alarm Manager, and sends its alarms and process events to the main server when it reconnects
+* feature: Set the collection frequencies per OS type
+* feature: Auto discovery checks Devices in parallel, newest first
+* feature: The plugin's tables are converted from MyISAM to InnoDB on upgrade
+* feature: A benchmark with simulated SNMP agents (tests/bench) to check collection time at scale
+* issue: A Device deleted while the Host MIB poller runs no longer leaves a process lock that holds up collection for up to 10 minutes
+* issue: When the database refuses the rows of a collection, the Device's stored rows of that table and their alarms are kept and Collection Health shows Failed; before, the stored rows were deleted and the collection counted as OK
+* issue: On the current Cacti 1.2.x the link from a Host MIB row to its Device lost the Device id; it opens the Device again
+* issue: Collecting running processes no longer reads and locks the whole running-process table for each Device: it is now indexed by Device
+* issue: Memory use no longer counts buffers and cache, so Linux Devices show lower memory use than before
+* issue: Cacti/cacti#5282 Fall back to SNMP in the Host CPU and Disk scripts when Host MIB has no data for a Device
+* note: Cacti 1.2.29 or later is required
+* note: Upgrading to 4.1.0 turns the 70% warning and 90% critical CPU, memory and storage levels on at once, so without thold the first collections can raise warnings across the fleet; set the levels blank before upgrading to start with them off (see README, Upgrade). With thold 2.0 or later enabled, hmib creates thresholds on every existing hmib graph, including Process Count at 500 and 1000 processes. The InnoDB conversion runs during the upgrade request: upgrade in a quiet period
+
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result
 

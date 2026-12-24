@@ -164,15 +164,3 @@ if (!class_exists('HmibFakeRegistry')) {
 		}
 	}
 }
-
-if (!function_exists('db_fetch_insert_id')) {
-	function db_fetch_insert_id($db_conn = false) {
-		$registry = $GLOBALS['__test_pdo'] ?? null;
-
-		if (!$registry instanceof HmibFakeRegistry) {
-			return false;
-		}
-
-		return $registry->insert_id ?? $registry->last_insert;
-	}
-}

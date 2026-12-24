@@ -61,6 +61,14 @@ it('reports that an upgrade always succeeds', function () {
 	expect(plugin_hmib_upgrade())->toBeTrue();
 });
 
+it('registers the watch list page in the admin realm on upgrade', function () {
+	$GLOBALS['__test_registered_realms'] = array();
+
+	plugin_hmib_upgrade();
+
+	expect(array_column($GLOBALS['__test_registered_realms'], 'file'))->toContain('hmib_types.php,hmib_watch.php');
+});
+
 it('reports that its dependencies are always satisfied', function () {
 	expect(hmib_check_dependencies())->toBeTrue();
 });
@@ -72,8 +80,22 @@ it('drops every table it owns on uninstall', function () {
 		return $call['fn'] === 'db_execute' && stripos($call['sql'], 'DROP TABLE') !== false;
 	});
 
-	expect(count($drops))->toBe(12);
+	expect(count($drops))->toBe(17);
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_collector_status');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_events');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_state');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarms');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarm_outbox');
+
+	// Core would drop the added columns of these tables, which are gone.
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox')");
+
+	// A kept UUID with restarted sequences would be dropped as stale by Alarm Manager.
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM settings WHERE name = 'hmib_instance_uuid'")
+		// What was sent to each remote goes; the setting itself stays, like every other.
+		->toContain("DELETE FROM settings WHERE name LIKE 'hmib\\_remote\\_sent\\_%' OR name LIKE 'hmib\\_remote\\_asked\\_%'");
+	expect(preg_grep('/hmib_remote_collection/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 });
 
 it('skips the version check on pages that do not need it', function () {
@@ -87,9 +109,12 @@ it('skips the version check on pages that do not need it', function () {
 it('re-enables hooks and updates plugin_config when the version drifts', function () {
 	hmib_test_mock_db('db_fetch_cell', 'plugin_config', '0.0.0');
 
+	$GLOBALS['__test_registered_hooks'] = array();
+
 	hmib_check_upgrade();
 
 	expect($GLOBALS['__test_enabled_hooks_calls'])->toBe(array('hmib'));
+	expect(array_column($GLOBALS['__test_registered_hooks'], 'hook'))->toBe(array('global_settings_update', 'replicate_out'));
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
 		return $call['fn'] === 'db_execute_prepared' && stripos($call['sql'], 'UPDATE plugin_config') !== false;
@@ -100,4 +125,37 @@ it('re-enables hooks and updates plugin_config when the version drifts', functio
 	expect($updates)->toHaveCount(2);
 	expect($updates[0]['params'])->toBe(array($info['version']));
 	expect($updates[1]['params'])->toBe(array($info['version'], $info['longname'], $info['author'], $info['homepage'], 'hmib'));
+});
+
+it('converts only validly named MyISAM tables when the version drifts', function () {
+	hmib_test_mock_db('db_fetch_cell', 'plugin_config', '0.0.0');
+	hmib_test_mock_db('db_fetch_assoc', 'information_schema', array(
+		array('name' => 'plugin_hmib_hrSWRun'),
+		array('name' => 'plugin_hmib_x` ENGINE=MEMORY; -- '),
+	));
+
+	hmib_check_upgrade();
+
+	$alters = array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), function ($sql) {
+		return strpos($sql, 'ENGINE=InnoDB') !== false && strpos($sql, 'ALTER TABLE') === 0;
+	});
+
+	expect(array_values($alters))->toBe(array('ALTER TABLE `plugin_hmib_hrSWRun` ENGINE=InnoDB'));
+});
+
+it('adds the frequency columns and drops the global last run settings on upgrade', function () {
+	$GLOBALS['__test_added_columns'] = array();
+	hmib_test_mock_db('db_fetch_cell', 'plugin_config', '0.0.0');
+
+	hmib_check_upgrade();
+
+	$collectors = array('hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor');
+
+	$deleted = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return $call['sql'] === 'DELETE FROM settings WHERE name = ?';
+	}));
+
+	expect(array_column(array_column($deleted, 'params'), 0))->toBe(array_map(fn ($name) => 'hmib_' . $name . '_lastrun', $collectors));
+	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array('event_id'), array_map(fn ($name) => $name . '_freq', $collectors), array('poller_id')));
+	expect(end($GLOBALS['__test_added_columns'])[0])->toBe('plugin_hmib_processes');
 });

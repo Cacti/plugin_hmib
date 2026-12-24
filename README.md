@@ -43,7 +43,7 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.0.3 | 1.2.25 |
+| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.1.0 | 1.2.29 |
 | [Published v4.0.3](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.3) | 4.0.3 | 1.2.25 |
 | [Published v4.0.2](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.2) | 4.0.2 | 1.2.25 |
 | [Published v4.0.1](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.1) | 4.0.1 | 1.2.25 |
@@ -60,8 +60,8 @@ See [CHANGELOG.md](https://github.com/Cacti/plugin_hmib/blob/develop/CHANGELOG.m
 
 ## Requirements
 
-* Cacti 1.2.25 or later.  The plugin's INFO file declares `compat = 1.2.25`, and
-  Cacti's Plugin Management page shows it as 'Requires: Cacti >= 1.2.25'.  The
+* Cacti 1.2.29 or later.  The plugin's INFO file declares `compat = 1.2.29`, and
+  Cacti's Plugin Management page shows it as 'Requires: Cacti >= 1.2.29'.  The
   current plugin supplies a compatibility helper for the Graphs tab on Cacti
   releases whose graph-template filter helper is otherwise loaded only by
   `graph_view.php`. This avoids the older undefined-function failure on 1.2.32.
@@ -84,8 +84,12 @@ See [CHANGELOG.md](https://github.com/Cacti/plugin_hmib/blob/develop/CHANGELOG.m
 * The Cacti poller.  The plugin starts its own poller at the end of every Cacti
   polling cycle, so Cacti's regular polling has to be running.
 
-* The plugin's INFO file does not declare support for remote data collectors
-  (`remote_collect:0`).
+* Remote data collectors are supported.  The main server collects their Devices,
+  or each remote collects its own; see 'Remote collectors'.
+
+* Optional: the Alarm Manager plugin to deliver alerts, thold to handle
+  threshold alerting, and maint to mute alerts in maintenance windows.  hmib
+  works without any of them.
 
 ### Locks and high availability
 
@@ -97,7 +101,8 @@ Galera cluster or a proxy that spreads connections over them, nor kept across a
 failover.  The registry is a table in the Cacti database, so it is shared by
 every node once it is InnoDB with a unique key on the task.  Until then Host
 MIB keeps its named locks, which are only safe when every Cacti connection goes
-to one database server.
+to one database server.  The run of a remote Data Collector is the exception:
+it holds a named lock on the remote's own database.
 
 #### The process registry must be InnoDB in an HA setup
 
@@ -106,7 +111,6 @@ to one database server.
 | 1.3.0 and later | Converted to InnoDB with the unique `task` key by the 1.3.0 upgrade; each row records its host | None |
 | 1.2.32 and later 1.2.x | Converted to InnoDB with the unique `task` key by Cacti itself, but its poller maintenance removes the live rows of other hosts (Cacti/cacti#9360) | Not supported for HA until that is fixed; Host MIB keeps its named locks — route every connection to one database server |
 | 1.2.29 to 1.2.31 | Created as `MEMORY`, keyed on the pid | Convert it by hand, as below, before relying on Host MIB's locks in an HA setup |
-| 1.2.25 to 1.2.28 | `MEMORY` | Not supported for HA; Host MIB keeps its named locks — route every connection to one database server or upgrade Cacti |
 
 On Cacti 1.2.29, 1.2.30 or 1.2.31 only, run the same change that 1.2.32 makes,
 once, against the Cacti database, on one node and while the Cacti poller is
@@ -183,11 +187,11 @@ Installing the plugin:
   and 51 Host Resources type names already in them;
 
 * registers two realms, 'Host MIB Viewer' (hmib.php) and 'Host MIB Admin'
-  (hmib_types.php), and grants them to the Cacti 'admin' account.  Give them to
+  (hmib_types.php and hmib_watch.php), and grants them to the Cacti 'admin' account.  Give them to
   other users from User Management: edit the user and open the Permissions tab;
 
 * adds a 'Host MIB' tab to Cacti's top tabs for users who have the Viewer realm,
-  an 'OS Types' page under Management, and a 'Host MIB' tab on Cacti's Settings
+  'OS Types' and 'Watch Lists' pages under Management, and a 'Host MIB' tab on Cacti's Settings
   page.
 
 After installing, turn the poller on: go to Cacti's Settings page, open the
@@ -257,12 +261,41 @@ Net-SNMP Device package; where one is missing, those Graphs are skipped.
 ### Upgrade
 
 Replace the plugin files and open Cacti's Plugin Management page or the Host MIB
-tab.  When the version in INFO differs from the one Cacti has stored, the plugin
+tab.  Upgrading to 4.1.0 also converts the plugin's MyISAM tables to InnoDB,
+creates the alarm and watch list tables, adds hmib_watch.php to the 'Host MIB
+Admin' realm, imports the thold templates when thold 2.0 or later is enabled,
+and removes the old `hmib_*_lastrun` settings of the collectors.  When the version in INFO differs from the one Cacti has stored, the plugin
 updates the stored version, enables its current hooks, adds the
 `total_time` column to plugin_hmib_hrSWRun_last_seen if it is missing, removes a
 retired `config_form` hook, and deletes the `tests` directory and `phpunit.xml`
 from the plugin directory.  It also writes a warning to the Cacti log for every
 top-level entry of the plugin directory that manifest.json does not list.
+
+Before upgrading to 4.1.0, note that:
+
+* **Threshold alerts start at once.**  The CPU, memory and storage levels
+  default to 70% (warning) and 90% (critical), and are live from the upgrade.
+  Without thold, the first collections can raise warnings across the fleet.  To
+  start with them off, set the levels blank before you upgrade:
+
+  ```sql
+  REPLACE INTO settings (name, value) VALUES
+    ('hmib_alert_cpu_warning', ''), ('hmib_alert_cpu_critical', ''),
+    ('hmib_alert_memory_warning', ''), ('hmib_alert_memory_critical', ''),
+    ('hmib_alert_storage_warning', ''), ('hmib_alert_storage_critical', '');
+  ```
+
+* **Remote collection is off.**  The main server collects every Device, also
+  those of remote Data Collectors, until you turn on 'Remote Data Collectors
+  Collect Their Own Devices'; see 'Remote collectors'.
+
+* **thold mode covers existing graphs.**  With thold 2.0 or later enabled, hmib
+  creates thresholds on every existing hmib CPU, storage and Process Count
+  graph, at most 200 per poller run.  Process Count thresholds warn at 500 and
+  are critical at 1000 processes.
+* **The InnoDB conversion runs in the upgrade request.**  Upgrade in a quiet
+  period; the larger the process tables, the longer it takes.  On the lab, where
+  hmib collected two Devices, each table took under 0.1 seconds.
 
 ### Uninstall
 
@@ -272,11 +305,12 @@ line:
     php cli/plugin_manage.php --plugin=hmib --disable
     php cli/plugin_manage.php --plugin=hmib --uninstall
 
-Uninstalling drops the plugin's tables and removes its hooks and realms, and
+Uninstalling drops the plugin's tables, including watch rules and alarms, and removes its hooks and realms, and
 its Intropage panels when Intropage is installed.  It
 leaves the saved 'Host MIB' settings, the indexes the plugin added to Cacti's
 data_input_data and snmp_query_graph tables, and everything the two Packages
-imported (templates, queries and script files).
+imported (templates, queries and script files).  The plugin's tables in a remote
+Data Collector's local database also stay.
 
 ## Using the plugin
 
@@ -304,6 +338,10 @@ The Host MIB tab has these pages:
 * Use History: for each Device and process name, when the process was last seen
   and for how long (days:hours:minutes) it has been seen running.  'Process
   History Retention' deletes the rows of processes not seen for that long.
+
+* Process Events: when long-running processes started, stopped or restarted,
+  and when a Device rebooted (see 'Process events'), and the Alarms view (see
+  'Alerting').
 
 * Graphs: Graphs of the Host MIB Devices.
 
@@ -336,6 +374,14 @@ type's 'Vendor snmp Object ID'.
   sysDescrMatch and sysObjectID) is skipped unless 'Allow Existing Rows to be
   Updated?' is checked.
 
+### Collection frequencies per OS type
+
+The OS type edit form under Management, OS Types, has a 'Collection Frequencies'
+section with one choice per table.  'Use global setting', the default, takes the
+frequency from the Settings page.  Whether a table is due is decided per Device,
+from the last time it was attempted, successful or not.  The OS type CSV export
+and import do not carry these frequencies.
+
 ### Settings
 
 Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
@@ -344,9 +390,11 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | Setting | Name | Default | Values |
 |---------|------|---------|--------|
 | hmib_enabled | Host MIB Poller Enabled | off | on, off |
+| hmib_remote_collection | Remote Data Collectors Collect Their Own Devices | off | on, off; see 'Remote collectors' |
 | hmib_autodiscovery | Automatically Discover Cacti Devices | on | on, off |
 | hmib_autopurge | Automatically Purge Devices | on | on, off |
 | hmib_history_retention_days | Process History Retention | Never Purge | Never Purge, 30, 90 or 180 days, 1 or 2 years |
+| hmib_events_retention_days | Process Event Retention | 30 days | Never Purge, 7, 30, 90 or 180 days, 1 year |
 | hmib_os_type_rows | Default Row Count | 10 | Cacti's row counts, or Default |
 | hmib_top_types | Default Top Host Types | 10 | 5, 8, 10, 15 |
 | hmib_top_processes | Default Top Processes | 10 | 5, 10, 20, 30 |
@@ -359,6 +407,14 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | hmib_hrStorage_freq | Storage Frequency | 1 hour | a frequency |
 | hmib_hrDevices_freq | Device Frequency | 1 hour | a frequency |
 | hmib_hrProcessor_freq | Processor Frequency | 5 minutes | a frequency |
+| hmib_alert_cpu_warning | CPU Warning Level (%) | 70 | a percentage up to 100; blank or 0 is off |
+| hmib_alert_cpu_critical | CPU Critical Level (%) | 90 | a percentage up to 100; blank or 0 is off |
+| hmib_alert_memory_warning | Memory Warning Level (%) | 70 | a percentage up to 100; blank or 0 is off |
+| hmib_alert_memory_critical | Memory Critical Level (%) | 90 | a percentage up to 100; blank or 0 is off |
+| hmib_alert_storage_warning | Storage Warning Level (%) | 70 | a percentage up to 100; blank or 0 is off |
+| hmib_alert_storage_critical | Storage Critical Level (%) | 90 | a percentage up to 100; blank or 0 is off |
+| hmib_alert_storage_ignore | Ignored Storage Volumes | `^/(snap\|run\|dev\|sys\|proc)(/\|$)\|squashfs\|tmpfs\|devfs` | a regular expression without delimiters; empty ignores none |
+| hmib_alert_collection_failures | Collection Failures Before Alerting | 3 | 1 or more |
 
 Auto discovery looks at the Cacti Devices that are enabled, not down, and have
 SNMP enabled, and adds the ones that answer for the Host MIB system group.  With
@@ -368,16 +424,17 @@ is deleted too.
 A discovered Device stays in hmib.  On each cycle its collectors run only while
 SNMP is still enabled for it and it still answers for the Host MIB system group;
 when it does not, the other walks are skipped.  When the walk of a table fails
-or times out, the stored rows of that table are kept.  An empty answer clears
-them only when the Device still answers a sysUpTime request.
+or times out, or the database refuses its rows, the stored rows of that table
+are kept.  An empty answer clears them only when the Device still answers a
+sysUpTime request.
 
 ### Collection health
 
 After every run of a collector the poller records its outcome for the Device in
 plugin_hmib_collector_status: OK (the walk returned rows, and how many), No
 Data (the agent answered but the table was empty) or Failed (the walk failed or
-timed out, with the SNMP error).  The last successful run is kept, so a failing
-collector shows how old its data is.
+timed out, with the SNMP error, or the database refused the rows).  The last
+successful run is kept, so a failing collector shows how old its data is.
 
 * The Devices tab has a Collection column: OK, Incomplete (a collector failed or
   returned no data), Failing (the Device no longer answers for the Host MIB
@@ -397,22 +454,230 @@ collector shows how old its data is.
 * Poll Now, on the Device Dashboard toolbar, collects every table of the Device
   straight away, whatever the collection frequencies, then updates its CPU,
   memory and OS type figures and reloads the Dashboard.  It needs the Host MIB
-  Admin realm, does not change when the scheduled collectors next run, does
+  Admin realm, counts as an attempt (the next scheduled collection of each table
+  is one interval later), never raises or recovers an alarm, does
   not add use time to the Use History of the running processes, and is
   refused while the Device is being collected.  It runs
   `poller_hmib.php --host-id=N --force --manual --poll-token=T` in the
   background as the web server user, and logs who started it.  The token names
   the run, so the Dashboard waits for that worker to finish rather than for any
-  collection of the Device, and says so if the worker stops part way.
+  collection of the Device, and says so if the worker stops part way.  For a
+  remote's Device that the remote collects, it records no process events (the
+  remote's next run does); see 'Remote collectors' for what it does while that
+  remote is cut off.
 
 No Data on a Device that certainly has processes or storage nearly always means
 the agent's SNMP view hides that part of the Host Resources MIB; see
 'Configuring the SNMP agent'.
 
+### Process events
+
+After each running-process collection the poller compares the processes of the
+Device with the previous collection, by process name and process id, and
+records events in plugin_hmib_hrSWRun_events.
+
+A Device runs many short-lived processes, such as cron jobs, shells and the
+Cacti poller's own children, that come and go between two collections.  To
+keep them out, a process name is only followed once it is up: one of its
+process ids was seen in two collections in a row.  Then:
+
+* Stop: an up process has no instance left.
+* Restart: an up process still runs, but none of its process ids survived, so
+  every instance was replaced between two collections.  A worker pool whose
+  workers change while its parent keeps running is not a restart.
+* Start: a process becomes up after not being up, such as a new service or a
+  stopped one that came back.  The processes already running when hmib first
+  collects a Device are not reported as started.
+* Reboot: at least 5 processes were up and 80% or more of them stopped or
+  restarted at once.  This is recorded as one event without a process name.
+
+Stop and restart events record how long the process had been up.  Events are
+only as fine as the 'Running Programs Frequency': a process that stops and
+starts again between two collections shows as a restart, and a process that
+lives shorter than one collection interval is never followed.  Nothing is
+compared when a collection fails or returns no processes.
+
+The Process Events tab lists the events (the Events view) or, in the Stability
+view, one row per Device and process with its restarts, stops and starts in the
+chosen range, its last event and how long it ran on average before stopping or
+restarting, most restarts first.  The Device Dashboard has a Process Events
+card with the restarts and stops of the last 7 days and the latest events; its
+header turns amber when a process stopped or restarted in the last day.
+'Process Event Retention' deletes older events.
+
+### Alerting
+
+hmib delivers alerts through the Alarm Manager plugin (event contract version
+1), which sends them on to email, Slack and so on.  hmib has no sender of its
+own.  It raises these alarms:
+
+| Alarm | Raised when | Severity | Recovers when |
+|-------|-------------|----------|---------------|
+| process_missing | a watch rule's process count is too low two collections in a row; see 'Watch lists' | the rule's | the count is met again |
+| collection_failed | a collector fails (or a table comes back empty) 'Collection Failures Before Alerting' times in a row while Cacti shows the Device up | major | it succeeds |
+| device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
+| cpu, memory, storage | use reaches the warning or critical level (CPU two collections in a row), while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
+
+Collection failures count for the system group on every Device, for running
+processes only when a watch rule applies to the Device, and for storage and
+processors only while hmib handles the thresholds.
+
+**Thresholds.**  These apply only while thold 2.0 or later is not enabled.  CPU is the
+average load of the processors, and raises an alarm only when it is at or over
+a level two collections in a row.  Memory is the used RAM without buffers and
+cache, as on the dashboard.  Storage is checked for each fixed disk or file
+system volume that does not match 'Ignored Storage Volumes'.  A level saved
+blank or 0 is off: no threshold, no alarm.  Settings changes take effect on the
+next main poller run.
+
+**Delivery.**  Each poller sends the alarms of its own Devices at the end of its
+run.  A delivery Alarm Manager does not accept is retried for up to 24 hours,
+then marked failed and logged; an event it rejects as invalid fails at once.
+Without Alarm Manager, alarms still show in hmib and nothing is sent.
+
+**Maintenance.**  With the maint plugin enabled, alerts of a Device in a
+maintenance window are not sent and the Alarms view shows them as Suppressed.
+A problem that is still there when the window ends is raised again.  A recovery
+is sent when its alert was delivered.
+
+The Process Events tab's Alarms view lists open alarms first, then recently
+closed ones, limited to the Devices you may see.  The Device Dashboard has an
+'Open Alarms' card, and Intropage a 'Host MIB alarms' panel.  Alarms of a
+disabled or down Device stay open, because its state is unknown.  Alarms of a
+Device removed from Cacti are recovered.  Finished deliveries are deleted after
+'Process Event Retention'.
+
+### Watch lists
+
+Management, Watch Lists ('Host MIB Admin' realm) names the processes that must
+be running.  A rule has:
+
+* a process name, as the Device reports it (case-sensitive, without any part
+  after a '/'), matched exactly or with the wildcards * and ?;
+* an optional OS type and an optional Device, 'Any' by default;
+* the minimum number running (default 1), a severity (default major), and a
+  description that is sent with the alarm.
+
+Rules are checked after each successful running-process collection.  A failed or
+empty one is never evaluated; a 'collection_failed' alarm covers that case.
+Deleting or disabling a rule recovers its open alarms.
+
+### thold mode
+
+thold mode requires thold 2.0 or later.  While it is enabled it handles
+threshold alerting.  hmib raises no CPU, memory or storage alarms of its own,
+and closes the open ones as 'threshold alerting moved to thold'.  Disable thold
+to get hmib's own thresholds back.  With an older thold enabled, hmib keeps
+alerting natively.
+
+Choose who is notified on each Device's page: set 'Threshold Up/Down Email
+Notification' to 'List Below' (or 'Global and List Below') and pick its
+'Notification List'.  On every main poller run hmib gives the thresholds made
+from its templates that list, the same one thold mails when the Device goes
+down or up.  A Device without one, or whose list is disabled or has no email
+addresses, **notifies nobody**.  A threshold you unlink from its template in
+thold keeps the list you give it.  thold 2.1 has no Alarm Manager integration,
+so these alerts are thold's emails, not Alarm Manager or Slack.  The other hmib
+alarms still go through Alarm Manager.
+
+On every main poller run hmib imports any of its thold templates that are
+missing and creates missing thresholds (at most 200 per run) on the graphs of
+its Devices.  Graph automation does not have to be on, but a CPU, volume or
+process count without a graph has no threshold, and so no alert.  The templates
+are:
+
+* Host MIB - CPU Utilization, with the CPU levels;
+* Host MIB - Storage Used Percent, with the storage levels, on the volumes that
+  are not ignored;
+* Host MIB - Process Count, warning at 500 and critical at 1000 processes.
+
+There is no memory template; create a memory threshold in thold if you want one.
+A metric with both levels off gets no thresholds, and existing ones are disabled.
+
+Changing an hmib level or the list applies the template again to the thresholds
+made from it.  That overwrites changes made to them, and re-enables a threshold
+disabled by hand, unless template propagation is turned off on that threshold.
+A deleted threshold is created again on the next run.
+
+### Remote collectors
+
+The setting 'Remote Data Collectors Collect Their Own Devices' (Settings, 'Host
+MIB' tab) decides who collects the Devices of a remote Data Collector.  It is
+off by default: the main server collects every Device, also those of remotes, so
+it has to reach them with SNMP.
+
+Turn it on to have each remote collect its own Devices, write to the main Cacti
+database and send its own alarms.  A remote whose main server goes out of reach
+then keeps collecting and alerting.  Before you turn it on:
+
+* Every enabled remote has to run Host MIB.  The main server leaves a remote's
+  Devices to it whether it runs or not, so the Devices of a remote that does not
+  run Host MIB are collected by nobody.  The main server still collects those of
+  a disabled Data Collector.
+
+* Install Alarm Manager on each remote, set up to send from there, and maint if
+  you use maintenance windows.  A remote sends the alarms of its Devices through
+  its own Alarm Manager, connected or not; the main server does not send them
+  for it.  Without it, they are never sent.
+
+* Leave the remote's 'Sync Interval' (Data Collectors page) enabled.  Cacti's
+  sync brings the remote the settings, OS types, watch lists and maintenance
+  windows it needs to work alone.
+
+A remote can only work alone once it holds a complete copy: those settings from
+a sync, and the state of its Devices, which it copies on every run that reaches
+the main server.  Until then a run that cannot reach the main server is skipped.
+
+**During an outage** the remote collects into its local database and raises and
+sends alarms as usual.  While thold 2.0 or later handles the thresholds, it
+raises no CPU, memory or storage alarms.  The main server's pages keep showing
+what they held before the outage, except for a Device you Poll Now there.
+
+**After reconnecting**, the remote sends its alarms and process events to the
+main server, then collects into the main database again.  That is usually one or
+two runs later, as Cacti first sends its own stored data and the remote stays on
+its local database until then.  The main server does not send again what the
+remote's Alarm Manager already accepted.
+What the remote collected during the outage (such as storage, processor and
+process figures, and installed software) stays on the remote and never appears
+on the main server.
+
+Limits:
+
+* When the network drops packets instead of refusing the connection, the run in
+  progress gives up after about 2 minutes, and local collection starts after
+  that.  Each run then starts about 12 seconds late, as Cacti tries the main
+  server first.
+
+* Update hmib on the main server first.  When the main server refuses the alarms
+  and process events of a remote with a newer version, the remote stays on its
+  local database, with a warning in the log on every run, until the main server
+  is updated.
+
+* Use History does not count the time a remote was cut off.
+
+* A cut-off remote still applies 'Process Event Retention': the main server
+  never gets process events, or records of finished alarm deliveries, that grew
+  older than that during the outage.  With 'Never Purge', they stay until the
+  remote reconnects.
+
+* Poll Now runs on the web server that takes the request.  From the main server
+  it collects a remote's Device itself, over SNMP, even while the remote is cut
+  off; from a cut-off remote it collects nothing.
+
+* Switching the setting off during an outage makes both servers collect: a
+  process event can be recorded twice, and an alarm that both raised can stay
+  open in the remote's Alarm Manager.
+
+After you switch the setting off, keep Host MIB running on the remotes: an alarm
+a remote raised is still updated and recovered through that remote's Alarm
+Manager.  Purging, summaries, graph automation and Intropage stay on the main
+server; only a cut-off remote purges its own events and alarm history.
+
 ### Intropage integration
 
-When the Intropage plugin is installed, every Fleet Dashboard card is also an
-Intropage panel that users can add to their dashboards.  Every panel is one
+When the Intropage plugin is installed, every Fleet Dashboard card, and the open
+alarms, is also an Intropage panel that users can add to their dashboards.  Every panel is one
 Intropage column wide (quarter-panel) and starts at the normal height:
 
 | Panel id | Title |
@@ -425,6 +690,7 @@ Intropage column wide (quarter-panel) and starts at the normal height:
 | hmib_fleet_ostypes | OS Type Distribution |
 | hmib_fleet_top_cpu | Top Processes by CPU |
 | hmib_fleet_top_memory | Top Processes by Memory |
+| hmib_alarms | Host MIB alarms |
 
 Like Intropage's own panels, a panel shows as many rows as the user's
 Intropage 'Number of lines' allows (twice as many at double height, three
@@ -474,7 +740,8 @@ sysContact, sysName, sysLocation):
 | Processors | .1.3.6.1.2.1.25.3.3.1 (hrProcessorTable) |
 
 Memory and swap use are computed from the hrStorage rows of type RAM and
-virtual memory.
+virtual memory.  Memory use leaves out the 'Memory buffers' and 'Cached memory'
+rows, when the agent reports them.
 
 ### Configuring the SNMP agent
 
@@ -524,11 +791,15 @@ Cacti runs as (see 'Command line').
 Created on install, dropped on uninstall: plugin_hmib_hrDevices,
 plugin_hmib_hrProcessor, plugin_hmib_hrSWInstalled, plugin_hmib_hrSWRun,
 plugin_hmib_hrSWRun_ignore, plugin_hmib_hrSWRun_last_seen,
-plugin_hmib_hrStorage, plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes,
-plugin_hmib_types and plugin_hmib_collector_status are MyISAM tables;
-plugin_hmib_processes, which locks the collector processes, is a MEMORY table.
-plugin_hmib_collector_status is also created by the first main poller run
-after an update, and its rows are purged with the Device's other rows.
+plugin_hmib_hrSWRun_events, plugin_hmib_hrSWRun_state, plugin_hmib_hrStorage,
+plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes, plugin_hmib_types,
+plugin_hmib_collector_status, plugin_hmib_alarms, plugin_hmib_alarm_outbox and
+plugin_hmib_watch are InnoDB tables; plugin_hmib_processes, which tracks the
+collector processes, is a MEMORY table.
+
+A remote that collects its own Devices also has these tables, and
+plugin_hmib_sync_outbox (changes waiting to go to the main server), in its local
+database.  They stay there after an uninstall.
 
 ### Command line
 
@@ -540,8 +811,9 @@ directory, as the user Cacti runs as.  All of them print their version with
     php plugins/hmib/poller_hmib.php --host-id=N [--seed=N] [-f] [--manual] [-d]
 
 poller_hmib.php is started by Cacti at the end of every polling cycle with -M,
-the master process.  It runs the auto discovery and the collectors that are due,
-starts one child process per Device (up to the Maximum Concurrent Collectors),
+the master process.  It runs the auto discovery (checking several Devices at
+once, newest first) and the collectors that are due, starts one child process
+per Device (up to the Maximum Concurrent Collectors),
 waits for them, assigns the OS Types, and then starts poller_graphs.php.  It
 holds a database lock for the whole run, so a master started while another is
 running exits.  Auto discovery, launching children and waiting for them all
@@ -553,7 +825,8 @@ memory and OS type figures as the master does for all Devices and adds no use
 time to the processes' Use History, `--poll-token` names the Poll Now run the
 child reports its progress to, and `-d` or `--debug` prints more.  `--key` and `--start` are
 passed from the master to the child, and `-fd` or `--force-discovery` is
-accepted and has no effect.
+accepted and has no effect.  A remote that cannot reach the main server also
+passes `--cut-off`, which makes the child use the remote's local database.
 
     php plugins/hmib/poller_graphs.php [--force] [--debug]
 
@@ -564,6 +837,46 @@ when 'Automatically Add New Graphs' is due; `--force` runs it regardless.
 
 Assigns the OS Types to all Devices, as described under 'Operating system
 types'.
+
+## Benchmark
+
+tests/bench/ measures collection time against simulated SNMP agents (snmpsim).
+[tests/bench/README.md](tests/bench/README.md) explains the simulator data and
+containers.  The tests directory is removed by an upgrade, so copy it back to
+the installed plugin first.  Then, from plugins/hmib/tests/bench on the Cacti
+server:
+
+    php bench_devices.php add --count=400 --target=<simulator host>
+    php bench_run.php --count=400 --mode=gated
+    php bench_run.php --count=400 --mode=sweep
+    php bench_devices.php remove
+
+The gate: 400 devices with every table except installed software
+(hrSWInstalled) due are collected in under 60 seconds, with nothing failed or
+empty, in 3 runs.  The installed software sweep is timed separately against 300
+seconds.
+
+Every main run ends by starting poller_graphs.php in the background.  With `-f`
+it is started with `--force` and creates graphs even when graph automation is
+off.  bench_run.php does not use `-f`; turn graph automation off, or let it
+finish between runs.
+
+Results on the lab (Cacti 1.2.32 with MariaDB on one 4-core, 8 GB server; six
+snmpsim containers on a separate 6-core host), December 2026:
+
+| Devices | Maximum Concurrent Collectors | gated (3 runs) | sweep |
+|---|---|---|---|
+| 400 | 30 | 58.5, 58.1, 58.1 s: passes | 80.3 s: passes |
+| 400 | 10 | 64.2, 64.8, 64.4 s | |
+| 500 | 30 to 50 | 72.6 to 74.6 s | |
+| 500 | 10 | 80.3 to 81.7 s | 103.3 s |
+
+Nothing failed and nothing was empty in any run.  With 30 or more collectors
+the Cacti server's CPU is the limit: hmib starts one PHP process per Device,
+and booting Cacti costs about 0.14 s of CPU of the 0.39 s a Device takes.  The
+simulators alone need 49 s to answer the gated tables of 500 devices.  A
+larger fleet needs more CPU on the Cacti server, a longer polling window, or
+a higher 'Maximum Concurrent Collectors' than the default 10.
 
 ## Translations
 

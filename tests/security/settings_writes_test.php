@@ -21,13 +21,13 @@ it('writes the poller settings through set_config_option()', function (string $f
 
 	expect($source)->not->toMatch('/INTO\s+settings/i');
 
+	// a remote's main run keeps these under its own name, see hmib_poller_setting()
 	foreach ($names as $name) {
-		expect($source)->toContain("set_config_option('" . $name . "', ");
+		expect($source)->toMatch("/set_config_option\\((hmib_poller_setting\\()?'" . $name . "'\\)?, /");
 	}
 })->with(array(
 	'main run' => array('poller_hmib.php', array(
-		'hmib_hrDevices_lastrun', 'hmib_hrSWRun_lastrun', 'hmib_hrSWRunPerf_lastrun', 'hmib_hrSWInstalled_lastrun',
-		'hmib_hrStorage_lastrun', 'hmib_hrProcessor_lastrun', 'hmib_autodiscovery_lastrun', 'stats_hmib',
+		'hmib_autodiscovery_lastrun', 'stats_hmib',
 	)),
 	'graph automation' => array('poller_graphs.php', array('hmib_automation_lastrun')),
 ));

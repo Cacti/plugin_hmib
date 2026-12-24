@@ -29,4 +29,4 @@ it('redirects the package source directories', function (string $directory) {
 	expect($response['status'])->toBe(302);
 	expect($response['headers']['location'] ?? array())->toBe(array('../index.php'));
 	expect($response['body'])->toBe('');
-})->with(array('scripts', 'resource', 'resource/script_server'));
+})->with(array('scripts', 'resource', 'resource/script_server', 'thold'));

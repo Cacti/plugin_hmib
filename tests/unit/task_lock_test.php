@@ -91,15 +91,16 @@ function task_lock_child(string $site, bool $ready, string $end): string {
 
 	file_put_contents($script, '<?php
 const HMIB_TASK_TIMEOUT = 1200;
-$config = array("poller_id" => 3, "library_path" => ' . var_export($GLOBALS['config']['library_path'], true) . ');
+$config = array("poller_id" => 1, "library_path" => ' . var_export($GLOBALS['config']['library_path'], true) . ');
 function cacti_process_registry_ensure_table() { return ' . var_export($ready, true) . '; }
 function cacti_process_registry_hostname() { return "poller-a"; }
 function register_process($type, $task, $taskid, $pid, $timeout) { return true; }
 function db_execute_prepared($sql, $params) { print preg_replace("/\s+/", " ", $sql) . " " . json_encode($params) . "\n"; return true; }
 function db_fetch_insert_id() { return 77; }
 function db_fetch_cell($sql) { print "$sql\n"; return 1; }
-function db_fetch_cell_prepared($sql, $params) { return 1; }
+function db_fetch_cell_prepared($sql, $params) { print "$sql " . json_encode($params) . "\n"; return 1; }
 require ' . var_export(realpath(__DIR__ . '/../../includes/locks.php'), true) . ';
+require ' . var_export(realpath(__DIR__ . '/../../includes/remote.php'), true) . ';
 ' . $functions . '
 print "locked " . var_export(' . $site . ', true) . "\n";
 ' . $end . "\n");
@@ -113,8 +114,37 @@ print "locked " . var_export(' . $site . ', true) . "\n";
 	return implode("\n", $output);
 }
 
+/**
+ * Loads hmib_host_lock() in a namespace of its own, where the shutdown
+ * function it registers can be caught and run by a test.
+ */
+function task_lock_load_captured(): void {
+	if (function_exists('HmibShutdown\\hmib_host_lock')) {
+		return;
+	}
+
+	$source = plugin_test_read_source('poller_hmib.php');
+
+	preg_match('/^function hmib_host_lock\(.*?^}\n/ms', $source, $match, PREG_OFFSET_CAPTURE);
+
+	$path = tempnam(sys_get_temp_dir(), 'hmib');
+
+	try {
+		// one line, so that the function starts on line 2 as the line map expects
+		file_put_contents($path, '<?php namespace HmibShutdown; function register_shutdown_function(callable $callback) { $GLOBALS["__shutdown"][] = $callback; }' . "\n" . $match[0][0]);
+
+		// as hmib_test_define_function() does, so that the lines count for poller_hmib.php
+		$GLOBALS['__hmib_function_map'][$path] = array('poller_hmib.php', 1 + substr_count(substr($source, 0, $match[0][1]), "\n"));
+
+		require $path;
+	} finally {
+		unlink($path);
+	}
+}
+
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/locks.php';
+	require_once __DIR__ . '/../../includes/remote.php';
 
 	foreach (array('hmib_poller_lock', 'hmib_poller_unlock', 'hmib_host_lock') as $fn) {
 		hmib_test_define_function('poller_hmib.php', $fn);
@@ -142,7 +172,7 @@ beforeEach(function () {
 	$GLOBALS['__registry_core_ready'] = true;
 	$GLOBALS['__registered']          = array();
 	$GLOBALS['__named']               = array();
-	$GLOBALS['config']['poller_id']   = 3;
+	$GLOBALS['config']['poller_id']   = 1;
 	$GLOBALS['__clock']               = array('now' => 1000.0, 'slept' => 0.0, 'on_sleep' => null);
 
 	// A core that converts the table and records each row's host.
@@ -405,16 +435,16 @@ it('loads core\'s lib/poller.php before deciding, so a web request decides as th
 
 /* The sites. */
 
-it('holds the main run in the registry on this poller, or reports it busy, without a named lock', function () {
+it('holds the main run in the registry, or reports it busy, without a named lock', function () {
 	task_lock_named();
 
 	expect(hmib_poller_lock())->toBeTrue();
-	expect($GLOBALS['__registry']->find(null, 'hmib', 'poller', 3, getmypid()))->toHaveCount(1);
+	expect($GLOBALS['__registry']->find(null, 'hmib', 'poller', 1, getmypid()))->toHaveCount(1);
 	expect(hmib_poller_lock())->toBeFalse();
 
 	// An expired entry goes on age alone, whatever its pid.
 	$GLOBALS['__registry']->rows = array();
-	$GLOBALS['__registry']->hold('poller', 3, getmypid(), true);
+	$GLOBALS['__registry']->hold('poller', 1, getmypid(), true);
 
 	expect(hmib_poller_lock())->toBeTrue();
 	expect($GLOBALS['__named'])->toBe(array());
@@ -461,6 +491,24 @@ it('holds a Device in the registry, or reports it busy, without a named lock', f
 	expect($GLOBALS['__named'])->toBe(array());
 });
 
+it('releases the Device lock when its process ends, unless the main server is lost', function (bool $lost, int $left) {
+	task_lock_load_captured();
+	$GLOBALS['__shutdown'] = array();
+
+	expect(\HmibShutdown\hmib_host_lock(49))->toBeTrue();
+	expect($GLOBALS['__shutdown'])->toHaveCount(1);
+
+	$GLOBALS['hmib_main_lost'] = $lost;
+
+	try {
+		$GLOBALS['__shutdown'][0]();
+	} finally {
+		unset($GLOBALS['hmib_main_lost'], $GLOBALS['__shutdown']);
+	}
+
+	expect($GLOBALS['__registry']->find(null, 'hmib', 'host', 49, getmypid()))->toHaveCount($left);
+})->with(array('connected' => array(false, 0), 'main lost' => array(true, 1)));
+
 it('keeps the named Device lock when the registry is not ready', function ($answer, bool $locked) {
 	$GLOBALS['__registry_core_ready'] = false;
 	task_lock_named($answer);
@@ -506,9 +554,9 @@ it('gives a registry lock back by its row id when its process ends, however it e
 	expect($output)->not->toContain('Warning');
 	expect($output)->not->toContain('_LOCK(');
 })->with(array(
-	'main run, done'      => array('hmib_poller_lock()', '"poller",3', ''),
-	'main run, exit'      => array('hmib_poller_lock()', '"poller",3', 'exit(0);'),
-	'main run, exception' => array('hmib_poller_lock()', '"poller",3', 'throw new RuntimeException("boom");'),
+	'main run, done'      => array('hmib_poller_lock()', '"poller",1', ''),
+	'main run, exit'      => array('hmib_poller_lock()', '"poller",1', 'exit(0);'),
+	'main run, exception' => array('hmib_poller_lock()', '"poller",1', 'throw new RuntimeException("boom");'),
 	'Device, done'        => array('hmib_host_lock(49)', '"host",49', ''),
 	'Device, exit'        => array('hmib_host_lock(49)', '"host",49', 'exit(0);'),
 	'Device, exception'   => array('hmib_host_lock(49)', '"host",49', 'throw new RuntimeException("boom");'),
@@ -518,6 +566,6 @@ it('releases the named main run lock when its process ends', function (string $e
 	$output = task_lock_child('hmib_poller_lock()', false, $end);
 
 	expect($output)->toContain('locked true');
-	expect($output)->toContain("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE()))");
+	expect($output)->toContain("SELECT RELEASE_LOCK(CONCAT('hmib_poller_', DATABASE(), '_', ?)) [1]");
 	expect($output)->not->toContain('DELETE FROM processes');
 })->with(array('done' => array(''), 'exit' => array('exit(0);'), 'exception' => array('throw new RuntimeException("boom");')));

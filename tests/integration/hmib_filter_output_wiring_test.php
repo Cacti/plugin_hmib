@@ -18,7 +18,8 @@ it('escapes host-type and OID-type description values used as option labels', fu
 
 	$required = [
 		"html_escape(\$h['description'])",
-		"html_escape(\$t['description'])",
+		// hmib_filter_select(), which prints the OID-type options
+		'html_escape((string) $name)',
 	];
 
 	foreach ($required as $fragment) {
