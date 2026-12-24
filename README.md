@@ -650,6 +650,11 @@ Limits:
   that.  Each run then starts about 12 seconds late, as Cacti tries the main
   server first.
 
+* Update hmib on the main server first.  When the main server refuses the alarms
+  and process events of a remote with a newer version, the remote stays on its
+  local database, with a warning in the log on every run, until the main server
+  is updated.
+
 * Use History does not count the time a remote was cut off.
 
 * A cut-off remote still applies 'Process Event Retention': the main server
