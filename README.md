@@ -425,16 +425,17 @@ is deleted too.
 A discovered Device stays in hmib.  On each cycle its collectors run only while
 SNMP is still enabled for it and it still answers for the Host MIB system group;
 when it does not, the other walks are skipped.  When the walk of a table fails
-or times out, the stored rows of that table are kept.  An empty answer clears
-them only when the Device still answers a sysUpTime request.
+or times out, or the database refuses its rows, the stored rows of that table
+are kept.  An empty answer clears them only when the Device still answers a
+sysUpTime request.
 
 ### Collection health
 
 After every run of a collector the poller records its outcome for the Device in
 plugin_hmib_collector_status: OK (the walk returned rows, and how many), No
 Data (the agent answered but the table was empty) or Failed (the walk failed or
-timed out, with the SNMP error).  The last successful run is kept, so a failing
-collector shows how old its data is.
+timed out, with the SNMP error, or the database refused the rows).  The last
+successful run is kept, so a failing collector shows how old its data is.
 
 * The Devices tab has a Collection column: OK, Incomplete (a collector failed or
   returned no data), Failing (the Device no longer answers for the Host MIB

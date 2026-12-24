@@ -33,7 +33,8 @@
  *   ok     the walk answered with rows
  *   empty  the agent answered, but the table came back with no rows; on a real
  *          host this is nearly always an SNMP view that hides the table
- *   failed the walk failed or timed out; the rows of the last good walk are kept
+ *   failed the walk failed or timed out, or the database refused its rows; the
+ *          rows of the last good walk are kept
  * A collector with no row has not run since the Device was added.
  */
 
@@ -87,7 +88,7 @@ function hmib_collectors(): array {
  * @param string $collector A key of hmib_collectors().
  * @param string $status    'ok', 'empty' or 'failed'.
  * @param int    $row_count The number of rows the walk returned.
- * @param string $message   The SNMP error, if any; shortened to fit.
+ * @param string $message   The reason of a failure, if any; shortened to fit.
  * @param int|null $attempted When the attempt started, or null for now.
  *
  * @return void

@@ -1995,8 +1995,11 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			$sql_insert .= ')';
 		}
 
-		if ($sql_insert != '') {
-			db_execute_prepared($sql_prefix . $sql_insert . $sql_suffix, $sql_params);
+		// Core has logged the error. The rows stay marked, which only the DELETE below reads.
+		if ($sql_insert != '' && !db_execute_prepared($sql_prefix . $sql_insert . $sql_suffix, $sql_params)) {
+			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, __('Database error, see the Cacti log', 'hmib'), $host['hmib_attempt_start'] ?? null);
+
+			return 'failed';
 		}
 
 		// remove old records
