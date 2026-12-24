@@ -4,7 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-12 18:15-0500\nPO-Revision-Date: 2026-12-21 05:07+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: Cacti\n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-12-23 19:39-0500\n"
+"PO-Revision-Date: 2026-12-21 05:07+0000\n"
+"Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
+"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\n"
+"Language: ka-GE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -46,7 +58,7 @@ msgstr "არასწორი"
 msgid "Present"
 msgstr "ახლა"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/summary.php
 msgid "Warning"
 msgstr "გაფრთხილება"
 
@@ -58,15 +70,15 @@ msgstr "დატესტვა"
 msgid "Down"
 msgstr "გამორთ"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "OS Type"
 msgstr "ოს-ის ტიპი"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "All"
 msgstr "ყველა"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/intropage.php
 msgid "Device"
 msgstr "მოწყობილობა"
 
@@ -75,36 +87,212 @@ msgid "Template"
 msgstr "შაბლონი"
 
 #: hmib.php
-msgid "Running Process History"
-msgstr "გაშვებული პროცესების ისტორია"
+msgid "Last 24 Hours"
+msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "Last %d Days"
+msgstr "%d დღე"
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "პროცესები"
+
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Go"
 msgstr "მიდი"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Clear"
 msgstr "გასუფთავება"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Search"
 msgstr "ძებნა"
+
+#: hmib.php
+msgid "View"
+msgstr ""
+
+#: hmib.php
+msgid "Events"
+msgstr ""
+
+#: hmib.php
+msgid "Stability"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Process"
 msgstr "პროცესი"
 
 #: hmib.php
+msgid "Event"
+msgstr ""
+
+#: hmib.php
+msgid "Range"
+msgstr ""
+
+#: hmib.php
 msgid "Entries"
 msgstr "ჩანაწერები"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Default"
 msgstr "ნაგულისხმევი"
 
 #: hmib.php
 msgid "Hostname"
 msgstr "ჰოსტის სახელი"
+
+#: hmib.php
+msgid "Restarts"
+msgstr ""
+
+#: hmib.php
+msgid "Stops"
+msgstr ""
+
+#: hmib.php
+msgid "Starts"
+msgstr ""
+
+#: hmib.php
+msgid "Average Up Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process ran, on average, before it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Event"
+msgstr "ბოლოს ნანახი"
+
+#: hmib.php
+msgid "Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process had been running when it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+msgid "Was Up For"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Installed"
+msgid "Instances"
+msgstr "დაყენებულია"
+
+#: hmib.php
+msgid "The number of processes of this name before and after the event."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "(Device reboot)"
+msgstr "მოწყობილობის დრაივერი"
+
+#: hmib.php
+msgid "Edit Device"
+msgstr "მოწყობილობის ჩასწორება"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "პროცესის ისტორია ვერ მოიძებნა"
+
+#: hmib.php
+msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr "რიგში"
+
+#: hmib.php
+msgid "Delivered"
+msgstr ""
+
+#: hmib.php
+msgid "Suppressed"
+msgstr ""
+
+#: hmib.php
+msgid "Skipped"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr "ჩავარდა"
+
+#: hmib.php includes/intropage.php
+msgid "Kind"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "SNMP ObjectID"
+msgid "Subject"
+msgstr "SNMP ObjectID"
+
+#: hmib.php hmib_watch.php includes/intropage.php
+#, fuzzy
+#| msgid "Never"
+msgid "Severity"
+msgstr "არასდროს"
+
+#: hmib.php
+msgid "Status"
+msgstr "სტატუსი"
+
+#: hmib.php
+msgid "Since"
+msgstr ""
+
+#: hmib.php
+msgid "Value / Threshold"
+msgstr ""
+
+#: hmib.php
+msgid "Delivery"
+msgstr ""
+
+#: hmib.php
+msgid "Open"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Recovering"
+msgid "Recovered"
+msgstr "მიმდინარეობს აღდგენა"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Hardware Found"
+msgid "No Alarms Found"
+msgstr "აპარატურა აღმოჩენილი არაა"
+
+#: hmib.php
+msgid "Running Process History"
+msgstr "გაშვებული პროცესების ისტორია"
 
 #: hmib.php
 msgid "Last Seen"
@@ -117,10 +305,6 @@ msgstr "დროის გამოყენება (დ:სთ:წთ)"
 #: hmib.php
 msgid "History"
 msgstr "ისტორია"
-
-#: hmib.php
-msgid "Edit Device"
-msgstr "მოწყობილობის ჩასწორება"
 
 #: hmib.php
 msgid "No Process History Found"
@@ -149,10 +333,6 @@ msgstr "მეხსიერება (მბ)"
 #: hmib.php
 msgid "Type"
 msgstr "ტიპი"
-
-#: hmib.php
-msgid "Status"
-msgstr "სტატუსი"
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -378,7 +558,7 @@ msgstr "პარკის დაფა"
 msgid "Summary"
 msgstr "შეჯამება"
 
-#: hmib.php includes/health.php
+#: hmib.php includes/health.php includes/summary.php
 msgid "Storage"
 msgstr "საცავი"
 
@@ -492,7 +672,7 @@ msgstr "მოწყობილობის ტიპების გარე�
 msgid "Process Summary Filter"
 msgstr "პროცესების შემაჯამებელი ფილტრი"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Process Name"
 msgstr "პროცესის სახელი"
 
@@ -579,12 +759,34 @@ msgid "Process Use History"
 msgstr "პროცესების გამოყენების ისტორია"
 
 #: hmib.php
+msgid "Open Alarms"
+msgstr ""
+
+#: hmib.php
 msgid "Hardware Devices"
 msgstr "აპარატურული მოწყობილობები"
 
 #: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "დაყენებული პროგრამები"
+
+#: hmib.php includes/intropage.php
+msgid "No open alarms"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts (7 days)"
+msgstr ""
+
+#: hmib.php
+msgid "Stops (7 days)"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No running processes recorded."
+msgid "No long-running process has started, stopped or restarted."
+msgstr "გაშვებული პროცესები ჩაწერილი არაა."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -598,7 +800,7 @@ msgstr "მართვის მისამართი"
 msgid "System Name"
 msgstr "სისტემის სახელი"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Description"
 msgstr "აღწერა"
 
@@ -656,7 +858,7 @@ msgstr "პროცესების მაქსიმუმი"
 msgid "Unlimited"
 msgstr "ულიმიტო"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "CPU"
 msgstr "CPU"
 
@@ -701,7 +903,7 @@ msgstr "საცავის ტომები ვერ მოიძებნ
 msgid "CPU (s)"
 msgstr "CPU (წმ)"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "Memory"
 msgstr "მეხსიერება"
 
@@ -717,7 +919,7 @@ msgstr "აპარატურული მოწყობილობებ�
 msgid "Installed Packages"
 msgstr "დაყენებული პაკეტები"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Name"
 msgstr "სახელი"
 
@@ -743,10 +945,6 @@ msgid "No Data"
 msgstr ""
 
 #: hmib.php
-msgid "Failed"
-msgstr "ჩავარდა"
-
-#: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
 msgstr ""
 
@@ -765,10 +963,6 @@ msgstr "მწკრივები"
 #: hmib.php
 msgid "Last Success"
 msgstr "ბოლო წარამატებული"
-
-#: hmib.php includes/health.php
-msgid "Pending"
-msgstr "რიგში"
 
 #: hmib.php setup.php
 msgid "Never"
@@ -949,7 +1143,7 @@ msgstr "არეალი"
 msgid "All Types"
 msgstr "ყველა ტიპი"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Delete"
 msgstr "წაშლა"
 
@@ -957,15 +1151,39 @@ msgstr "წაშლა"
 msgid "Duplicate"
 msgstr "დუბლირება"
 
+#: hmib_types.php setup.php
+msgid "Running Programs Frequency"
+msgstr "პროგრამების გაშვების სიხშირე"
+
+#: hmib_types.php setup.php
+msgid "Running Programs CPU/Memory Frequency"
+msgstr "გაშვებული პროგრამების CPU/მეხსიერების სიხშირე"
+
+#: hmib_types.php setup.php
+msgid "Installed Software Frequency"
+msgstr "დაყენებული პროგრამების სიხშირე"
+
+#: hmib_types.php setup.php
+msgid "Storage Frequency"
+msgstr "შენახვის სიხშირე"
+
+#: hmib_types.php setup.php
+msgid "Device Frequency"
+msgstr "მოწყობილობის სიხშირე"
+
+#: hmib_types.php setup.php
+msgid "Processor Frequency"
+msgstr "პროცესორის სიხშირე"
+
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "დააწკაპუნეთ 'გაგრძელება'-ზე შემდეგი ჰოსტის ტიპ(ებ)ის წასაშლელად"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Cancel"
 msgstr "გაუქმება"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Continue"
 msgstr "გაგრძელება"
 
@@ -1092,6 +1310,20 @@ msgid "Vendor snmp Object ID"
 msgstr "მწარმოებლის snmp Object ID"
 
 #: hmib_types.php
+#, fuzzy
+#| msgid "Host MIB Table Collection Frequencies"
+msgid "Collection Frequencies"
+msgstr "Host MIB ცხრილების შეგროვების სიხშირეები"
+
+#: hmib_types.php
+msgid "How often to collect this table from Devices of this type."
+msgstr ""
+
+#: hmib_types.php
+msgid "Use global setting"
+msgstr ""
+
+#: hmib_types.php
 #, php-format
 msgid "Host MIB OS Types [edit: %s]"
 msgstr "Host MIB OS ტიპები [რედაქტირება: %s]"
@@ -1151,6 +1383,251 @@ msgstr "გატანა"
 #: hmib_types.php
 msgid "Export Host Types to Share with Others"
 msgstr "ჰოსტის ტიპების გატანა სხვებისთვის გასაზიარებლად"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enable"
+msgstr "გაშვებადი"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "Disable"
+msgstr "გათიშულია"
+
+#: hmib_watch.php
+msgid "Exact"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Add card"
+msgid "Wildcard"
+msgstr "ბარათის დამატება"
+
+#: hmib_watch.php includes/summary.php
+msgid "Critical"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Major"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Minor"
+msgstr ""
+
+#: hmib_watch.php
+msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Delete the following Watch Rule(s)"
+msgstr "დააწკაპუნეთ 'გაგრძელება'-ზე შემდეგი ჰოსტის ტიპ(ებ)ის წასაშლელად"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Enable the following Watch Rule(s)"
+msgstr "დააწკაპუნეთ 'გაგრძელება'-ზე შემდეგი ჰოსტის ტიპ(ებ)ის წასაშლელად"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Disable the following Watch Rule(s)"
+msgstr "დააწკაპუნეთ 'გაგრძელება'-ზე შემდეგი ჰოსტის ტიპ(ებ)ის წასაშლელად"
+
+#: hmib_watch.php
+msgid "Watch Rule not found"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Any"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type (%d)"
+msgstr "ჰოსტის ტიპების წაშლა"
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Device %d"
+msgid "Deleted Device (%d)"
+msgstr "მოწყობილობა %d"
+
+#: hmib_watch.php
+msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Match"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No process use history recorded."
+msgid "How the process name is compared."
+msgstr "პროცესების გამოყენების ისტორია ჩაწერილი არაა."
+
+#: hmib_watch.php
+msgid "Only watch Devices of this OS type."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only watch this Device."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Running"
+msgid "Minimum Running"
+msgstr "გაშვებულია"
+
+#: hmib_watch.php
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+msgstr ""
+
+#: hmib_watch.php
+msgid "The severity of the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enabled"
+msgstr "გაშვებადი"
+
+#: hmib_watch.php
+msgid "Disabling a rule recovers its open alarms."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Sent with the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types [edit: %s]"
+msgid "Host MIB Watch Rule [edit: %s]"
+msgstr "Host MIB OS ტიპები [რედაქტირება: %s]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Types [new]"
+msgid "Host MIB Watch Rule [new]"
+msgstr "Host MIB OS ტიპები [ახალი]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Type Filters"
+msgid "Host MIB Watch List Filters"
+msgstr "Host MIB OS ტიპების ფილტრები"
+
+#: hmib_watch.php
+msgid "Minimum"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Watch Rules"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type"
+msgstr "ჰოსტის ტიპების წაშლა"
+
+#: hmib_watch.php
+msgid "No"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Yes"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No Devices Found"
+msgid "No Watch Rules Found"
+msgstr "მოწყობილობების პოვნა ვერ მოხერხდა"
+
+#: hmib_watch.php
+msgid "Rules"
+msgstr ""
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "device removed"
+msgstr "მოწყობილობის დრაივერი"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Storage"
+msgid "Storage %s"
+msgstr "საცავი"
+
+#: includes/alarms.php
+msgid "no threshold is set"
+msgstr ""
+
+#: includes/alarms.php
+msgid "collector no longer checked"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "warning %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "critical %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s at %.1f%% on %s (%s)"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported or monitored"
+msgstr ""
+
+#: includes/alarms.php
+msgid "threshold alerting moved to thold"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s keeps failing"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s succeeded"
+msgstr ""
+
+#: includes/events.php
+msgid "Restart"
+msgstr ""
+
+#: includes/events.php
+msgid "Stop"
+msgstr ""
+
+#: includes/events.php
+msgid "Start"
+msgstr ""
+
+#: includes/events.php
+msgid "Reboot"
+msgstr ""
 
 #: includes/health.php
 msgid "System"
@@ -1213,12 +1690,33 @@ msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
 msgstr ""
 
 #: includes/intropage.php
+#, fuzzy
+#| msgid "Host MIB Details"
+msgid "Host MIB alarms"
+msgstr "Host MIB დეტალები"
+
+#: includes/intropage.php
+msgid "The open Host MIB alarms of the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
 msgid "This card is too large to show here."
 msgstr ""
 
 #: includes/intropage.php
 msgid "Open the Fleet Dashboard"
 msgstr "პარკის დაფის გახსნა"
+
+#: includes/intropage.php includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr "კიდევ +%s"
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Hardware"
+msgid "View alarms"
+msgstr "აპარატურის ნახვა"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
@@ -1259,11 +1757,6 @@ msgstr "ტოპ პროცესები CPU-ს მიხედვით"
 #: includes/summary.php
 msgid "Top Processes by Memory"
 msgstr "ტოპ პროცესები მეხსიერების მიხედვით"
-
-#: includes/summary.php
-#, php-format
-msgid "+%s more"
-msgstr "კიდევ +%s"
 
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
@@ -1319,6 +1812,55 @@ msgstr "შედარებითი"
 msgid "No process statistics recorded."
 msgstr "პროცესის სტატისტიკა ჩაწერილი არაა."
 
+#: includes/summary.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Missing"
+msgstr "პროცესები"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Device %d"
+msgid "Device Reboot"
+msgstr "მოწყობილობა %d"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Collection"
+msgid "Collection Failed"
+msgstr "კოლექცია"
+
+#: includes/summary.php
+msgid "Info"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule no longer applies"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: %d of %d required \"%s\" processes running"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule removed"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "%s appears to have rebooted (%d of %d long-running processes restarted)"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "No data for column %s"
+msgstr ""
+
+#: poller_hmib.php
+msgid "Database error, see the Cacti log"
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "ჰოსტის MIB-ების დამთვალიერებელი"
@@ -1326,6 +1868,10 @@ msgstr "ჰოსტის MIB-ების დამთვალიერებ
 #: setup.php
 msgid "Host MIB Admin"
 msgstr "ჰოსტის MIB-ის ადმინი"
+
+#: setup.php
+msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
 
 #: setup.php
 msgid "Host MIB"
@@ -1342,6 +1888,14 @@ msgstr "Host MIB შემგროვებელი ჩართულია"
 #: setup.php
 msgid "Check this box, if you want Host MIB polling to be enabled.  Otherwise, the poller will not function."
 msgstr "მონიშნეთ ეს ველი, თუ გსურთ Host MIB გამოკითხვის ჩართვა. წინააღმდეგ შემთხვევაში, შემგროვებელი არ იმუშავებს."
+
+#: setup.php
+msgid "Remote Data Collectors Collect Their Own Devices"
+msgstr ""
+
+#: setup.php
+msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
+msgstr ""
 
 #: setup.php
 msgid "Automatically Discover Cacti Devices"
@@ -1387,6 +1941,16 @@ msgid "%d Years"
 msgstr "%d წელი"
 
 #: setup.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Event Retention"
+msgstr "პროცესების ისტორიის შენახვის ვადა"
+
+#: setup.php
+msgid "How long should the Process Events tab keep the start, stop, restart and reboot events of a process?"
+msgstr ""
+
+#: setup.php
 msgid "Default Row Count"
 msgstr "მწკრივების ნაგულისხმევი რაოდენობა"
 
@@ -1428,6 +1992,82 @@ msgstr "შემგროვებელი პროცესების რ�
 #, php-format
 msgid "%d Process"
 msgstr "%d პროცესი"
+
+#: setup.php
+#, fuzzy
+#| msgid "Testing"
+msgid "Alerting"
+msgstr "დატესტვა"
+
+#: setup.php
+msgid "CPU Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Leave blank or set to 0 to turn this level off."
+msgstr ""
+
+#: setup.php
+msgid "CPU Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Memory Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Memory Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Storage Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Storage Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Storage Volumes"
+msgid "Ignored Storage Volumes"
+msgstr "საცავის ტომები"
+
+#: setup.php
+msgid "Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none."
+msgstr ""
+
+#: setup.php
+msgid "Collection Failures Before Alerting"
+msgstr ""
+
+#: setup.php
+msgid "How many collections in a row must fail before an alert is raised?"
+msgstr ""
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -1473,48 +2113,24 @@ msgid "Host MIB Table Collection Frequencies"
 msgstr "Host MIB ცხრილების შეგროვების სიხშირეები"
 
 #: setup.php
-msgid "Running Programs Frequency"
-msgstr "პროგრამების გაშვების სიხშირე"
-
-#: setup.php
 msgid "How often do you want to scan running software?"
 msgstr "რა სიხშირით გსურთ გაშვებული პროგრამების სკანირება?"
-
-#: setup.php
-msgid "Running Programs CPU/Memory Frequency"
-msgstr "გაშვებული პროგრამების CPU/მეხსიერების სიხშირე"
 
 #: setup.php
 msgid "How often do you want to scan running software for performance data?"
 msgstr "რა სიხშირით გსურთ გაშვებული პროგრამების სკანირება წარმადობის მონაცემებისთვის?"
 
 #: setup.php
-msgid "Installed Software Frequency"
-msgstr "დაყენებული პროგრამების სიხშირე"
-
-#: setup.php
 msgid "How often do you want to scan for installed software?"
 msgstr "რა სიხშირით გსურთ დაყენებული პროგრამების სკანირება?"
-
-#: setup.php
-msgid "Storage Frequency"
-msgstr "შენახვის სიხშირე"
 
 #: setup.php
 msgid "How often do you want to scan for Storage performance data?"
 msgstr "რა სიხშირით გსურთ საცავის წარმადობის მონაცემების სკანირება?"
 
 #: setup.php
-msgid "Device Frequency"
-msgstr "მოწყობილობის სიხშირე"
-
-#: setup.php
 msgid "How often do you want to scan for Device performance data?"
 msgstr "რა სიხშირით გსურთ მოწყობილობის წარმადობის მონაცემების სკანირება?"
-
-#: setup.php
-msgid "Processor Frequency"
-msgstr "პროცესორის სიხშირე"
 
 #: setup.php
 msgid "How often do you want to scan for Processor performance data?"
@@ -1533,6 +2149,10 @@ msgstr "%d წუთი"
 #: setup.php
 msgid "Management"
 msgstr "მართვა"
+
+#: setup.php
+msgid "Watch Lists"
+msgstr ""
 
 #: setup.php
 msgid "Normal User"
@@ -1575,6 +2195,12 @@ msgid "Host MIB Process Use History"
 msgstr "Host MIB პროცესის გამოყენების ისტორია"
 
 #: setup.php
+#, fuzzy
+#| msgid "Host MIB Process Use History"
+msgid "Host MIB Process Events"
+msgstr "Host MIB პროცესის გამოყენების ისტორია"
+
+#: setup.php
 msgid "Host MIB Software Inventory"
 msgstr "Host MIB პროგრამების ინვენტარი"
 
@@ -1589,6 +2215,12 @@ msgstr "Host MIB OS ტიპები"
 #: setup.php
 msgid "(Edit)"
 msgstr "(ჩასწორება)"
+
+#: setup.php
+#, fuzzy
+#| msgid "Host MIB Graphs"
+msgid "Host MIB Watch Lists"
+msgstr "Host MIB გრაფიკები"
 
 #~ msgid "Choose an action:"
 #~ msgstr "აირჩიეთ მოქმედება:"
