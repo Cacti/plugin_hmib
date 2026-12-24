@@ -1262,6 +1262,134 @@ it('does not record or alert the outage twice', function () {
 	expect(hmib_test_notes($local))->toBe(array());
 });
 
+/** The process events of a server, as "event name", oldest first. */
+function hmib_test_events_of(PDO $server): array {
+	return array_column(hmib_test_rows_on($server, "SELECT CONCAT(event, ' ', name) AS line FROM plugin_hmib_hrSWRun_events ORDER BY id"), 'line');
+}
+
+it('does not record a stop twice when the link drops before the run ends', function () {
+	[$main, $local] = hmib_test_upload_servers();
+	$now = time();
+
+	foreach (array($main, $local) as $server) {
+		hmib_test_running($server, array('cron' => 9));
+	}
+
+	// No copy at the end of this run.
+	expect(array_column(hmib_track_process_events(9002, $now - 60), 'event'))->toBe(array('stop'));
+
+	$again = hmib_test_cut_off(fn () => hmib_track_process_events(9002, $now));
+	expect(hmib_sync_send())->toBeTrue();
+	expect(hmib_test_events_of($main))->toBe(array('stop sshd'));
+	expect($again)->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+});
+
+it('stores the process state of a connected run in its local database at once', function () {
+	[$main, $local] = hmib_test_upload_servers();
+	$state  = 'SELECT * FROM plugin_hmib_hrSWRun_state WHERE host_id IN (9002, 9003) ORDER BY host_id, name';
+	$before = array_diff_key(hmib_test_state_of($local), array('plugin_hmib_hrSWRun_state' => 0));
+	hmib_test_running($main, array('cron' => 9));
+	hmib_track_process_events(9002);
+
+	// The one of that Device, and nothing else.
+	expect(hmib_test_rows_on($local, $state))->toHaveCount(3)->toBe(hmib_test_rows_on($main, $state));
+	expect(array_diff_key(hmib_test_state_of($local), array('plugin_hmib_hrSWRun_state' => 0)))->toBe($before);
+	expect(hmib_test_notes($local))->toBe(array());
+});
+
+it('records a stop of the outage once when the link dropped before the run ended', function () {
+	[$main, $local] = hmib_test_upload_servers();
+	$now = time();
+	hmib_test_running($main, array('cron' => 9));
+	hmib_track_process_events(9002, $now - 120);
+
+	// cron is up since the run that was cut short.
+	hmib_test_running($local, array('other' => 5));
+	hmib_test_cut_off(function () use ($now) {
+		hmib_track_process_events(9002, $now - 60);
+		hmib_track_process_events(9002, $now);
+	});
+
+	expect(hmib_sync_send())->toBeTrue();
+	expect(hmib_test_events_of($main))->toBe(array('stop sshd', 'stop cron', 'start other'));
+	expect(hmib_test_events_of($local))->toBe(array());
+});
+
+it('leaves the local process state alone when main refuses a write', function (string $refused) {
+	[$main, $local] = hmib_test_upload_servers();
+	hmib_test_running($main, array('cron' => 9));
+	$before = hmib_test_state_of($local);
+
+	hmib_test_mock_db('db_execute_prepared', fn ($sql, $params, $conn) => $conn === $main && str_contains($sql, 'plugin_hmib_hrSWRun_'), fn ($sql) => !str_starts_with($sql, $refused));
+
+	expect(array_column(hmib_track_process_events(9002), 'event'))->toBe(array('stop'));
+	expect(hmib_test_state_of($local))->toBe($before);
+	expect(array_column($GLOBALS['__test_db_calls'], 'conn'))->toBe(array($main, $main, $main));
+})->with(array(
+	'event'     => array('INSERT INTO plugin_hmib_hrSWRun_events'),
+	'old state' => array('DELETE FROM plugin_hmib_hrSWRun_state'),
+	'new state' => array('INSERT INTO plugin_hmib_hrSWRun_state'),
+));
+
+it('goes on when the local process state cannot be written', function (string $needle) {
+	// A real table, see hmib_test_local_server().
+	$real = array('plugin_hmib_hrSWRun_state');
+	hmib_test_snapshot($real);
+
+	try {
+		[$main, $local] = hmib_test_upload_servers($real);
+		$state  = 'SELECT * FROM plugin_hmib_hrSWRun_state ORDER BY host_id, name';
+		$before = hmib_test_rows_on($local, $state);
+		hmib_test_running($main, array('cron' => 9));
+
+		hmib_test_mock_db('db_execute_prepared', fn ($sql, $params, $conn) => $conn === $local && str_starts_with($sql, $needle), false);
+		$GLOBALS['__test_db_error'] = 'lock wait';
+
+		expect(array_column(hmib_track_process_events(9002), 'event'))->toBe(array('stop'));
+		unset($GLOBALS['__test_db_error']);
+
+		expect(hmib_test_events_of($main))->toBe(array('stop sshd'));
+		expect(hmib_test_rows_on($main, 'SELECT name FROM plugin_hmib_hrSWRun_state WHERE host_id = 9002'))->toBe(array(array('name' => 'cron')));
+		expect($before)->toHaveCount(4)->toBe(hmib_test_rows_on($local, $state));
+		expect($local->inTransaction())->toBeFalse();
+		expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+		expect($GLOBALS['__test_cacti_log'][0])->toStartWith('WARNING')->toContain('Device[9002]')->toContain('lock wait');
+
+		// Core neither logs nor retries, and nothing but the rollback follows the failure.
+		$calls = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['conn'] === $local));
+		expect(array_filter($calls, fn ($call) => ($call['log'] ?? true) !== false))->toBe(array());
+		expect(preg_grep('/^' . $needle . '/', array_column($calls, 'sql')))->toHaveCount(1);
+		expect($calls[count($calls) - 2]['sql'])->toStartWith($needle);
+		expect(end($calls)['sql'])->toBe('ROLLBACK');
+	} finally {
+		hmib_test_restore($real);
+	}
+})->with(array('START TRANSACTION', 'DELETE FROM', 'INSERT INTO', 'COMMIT'));
+
+it('writes the process state to main alone', function (Closure $track) {
+	[$main, $local] = hmib_test_upload_servers();
+	hmib_test_running($main, array('cron' => 9));
+	$before = hmib_test_state_of($local);
+
+	expect(array_column($track($local), 'event'))->toBe(array('stop'));
+	expect(hmib_test_state_of($local))->toBe($before);
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['conn'] === $local))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+})->with(array(
+	'on main'              => array(fn () => hmib_test_as_main(fn () => hmib_track_process_events(9002))),
+	'setting off'          => array(function () {
+		$GLOBALS['__test_config']['hmib_remote_collection'] = '';
+
+		return hmib_track_process_events(9002);
+	}),
+	'without local tables' => array(function (PDO $local) {
+		hmib_test_mock_db('db_fetch_cell_prepared', fn ($sql, $params, $conn, $log) => $conn === $local && !$log && str_starts_with($sql, 'SHOW TABLES'), '');
+
+		return hmib_track_process_events(9002);
+	}),
+));
+
 it('tells process names apart that the database takes for one', function (string $first, string $second, array $stored, bool $cut_off) {
 	[$main, $local] = hmib_test_upload_servers();
 	$server = $cut_off ? $local : $main;

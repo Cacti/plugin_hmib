@@ -239,9 +239,10 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 
 	$result = hmib_process_events_diff($state, $current, $now);
 
-	// Connected, core logs a failed statement and the others still run. Cut off,
-	// nothing runs after a failure, and core does not log it: it would also retry
-	// it, outside the transaction the server has rolled back.
+	// Connected, core logs a failed statement and the others still run; $ok says
+	// whether all of them worked. Cut off, nothing runs after a failure, and core
+	// does not log it: it would also retry it, outside the transaction the server
+	// has rolled back.
 	$connected = !hmib_is_cut_off();
 	$ok        = $connected || db_execute('START TRANSACTION');
 
@@ -250,22 +251,22 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 			(host_id, name, event, instances_before, instances_after, up_seconds, time)
 			VALUES (?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?))',
 			[$host_id, $event['name'], $event['event'], $event['before'], $event['after'], $event['up_seconds'], $now], $connected)
-			&& hmib_sync_note('event', (int) db_fetch_insert_id());
+			&& hmib_sync_note('event', (int) db_fetch_insert_id()) && $ok;
 	}
 
-	$ok = ($connected || $ok) && db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id], $connected);
+	$ok = ($connected || $ok) && db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id], $connected) && $ok;
+
+	$rows = [];
+
+	foreach ($result['state'] as $name => $entry) {
+		$rows[] = ['host_id' => $host_id, 'name' => (string) $name, 'pids' => implode(',', $entry['pids']), 'up' => $entry['up'] ? 1 : 0, 'since' => $entry['since'], 'is_new' => $entry['new'] ? 1 : 0];
+	}
 
 	// Keep each statement a reasonable size on Devices with many processes.
-	foreach (array_chunk($result['state'], 200, true) as $entries) {
-		$params = [];
-
-		foreach ($entries as $name => $entry) {
-			array_push($params, $host_id, (string) $name, implode(',', $entry['pids']), $entry['up'] ? 1 : 0, $entry['since'], $entry['new'] ? 1 : 0);
-		}
-
+	foreach (array_chunk($rows, 200) as $chunk) {
 		$ok = ($connected || $ok) && db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_state
 			(host_id, name, pids, up, since, is_new)
-			VALUES ' . implode(', ', array_fill(0, cacti_sizeof($entries), '(?, ?, ?, ?, ?, ?)')), $params, $connected);
+			VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?, ?, ?, ?, ?)')), array_merge(...array_map('array_values', $chunk)), $connected) && $ok;
 	}
 
 	if (!$connected && !($ok && hmib_sync_note('baseline', $host_id) && db_execute('COMMIT', false))) {
@@ -275,6 +276,10 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 		cacti_log('WARNING: Process events of Device[' . $host_id . '] not recorded, the next collection finds them again: ' . $error, false, 'HMIB');
 
 		return [];
+	}
+
+	if ($connected && $ok) {
+		hmib_sync_process_state($host_id, $rows);
 	}
 
 	return $result['events'];

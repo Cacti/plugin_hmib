@@ -650,6 +650,35 @@ function hmib_sync_state_copy(): bool {
 }
 
 /**
+ * Copies the process state of one Device, which the main server has just taken,
+ * into this remote's local database: when the link drops before the run gets to
+ * hmib_sync_state_copy(), the next run would record the same events again. Does
+ * nothing on the main poller, with remote collection off or without local tables.
+ *
+ * @param int   $host_id The Cacti host id.
+ * @param array $rows    All process state rows of the Device.
+ *
+ * @return void A failure is logged; the copy at the end of a run repairs it.
+ */
+function hmib_sync_process_state(int $host_id, array $rows): void {
+	global $local_db_cnn_id;
+
+	if (hmib_is_main() || !hmib_remote_collection() || !hmib_sync_table_exists('plugin_hmib_hrSWRun_state', $local_db_cnn_id)) {
+		return;
+	}
+
+	try {
+		hmib_sync_run('START TRANSACTION', [], $local_db_cnn_id);
+		hmib_sync_run('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id], $local_db_cnn_id);
+		hmib_sync_insert('INSERT', 'plugin_hmib_hrSWRun_state', $rows, $local_db_cnn_id);
+		hmib_sync_run('COMMIT', [], $local_db_cnn_id);
+	} catch (Throwable $e) {
+		db_execute('ROLLBACK', false, $local_db_cnn_id);
+		cacti_log('WARNING: Unable to copy the process state of Device[' . $host_id . '] to the local database of Data Collector ' . hmib_poller_id() . ', the previous copy stays: ' . $e->getMessage(), false, 'HMIB');
+	}
+}
+
+/**
  * Notes a change made while cut off, for hmib_sync_send(). Call after the change
  * itself, on the same connection: one noted first could be sent without it.
  *
