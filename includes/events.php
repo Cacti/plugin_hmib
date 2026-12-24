@@ -278,7 +278,8 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 		return [];
 	}
 
-	if ($connected && $ok) {
+	// A cut-off run has to find a reboot again: its alert would wait on main for the link.
+	if ($connected && $ok && !in_array('reboot', array_column($result['events'], 'event'), true)) {
 		hmib_sync_process_state($host_id, $rows);
 	}
 

@@ -1040,6 +1040,9 @@ it('notes each change of a cut-off run once', function () {
 		hmib_track_process_events(9002);
 		expect(hmib_test_notes($local))->toBe(array('alarm 4', 'delivery 4', 'event 1', 'baseline 9002'));
 	});
+
+	// The process state is written once too, not copied as on a connected run.
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['conn'] === $local && str_starts_with($call['sql'], 'DELETE FROM plugin_hmib_hrSWRun_state')))->toHaveCount(1);
 });
 
 it('undoes an alarm whose change cannot be noted', function (string $entity) {
@@ -1231,14 +1234,11 @@ it('keeps the order of an alarm\'s events on main', function () {
 	expect(hmib_test_deliver())->toBe(array('hmib:9002:memory raised', 'hmib:9002:memory updated', 'hmib:9002:memory recovered', 'hmib:9002:memory raised'));
 });
 
-it('does not record or alert the outage twice', function () {
-	[$main, $local] = hmib_test_upload_servers();
-	$others  = 'SELECT * FROM plugin_hmib_hrSWRun_state WHERE host_id != 9002 ORDER BY host_id, name';
-	$before  = hmib_test_rows_on($main, $others);
+/** Gives Device 9002 six processes that were up on each server and now run with other process ids. */
+function hmib_test_rebooted(PDO ...$servers): void {
 	$running = fn (int $pid): array => array('a' => $pid, 'b' => $pid + 1, 'c' => $pid + 2, 'd' => $pid + 3, 'e' => $pid + 4, 'f' => $pid + 5);
-	$now     = time();
 
-	foreach (array($main, $local) as $server) {
+	foreach ($servers as $server) {
 		$server->exec('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = 9002');
 
 		foreach ($running(10) as $name => $pid) {
@@ -1247,6 +1247,14 @@ it('does not record or alert the outage twice', function () {
 
 		hmib_test_running($server, $running(20));
 	}
+}
+
+it('does not record or alert the outage twice', function () {
+	[$main, $local] = hmib_test_upload_servers();
+	$others  = 'SELECT * FROM plugin_hmib_hrSWRun_state WHERE host_id != 9002 ORDER BY host_id, name';
+	$before  = hmib_test_rows_on($main, $others);
+	$now     = time();
+	hmib_test_rebooted($main, $local);
 
 	expect(array_column(hmib_test_cut_off(fn () => hmib_track_process_events(9002, $now)), 'event'))->toBe(array('reboot'));
 	expect(hmib_sync_send())->toBeTrue();
@@ -1315,6 +1323,39 @@ it('records a stop of the outage once when the link dropped before the run ended
 	expect(hmib_test_events_of($main))->toBe(array('stop sshd', 'stop cron', 'start other'));
 	expect(hmib_test_events_of($local))->toBe(array());
 });
+
+it('alerts a reboot while cut off when the link dropped before the run ended', function (bool $stored) {
+	[$main, $local] = hmib_test_upload_servers();
+	hmib_test_rebooted($main, $local);
+	$now   = time();
+	$ids   = fn (PDO $server): array => array_column(hmib_test_rows_on($server, "SELECT o.event_id FROM plugin_hmib_alarm_outbox AS o INNER JOIN plugin_hmib_alarms AS a ON a.id = o.alarm_id WHERE a.kind = 'device_reboot'"), 'event_id');
+	$alarm = fn () => hmib_alarm_occurrence(array('id' => 9002, 'poller_id' => 3), 'device_reboot', 'warning', array());
+
+	expect(array_column(hmib_track_process_events(9002, $now - 60), 'event'))->toBe(array('reboot'));
+
+	if ($stored) {
+		$alarm();
+	}
+
+	$on_main = $ids($main);
+	expect($on_main)->toHaveCount($stored ? 1 : 0);
+
+	hmib_test_cut_off(function () use ($now, $alarm) {
+		expect(array_column(hmib_track_process_events(9002, $now), 'event'))->toBe(array('reboot'));
+		$alarm();
+		expect(hmib_test_deliver())->toBe(array('hmib:9002:device_reboot occurrence'));
+	});
+
+	$sent = $ids($local);
+	expect($sent)->toHaveCount(1);
+	expect($stored ? $on_main : $sent)->toBe($sent);
+
+	// Main has it once, as delivered.
+	expect(hmib_sync_send())->toBeTrue();
+	expect($ids($main))->toBe($sent);
+	expect(hmib_test_rows_on($main, "SELECT id FROM plugin_hmib_alarms WHERE kind = 'device_reboot'"))->toHaveCount(1);
+	expect(hmib_test_deliver())->toBe(array());
+})->with(array('after its alarm was stored' => true, 'before its alarm was stored' => false));
 
 it('leaves the local process state alone when main refuses a write', function (string $refused) {
 	[$main, $local] = hmib_test_upload_servers();
