@@ -803,25 +803,25 @@ it('takes a run lock on main only as the main poller', function () {
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 
-it('limits its session on the main server, but no session of the main poller or of a cut-off run', function (int $poller_id, string $connection, array $args, array $limits) {
+it('sets up its session on the main server, but none of the main poller or of a cut-off run there', function (int $poller_id, string $connection, array $args, array $settings) {
 	$harness = array('poller_id' => $poller_id) + hmib_test_remote_harness($connection, array('30'));
 	$run     = hmib_test_poller_script($args, array('answers' => array('hmib_remote_config' => '2') + $harness['answers']) + $harness);
 
 	expect($run['exit'])->toBe(0);
 
 	$calls = hmib_test_script_calls($run);
-	$sets  = array_filter($calls, fn ($entry) => str_contains($entry['sql'] ?? '', 'wait_timeout'));
+	$sets  = array_filter($calls, fn ($entry) => str_starts_with($entry['sql'] ?? '', 'SET SESSION '));
 
-	expect(array_map(fn ($entry) => $entry['db'] . ': ' . $entry['sql'], array_values($sets)))->toBe($limits);
+	expect(array_map(fn ($entry) => $entry['db'] . ': ' . $entry['sql'], array_values($sets)))->toBe($settings);
 
 	// Before anything else there, so that no lock or transaction comes first.
 	if ($connection === 'online' && $poller_id > 1) {
 		expect(array_key_first($sets))->toBe(array_key_first(array_filter($calls, fn ($entry) => $entry['db'] === 'main')));
 	}
 })->with(array(
-	'a connected main run'         => array(3, 'online', array('-M'), array('main: SET SESSION wait_timeout = 600', 'local: SET SESSION wait_timeout = 1200')),
-	'a connected collector'        => array(3, 'online', array('--host-id=30'), array('main: SET SESSION wait_timeout = 600')),
-	'a connected discovery worker' => array(3, 'online', array('--discover-host=30'), array('main: SET SESSION wait_timeout = 600')),
+	'a connected main run'         => array(3, 'online', array('-M'), array('main: SET SESSION wait_timeout = 600', 'main: SET SESSION sql_mode = ?', 'local: SET SESSION wait_timeout = 1200')),
+	'a connected collector'        => array(3, 'online', array('--host-id=30'), array('main: SET SESSION wait_timeout = 600', 'main: SET SESSION sql_mode = ?')),
+	'a connected discovery worker' => array(3, 'online', array('--discover-host=30'), array('main: SET SESSION wait_timeout = 600', 'main: SET SESSION sql_mode = ?')),
 	'a cut-off main run'           => array(3, 'offline', array('-M'), array('local: SET SESSION wait_timeout = 1200')),
 	'a cut-off collector'          => array(3, 'online', array('--host-id=30', '--cut-off'), array()),
 	'the main poller'              => array(1, 'online', array('-M'), array()),

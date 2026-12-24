@@ -190,6 +190,7 @@ if (!$connected) {
 // an open transaction, whose row locks fail every upload.
 if ($connected && !hmib_is_main()) {
 	db_execute('SET SESSION wait_timeout = ' . HMIB_MAX_RUNTIME);
+	hmib_remote_sql_mode();
 }
 
 // Do not process if not enabled

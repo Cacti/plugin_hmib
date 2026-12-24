@@ -100,6 +100,22 @@ function hmib_remote_keep_paths(): void {
 }
 
 /**
+ * Takes the SQL modes core removes from its sessions off this remote's session on
+ * the main server, or one value out of range there would refuse all rows of a
+ * collection. Cacti 1.2.31 and older set the mode of the default connection only,
+ * the local one, and leave this session on the main server's default.
+ *
+ * @return void
+ */
+function hmib_remote_sql_mode(): void {
+	// The list of core's db_connect_real().
+	$bad_modes = ['STRICT_TRANS_TABLES', 'STRICT_ALL_TABLES', 'TRADITIONAL', 'NO_ZERO_DATE', 'NO_ZERO_IN_DATE', 'ONLY_FULL_GROUP_BY', 'NO_AUTO_VALUE_ON_ZERO'];
+	$modes     = explode(',', (string) db_fetch_cell('SELECT @@sql_mode'));
+
+	db_execute_prepared('SET SESSION sql_mode = ?', [implode(',', array_diff($modes, $bad_modes))]);
+}
+
+/**
  * Points Cacti's default database back at this remote's own server, where
  * Alarm Manager keeps its tables. A no-op on the main poller.
  *

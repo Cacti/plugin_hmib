@@ -175,6 +175,28 @@ it('keeps one sync outbox row for each changed item', function () {
 	expect(hmib_test_sql('SELECT id FROM plugin_hmib_sync_outbox')->fetchAll())->toBe(array());
 });
 
+it('stores a value out of range as core does, though the main server is strict', function () {
+	$main = hmib_test_local_server(array('plugin_hmib_hrStorage'));
+	$main->exec("SET SESSION sql_mode = 'TRADITIONAL,ONLY_FULL_GROUP_BY,NO_AUTO_VALUE_ON_ZERO,PIPES_AS_CONCAT'");
+
+	hmib_test_remote_servers('online', 3, $GLOBALS['local_db_cnn_id'], $main);
+	expect(hmib_remote_use_main_db())->toBeTrue();
+
+	// A negative size, as an agent reports one over 2 TB.
+	$store = fn () => db_execute_prepared('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, size) VALUES (9002, 1, ?), (9002, 2, ?)', array(-5, 7));
+	expect($store)->toThrow(PDOException::class, 'Out of range');
+
+	hmib_remote_sql_mode();
+
+	expect($store())->toBeTrue();
+	expect($main->query('SELECT size FROM plugin_hmib_hrStorage ORDER BY `index`')->fetchAll(PDO::FETCH_COLUMN))->toEqual(array(0, 7));
+
+	// The server's other modes stay.
+	$modes = explode(',', $main->query('SELECT @@sql_mode')->fetchColumn());
+	expect(array_intersect($modes, array('STRICT_TRANS_TABLES', 'STRICT_ALL_TABLES', 'TRADITIONAL', 'NO_ZERO_DATE', 'NO_ZERO_IN_DATE', 'ONLY_FULL_GROUP_BY', 'NO_AUTO_VALUE_ON_ZERO')))->toBe(array());
+	expect($modes)->toContain('PIPES_AS_CONCAT', 'NO_ENGINE_SUBSTITUTION');
+});
+
 it('undoes an alarm whose outbox row the database refuses', function () {
 	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO plugin_hmib_alarm_outbox', false);
 
