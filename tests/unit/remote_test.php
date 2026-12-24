@@ -68,11 +68,14 @@ beforeEach(function () {
 
 afterEach(function () {
 	hmib_test_remote_restore();
-	unset($GLOBALS['hmib_task_registry_converted']);
+	unset($GLOBALS['hmib_task_registry_converted'], $GLOBALS['__test_released_core']);
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_config']           = array();
 	$GLOBALS['__test_disabled_plugins'] = array();
 });
+
+// What set_config_option() leaves of the settings cache, for $GLOBALS['__test_released_core'].
+dataset('cores', array('newest core' => false, 'released core' => true));
 
 /**
  * Runs poller_hmib.php as a subprocess in a fake Cacti tree.
@@ -202,19 +205,19 @@ function read_config_option($name, $force = false) {
 
 	$value = $GLOBALS['__harness']['settings'][$name] ?? array_merge(...array_values($settings ?? array()))[$name]['default'] ?? null;
 
-	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'value' => $value, 'db' => hmib_harness_default()->name, 'cached' => array_keys($config['config_options_array'] ?? array())));
+	hmib_harness_log(array('fn' => 'read_config_option', 'name' => $name, 'value' => $value, 'db' => hmib_harness_default()->name, 'cached' => array_keys((array) ($config['config_options_array'] ?? array()))));
 
 	return $value;
 }
 
-// Like core, a write empties the CLI settings cache, and is always logged.
+// Like core, a write empties the CLI settings cache, or replaces it as released versions do, and is always logged.
 function set_config_option($name, $value) {
 	global $config;
 
 	$db = hmib_harness_default()->name;
 
 	hmib_harness_log(array('fn' => 'set_config_option', 'name' => $name, 'db' => $db, 'logged' => true, 'lost' => $db === 'main' && hmib_harness_lost($name)));
-	$config['config_options_array'] = array();
+	$config['config_options_array'] = $GLOBALS['__harness']['released_core'] ? $value : array();
 }
 
 function exec_background($filename, $args = '') { hmib_harness_lost($args); hmib_harness_log(array('fn' => 'exec_background', 'args' => $args)); }
@@ -242,7 +245,7 @@ PHP);
 	touch($log);
 
 	$options     = array('-n', '-d', 'error_reporting=-1', '-d', 'display_errors=stderr');
-	$environment = array('HMIB_TEST_HARNESS' => json_encode($harness), 'HMIB_TEST_LOG' => $log);
+	$environment = array('HMIB_TEST_HARNESS' => json_encode($harness + array('released_core' => !empty($GLOBALS['__test_released_core']))), 'HMIB_TEST_LOG' => $log);
 	$coverage    = hmib_e2e_php_options();
 
 	// The copy's lines count as the plugin's. -n leaves Xdebug out, and no setting names its file.
@@ -435,7 +438,9 @@ function hmib_test_remote_harness(string $connection, array $collect, array $dis
 	);
 }
 
-it('collects into the local database while cut off', function () {
+it('collects into the local database while cut off', function (bool $released) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	hmib_test_remote_servers('offline');
 
 	expect(hmib_remote_use_main_db())->toBeFalse();
@@ -464,7 +469,7 @@ it('collects into the local database while cut off', function () {
 	expect($run['out'])->toBe("NOTE: The main Cacti database is not reachable from this Data Collector, Host MIB collection skipped\n");
 	expect(array_unique(array_filter(array_column($run['log'], 'db'))))->toBe(array('local'));
 	expect(array_unique(array_column($run['log'], 'fn')))->not->toContain('db_execute', 'db_execute_prepared', 'set_config_option');
-});
+})->with('cores');
 
 it('takes the mode from the master', function () {
 	$online  = hmib_test_remote_harness('online', array());
@@ -539,7 +544,9 @@ it('reads a setting without a row as its default while cut off', function (strin
 	'a collector, main is back' => array('online', array('--host-id=30', '--cut-off'), array('hmib_hrStorage_freq' => '3600', 'hmib_alert_collection_failures' => '3')),
 ));
 
-it('only sends what is left while the setting is off', function () {
+it('only sends what is left while the setting is off', function (bool $released) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	$harness             = array('settings' => array('hmib_enabled' => 'on')) + hmib_test_remote_harness('online', array('30'));
 	$harness['answers'] += array('SHOW TABLES LIKE' => 'the table');
 
@@ -563,9 +570,11 @@ it('only sends what is left while the setting is off', function () {
 	expect(array_column($sending, 'db'))->toBe(array('main'));
 	expect(preg_grep('/CREATE TABLE|plugin_hmib_hrSystem/', $sql))->toBe(array());
 	expect(hmib_test_script_launches($run))->toBe(array());
-});
+})->with('cores');
 
-it('stops a connected run when the main database goes away', function (string $lost_at, int $launches, int $copies, array $discover = array(), int $skip = 0) {
+it('stops a connected run when the main database goes away', function (bool $released, string $lost_at, int $launches, int $copies, array $discover = array(), int $skip = 0) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	$harness = array('lost_at' => $lost_at, 'lost_skip' => $skip) + hmib_test_remote_harness('online', array('30', '31'), $discover);
 
 	$run   = hmib_test_poller_script(array('-M'), $harness);
@@ -591,7 +600,7 @@ it('stops a connected run when the main database goes away', function (string $l
 	expect($run['out'])->not->toContain('No free collector')->not->toContain('Stopped waiting')->not->toContain('AutoDiscovery stopped');
 	expect(str_contains($run['out'], 'All Hosts Launched'))->toBe($copies + $skip > 0);
 	expect(str_contains($run['out'], 'All Processes Complete'))->toBe($copies > 0);
-})->with(array(
+})->with('cores')->with(array(
 	'while launching'    => array('--host-id=30 ', 1, 0),
 	'at the last launch' => array('--host-id=31 ', 2, 0),
 	'while waiting'      => array('SELECT 1', 2, 0, array(), 4), // past the checks after discovery, before each launch and after the last
@@ -625,7 +634,9 @@ it('leaves main alone once a worker has lost it', function () {
 	expect(preg_grep('/main Cacti database/', array_column($run['log'], 'message')))->toBe(array());
 });
 
-it('writes no last heartbeat to a main server it lost', function () {
+it('writes no last heartbeat to a main server it lost', function (bool $released) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	$harness = hmib_test_remote_harness('online', array());
 	$beats   = fn (array $run) => array_column(array_filter($run['log'], fn ($entry) => ($entry['name'] ?? '') === 'hmib_poller_heartbeat_3'), 'lost');
 
@@ -636,7 +647,7 @@ it('writes no last heartbeat to a main server it lost', function () {
 	expect($beats($lost))->toBe(array_slice($beats($kept), 1));
 	expect(hmib_test_script_marks($lost))->toBe(array('local'));
 	expect(hmib_test_script_marks($kept))->toBe(array());
-});
+})->with('cores');
 
 it('selects only its own hosts on a remote', function () {
 	$params = array();
@@ -839,7 +850,9 @@ it('names per poller the settings each poller keeps', function () {
 	expect(hmib_poller_setting('stats_hmib'))->toBe('stats_hmib');
 });
 
-it('keeps its own paths when a setting it writes empties the settings cache', function () {
+it('keeps its own paths when a setting it writes empties the settings cache', function (bool $released) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	hmib_test_remote_servers('online');
 	hmib_test_mock_db('db_fetch_assoc', 'FROM settings', array(array('name' => 'path_php_binary', 'value' => '/opt/remote/bin/php')));
 
@@ -865,7 +878,7 @@ it('keeps its own paths when a setting it writes empties the settings cache', fu
 	hmib_remote_restore_main_db();
 
 	expect(read_config_option('path_php_binary'))->toBe('/opt/remote/bin/php');
-});
+})->with('cores');
 
 it('sends the alarms of a remote through its local database, then goes back to main', function (bool $throws) {
 	hmib_test_remote_servers('online');
@@ -898,7 +911,9 @@ it('sends the alarms of a remote through its local database, then goes back to m
 	expect($update[0]['params'])->toBe($throws ? array('pending', 1, 'boom', 5) : array('delivered', 1, '', 5));
 })->with(array('returns' => array(false), 'throws' => array(true)));
 
-it('writes its heartbeat as soon as it holds the run lock, and while its earlier run holds it', function () {
+it('writes its heartbeat as soon as it holds the run lock, and while its earlier run holds it', function (bool $released) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	$seen = null;
 
 	hmib_test_process_hosts(3, array(), function () use (&$seen) {
@@ -924,7 +939,7 @@ it('writes its heartbeat as soon as it holds the run lock, and while its earlier
 
 	expect(array_column($writes, 'name'))->toBe(array('hmib_poller_heartbeat_3'));
 	expect($writes[0]['db'])->toBe('main');
-});
+})->with('cores');
 
 it('sets up the shared tables one poller at a time', function (int $poller_id) {
 	$GLOBALS['__test_added_columns'] = array();
@@ -968,7 +983,9 @@ it('leaves the fleet-wide cleanup to main', function () {
 	}
 });
 
-it('applies the retention to local rows while cut off', function () {
+it('applies the retention to local rows while cut off', function (bool $released) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	$retention = array('DELETE FROM plugin_hmib_hrSWRun_events', 'DELETE o FROM plugin_hmib_alarm_outbox');
 
 	hmib_test_remote_servers('online');
@@ -997,9 +1014,11 @@ it('applies the retention to local rows while cut off', function () {
 	foreach (array('OR host.status=1', 'DELETE FROM plugin_hmib_hrSWRun_last_seen', 'SELECT DISTINCT poller_id', 'cpuPercent') as $needle) {
 		expect(hmib_test_ran($cut_off, $needle))->toBeFalse();
 	}
-});
+})->with('cores');
 
-it('copies its state before it sends its alarms, and again once it handled one', function (int $poller_id, string $setting, bool $cut_off, int $pending, int $copies) {
+it('copies its state before it sends its alarms, and again once it handled one', function (bool $released, int $poller_id, string $setting, bool $cut_off, int $pending, int $copies) {
+	$GLOBALS['__test_released_core'] = $released;
+
 	hmib_test_remote_servers($cut_off ? 'offline' : 'online', $poller_id);
 	$cut_off ? hmib_remote_go_local() : hmib_remote_use_main_db();
 	$GLOBALS['__test_config'] = array('hmib_remote_collection' => $setting);
@@ -1030,7 +1049,7 @@ it('copies its state before it sends its alarms, and again once it handled one',
 
 	// The run goes on, though these servers are only names and every copy fails.
 	expect(preg_grep('/^WARNING/', $GLOBALS['__test_cacti_log']))->toHaveCount($copies);
-})->with(array(
+})->with('cores')->with(array(
 	'a remote with nothing to send'  => array(3, 'on', false, 0, 1),
 	'a remote that handles an alarm' => array(3, 'on', false, 1, 2),
 	'a remote with the setting off'  => array(3, '', false, 1, 0),

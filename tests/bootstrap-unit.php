@@ -485,10 +485,12 @@ if (!function_exists('read_config_option')) {
 if (!function_exists('set_config_option')) {
 	// Like core, the new value is what a later read_config_option() returns,
 	// and the CLI settings cache is emptied (lib/functions.php set_config_option()).
+	// Cacti 1.2.31 and older leave the value itself in place of the cache: a test
+	// sets $GLOBALS['__test_released_core'] for that.
 	function set_config_option($config_name, $value, $remote = false) {
 		$GLOBALS['__test_config_writes'][] = array($config_name, $value);
 		$GLOBALS['__test_config'][$config_name] = $value;
-		$GLOBALS['config']['config_options_array'] = array();
+		$GLOBALS['config']['config_options_array'] = empty($GLOBALS['__test_released_core']) ? array() : $value;
 	}
 }
 

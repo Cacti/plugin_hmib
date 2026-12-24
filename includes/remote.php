@@ -92,7 +92,10 @@ function hmib_remote_keep_paths(): void {
 	global $config, $hmib_local_paths;
 
 	if (isset($hmib_local_paths)) {
-		$config['config_options_array'] = $hmib_local_paths + ($config['config_options_array'] ?? []);
+		// Cacti 1.2.31 and older leave the value just written there, not an empty cache.
+		$cache = $config['config_options_array'] ?? [];
+
+		$config['config_options_array'] = $hmib_local_paths + (is_array($cache) ? $cache : []);
 	}
 }
 
