@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 18:15-0500\n"
+"POT-Creation-Date: 2026-12-23 19:39-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/hmib/ko/>\n"
@@ -58,7 +58,7 @@ msgstr "유효하지 않은"
 msgid "Present"
 msgstr "현재"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/summary.php
 msgid "Warning"
 msgstr "경고"
 
@@ -70,15 +70,15 @@ msgstr "테스트"
 msgid "Down"
 msgstr "다운"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "OS Type"
 msgstr "OS 유형"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "All"
 msgstr "모두"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/intropage.php
 msgid "Device"
 msgstr "장치"
 
@@ -87,36 +87,212 @@ msgid "Template"
 msgstr "템플릿"
 
 #: hmib.php
-msgid "Running Process History"
-msgstr "프로세스 기록 실행 중"
+msgid "Last 24 Hours"
+msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "Last %d Days"
+msgstr "%d일"
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "프로세스"
+
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Go"
 msgstr "가기"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Clear"
 msgstr "지우기"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Search"
 msgstr "검색"
+
+#: hmib.php
+msgid "View"
+msgstr ""
+
+#: hmib.php
+msgid "Events"
+msgstr ""
+
+#: hmib.php
+msgid "Stability"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Process"
 msgstr "처리"
 
 #: hmib.php
+msgid "Event"
+msgstr ""
+
+#: hmib.php
+msgid "Range"
+msgstr ""
+
+#: hmib.php
 msgid "Entries"
 msgstr "입력 항목"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Default"
 msgstr "기본값"
 
 #: hmib.php
 msgid "Hostname"
 msgstr "호스트명"
+
+#: hmib.php
+msgid "Restarts"
+msgstr ""
+
+#: hmib.php
+msgid "Stops"
+msgstr ""
+
+#: hmib.php
+msgid "Starts"
+msgstr ""
+
+#: hmib.php
+msgid "Average Up Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process ran, on average, before it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Event"
+msgstr "최근 확인"
+
+#: hmib.php
+msgid "Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process had been running when it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+msgid "Was Up For"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Installed"
+msgid "Instances"
+msgstr "설치됨"
+
+#: hmib.php
+msgid "The number of processes of this name before and after the event."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "(Device reboot)"
+msgstr "장치 드라이버"
+
+#: hmib.php
+msgid "Edit Device"
+msgstr "장치 편집"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "프로세스 기록 없음"
+
+#: hmib.php
+msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr ""
+
+#: hmib.php
+msgid "Delivered"
+msgstr ""
+
+#: hmib.php
+msgid "Suppressed"
+msgstr ""
+
+#: hmib.php
+msgid "Skipped"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr ""
+
+#: hmib.php includes/intropage.php
+msgid "Kind"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "SNMP ObjectID"
+msgid "Subject"
+msgstr "SNMP 객체 ID"
+
+#: hmib.php hmib_watch.php includes/intropage.php
+#, fuzzy
+#| msgid "Never"
+msgid "Severity"
+msgstr "안함"
+
+#: hmib.php
+msgid "Status"
+msgstr "상태"
+
+#: hmib.php
+msgid "Since"
+msgstr ""
+
+#: hmib.php
+msgid "Value / Threshold"
+msgstr ""
+
+#: hmib.php
+msgid "Delivery"
+msgstr ""
+
+#: hmib.php
+msgid "Open"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Recovering"
+msgid "Recovered"
+msgstr "복구 중"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Hardware Found"
+msgid "No Alarms Found"
+msgstr "하드웨어를 찾을 수 없음"
+
+#: hmib.php
+msgid "Running Process History"
+msgstr "프로세스 기록 실행 중"
 
 #: hmib.php
 msgid "Last Seen"
@@ -129,10 +305,6 @@ msgstr "사용 시간 (d : h : m)"
 #: hmib.php
 msgid "History"
 msgstr "기록"
-
-#: hmib.php
-msgid "Edit Device"
-msgstr "장치 편집"
 
 #: hmib.php
 msgid "No Process History Found"
@@ -161,10 +333,6 @@ msgstr "메모리 (MB)"
 #: hmib.php
 msgid "Type"
 msgstr "유형"
-
-#: hmib.php
-msgid "Status"
-msgstr "상태"
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -393,7 +561,7 @@ msgstr "전체 장치 대시보드"
 msgid "Summary"
 msgstr "요약"
 
-#: hmib.php includes/health.php
+#: hmib.php includes/health.php includes/summary.php
 msgid "Storage"
 msgstr "저장고"
 
@@ -507,7 +675,7 @@ msgstr "장치 유형 없음"
 msgid "Process Summary Filter"
 msgstr "프로세스 요약 필터"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Process Name"
 msgstr "프로세스 이름"
 
@@ -594,12 +762,34 @@ msgid "Process Use History"
 msgstr "프로세스 사용 기록"
 
 #: hmib.php
+msgid "Open Alarms"
+msgstr ""
+
+#: hmib.php
 msgid "Hardware Devices"
 msgstr "하드웨어 장치"
 
 #: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "설치된 소프트웨어"
+
+#: hmib.php includes/intropage.php
+msgid "No open alarms"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts (7 days)"
+msgstr ""
+
+#: hmib.php
+msgid "Stops (7 days)"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No running processes recorded."
+msgid "No long-running process has started, stopped or restarted."
+msgstr "기록된 실행 중 프로세스가 없습니다."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -613,7 +803,7 @@ msgstr "관리 주소"
 msgid "System Name"
 msgstr "시스템 이름"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Description"
 msgstr "설명"
 
@@ -671,7 +861,7 @@ msgstr "최대 프로세스 수"
 msgid "Unlimited"
 msgstr "무제한"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "CPU"
 msgstr "CPU"
 
@@ -716,7 +906,7 @@ msgstr "감지된 스토리지 볼륨이 없습니다."
 msgid "CPU (s)"
 msgstr "CPU (초)"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "Memory"
 msgstr "메모리"
 
@@ -732,7 +922,7 @@ msgstr "감지된 하드웨어 장치가 없습니다."
 msgid "Installed Packages"
 msgstr "설치된 패키지"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Name"
 msgstr "이름"
 
@@ -758,10 +948,6 @@ msgid "No Data"
 msgstr ""
 
 #: hmib.php
-msgid "Failed"
-msgstr ""
-
-#: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
 msgstr ""
 
@@ -784,10 +970,6 @@ msgstr ""
 #| msgid "Last Seen"
 msgid "Last Success"
 msgstr "최근 확인"
-
-#: hmib.php includes/health.php
-msgid "Pending"
-msgstr ""
 
 #: hmib.php setup.php
 msgid "Never"
@@ -973,7 +1155,7 @@ msgstr "범위"
 msgid "All Types"
 msgstr "모든타입"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Delete"
 msgstr "삭제"
 
@@ -981,15 +1163,39 @@ msgstr "삭제"
 msgid "Duplicate"
 msgstr "복사"
 
+#: hmib_types.php setup.php
+msgid "Running Programs Frequency"
+msgstr "러닝 프로그램 주파수"
+
+#: hmib_types.php setup.php
+msgid "Running Programs CPU/Memory Frequency"
+msgstr "실행중인 프로그램 CPU / 메모리 주파수"
+
+#: hmib_types.php setup.php
+msgid "Installed Software Frequency"
+msgstr "설치된 소프트웨어 빈도"
+
+#: hmib_types.php setup.php
+msgid "Storage Frequency"
+msgstr "저장 빈도"
+
+#: hmib_types.php setup.php
+msgid "Device Frequency"
+msgstr "장치 주파수"
+
+#: hmib_types.php setup.php
+msgid "Processor Frequency"
+msgstr "프로세서 주파수"
+
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "다음 호스트 유형을 삭제하려면 '계속'을 클릭하십시오"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Cancel"
 msgstr "취소"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Continue"
 msgstr "계속"
 
@@ -1116,6 +1322,20 @@ msgid "Vendor snmp Object ID"
 msgstr "공급 업체 snmp 개체 ID"
 
 #: hmib_types.php
+#, fuzzy
+#| msgid "Host MIB Table Collection Frequencies"
+msgid "Collection Frequencies"
+msgstr "호스트 MIB 테이블 수집 주파수"
+
+#: hmib_types.php
+msgid "How often to collect this table from Devices of this type."
+msgstr ""
+
+#: hmib_types.php
+msgid "Use global setting"
+msgstr ""
+
+#: hmib_types.php
 #, php-format
 msgid "Host MIB OS Types [edit: %s]"
 msgstr "호스트 MIB OS 유형 [편집 : %s]"
@@ -1175,6 +1395,251 @@ msgstr "내보내기"
 #: hmib_types.php
 msgid "Export Host Types to Share with Others"
 msgstr "다른 사람과 공유 할 호스트 유형 내보내기"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enable"
+msgstr "실행 파일"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "Disable"
+msgstr "비활성화"
+
+#: hmib_watch.php
+msgid "Exact"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Add card"
+msgid "Wildcard"
+msgstr "카드 추가"
+
+#: hmib_watch.php includes/summary.php
+msgid "Critical"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Major"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Minor"
+msgstr ""
+
+#: hmib_watch.php
+msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Delete the following Watch Rule(s)"
+msgstr "다음 호스트 유형을 삭제하려면 '계속'을 클릭하십시오"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Enable the following Watch Rule(s)"
+msgstr "다음 호스트 유형을 삭제하려면 '계속'을 클릭하십시오"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Disable the following Watch Rule(s)"
+msgstr "다음 호스트 유형을 삭제하려면 '계속'을 클릭하십시오"
+
+#: hmib_watch.php
+msgid "Watch Rule not found"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Any"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type (%d)"
+msgstr "호스트 유형 삭제"
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Device %d"
+msgid "Deleted Device (%d)"
+msgstr "장치 %d"
+
+#: hmib_watch.php
+msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Match"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No process use history recorded."
+msgid "How the process name is compared."
+msgstr "기록된 프로세스 사용 내역이 없습니다."
+
+#: hmib_watch.php
+msgid "Only watch Devices of this OS type."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only watch this Device."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Running"
+msgid "Minimum Running"
+msgstr "실행 중"
+
+#: hmib_watch.php
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+msgstr ""
+
+#: hmib_watch.php
+msgid "The severity of the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enabled"
+msgstr "실행 파일"
+
+#: hmib_watch.php
+msgid "Disabling a rule recovers its open alarms."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Sent with the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types [edit: %s]"
+msgid "Host MIB Watch Rule [edit: %s]"
+msgstr "호스트 MIB OS 유형 [편집 : %s]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Types [new]"
+msgid "Host MIB Watch Rule [new]"
+msgstr "호스트 MIB OS 유형 [신규]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Type Filters"
+msgid "Host MIB Watch List Filters"
+msgstr "호스트 MIB OS 유형 필터"
+
+#: hmib_watch.php
+msgid "Minimum"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Watch Rules"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type"
+msgstr "호스트 유형 삭제"
+
+#: hmib_watch.php
+msgid "No"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Yes"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No Devices Found"
+msgid "No Watch Rules Found"
+msgstr "장치를 찾을 수 없음"
+
+#: hmib_watch.php
+msgid "Rules"
+msgstr ""
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "device removed"
+msgstr "장치 드라이버"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Storage"
+msgid "Storage %s"
+msgstr "저장고"
+
+#: includes/alarms.php
+msgid "no threshold is set"
+msgstr ""
+
+#: includes/alarms.php
+msgid "collector no longer checked"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "warning %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "critical %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s at %.1f%% on %s (%s)"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported or monitored"
+msgstr ""
+
+#: includes/alarms.php
+msgid "threshold alerting moved to thold"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s keeps failing"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s succeeded"
+msgstr ""
+
+#: includes/events.php
+msgid "Restart"
+msgstr ""
+
+#: includes/events.php
+msgid "Stop"
+msgstr ""
+
+#: includes/events.php
+msgid "Start"
+msgstr ""
+
+#: includes/events.php
+msgid "Reboot"
+msgstr ""
 
 #: includes/health.php
 #, fuzzy
@@ -1241,6 +1706,16 @@ msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
 msgstr ""
 
 #: includes/intropage.php
+#, fuzzy
+#| msgid "Host MIB Details"
+msgid "Host MIB alarms"
+msgstr "호스트 MIB 세부 정보"
+
+#: includes/intropage.php
+msgid "The open Host MIB alarms of the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
 msgid "This card is too large to show here."
 msgstr ""
 
@@ -1249,6 +1724,17 @@ msgstr ""
 #| msgid "View Fleet Dashboard"
 msgid "Open the Fleet Dashboard"
 msgstr "플릿 대시보드 보기"
+
+#: includes/intropage.php includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Hardware"
+msgid "View alarms"
+msgstr "하드웨어보기"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
@@ -1289,11 +1775,6 @@ msgstr "CPU 기준 상위 프로세스"
 #: includes/summary.php
 msgid "Top Processes by Memory"
 msgstr "메모리 기준 상위 프로세스"
-
-#: includes/summary.php
-#, php-format
-msgid "+%s more"
-msgstr ""
 
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
@@ -1349,6 +1830,55 @@ msgstr "상대"
 msgid "No process statistics recorded."
 msgstr "기록된 프로세스 통계가 없습니다."
 
+#: includes/summary.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Missing"
+msgstr "프로세스"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Device %d"
+msgid "Device Reboot"
+msgstr "장치 %d"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Location"
+msgid "Collection Failed"
+msgstr "위치"
+
+#: includes/summary.php
+msgid "Info"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule no longer applies"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: %d of %d required \"%s\" processes running"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule removed"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "%s appears to have rebooted (%d of %d long-running processes restarted)"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "No data for column %s"
+msgstr ""
+
+#: poller_hmib.php
+msgid "Database error, see the Cacti log"
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "플러그인 -> 호스트 MIB 뷰어"
@@ -1356,6 +1886,10 @@ msgstr "플러그인 -> 호스트 MIB 뷰어"
 #: setup.php
 msgid "Host MIB Admin"
 msgstr "플러그인 -> 호스트 MIB Admin"
+
+#: setup.php
+msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
 
 #: setup.php
 msgid "Host MIB"
@@ -1372,6 +1906,14 @@ msgstr "호스트 MIB 폴러가 활성화 됨"
 #: setup.php
 msgid "Check this box, if you want Host MIB polling to be enabled.  Otherwise, the poller will not function."
 msgstr "호스트 MIB 폴링을 사용 가능하게하려면이 상자를 선택하십시오. 그렇지 않으면 폴러가 작동하지 않습니다."
+
+#: setup.php
+msgid "Remote Data Collectors Collect Their Own Devices"
+msgstr ""
+
+#: setup.php
+msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
+msgstr ""
 
 #: setup.php
 msgid "Automatically Discover Cacti Devices"
@@ -1417,6 +1959,16 @@ msgid "%d Years"
 msgstr "%d년"
 
 #: setup.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Event Retention"
+msgstr "프로세스 기록 보존"
+
+#: setup.php
+msgid "How long should the Process Events tab keep the start, stop, restart and reboot events of a process?"
+msgstr ""
+
+#: setup.php
 msgid "Default Row Count"
 msgstr "기본 행 수"
 
@@ -1458,6 +2010,82 @@ msgstr "한 번에 실행할 동시 수집기 프로세스의 최대 개수는 �
 #, php-format
 msgid "%d Process"
 msgstr "프로세스 %d개"
+
+#: setup.php
+#, fuzzy
+#| msgid "Testing"
+msgid "Alerting"
+msgstr "테스트"
+
+#: setup.php
+msgid "CPU Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Leave blank or set to 0 to turn this level off."
+msgstr ""
+
+#: setup.php
+msgid "CPU Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Memory Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Memory Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Storage Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Storage Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Storage Volumes"
+msgid "Ignored Storage Volumes"
+msgstr "스토리지 볼륨"
+
+#: setup.php
+msgid "Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none."
+msgstr ""
+
+#: setup.php
+msgid "Collection Failures Before Alerting"
+msgstr ""
+
+#: setup.php
+msgid "How many collections in a row must fail before an alert is raised?"
+msgstr ""
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -1503,48 +2131,24 @@ msgid "Host MIB Table Collection Frequencies"
 msgstr "호스트 MIB 테이블 수집 주파수"
 
 #: setup.php
-msgid "Running Programs Frequency"
-msgstr "러닝 프로그램 주파수"
-
-#: setup.php
 msgid "How often do you want to scan running software?"
 msgstr "실행중인 소프트웨어를 얼마나 자주 검사 하시겠습니까?"
-
-#: setup.php
-msgid "Running Programs CPU/Memory Frequency"
-msgstr "실행중인 프로그램 CPU / 메모리 주파수"
 
 #: setup.php
 msgid "How often do you want to scan running software for performance data?"
 msgstr "성능 데이터를 찾기 위해 실행중인 소프트웨어를 얼마나 자주 검사 하시겠습니까?"
 
 #: setup.php
-msgid "Installed Software Frequency"
-msgstr "설치된 소프트웨어 빈도"
-
-#: setup.php
 msgid "How often do you want to scan for installed software?"
 msgstr "설치된 소프트웨어를 얼마나 자주 검사 하시겠습니까?"
-
-#: setup.php
-msgid "Storage Frequency"
-msgstr "저장 빈도"
 
 #: setup.php
 msgid "How often do you want to scan for Storage performance data?"
 msgstr "얼마나 자주 스토리지 성능 데이터를 스캔 하시겠습니까?"
 
 #: setup.php
-msgid "Device Frequency"
-msgstr "장치 주파수"
-
-#: setup.php
 msgid "How often do you want to scan for Device performance data?"
 msgstr "얼마나 자주 디바이스 성능 데이터를 스캔 하시겠습니까?"
-
-#: setup.php
-msgid "Processor Frequency"
-msgstr "프로세서 주파수"
 
 #: setup.php
 msgid "How often do you want to scan for Processor performance data?"
@@ -1563,6 +2167,10 @@ msgstr "%d 분"
 #: setup.php
 msgid "Management"
 msgstr "관리"
+
+#: setup.php
+msgid "Watch Lists"
+msgstr ""
 
 #: setup.php
 msgid "Normal User"
@@ -1605,6 +2213,12 @@ msgid "Host MIB Process Use History"
 msgstr "호스트 MIB 프로세스 사용 내역"
 
 #: setup.php
+#, fuzzy
+#| msgid "Host MIB Process Use History"
+msgid "Host MIB Process Events"
+msgstr "호스트 MIB 프로세스 사용 내역"
+
+#: setup.php
 msgid "Host MIB Software Inventory"
 msgstr "호스트 MIB 소프트웨어 인벤토리"
 
@@ -1619,6 +2233,12 @@ msgstr "호스트 MIB OS 유형"
 #: setup.php
 msgid "(Edit)"
 msgstr "(편집)"
+
+#: setup.php
+#, fuzzy
+#| msgid "Host MIB Graphs"
+msgid "Host MIB Watch Lists"
+msgstr "호스트 MIB 그래프"
 
 #~ msgid "Choose an action:"
 #~ msgstr "작업선택:"
