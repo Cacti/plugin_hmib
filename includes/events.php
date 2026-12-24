@@ -52,9 +52,12 @@ const HMIB_EVENTS_REBOOT_MIN = 5;
 const HMIB_EVENTS_REBOOT_SHARE = 0.8;
 
 /**
- * Creates the event and state tables when they do not exist yet. Called on
- * install, on upgrade and at the start of every main poller run, so a source
- * update that keeps the version number still gets them.
+ * Creates the event and state tables when they do not exist yet, and makes the
+ * names of an older state table bytes: as text, names that differ in case, accents
+ * or trailing spaces are one key to the database, which then refused the state.
+ * Called on install, on upgrade, at the start of every main poller run and for the
+ * local tables of a remote, so a source update that keeps the version number still
+ * gets them.
  *
  * @return void
  */
@@ -77,7 +80,7 @@ function hmib_process_events_setup(): void {
 
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun_state` (
 		`host_id` int(10) unsigned NOT NULL,
-		`name` varchar(64) NOT NULL,
+		`name` varbinary(64) NOT NULL,
 		`pids` text NOT NULL,
 		`up` tinyint(3) unsigned NOT NULL default '0',
 		`since` int(10) unsigned NOT NULL default '0',
@@ -85,6 +88,13 @@ function hmib_process_events_setup(): void {
 		PRIMARY KEY (`host_id`, `name`))
 		ENGINE=InnoDB
 		COMMENT='Process ids of each process name at the last collection, for process events';");
+
+	// Asked directly, as core caches what it knows of a table's columns.
+	$name = db_fetch_row("SHOW COLUMNS FROM `plugin_hmib_hrSWRun_state` WHERE Field = 'name'");
+
+	if (str_starts_with($name['Type'] ?? '', 'varchar')) {
+		db_execute('ALTER TABLE `plugin_hmib_hrSWRun_state` MODIFY `name` varbinary(64) NOT NULL');
+	}
 }
 
 /**
@@ -216,8 +226,9 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 
 	$current = [];
 
+	// By the name as it is stored, so that names equal in their first 64 bytes are one process.
 	foreach ($process_rows as $row) {
-		$current[(string) $row['name']][] = (int) $row['index'];
+		$current[substr((string) $row['name'], 0, 64)][] = (int) $row['index'];
 	}
 
 	// An empty answer is an agent problem (see collection health), not every
@@ -238,7 +249,7 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 		$ok = ($connected || $ok) && db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_events
 			(host_id, name, event, instances_before, instances_after, up_seconds, time)
 			VALUES (?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?))',
-			[$host_id, substr($event['name'], 0, 64), $event['event'], $event['before'], $event['after'], $event['up_seconds'], $now], $connected)
+			[$host_id, $event['name'], $event['event'], $event['before'], $event['after'], $event['up_seconds'], $now], $connected)
 			&& hmib_sync_note('event', (int) db_fetch_insert_id());
 	}
 
@@ -249,7 +260,7 @@ function hmib_track_process_events(int $host_id, ?int $now = null): array {
 		$params = [];
 
 		foreach ($entries as $name => $entry) {
-			array_push($params, $host_id, substr((string) $name, 0, 64), implode(',', $entry['pids']), $entry['up'] ? 1 : 0, $entry['since'], $entry['new'] ? 1 : 0);
+			array_push($params, $host_id, (string) $name, implode(',', $entry['pids']), $entry['up'] ? 1 : 0, $entry['since'], $entry['new'] ? 1 : 0);
 		}
 
 		$ok = ($connected || $ok) && db_execute_prepared('INSERT INTO plugin_hmib_hrSWRun_state

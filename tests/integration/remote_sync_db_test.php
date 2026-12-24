@@ -1262,6 +1262,81 @@ it('does not record or alert the outage twice', function () {
 	expect(hmib_test_notes($local))->toBe(array());
 });
 
+it('tells process names apart that the database takes for one', function (string $first, string $second, array $stored, bool $cut_off) {
+	[$main, $local] = hmib_test_upload_servers();
+	$server = $cut_off ? $local : $main;
+	$state  = fn (PDO $server): array => array_column(hmib_test_rows_on($server, 'SELECT name, pids FROM plugin_hmib_hrSWRun_state WHERE host_id = 9002 ORDER BY name'), 'pids', 'name');
+	$events = 'SELECT host_id, name, event, instances_before, instances_after, up_seconds, time FROM plugin_hmib_hrSWRun_events ORDER BY id';
+
+	foreach (array($main, $local) as $each) {
+		// As core sets it, so that an event's name cut within a character is stored.
+		$each->exec("SET SESSION sql_mode = ''");
+		$each->exec('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id = 9002');
+	}
+
+	$collect = function (array $running) use ($server, $cut_off): array {
+		hmib_test_running($server, $running);
+		$track = fn (): array => hmib_track_process_events(9002);
+
+		return array_map(fn ($event) => $event['event'] . ' ' . $event['name'], $cut_off ? hmib_test_cut_off($track) : $track());
+	};
+
+	// Known, then up; then both restart while another process stops.
+	expect($collect(array($first => 10, $second => 20, 'other' => 30)))->toBe(array());
+	expect($collect(array($first => 10, $second => 20, 'other' => 30)))->toBe(array());
+	expect($state($server))->toEqualCanonicalizing((count($stored) === 1 ? array('10,20') : array('10', '20')) + array(2 => '30'));
+
+	$found = $collect(array($first => 11, $second => 21));
+	expect($found)->toEqualCanonicalizing(array('stop other', ...array_map(fn ($name) => 'restart ' . $name, $stored)));
+	expect($state($server))->toEqual(array_combine($stored, count($stored) === 1 ? array('11,21') : array('11', '21')));
+
+	// Up with what a cut-off run noted, or down with the copy of a connected one.
+	expect($cut_off ? hmib_sync_send() : hmib_sync_state_copy())->toBeTrue();
+	expect($state($cut_off ? $main : $local))->toBe($state($server));
+	expect(hmib_test_rows_on($main, $events))->toHaveCount(count($found));
+
+	// The next collection finds nothing new.
+	hmib_test_running($main, array($first => 11, $second => 21));
+	expect(hmib_track_process_events(9002))->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+})->with(array(
+	'case'            => array('Agent', 'agent', array('Agent', 'agent')),
+	'trailing space'  => array('agent', 'agent ', array('agent', 'agent ')),
+	'accent'          => array('café', 'cafe', array('café', 'cafe')),
+	// Byte 64 is the first half of a character.
+	'the same 64 bytes' => array('x' . str_repeat('é', 32) . 'A', 'x' . str_repeat('é', 32) . 'B', array(substr('x' . str_repeat('é', 32), 0, 64))),
+))->with(array('connected' => false, 'cut off' => true));
+
+it('converts a process state table with the names as text, and keeps its rows', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$type = fn (PDO $server): string => hmib_test_rows_on($server, "SHOW COLUMNS FROM plugin_hmib_hrSWRun_state WHERE Field = 'name'")[0]['Type'];
+	$rows = fn (PDO $server): array => hmib_test_rows_on($server, 'SELECT * FROM plugin_hmib_hrSWRun_state ORDER BY host_id, name');
+
+	foreach (array($main, $local) as $server) {
+		$server->exec('ALTER TABLE plugin_hmib_hrSWRun_state MODIFY name varchar(64) NOT NULL');
+		$server->exec("INSERT INTO plugin_hmib_hrSWRun_state (host_id, name, pids) VALUES (9005, 'café', '1')");
+	}
+
+	$before = array($rows($main), $rows($local));
+
+	// A remote's own tables, on every run while it collects.
+	hmib_remote_tables();
+	expect($type($local))->toBe('varbinary(64)');
+	expect($type($main))->toBe('varchar(64)');
+
+	// Main's, on every run of any poller, whatever version is installed.
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+	hmib_test_connected_run($main);
+	expect($type($main))->toBe('varbinary(64)');
+
+	expect(array($rows($main), $rows($local)))->toBe($before);
+
+	// Once only.
+	$GLOBALS['__test_db_calls'] = array();
+	hmib_process_events_setup();
+	expect(preg_grep('/^ALTER/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+});
+
 it('sends the rest after a failure part way', function () {
 	[$main, $local] = hmib_test_upload_servers();
 	hmib_test_noted_events($local, 250);
