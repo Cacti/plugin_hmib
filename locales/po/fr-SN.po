@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 18:15-0500\n"
+"POT-Creation-Date: 2026-12-23 19:39-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: French (Senegal)\n"
@@ -57,7 +57,7 @@ msgstr "Invalide"
 msgid "Present"
 msgstr "Présent"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/summary.php
 msgid "Warning"
 msgstr "Avertissement"
 
@@ -69,15 +69,15 @@ msgstr "Tests"
 msgid "Down"
 msgstr "Down"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "OS Type"
 msgstr "Type de système d’exploitation"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "All"
 msgstr "Tout"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/intropage.php
 msgid "Device"
 msgstr "Équipement"
 
@@ -86,36 +86,212 @@ msgid "Template"
 msgstr "Modèle"
 
 #: hmib.php
-msgid "Running Process History"
-msgstr "Exécution de l'historique du processus"
+msgid "Last 24 Hours"
+msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "Last %d Days"
+msgstr "%d jours"
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "Processus"
+
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Go"
 msgstr "Go"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Clear"
 msgstr "Effacer"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Search"
 msgstr "Rechercher"
+
+#: hmib.php
+msgid "View"
+msgstr ""
+
+#: hmib.php
+msgid "Events"
+msgstr ""
+
+#: hmib.php
+msgid "Stability"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Processus"
 
 #: hmib.php
+msgid "Event"
+msgstr ""
+
+#: hmib.php
+msgid "Range"
+msgstr ""
+
+#: hmib.php
 msgid "Entries"
 msgstr "Entrées"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Default"
 msgstr "Défaut"
 
 #: hmib.php
 msgid "Hostname"
 msgstr "Nom d'hôte"
+
+#: hmib.php
+msgid "Restarts"
+msgstr ""
+
+#: hmib.php
+msgid "Stops"
+msgstr ""
+
+#: hmib.php
+msgid "Starts"
+msgstr ""
+
+#: hmib.php
+msgid "Average Up Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process ran, on average, before it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Event"
+msgstr "Dernière vue"
+
+#: hmib.php
+msgid "Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process had been running when it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+msgid "Was Up For"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Installed"
+msgid "Instances"
+msgstr "Installé"
+
+#: hmib.php
+msgid "The number of processes of this name before and after the event."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "(Device reboot)"
+msgstr "Pilote de périphérique"
+
+#: hmib.php
+msgid "Edit Device"
+msgstr "Modifier un appareil"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "Aucun historique de processus trouvé"
+
+#: hmib.php
+msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr ""
+
+#: hmib.php
+msgid "Delivered"
+msgstr ""
+
+#: hmib.php
+msgid "Suppressed"
+msgstr ""
+
+#: hmib.php
+msgid "Skipped"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr ""
+
+#: hmib.php includes/intropage.php
+msgid "Kind"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "SNMP ObjectID"
+msgid "Subject"
+msgstr "SNMP ObjectID"
+
+#: hmib.php hmib_watch.php includes/intropage.php
+#, fuzzy
+#| msgid "Never"
+msgid "Severity"
+msgstr "Jamais"
+
+#: hmib.php
+msgid "Status"
+msgstr "État"
+
+#: hmib.php
+msgid "Since"
+msgstr ""
+
+#: hmib.php
+msgid "Value / Threshold"
+msgstr ""
+
+#: hmib.php
+msgid "Delivery"
+msgstr ""
+
+#: hmib.php
+msgid "Open"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Recovering"
+msgid "Recovered"
+msgstr "En cours de récupération"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Hardware Found"
+msgid "No Alarms Found"
+msgstr "Aucun matériel trouvé"
+
+#: hmib.php
+msgid "Running Process History"
+msgstr "Exécution de l'historique du processus"
 
 #: hmib.php
 msgid "Last Seen"
@@ -128,10 +304,6 @@ msgstr "Temps d'utilisation (d:h:m)"
 #: hmib.php
 msgid "History"
 msgstr "Historique"
-
-#: hmib.php
-msgid "Edit Device"
-msgstr "Modifier un appareil"
 
 #: hmib.php
 msgid "No Process History Found"
@@ -160,10 +332,6 @@ msgstr "Mémoire (MB)"
 #: hmib.php
 msgid "Type"
 msgstr "Type"
-
-#: hmib.php
-msgid "Status"
-msgstr "État"
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -392,7 +560,7 @@ msgstr "Tableau de bord du parc"
 msgid "Summary"
 msgstr "Résumé"
 
-#: hmib.php includes/health.php
+#: hmib.php includes/health.php includes/summary.php
 msgid "Storage"
 msgstr "Stockage"
 
@@ -506,7 +674,7 @@ msgstr "Types d’appareil"
 msgid "Process Summary Filter"
 msgstr "Filtre récapitulatif du processus"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Process Name"
 msgstr "Nom du processus"
 
@@ -593,12 +761,34 @@ msgid "Process Use History"
 msgstr "Historique d'utilisation des processus"
 
 #: hmib.php
+msgid "Open Alarms"
+msgstr ""
+
+#: hmib.php
 msgid "Hardware Devices"
 msgstr "Équipements matériels"
 
 #: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "Logiciels installés"
+
+#: hmib.php includes/intropage.php
+msgid "No open alarms"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts (7 days)"
+msgstr ""
+
+#: hmib.php
+msgid "Stops (7 days)"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No running processes recorded."
+msgid "No long-running process has started, stopped or restarted."
+msgstr "Aucun processus en cours d'exécution enregistré."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -612,7 +802,7 @@ msgstr "Adresse de gestion"
 msgid "System Name"
 msgstr "Nom du système"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Description"
 msgstr "Description"
 
@@ -670,7 +860,7 @@ msgstr "Nombre maximal de processus"
 msgid "Unlimited"
 msgstr "Illimité"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "CPU"
 msgstr "CPU"
 
@@ -715,7 +905,7 @@ msgstr "Aucun volume de stockage détecté."
 msgid "CPU (s)"
 msgstr "CPU (s)"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "Memory"
 msgstr "Mémoire"
 
@@ -731,7 +921,7 @@ msgstr "Aucun équipement matériel détecté."
 msgid "Installed Packages"
 msgstr "Paquets installés"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Name"
 msgstr "Nom"
 
@@ -757,10 +947,6 @@ msgid "No Data"
 msgstr ""
 
 #: hmib.php
-msgid "Failed"
-msgstr ""
-
-#: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
 msgstr ""
 
@@ -783,10 +969,6 @@ msgstr ""
 #| msgid "Last Seen"
 msgid "Last Success"
 msgstr "Dernière vue"
-
-#: hmib.php includes/health.php
-msgid "Pending"
-msgstr ""
 
 #: hmib.php setup.php
 msgid "Never"
@@ -972,7 +1154,7 @@ msgstr "Portée"
 msgid "All Types"
 msgstr "Tous les types"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Delete"
 msgstr "Supprimer"
 
@@ -980,15 +1162,39 @@ msgstr "Supprimer"
 msgid "Duplicate"
 msgstr "Dupliquer"
 
+#: hmib_types.php setup.php
+msgid "Running Programs Frequency"
+msgstr "Fréquence d'exécution des programmes"
+
+#: hmib_types.php setup.php
+msgid "Running Programs CPU/Memory Frequency"
+msgstr "Exécution de programmes Fréquence CPU/Mémoire"
+
+#: hmib_types.php setup.php
+msgid "Installed Software Frequency"
+msgstr "Fréquence d'installation du logiciel"
+
+#: hmib_types.php setup.php
+msgid "Storage Frequency"
+msgstr "Fréquence de stockage"
+
+#: hmib_types.php setup.php
+msgid "Device Frequency"
+msgstr "Fréquence de l'appareil"
+
+#: hmib_types.php setup.php
+msgid "Processor Frequency"
+msgstr "Fréquence du processeur"
+
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "Cliquez sur'Continuer' pour supprimer le(s) type(s) d'hôte suivant(s)"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Cancel"
 msgstr "Annuler"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Continue"
 msgstr "Continuer"
 
@@ -1115,6 +1321,20 @@ msgid "Vendor snmp Object ID"
 msgstr "Vendor snmp Object ID (ID d'objet snmp du fournisseur)"
 
 #: hmib_types.php
+#, fuzzy
+#| msgid "Host MIB Table Collection Frequencies"
+msgid "Collection Frequencies"
+msgstr "Fréquences de la collection de tables de la MIB hôte"
+
+#: hmib_types.php
+msgid "How often to collect this table from Devices of this type."
+msgstr ""
+
+#: hmib_types.php
+msgid "Use global setting"
+msgstr ""
+
+#: hmib_types.php
 #, php-format
 msgid "Host MIB OS Types [edit: %s]"
 msgstr "Types d'OS MIB hôte[Modifier : %s]"
@@ -1174,6 +1394,251 @@ msgstr "Exporter"
 #: hmib_types.php
 msgid "Export Host Types to Share with Others"
 msgstr "Exporter les types d'hôtes pour les partager avec d'autres"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enable"
+msgstr "Runnable"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "Disable"
+msgstr "Désactivé"
+
+#: hmib_watch.php
+msgid "Exact"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Add card"
+msgid "Wildcard"
+msgstr "Ajouter une carte"
+
+#: hmib_watch.php includes/summary.php
+msgid "Critical"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Major"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Minor"
+msgstr ""
+
+#: hmib_watch.php
+msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Delete the following Watch Rule(s)"
+msgstr "Cliquez sur'Continuer' pour supprimer le(s) type(s) d'hôte suivant(s)"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Enable the following Watch Rule(s)"
+msgstr "Cliquez sur'Continuer' pour supprimer le(s) type(s) d'hôte suivant(s)"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Disable the following Watch Rule(s)"
+msgstr "Cliquez sur'Continuer' pour supprimer le(s) type(s) d'hôte suivant(s)"
+
+#: hmib_watch.php
+msgid "Watch Rule not found"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Any"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type (%d)"
+msgstr "Supprimer le(s) type(s) d'hôte"
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Device %d"
+msgid "Deleted Device (%d)"
+msgstr "Équipement %d"
+
+#: hmib_watch.php
+msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Match"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No process use history recorded."
+msgid "How the process name is compared."
+msgstr "Aucun historique d'utilisation des processus enregistré."
+
+#: hmib_watch.php
+msgid "Only watch Devices of this OS type."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only watch this Device."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Running"
+msgid "Minimum Running"
+msgstr "En cours"
+
+#: hmib_watch.php
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+msgstr ""
+
+#: hmib_watch.php
+msgid "The severity of the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enabled"
+msgstr "Runnable"
+
+#: hmib_watch.php
+msgid "Disabling a rule recovers its open alarms."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Sent with the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types [edit: %s]"
+msgid "Host MIB Watch Rule [edit: %s]"
+msgstr "Types d'OS MIB hôte[Modifier : %s]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Types [new]"
+msgid "Host MIB Watch Rule [new]"
+msgstr "Types de systèmes d'exploitation MIB hôtes[nouveau]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Type Filters"
+msgid "Host MIB Watch List Filters"
+msgstr "Filtres de type MIB OS hôte"
+
+#: hmib_watch.php
+msgid "Minimum"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Watch Rules"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type"
+msgstr "Supprimer le(s) type(s) d'hôte"
+
+#: hmib_watch.php
+msgid "No"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Yes"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No Devices Found"
+msgid "No Watch Rules Found"
+msgstr "Aucun périphérique n&apos;a été trouvé"
+
+#: hmib_watch.php
+msgid "Rules"
+msgstr ""
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "device removed"
+msgstr "Pilote de périphérique"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Storage"
+msgid "Storage %s"
+msgstr "Stockage"
+
+#: includes/alarms.php
+msgid "no threshold is set"
+msgstr ""
+
+#: includes/alarms.php
+msgid "collector no longer checked"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "warning %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "critical %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s at %.1f%% on %s (%s)"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported or monitored"
+msgstr ""
+
+#: includes/alarms.php
+msgid "threshold alerting moved to thold"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s keeps failing"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s succeeded"
+msgstr ""
+
+#: includes/events.php
+msgid "Restart"
+msgstr ""
+
+#: includes/events.php
+msgid "Stop"
+msgstr ""
+
+#: includes/events.php
+msgid "Start"
+msgstr ""
+
+#: includes/events.php
+msgid "Reboot"
+msgstr ""
 
 #: includes/health.php
 #, fuzzy
@@ -1240,6 +1705,16 @@ msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
 msgstr ""
 
 #: includes/intropage.php
+#, fuzzy
+#| msgid "Host MIB Details"
+msgid "Host MIB alarms"
+msgstr "Détails du MIB hôte"
+
+#: includes/intropage.php
+msgid "The open Host MIB alarms of the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
 msgid "This card is too large to show here."
 msgstr ""
 
@@ -1248,6 +1723,17 @@ msgstr ""
 #| msgid "View Fleet Dashboard"
 msgid "Open the Fleet Dashboard"
 msgstr "Afficher le tableau de bord de la flotte"
+
+#: includes/intropage.php includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Hardware"
+msgid "View alarms"
+msgstr "Afficher le matériel"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
@@ -1288,11 +1774,6 @@ msgstr "Principaux processus par CPU"
 #: includes/summary.php
 msgid "Top Processes by Memory"
 msgstr "Principaux processus par mémoire"
-
-#: includes/summary.php
-#, php-format
-msgid "+%s more"
-msgstr ""
 
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
@@ -1348,6 +1829,55 @@ msgstr "Relatif"
 msgid "No process statistics recorded."
 msgstr "Aucune statistique de processus enregistrée."
 
+#: includes/summary.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Missing"
+msgstr "Processus"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Device %d"
+msgid "Device Reboot"
+msgstr "Équipement %d"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Location"
+msgid "Collection Failed"
+msgstr "Emplacement"
+
+#: includes/summary.php
+msgid "Info"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule no longer applies"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: %d of %d required \"%s\" processes running"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule removed"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "%s appears to have rebooted (%d of %d long-running processes restarted)"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "No data for column %s"
+msgstr ""
+
+#: poller_hmib.php
+msgid "Database error, see the Cacti log"
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "Plugin -> Visionneuse MIB hôte"
@@ -1355,6 +1885,10 @@ msgstr "Plugin -> Visionneuse MIB hôte"
 #: setup.php
 msgid "Host MIB Admin"
 msgstr "Plugin -> Admin MIB hôte"
+
+#: setup.php
+msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
 
 #: setup.php
 msgid "Host MIB"
@@ -1371,6 +1905,14 @@ msgstr "Host MIB Poller Activé"
 #: setup.php
 msgid "Check this box, if you want Host MIB polling to be enabled.  Otherwise, the poller will not function."
 msgstr "Cochez cette case si vous voulez que l'interrogation du MIB hôte soit activée.  Sinon, le sélecteur ne fonctionnera pas."
+
+#: setup.php
+msgid "Remote Data Collectors Collect Their Own Devices"
+msgstr ""
+
+#: setup.php
+msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
+msgstr ""
 
 #: setup.php
 msgid "Automatically Discover Cacti Devices"
@@ -1416,6 +1958,16 @@ msgid "%d Years"
 msgstr "%d années"
 
 #: setup.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Event Retention"
+msgstr "Rétention de l'historique des processus"
+
+#: setup.php
+msgid "How long should the Process Events tab keep the start, stop, restart and reboot events of a process?"
+msgstr ""
+
+#: setup.php
 msgid "Default Row Count"
 msgstr "Nombre de lignes par défaut"
 
@@ -1457,6 +2009,82 @@ msgstr "Quel est le nombre maximum de processus de collecte simultanée que vous
 #, php-format
 msgid "%d Process"
 msgstr "Processus %d"
+
+#: setup.php
+#, fuzzy
+#| msgid "Testing"
+msgid "Alerting"
+msgstr "Tests"
+
+#: setup.php
+msgid "CPU Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Leave blank or set to 0 to turn this level off."
+msgstr ""
+
+#: setup.php
+msgid "CPU Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Memory Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Memory Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Storage Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Storage Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Storage Volumes"
+msgid "Ignored Storage Volumes"
+msgstr "Volumes de stockage"
+
+#: setup.php
+msgid "Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none."
+msgstr ""
+
+#: setup.php
+msgid "Collection Failures Before Alerting"
+msgstr ""
+
+#: setup.php
+msgid "How many collections in a row must fail before an alert is raised?"
+msgstr ""
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -1502,48 +2130,24 @@ msgid "Host MIB Table Collection Frequencies"
 msgstr "Fréquences de la collection de tables de la MIB hôte"
 
 #: setup.php
-msgid "Running Programs Frequency"
-msgstr "Fréquence d'exécution des programmes"
-
-#: setup.php
 msgid "How often do you want to scan running software?"
 msgstr "A quelle fréquence voulez-vous scanner les logiciels en cours d'exécution ?"
-
-#: setup.php
-msgid "Running Programs CPU/Memory Frequency"
-msgstr "Exécution de programmes Fréquence CPU/Mémoire"
 
 #: setup.php
 msgid "How often do you want to scan running software for performance data?"
 msgstr "À quelle fréquence voulez-vous scanner les logiciels en cours d'exécution pour obtenir des données de performance ?"
 
 #: setup.php
-msgid "Installed Software Frequency"
-msgstr "Fréquence d'installation du logiciel"
-
-#: setup.php
 msgid "How often do you want to scan for installed software?"
 msgstr "À quelle fréquence voulez-vous rechercher les logiciels installés ?"
-
-#: setup.php
-msgid "Storage Frequency"
-msgstr "Fréquence de stockage"
 
 #: setup.php
 msgid "How often do you want to scan for Storage performance data?"
 msgstr "À quelle fréquence souhaitez-vous analyser les données de performance de stockage ?"
 
 #: setup.php
-msgid "Device Frequency"
-msgstr "Fréquence de l'appareil"
-
-#: setup.php
 msgid "How often do you want to scan for Device performance data?"
 msgstr "A quelle fréquence souhaitez-vous rechercher les données de performance de l'appareil ?"
-
-#: setup.php
-msgid "Processor Frequency"
-msgstr "Fréquence du processeur"
 
 #: setup.php
 msgid "How often do you want to scan for Processor performance data?"
@@ -1562,6 +2166,10 @@ msgstr "%d minutes"
 #: setup.php
 msgid "Management"
 msgstr "Gestion"
+
+#: setup.php
+msgid "Watch Lists"
+msgstr ""
 
 #: setup.php
 msgid "Normal User"
@@ -1604,6 +2212,12 @@ msgid "Host MIB Process Use History"
 msgstr "Historique d'utilisation du processus MIB hôte"
 
 #: setup.php
+#, fuzzy
+#| msgid "Host MIB Process Use History"
+msgid "Host MIB Process Events"
+msgstr "Historique d'utilisation du processus MIB hôte"
+
+#: setup.php
 msgid "Host MIB Software Inventory"
 msgstr "Inventaire des logiciels du MIB hôte"
 
@@ -1618,6 +2232,12 @@ msgstr "Types d'OS MIB hôte"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Editer)"
+
+#: setup.php
+#, fuzzy
+#| msgid "Host MIB Graphs"
+msgid "Host MIB Watch Lists"
+msgstr "Graphiques MIB de l'hôte"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Sélectionner une action:"
