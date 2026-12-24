@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 18:15-0500\n"
+"POT-Creation-Date: 2026-12-23 19:39-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hausa\n"
@@ -57,7 +57,7 @@ msgstr "Mara inganci"
 msgid "Present"
 msgstr "Yana nan"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/summary.php
 msgid "Warning"
 msgstr "Gargaɗi"
 
@@ -69,15 +69,15 @@ msgstr "Ana gwaji"
 msgid "Down"
 msgstr "Ba Ya Aiki"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "OS Type"
 msgstr "Nau'in OS"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "All"
 msgstr "Duka"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/intropage.php
 msgid "Device"
 msgstr "Na'ura"
 
@@ -86,36 +86,212 @@ msgid "Template"
 msgstr "Samfuri"
 
 #: hmib.php
-msgid "Running Process History"
-msgstr "Tarihin Ayyukan da Ke Gudana"
+msgid "Last 24 Hours"
+msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "Last %d Days"
+msgstr "Kwanaki %d"
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "Tsare-tsaren Aiki"
+
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Go"
 msgstr "Tafi"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Clear"
 msgstr "Share"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Search"
 msgstr "Bincika"
+
+#: hmib.php
+msgid "View"
+msgstr ""
+
+#: hmib.php
+msgid "Events"
+msgstr ""
+
+#: hmib.php
+msgid "Stability"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Process"
 msgstr "Tsari"
 
 #: hmib.php
+msgid "Event"
+msgstr ""
+
+#: hmib.php
+msgid "Range"
+msgstr ""
+
+#: hmib.php
 msgid "Entries"
 msgstr "Shigarwa"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Default"
 msgstr "Na Asali"
 
 #: hmib.php
 msgid "Hostname"
 msgstr "Sunan Mai Masauki"
+
+#: hmib.php
+msgid "Restarts"
+msgstr ""
+
+#: hmib.php
+msgid "Stops"
+msgstr ""
+
+#: hmib.php
+msgid "Starts"
+msgstr ""
+
+#: hmib.php
+msgid "Average Up Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process ran, on average, before it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Event"
+msgstr "Ganin Ƙarshe"
+
+#: hmib.php
+msgid "Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process had been running when it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+msgid "Was Up For"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Installed"
+msgid "Instances"
+msgstr "An Sanya"
+
+#: hmib.php
+msgid "The number of processes of this name before and after the event."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "(Device reboot)"
+msgstr "Direban Na'ura"
+
+#: hmib.php
+msgid "Edit Device"
+msgstr "Gyara Na'ura"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "Ba a Samu Tarihin Tsari ba"
+
+#: hmib.php
+msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr ""
+
+#: hmib.php
+msgid "Delivered"
+msgstr ""
+
+#: hmib.php
+msgid "Suppressed"
+msgstr ""
+
+#: hmib.php
+msgid "Skipped"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr ""
+
+#: hmib.php includes/intropage.php
+msgid "Kind"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "SNMP ObjectID"
+msgid "Subject"
+msgstr "SNMP ObjectID"
+
+#: hmib.php hmib_watch.php includes/intropage.php
+#, fuzzy
+#| msgid "Never"
+msgid "Severity"
+msgstr "Ba a Taɓa Ba"
+
+#: hmib.php
+msgid "Status"
+msgstr "Matsayi"
+
+#: hmib.php
+msgid "Since"
+msgstr ""
+
+#: hmib.php
+msgid "Value / Threshold"
+msgstr ""
+
+#: hmib.php
+msgid "Delivery"
+msgstr ""
+
+#: hmib.php
+msgid "Open"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Recovering"
+msgid "Recovered"
+msgstr "Yana Farfaɗowa"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Hardware Found"
+msgid "No Alarms Found"
+msgstr "Ba a Samu Kayan Aiki ba"
+
+#: hmib.php
+msgid "Running Process History"
+msgstr "Tarihin Ayyukan da Ke Gudana"
 
 #: hmib.php
 msgid "Last Seen"
@@ -128,10 +304,6 @@ msgstr "Lokacin Amfani (d:h:m)"
 #: hmib.php
 msgid "History"
 msgstr "Tarihi"
-
-#: hmib.php
-msgid "Edit Device"
-msgstr "Gyara Na'ura"
 
 #: hmib.php
 msgid "No Process History Found"
@@ -160,10 +332,6 @@ msgstr "Ƙwaƙwalwa (MB)"
 #: hmib.php
 msgid "Type"
 msgstr "Nau'i"
-
-#: hmib.php
-msgid "Status"
-msgstr "Matsayi"
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -392,7 +560,7 @@ msgstr "Allon Kula da Runduna"
 msgid "Summary"
 msgstr "Taƙaitacce"
 
-#: hmib.php includes/health.php
+#: hmib.php includes/health.php includes/summary.php
 msgid "Storage"
 msgstr "Ma'ajiya"
 
@@ -506,7 +674,7 @@ msgstr "Babu Nau'ikan Na'ura"
 msgid "Process Summary Filter"
 msgstr "Tacewar Taƙaitaccen Tsari"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Process Name"
 msgstr "Sunan Tsari"
 
@@ -593,12 +761,34 @@ msgid "Process Use History"
 msgstr "Tarihin Amfani da Tsari"
 
 #: hmib.php
+msgid "Open Alarms"
+msgstr ""
+
+#: hmib.php
 msgid "Hardware Devices"
 msgstr "Na'urorin Kayan Aiki"
 
 #: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "Manhajojin da Aka Sanya"
+
+#: hmib.php includes/intropage.php
+msgid "No open alarms"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts (7 days)"
+msgstr ""
+
+#: hmib.php
+msgid "Stops (7 days)"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No running processes recorded."
+msgid "No long-running process has started, stopped or restarted."
+msgstr "Ba a yi rikodin tsare-tsaren da ke aiki ba."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -612,7 +802,7 @@ msgstr "Adireshin Gudanarwa"
 msgid "System Name"
 msgstr "Sunan Tsari"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Description"
 msgstr "Bayani"
 
@@ -670,7 +860,7 @@ msgstr "Mafi Yawan Tsarin Aiki"
 msgid "Unlimited"
 msgstr "Marar Iyaka"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "CPU"
 msgstr "CPU"
 
@@ -715,7 +905,7 @@ msgstr "Ba a gano ma'adanai ba."
 msgid "CPU (s)"
 msgstr "CPU (s)"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "Memory"
 msgstr "Ƙwaƙwalwa"
 
@@ -731,7 +921,7 @@ msgstr "Ba a gano na'urorin kayan aiki ba."
 msgid "Installed Packages"
 msgstr "Fakitocin da Aka Sanya"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Name"
 msgstr "Suna"
 
@@ -757,10 +947,6 @@ msgid "No Data"
 msgstr ""
 
 #: hmib.php
-msgid "Failed"
-msgstr ""
-
-#: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
 msgstr ""
 
@@ -783,10 +969,6 @@ msgstr ""
 #| msgid "Last Seen"
 msgid "Last Success"
 msgstr "Ganin Ƙarshe"
-
-#: hmib.php includes/health.php
-msgid "Pending"
-msgstr ""
 
 #: hmib.php setup.php
 msgid "Never"
@@ -972,7 +1154,7 @@ msgstr "Fage"
 msgid "All Types"
 msgstr "Duk Nau'o'in"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Delete"
 msgstr "Share"
 
@@ -980,15 +1162,39 @@ msgstr "Share"
 msgid "Duplicate"
 msgstr "Maimaituwa"
 
+#: hmib_types.php setup.php
+msgid "Running Programs Frequency"
+msgstr "Yawan Gudanar da Shirye-shirye"
+
+#: hmib_types.php setup.php
+msgid "Running Programs CPU/Memory Frequency"
+msgstr "Yawan Gudanar da Shirye-shirye na CPU/Ƙwaƙwalwa"
+
+#: hmib_types.php setup.php
+msgid "Installed Software Frequency"
+msgstr "Yawan Samun Manhajojin da Aka Sanya"
+
+#: hmib_types.php setup.php
+msgid "Storage Frequency"
+msgstr "Mitar Ajiya"
+
+#: hmib_types.php setup.php
+msgid "Device Frequency"
+msgstr "Yawan Lokacin Na'ura"
+
+#: hmib_types.php setup.php
+msgid "Processor Frequency"
+msgstr "Mitar Mai Sarrafawa"
+
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "Danna 'Ci gaba' don Share waɗannan Nau'in/Nau'ikan Mai Masauki na gaba"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Cancel"
 msgstr "Soke"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Continue"
 msgstr "Ci gaba"
 
@@ -1115,6 +1321,20 @@ msgid "Vendor snmp Object ID"
 msgstr "Lambar Abun snmp na Mai ƙera"
 
 #: hmib_types.php
+#, fuzzy
+#| msgid "Host MIB Table Collection Frequencies"
+msgid "Collection Frequencies"
+msgstr "Yawan Tattara Teburin Host MIB"
+
+#: hmib_types.php
+msgid "How often to collect this table from Devices of this type."
+msgstr ""
+
+#: hmib_types.php
+msgid "Use global setting"
+msgstr ""
+
+#: hmib_types.php
 #, php-format
 msgid "Host MIB OS Types [edit: %s]"
 msgstr "Nau'ikan OS na Host MIB [gyara: %s]"
@@ -1174,6 +1394,251 @@ msgstr "Fitarwa"
 #: hmib_types.php
 msgid "Export Host Types to Share with Others"
 msgstr "Fitar da Nau'ikan Mai Masauki don Raba wa Wasu"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enable"
+msgstr "Mai iya gudanawa"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "Disable"
+msgstr "An kashe"
+
+#: hmib_watch.php
+msgid "Exact"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Add card"
+msgid "Wildcard"
+msgstr "Ƙara kati"
+
+#: hmib_watch.php includes/summary.php
+msgid "Critical"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Major"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Minor"
+msgstr ""
+
+#: hmib_watch.php
+msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Delete the following Watch Rule(s)"
+msgstr "Danna 'Ci gaba' don Share waɗannan Nau'in/Nau'ikan Mai Masauki na gaba"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Enable the following Watch Rule(s)"
+msgstr "Danna 'Ci gaba' don Share waɗannan Nau'in/Nau'ikan Mai Masauki na gaba"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Disable the following Watch Rule(s)"
+msgstr "Danna 'Ci gaba' don Share waɗannan Nau'in/Nau'ikan Mai Masauki na gaba"
+
+#: hmib_watch.php
+msgid "Watch Rule not found"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Any"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type (%d)"
+msgstr "Share Nau'in/Nau'o'in Mai Masauki"
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Device %d"
+msgid "Deleted Device (%d)"
+msgstr "Na'ura %d"
+
+#: hmib_watch.php
+msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Match"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No process use history recorded."
+msgid "How the process name is compared."
+msgstr "Ba a yi rikodin tarihin amfani da tsari ba."
+
+#: hmib_watch.php
+msgid "Only watch Devices of this OS type."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only watch this Device."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Running"
+msgid "Minimum Running"
+msgstr "Ana Gudanarwa"
+
+#: hmib_watch.php
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+msgstr ""
+
+#: hmib_watch.php
+msgid "The severity of the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enabled"
+msgstr "Mai iya gudanawa"
+
+#: hmib_watch.php
+msgid "Disabling a rule recovers its open alarms."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Sent with the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types [edit: %s]"
+msgid "Host MIB Watch Rule [edit: %s]"
+msgstr "Nau'ikan OS na Host MIB [gyara: %s]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Types [new]"
+msgid "Host MIB Watch Rule [new]"
+msgstr "Nau'ikan OS na Host MIB [sabo]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Type Filters"
+msgid "Host MIB Watch List Filters"
+msgstr "Tacewar Nau'in OS na Host MIB"
+
+#: hmib_watch.php
+msgid "Minimum"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Watch Rules"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type"
+msgstr "Share Nau'in/Nau'o'in Mai Masauki"
+
+#: hmib_watch.php
+msgid "No"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Yes"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No Devices Found"
+msgid "No Watch Rules Found"
+msgstr "Ba a Sami Na'urori Ba"
+
+#: hmib_watch.php
+msgid "Rules"
+msgstr ""
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "device removed"
+msgstr "Direban Na'ura"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Storage"
+msgid "Storage %s"
+msgstr "Ma'ajiya"
+
+#: includes/alarms.php
+msgid "no threshold is set"
+msgstr ""
+
+#: includes/alarms.php
+msgid "collector no longer checked"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "warning %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "critical %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s at %.1f%% on %s (%s)"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported or monitored"
+msgstr ""
+
+#: includes/alarms.php
+msgid "threshold alerting moved to thold"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s keeps failing"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s succeeded"
+msgstr ""
+
+#: includes/events.php
+msgid "Restart"
+msgstr ""
+
+#: includes/events.php
+msgid "Stop"
+msgstr ""
+
+#: includes/events.php
+msgid "Start"
+msgstr ""
+
+#: includes/events.php
+msgid "Reboot"
+msgstr ""
 
 #: includes/health.php
 #, fuzzy
@@ -1240,6 +1705,16 @@ msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
 msgstr ""
 
 #: includes/intropage.php
+#, fuzzy
+#| msgid "Host MIB Details"
+msgid "Host MIB alarms"
+msgstr "Cikakkun Bayanan Host MIB"
+
+#: includes/intropage.php
+msgid "The open Host MIB alarms of the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
 msgid "This card is too large to show here."
 msgstr ""
 
@@ -1248,6 +1723,17 @@ msgstr ""
 #| msgid "View Fleet Dashboard"
 msgid "Open the Fleet Dashboard"
 msgstr "Duba Allon Bayanan Rukunin Na'urori"
+
+#: includes/intropage.php includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Hardware"
+msgid "View alarms"
+msgstr "Duba Kayan Aiki"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
@@ -1288,11 +1774,6 @@ msgstr "Ayyuka na Gaba bisa ga CPU"
 #: includes/summary.php
 msgid "Top Processes by Memory"
 msgstr "Ayyuka na Gaba bisa ga Ƙwaƙwalwar Ajiya"
-
-#: includes/summary.php
-#, php-format
-msgid "+%s more"
-msgstr ""
 
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
@@ -1348,6 +1829,55 @@ msgstr "Na dangantaka"
 msgid "No process statistics recorded."
 msgstr "Ba a yi rikodin ƙididdigar tsari ba."
 
+#: includes/summary.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Missing"
+msgstr "Tsare-tsaren Aiki"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Device %d"
+msgid "Device Reboot"
+msgstr "Na'ura %d"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Location"
+msgid "Collection Failed"
+msgstr "Wuri"
+
+#: includes/summary.php
+msgid "Info"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule no longer applies"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: %d of %d required \"%s\" processes running"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule removed"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "%s appears to have rebooted (%d of %d long-running processes restarted)"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "No data for column %s"
+msgstr ""
+
+#: poller_hmib.php
+msgid "Database error, see the Cacti log"
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "Mai Nuna Host MIB"
@@ -1355,6 +1885,10 @@ msgstr "Mai Nuna Host MIB"
 #: setup.php
 msgid "Host MIB Admin"
 msgstr "Gudanar da Host MIB"
+
+#: setup.php
+msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
 
 #: setup.php
 msgid "Host MIB"
@@ -1371,6 +1905,14 @@ msgstr "An Kunna Mai Tattara Bayanai na Host MIB"
 #: setup.php
 msgid "Check this box, if you want Host MIB polling to be enabled.  Otherwise, the poller will not function."
 msgstr "Yi alama a wannan akwatin, idan kana son a kunna tattara bayanai na Host MIB. In ba haka ba, mai tattara bayanan ba zai yi aiki ba."
+
+#: setup.php
+msgid "Remote Data Collectors Collect Their Own Devices"
+msgstr ""
+
+#: setup.php
+msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
+msgstr ""
 
 #: setup.php
 msgid "Automatically Discover Cacti Devices"
@@ -1416,6 +1958,16 @@ msgid "%d Years"
 msgstr "Shekaru %d"
 
 #: setup.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Event Retention"
+msgstr "Riƙe Tarihin Tsari"
+
+#: setup.php
+msgid "How long should the Process Events tab keep the start, stop, restart and reboot events of a process?"
+msgstr ""
+
+#: setup.php
 msgid "Default Row Count"
 msgstr "Adadin Layuka na Asali"
 
@@ -1457,6 +2009,82 @@ msgstr "Menene matsakaicin adadin ayyukan tattara bayanai da ke gudana a lokaci 
 #, php-format
 msgid "%d Process"
 msgstr "Tsari %d"
+
+#: setup.php
+#, fuzzy
+#| msgid "Testing"
+msgid "Alerting"
+msgstr "Ana gwaji"
+
+#: setup.php
+msgid "CPU Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Leave blank or set to 0 to turn this level off."
+msgstr ""
+
+#: setup.php
+msgid "CPU Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Memory Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Memory Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Storage Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Storage Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Storage Volumes"
+msgid "Ignored Storage Volumes"
+msgstr "Rukunin Ma'ajiya"
+
+#: setup.php
+msgid "Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none."
+msgstr ""
+
+#: setup.php
+msgid "Collection Failures Before Alerting"
+msgstr ""
+
+#: setup.php
+msgid "How many collections in a row must fail before an alert is raised?"
+msgstr ""
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -1502,48 +2130,24 @@ msgid "Host MIB Table Collection Frequencies"
 msgstr "Yawan Tattara Teburin Host MIB"
 
 #: setup.php
-msgid "Running Programs Frequency"
-msgstr "Yawan Gudanar da Shirye-shirye"
-
-#: setup.php
 msgid "How often do you want to scan running software?"
 msgstr "Sau nawa kuke son bincikar manhajojin da ke aiki?"
-
-#: setup.php
-msgid "Running Programs CPU/Memory Frequency"
-msgstr "Yawan Gudanar da Shirye-shirye na CPU/Ƙwaƙwalwa"
 
 #: setup.php
 msgid "How often do you want to scan running software for performance data?"
 msgstr "Sau nawa kuke son bincikar manhajojin da ke aiki don bayanan aiki?"
 
 #: setup.php
-msgid "Installed Software Frequency"
-msgstr "Yawan Samun Manhajojin da Aka Sanya"
-
-#: setup.php
 msgid "How often do you want to scan for installed software?"
 msgstr "Sau nawa kuke son bincikar manhajojin da aka girka?"
-
-#: setup.php
-msgid "Storage Frequency"
-msgstr "Mitar Ajiya"
 
 #: setup.php
 msgid "How often do you want to scan for Storage performance data?"
 msgstr "Sau nawa kuke son bincikar bayanan aikin Wurin Ajiya?"
 
 #: setup.php
-msgid "Device Frequency"
-msgstr "Yawan Lokacin Na'ura"
-
-#: setup.php
 msgid "How often do you want to scan for Device performance data?"
 msgstr "Sau nawa kuke son bincikar bayanan aikin Na'ura?"
-
-#: setup.php
-msgid "Processor Frequency"
-msgstr "Mitar Mai Sarrafawa"
 
 #: setup.php
 msgid "How often do you want to scan for Processor performance data?"
@@ -1562,6 +2166,10 @@ msgstr "Mintuna %d"
 #: setup.php
 msgid "Management"
 msgstr "Gudanarwa"
+
+#: setup.php
+msgid "Watch Lists"
+msgstr ""
 
 #: setup.php
 msgid "Normal User"
@@ -1604,6 +2212,12 @@ msgid "Host MIB Process Use History"
 msgstr "Tarihin Amfani da Tsarin Host MIB"
 
 #: setup.php
+#, fuzzy
+#| msgid "Host MIB Process Use History"
+msgid "Host MIB Process Events"
+msgstr "Tarihin Amfani da Tsarin Host MIB"
+
+#: setup.php
 msgid "Host MIB Software Inventory"
 msgstr "Lissafin Manhajar Host MIB"
 
@@ -1618,6 +2232,12 @@ msgstr "Nau'ikan OS na Host MIB"
 #: setup.php
 msgid "(Edit)"
 msgstr "(Gyara)"
+
+#: setup.php
+#, fuzzy
+#| msgid "Host MIB Graphs"
+msgid "Host MIB Watch Lists"
+msgstr "Jadawalan Host MIB"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Zaɓi wani aiki:"
