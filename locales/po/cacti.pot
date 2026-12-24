@@ -73,7 +73,7 @@ msgstr ""
 msgid "OS Type"
 msgstr ""
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "All"
 msgstr ""
 

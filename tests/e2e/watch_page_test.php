@@ -293,6 +293,10 @@ it('lists as many rules as the row count asks for', function (string $rows, arra
 	hmib_e2e_assert_clean($list);
 	preg_match_all('/(aaa|bbb|ccc)proc/', $list['text'], $names);
 	expect(array_values(array_unique($names[0])))->toBe($shown);
+
+	if ($rows != '1') {
+		expect($list['body'])->toContain("<option value='" . $rows . "' selected>" . ($rows == '-2' ? 'All' : 'Default') . '</option>');
+	}
 })->with(array(
 	'the default' => array('-1', array('aaaproc', 'bbbproc')),
 	'all'         => array('-2', array('aaaproc', 'bbbproc', 'cccproc')),

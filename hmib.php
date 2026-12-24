@@ -676,7 +676,7 @@ function hmib_events(): void {
 			}
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
@@ -825,7 +825,7 @@ function hmib_alarms_list(int $num_rows): void {
 			$open = $row['status'] === 'raised';
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
@@ -1158,7 +1158,7 @@ function hmib_history(): void {
 			form_alternate_row();
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
@@ -1535,7 +1535,7 @@ function hmib_running(): void {
 			form_alternate_row();
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
@@ -1925,7 +1925,7 @@ function hmib_hardware(): void {
 			form_alternate_row();
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['hd'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
@@ -2354,7 +2354,7 @@ function hmib_storage(): void {
 			form_alternate_row();
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['hd'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
@@ -2846,7 +2846,7 @@ function hmib_devices(): void {
 			$graph_aproc = hmib_get_graph_template_url($hpgt, 0, $row['host_id'], ($row['host_status'] < 2 ? __('N/A', 'hmib') : $row['processes']), false);
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
@@ -3220,7 +3220,7 @@ function hmib_software(): void {
 			form_alternate_row();
 
 			if (api_plugin_user_realm_auth('host.php')) {
-				$host_url = html_escape($config['url_path'] . 'host.php?action=edit&id=' . $row['host_id']);
+				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
 				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {

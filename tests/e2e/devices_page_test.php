@@ -159,6 +159,25 @@ it('falls back to the default order for a sort column the tab does not show', fu
 	'software' => array('software', 'alpha-tools'),
 ));
 
+it('links a row to the Device only for a user who may edit Devices', function (string $action) {
+	hmib_fx_history(9001, 'alphad', 3600);
+	hmib_fx_software(9001, 1, 'alpha-tools');
+	hmib_fx_hw_device(9001, 1, 'alpha disk');
+	hmib_fx_storage(9001, 1, '/alpha', 1000, 500);
+
+	// Realm 3 is Cacti's Device management.
+	$password = hmib_e2e_create_user('hmibe2edevedit', array(102, 3));
+
+	$GLOBALS['__hmib_e2e']['cookies']['edit'] = hmib_e2e_login($GLOBALS['__hmib_e2e']['server'], 'hmibe2edevedit', $password);
+
+	$link = 'host.php?action=edit&amp;id=9001"';
+	$page = hmib_e2e_page($action, '', 'edit');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain($link);
+	expect(hmib_e2e_page($action, '', 'viewer')['body'])->not->toContain($link);
+})->with(array('devices', 'running', 'history', 'hardware', 'storage', 'software'));
+
 it('offers in the Device filter only the devices of the chosen OS type', function (string $action) {
 	hmib_fx_type(2, '.1.3.7', 'Windows', 'Windows', '10');
 	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET host_type = 2 WHERE host_id = 9002');

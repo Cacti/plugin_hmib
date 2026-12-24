@@ -414,7 +414,7 @@ function hmib_watch_list(): void {
 	global $hmib_watch_actions;
 
 	validate_store_request_vars([
-		'rows'           => ['filter' => FILTER_VALIDATE_INT, 'pageset' => true, 'default' => '-1'],
+		'rows'           => ['filter' => FILTER_VALIDATE_INT, 'pageset' => true, 'default' => '-1', 'sentinels' => [-2]],
 		'page'           => ['filter' => FILTER_VALIDATE_INT, 'default' => '1'],
 		'filter'         => ['filter' => FILTER_DEFAULT, 'pageset' => true, 'default' => ''],
 		'sort_column'    => ['filter' => FILTER_CALLBACK, 'default' => 'name', 'options' => ['options' => 'sanitize_search_string']],
@@ -560,6 +560,7 @@ function hmib_watch_filter(): void {
 					<td>
 						<select id='rows'>
 							<option value='-1'<?php if (get_request_var('rows') == '-1') {?> selected<?php }?>><?php print __('Default', 'hmib'); ?></option>
+							<option value='-2'<?php if (get_request_var('rows') == '-2') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
 							<?php
 							if (cacti_sizeof($item_rows)) {
 								foreach ($item_rows as $key => $value) {
