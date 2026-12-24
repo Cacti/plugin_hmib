@@ -2117,6 +2117,10 @@ msgid "Host MIB Process Use History"
 msgstr ""
 
 #: setup.php
+msgid "Host MIB Process Events"
+msgstr ""
+
+#: setup.php
 msgid "Host MIB Software Inventory"
 msgstr ""
 
