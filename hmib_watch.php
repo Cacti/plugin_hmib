@@ -452,9 +452,7 @@ function hmib_watch_list(): void {
 	];
 
 	// the column reaches the ORDER BY, so only a column this table shows is used
-	if (!isset($display_text[get_request_var('sort_column')])) {
-		set_request_var('sort_column', 'name');
-	}
+	set_request_var('sort_column', isset($display_text[get_request_var('sort_column')]) ? get_request_var('sort_column') : 'name');
 
 	$sql_order = 'ORDER BY `' . get_request_var('sort_column') . '` ' . (get_request_var('sort_direction') == 'DESC' ? 'DESC' : 'ASC');
 	$sql_limit = 'LIMIT ' . ($row_limit * (max(1, (int) get_request_var('page')) - 1)) . ', ' . $row_limit;
