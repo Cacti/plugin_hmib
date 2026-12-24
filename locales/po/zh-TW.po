@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-12 18:15-0500\n"
+"POT-Creation-Date: 2026-12-23 19:39-0500\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Traditional Han script) <https://translate.cacti.net/projects/cacti/hmib/zh_Hant/>\n"
@@ -58,7 +58,7 @@ msgstr "無效"
 msgid "Present"
 msgstr "出席"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/summary.php
 msgid "Warning"
 msgstr "警告"
 
@@ -70,15 +70,15 @@ msgstr "測試"
 msgid "Down"
 msgstr "向下"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "OS Type"
 msgstr "OS 類型"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "All"
 msgstr "全部"
 
-#: hmib.php
+#: hmib.php hmib_watch.php includes/intropage.php
 msgid "Device"
 msgstr "裝置"
 
@@ -87,36 +87,212 @@ msgid "Template"
 msgstr "模板"
 
 #: hmib.php
-msgid "Running Process History"
-msgstr "運行流程歷史"
+msgid "Last 24 Hours"
+msgstr ""
 
-#: hmib.php hmib_types.php
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%d Days"
+msgid "Last %d Days"
+msgstr "%d 天"
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "處理程序"
+
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Go"
 msgstr "送出"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Clear"
 msgstr "清除"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Search"
 msgstr "搜尋"
+
+#: hmib.php
+msgid "View"
+msgstr ""
+
+#: hmib.php
+msgid "Events"
+msgstr ""
+
+#: hmib.php
+msgid "Stability"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Process"
 msgstr "處理"
 
 #: hmib.php
+msgid "Event"
+msgstr ""
+
+#: hmib.php
+msgid "Range"
+msgstr ""
+
+#: hmib.php
 msgid "Entries"
 msgstr "項目"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Default"
 msgstr "預設"
 
 #: hmib.php
 msgid "Hostname"
 msgstr "主機名稱"
+
+#: hmib.php
+msgid "Restarts"
+msgstr ""
+
+#: hmib.php
+msgid "Stops"
+msgstr ""
+
+#: hmib.php
+msgid "Starts"
+msgstr ""
+
+#: hmib.php
+msgid "Average Up Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process ran, on average, before it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Event"
+msgstr "上次出現"
+
+#: hmib.php
+msgid "Time"
+msgstr ""
+
+#: hmib.php
+msgid "How long the process had been running when it stopped or restarted."
+msgstr ""
+
+#: hmib.php
+msgid "Was Up For"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Installed"
+msgid "Instances"
+msgstr "已安裝"
+
+#: hmib.php
+msgid "The number of processes of this name before and after the event."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "(Device reboot)"
+msgstr "設備驅動"
+
+#: hmib.php
+msgid "Edit Device"
+msgstr "編輯設備"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "找不到過程歷史記錄"
+
+#: hmib.php
+msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
+msgstr ""
+
+#: hmib.php includes/health.php
+msgid "Pending"
+msgstr ""
+
+#: hmib.php
+msgid "Delivered"
+msgstr ""
+
+#: hmib.php
+msgid "Suppressed"
+msgstr ""
+
+#: hmib.php
+msgid "Skipped"
+msgstr ""
+
+#: hmib.php
+msgid "Failed"
+msgstr ""
+
+#: hmib.php includes/intropage.php
+msgid "Kind"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "SNMP ObjectID"
+msgid "Subject"
+msgstr "SNMP 物件 ID"
+
+#: hmib.php hmib_watch.php includes/intropage.php
+#, fuzzy
+#| msgid "Never"
+msgid "Severity"
+msgstr "從不"
+
+#: hmib.php
+msgid "Status"
+msgstr "狀態"
+
+#: hmib.php
+msgid "Since"
+msgstr ""
+
+#: hmib.php
+msgid "Value / Threshold"
+msgstr ""
+
+#: hmib.php
+msgid "Delivery"
+msgstr ""
+
+#: hmib.php
+msgid "Open"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Recovering"
+msgid "Recovered"
+msgstr "正在復原"
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Hardware Found"
+msgid "No Alarms Found"
+msgstr "找不到硬件"
+
+#: hmib.php
+msgid "Running Process History"
+msgstr "運行流程歷史"
 
 #: hmib.php
 msgid "Last Seen"
@@ -129,10 +305,6 @@ msgstr "使用時間（d：h：m）"
 #: hmib.php
 msgid "History"
 msgstr "歷史"
-
-#: hmib.php
-msgid "Edit Device"
-msgstr "編輯設備"
 
 #: hmib.php
 msgid "No Process History Found"
@@ -161,10 +333,6 @@ msgstr "記憶體（MB）"
 #: hmib.php
 msgid "Type"
 msgstr "類型"
-
-#: hmib.php
-msgid "Status"
-msgstr "狀態"
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -389,7 +557,7 @@ msgstr "裝置群組儀表板"
 msgid "Summary"
 msgstr "摘要"
 
-#: hmib.php includes/health.php
+#: hmib.php includes/health.php includes/summary.php
 msgid "Storage"
 msgstr "儲存空間"
 
@@ -503,7 +671,7 @@ msgstr "沒有設備類型"
 msgid "Process Summary Filter"
 msgstr "流程摘要過濾器"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Process Name"
 msgstr "流程名稱"
 
@@ -590,12 +758,34 @@ msgid "Process Use History"
 msgstr "處理程序使用歷程記錄"
 
 #: hmib.php
+msgid "Open Alarms"
+msgstr ""
+
+#: hmib.php
 msgid "Hardware Devices"
 msgstr "硬體裝置"
 
 #: hmib.php includes/health.php
 msgid "Installed Software"
 msgstr "已安裝的軟體"
+
+#: hmib.php includes/intropage.php
+msgid "No open alarms"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts (7 days)"
+msgstr ""
+
+#: hmib.php
+msgid "Stops (7 days)"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No running processes recorded."
+msgid "No long-running process has started, stopped or restarted."
+msgstr "未記錄任何執行中處理程序。"
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -609,7 +799,7 @@ msgstr "管理位址"
 msgid "System Name"
 msgstr "系統名稱"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Description"
 msgstr "描述"
 
@@ -667,7 +857,7 @@ msgstr "處理程序數量上限"
 msgid "Unlimited"
 msgstr "無限"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "CPU"
 msgstr "CPU"
 
@@ -712,7 +902,7 @@ msgstr "未偵測到儲存磁碟區。"
 msgid "CPU (s)"
 msgstr "CPU (秒)"
 
-#: hmib.php
+#: hmib.php includes/alarms.php includes/summary.php
 msgid "Memory"
 msgstr "記憶體"
 
@@ -728,7 +918,7 @@ msgstr "未偵測到硬體裝置。"
 msgid "Installed Packages"
 msgstr "已安裝的套件"
 
-#: hmib.php hmib_types.php
+#: hmib.php hmib_types.php hmib_watch.php
 msgid "Name"
 msgstr "名稱"
 
@@ -754,10 +944,6 @@ msgid "No Data"
 msgstr ""
 
 #: hmib.php
-msgid "Failed"
-msgstr ""
-
-#: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
 msgstr ""
 
@@ -776,10 +962,6 @@ msgstr ""
 #: hmib.php
 msgid "Last Success"
 msgstr "上次成功"
-
-#: hmib.php includes/health.php
-msgid "Pending"
-msgstr ""
 
 #: hmib.php setup.php
 msgid "Never"
@@ -965,7 +1147,7 @@ msgstr "範圍"
 msgid "All Types"
 msgstr "所有類型"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Delete"
 msgstr "刪除"
 
@@ -973,15 +1155,39 @@ msgstr "刪除"
 msgid "Duplicate"
 msgstr "複製"
 
+#: hmib_types.php setup.php
+msgid "Running Programs Frequency"
+msgstr "運行程序頻率"
+
+#: hmib_types.php setup.php
+msgid "Running Programs CPU/Memory Frequency"
+msgstr "運行程序CPU /內存頻率"
+
+#: hmib_types.php setup.php
+msgid "Installed Software Frequency"
+msgstr "已安裝軟體頻率"
+
+#: hmib_types.php setup.php
+msgid "Storage Frequency"
+msgstr "儲存頻率"
+
+#: hmib_types.php setup.php
+msgid "Device Frequency"
+msgstr "設備頻率"
+
+#: hmib_types.php setup.php
+msgid "Processor Frequency"
+msgstr "處理器頻率"
+
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "按一下「繼續」以刪除下列主機類型"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Cancel"
 msgstr "取消"
 
-#: hmib_types.php
+#: hmib_types.php hmib_watch.php
 msgid "Continue"
 msgstr "繼續"
 
@@ -1108,6 +1314,20 @@ msgid "Vendor snmp Object ID"
 msgstr "供應商snmp對象ID"
 
 #: hmib_types.php
+#, fuzzy
+#| msgid "Host MIB Table Collection Frequencies"
+msgid "Collection Frequencies"
+msgstr "主機MIB表收集頻率"
+
+#: hmib_types.php
+msgid "How often to collect this table from Devices of this type."
+msgstr ""
+
+#: hmib_types.php
+msgid "Use global setting"
+msgstr ""
+
+#: hmib_types.php
 #, php-format
 msgid "Host MIB OS Types [edit: %s]"
 msgstr "主機MIB作業系統類型[編輯：%s]"
@@ -1168,6 +1388,251 @@ msgstr "匯出"
 msgid "Export Host Types to Share with Others"
 msgstr "導出主機類型以與他人共享"
 
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enable"
+msgstr "可運行"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "Disable"
+msgstr "停用"
+
+#: hmib_watch.php
+msgid "Exact"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Add card"
+msgid "Wildcard"
+msgstr "新增卡片"
+
+#: hmib_watch.php includes/summary.php
+msgid "Critical"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Major"
+msgstr ""
+
+#: hmib_watch.php includes/summary.php
+msgid "Minor"
+msgstr ""
+
+#: hmib_watch.php
+msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Delete the following Watch Rule(s)"
+msgstr "按一下「繼續」以刪除下列主機類型"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Enable the following Watch Rule(s)"
+msgstr "按一下「繼續」以刪除下列主機類型"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Click 'Continue' to Delete the following Host Type(s)"
+msgid "Click 'Continue' to Disable the following Watch Rule(s)"
+msgstr "按一下「繼續」以刪除下列主機類型"
+
+#: hmib_watch.php
+msgid "Watch Rule not found"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Any"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type (%d)"
+msgstr "刪除主機類型"
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Device %d"
+msgid "Deleted Device (%d)"
+msgstr "裝置 %d"
+
+#: hmib_watch.php
+msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Match"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No process use history recorded."
+msgid "How the process name is compared."
+msgstr "未記錄任何處理程序使用歷程記錄。"
+
+#: hmib_watch.php
+msgid "Only watch Devices of this OS type."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only watch this Device."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Running"
+msgid "Minimum Running"
+msgstr "運行"
+
+#: hmib_watch.php
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+msgstr ""
+
+#: hmib_watch.php
+msgid "The severity of the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Runnable"
+msgid "Enabled"
+msgstr "可運行"
+
+#: hmib_watch.php
+msgid "Disabling a rule recovers its open alarms."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Sent with the alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types [edit: %s]"
+msgid "Host MIB Watch Rule [edit: %s]"
+msgstr "主機MIB作業系統類型[編輯：%s]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Types [new]"
+msgid "Host MIB Watch Rule [new]"
+msgstr "主機MIB操作系統類型[新]"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Host MIB OS Type Filters"
+msgid "Host MIB Watch List Filters"
+msgstr "主機MIB OS類型過濾器"
+
+#: hmib_watch.php
+msgid "Minimum"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Watch Rules"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Deleted OS Type"
+msgstr "刪除主機類型"
+
+#: hmib_watch.php
+msgid "No"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Yes"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No Devices Found"
+msgid "No Watch Rules Found"
+msgstr "未找到裝置"
+
+#: hmib_watch.php
+msgid "Rules"
+msgstr ""
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "Device Driver"
+msgid "device removed"
+msgstr "設備驅動"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Storage"
+msgid "Storage %s"
+msgstr "儲存空間"
+
+#: includes/alarms.php
+msgid "no threshold is set"
+msgstr ""
+
+#: includes/alarms.php
+msgid "collector no longer checked"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "warning %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "critical %.1f%%"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s at %.1f%% on %s (%s)"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported or monitored"
+msgstr ""
+
+#: includes/alarms.php
+msgid "threshold alerting moved to thold"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s keeps failing"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: SNMP collection of %s succeeded"
+msgstr ""
+
+#: includes/events.php
+msgid "Restart"
+msgstr ""
+
+#: includes/events.php
+msgid "Stop"
+msgstr ""
+
+#: includes/events.php
+msgid "Start"
+msgstr ""
+
+#: includes/events.php
+msgid "Reboot"
+msgstr ""
+
 #: includes/health.php
 msgid "System"
 msgstr "系統"
@@ -1227,6 +1692,16 @@ msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
 msgstr ""
 
 #: includes/intropage.php
+#, fuzzy
+#| msgid "Host MIB Details"
+msgid "Host MIB alarms"
+msgstr "Host MIB 詳細資訊"
+
+#: includes/intropage.php
+msgid "The open Host MIB alarms of the Devices you may see."
+msgstr ""
+
+#: includes/intropage.php
 msgid "This card is too large to show here."
 msgstr ""
 
@@ -1235,6 +1710,17 @@ msgstr ""
 #| msgid "View Fleet Dashboard"
 msgid "Open the Fleet Dashboard"
 msgstr "檢視機群儀表板"
+
+#: includes/intropage.php includes/summary.php
+#, php-format
+msgid "+%s more"
+msgstr ""
+
+#: includes/intropage.php
+#, fuzzy
+#| msgid "View Hardware"
+msgid "View alarms"
+msgstr "查看硬件"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
@@ -1275,11 +1761,6 @@ msgstr "依 CPU 排序的主要處理程序"
 #: includes/summary.php
 msgid "Top Processes by Memory"
 msgstr "依記憶體排序的主要處理程序"
-
-#: includes/summary.php
-#, php-format
-msgid "+%s more"
-msgstr ""
 
 #: includes/summary.php
 msgid "No Host MIB devices in this scope yet."
@@ -1335,6 +1816,55 @@ msgstr "相對"
 msgid "No process statistics recorded."
 msgstr "未記錄任何處理程序統計資訊。"
 
+#: includes/summary.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Missing"
+msgstr "處理程序"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Device %d"
+msgid "Device Reboot"
+msgstr "裝置 %d"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Collection"
+msgid "Collection Failed"
+msgstr "資料收集"
+
+#: includes/summary.php
+msgid "Info"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule no longer applies"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: %d of %d required \"%s\" processes running"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule removed"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "%s appears to have rebooted (%d of %d long-running processes restarted)"
+msgstr ""
+
+#: poller_hmib.php
+#, php-format
+msgid "No data for column %s"
+msgstr ""
+
+#: poller_hmib.php
+msgid "Database error, see the Cacti log"
+msgstr ""
+
 #: setup.php
 msgid "Host MIB Viewer"
 msgstr "插件 - >主機MIB查看器"
@@ -1342,6 +1872,10 @@ msgstr "插件 - >主機MIB查看器"
 #: setup.php
 msgid "Host MIB Admin"
 msgstr "插件 - >主機MIB管理員"
+
+#: setup.php
+msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
 
 #: setup.php
 msgid "Host MIB"
@@ -1358,6 +1892,14 @@ msgstr "主機MIB輪詢器已啟用"
 #: setup.php
 msgid "Check this box, if you want Host MIB polling to be enabled.  Otherwise, the poller will not function."
 msgstr "如果要啟用主機MIB輪詢，請選中此框。否則，輪詢器將無法運行。"
+
+#: setup.php
+msgid "Remote Data Collectors Collect Their Own Devices"
+msgstr ""
+
+#: setup.php
+msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
+msgstr ""
 
 #: setup.php
 msgid "Automatically Discover Cacti Devices"
@@ -1403,6 +1945,16 @@ msgid "%d Years"
 msgstr "%d年"
 
 #: setup.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Event Retention"
+msgstr "處理程序歷史記錄保留期限"
+
+#: setup.php
+msgid "How long should the Process Events tab keep the start, stop, restart and reboot events of a process?"
+msgstr ""
+
+#: setup.php
 msgid "Default Row Count"
 msgstr "預設列數"
 
@@ -1444,6 +1996,82 @@ msgstr "您希望一次同時執行的收集器處理程序最大數量為何？
 #, php-format
 msgid "%d Process"
 msgstr "%d 個處理程序"
+
+#: setup.php
+#, fuzzy
+#| msgid "Testing"
+msgid "Alerting"
+msgstr "測試"
+
+#: setup.php
+msgid "CPU Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Leave blank or set to 0 to turn this level off."
+msgstr ""
+
+#: setup.php
+msgid "CPU Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "CPU use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Memory Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Memory Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Memory use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+msgid "Storage Warning Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is a warning."
+msgstr ""
+
+#: setup.php
+msgid "Storage Critical Level (%)"
+msgstr ""
+
+#: setup.php
+msgid "Storage use at or above this percentage is critical."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Storage Volumes"
+msgid "Ignored Storage Volumes"
+msgstr "儲存磁碟區"
+
+#: setup.php
+msgid "Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none."
+msgstr ""
+
+#: setup.php
+msgid "Collection Failures Before Alerting"
+msgstr ""
+
+#: setup.php
+msgid "How many collections in a row must fail before an alert is raised?"
+msgstr ""
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -1489,48 +2117,24 @@ msgid "Host MIB Table Collection Frequencies"
 msgstr "主機MIB表收集頻率"
 
 #: setup.php
-msgid "Running Programs Frequency"
-msgstr "運行程序頻率"
-
-#: setup.php
 msgid "How often do you want to scan running software?"
 msgstr "您希望多久掃描一次執行中軟體？"
-
-#: setup.php
-msgid "Running Programs CPU/Memory Frequency"
-msgstr "運行程序CPU /內存頻率"
 
 #: setup.php
 msgid "How often do you want to scan running software for performance data?"
 msgstr "您希望多久掃描一次執行中軟體以取得效能資料？"
 
 #: setup.php
-msgid "Installed Software Frequency"
-msgstr "已安裝軟體頻率"
-
-#: setup.php
 msgid "How often do you want to scan for installed software?"
 msgstr "您希望多久掃描一次已安裝的軟體？"
-
-#: setup.php
-msgid "Storage Frequency"
-msgstr "儲存頻率"
 
 #: setup.php
 msgid "How often do you want to scan for Storage performance data?"
 msgstr "您希望多久掃描一次存儲性能數據？"
 
 #: setup.php
-msgid "Device Frequency"
-msgstr "設備頻率"
-
-#: setup.php
 msgid "How often do you want to scan for Device performance data?"
 msgstr "您希望多久掃描一次設備性能數據？"
-
-#: setup.php
-msgid "Processor Frequency"
-msgstr "處理器頻率"
 
 #: setup.php
 msgid "How often do you want to scan for Processor performance data?"
@@ -1549,6 +2153,10 @@ msgstr "%d 分鐘"
 #: setup.php
 msgid "Management"
 msgstr "管理"
+
+#: setup.php
+msgid "Watch Lists"
+msgstr ""
 
 #: setup.php
 msgid "Normal User"
@@ -1591,6 +2199,12 @@ msgid "Host MIB Process Use History"
 msgstr "Host MIB 處理程序使用歷程記錄"
 
 #: setup.php
+#, fuzzy
+#| msgid "Host MIB Process Use History"
+msgid "Host MIB Process Events"
+msgstr "Host MIB 處理程序使用歷程記錄"
+
+#: setup.php
 msgid "Host MIB Software Inventory"
 msgstr "Host MIB 軟體清單"
 
@@ -1605,6 +2219,12 @@ msgstr "主機MIB操作系統類型"
 #: setup.php
 msgid "(Edit)"
 msgstr "（編輯）"
+
+#: setup.php
+#, fuzzy
+#| msgid "Host MIB Graphs"
+msgid "Host MIB Watch Lists"
+msgstr "主機MIB圖"
 
 #~ msgid "Choose an action:"
 #~ msgstr "選擇一個動作："
