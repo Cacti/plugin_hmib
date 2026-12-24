@@ -163,7 +163,7 @@ function hmib_storage_regex(string $pattern): ?string {
 		return null;
 	}
 
-	// not '@': under PHP 8 it reaches Cacti 1.2.25-1.2.30's handler, which logs it
+	// not '@': under PHP 8 it reaches Cacti 1.2.29-1.2.30's handler, which logs it
 	set_error_handler(static fn (): bool => true);
 
 	try {

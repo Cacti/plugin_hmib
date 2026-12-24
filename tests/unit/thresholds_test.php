@@ -211,7 +211,7 @@ it('rejects an invalid ignore pattern', function () {
 });
 
 it('checks a pattern without reaching an error handler that ignores the @ operator', function () {
-	// as Cacti 1.2.25-1.2.30's handler: under PHP 8 '@' leaves error_reporting() non-zero
+	// as Cacti 1.2.29-1.2.30's handler: under PHP 8 '@' leaves error_reporting() non-zero
 	$calls = array();
 	set_error_handler(function ($errno, $message) use (&$calls) {
 		$calls[] = $message;

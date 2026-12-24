@@ -43,7 +43,7 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.1.0 | 1.2.25 |
+| [Source branch](https://github.com/Cacti/plugin_hmib/blob/develop/INFO) | 4.1.0 | 1.2.29 |
 | [Published v4.0.3](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.3) | 4.0.3 | 1.2.25 |
 | [Published v4.0.2](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.2) | 4.0.2 | 1.2.25 |
 | [Published v4.0.1](https://github.com/Cacti/plugin_hmib/releases/tag/v4.0.1) | 4.0.1 | 1.2.25 |
@@ -60,8 +60,8 @@ See [CHANGELOG.md](https://github.com/Cacti/plugin_hmib/blob/develop/CHANGELOG.m
 
 ## Requirements
 
-* Cacti 1.2.25 or later.  The plugin's INFO file declares `compat = 1.2.25`, and
-  Cacti's Plugin Management page shows it as 'Requires: Cacti >= 1.2.25'.  The
+* Cacti 1.2.29 or later.  The plugin's INFO file declares `compat = 1.2.29`, and
+  Cacti's Plugin Management page shows it as 'Requires: Cacti >= 1.2.29'.  The
   current plugin supplies a compatibility helper for the Graphs tab on Cacti
   releases whose graph-template filter helper is otherwise loaded only by
   `graph_view.php`. This avoids the older undefined-function failure on 1.2.32.
@@ -111,7 +111,6 @@ it holds a named lock on the remote's own database.
 | 1.3.0 and later | Converted to InnoDB with the unique `task` key by the 1.3.0 upgrade; each row records its host | None |
 | 1.2.32 and later 1.2.x | Converted to InnoDB with the unique `task` key by Cacti itself, but its poller maintenance removes the live rows of other hosts (Cacti/cacti#9360) | Not supported for HA until that is fixed; Host MIB keeps its named locks — route every connection to one database server |
 | 1.2.29 to 1.2.31 | Created as `MEMORY`, keyed on the pid | Convert it by hand, as below, before relying on Host MIB's locks in an HA setup |
-| 1.2.25 to 1.2.28 | `MEMORY` | Not supported for HA; Host MIB keeps its named locks — route every connection to one database server or upgrade Cacti |
 
 On Cacti 1.2.29, 1.2.30 or 1.2.31 only, run the same change that 1.2.32 makes,
 once, against the Cacti database, on one node and while the Cacti poller is
@@ -518,10 +517,6 @@ own.  It raises these alarms:
 | collection_failed | a collector fails (or a table comes back empty) 'Collection Failures Before Alerting' times in a row while Cacti shows the Device up | major | it succeeds |
 | device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
 | cpu, memory, storage | use reaches the warning or critical level (CPU two collections in a row), while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
-
-Collection failures and thresholds count only while Cacti shows the Device up.
-Before Cacti 1.2.27, cmd.php never checks a Device without data sources: it stays
-Unknown and raises neither.
 
 Collection failures count for the system group on every Device, for running
 processes only when a watch rule applies to the Device, and for storage and
