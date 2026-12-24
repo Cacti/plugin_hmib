@@ -519,6 +519,10 @@ own.  It raises these alarms:
 | device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
 | cpu, memory, storage | use reaches the warning or critical level (CPU two collections in a row), while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
 
+Collection failures and thresholds count only while Cacti shows the Device up.
+Before Cacti 1.2.27, cmd.php never checks a Device without data sources: it stays
+Unknown and raises neither.
+
 Collection failures count for the system group on every Device, for running
 processes only when a watch rule applies to the Device, and for storage and
 processors only while hmib handles the thresholds.
