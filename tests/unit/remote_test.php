@@ -941,6 +941,30 @@ it('writes its heartbeat as soon as it holds the run lock, and while its earlier
 	expect($writes[0]['db'])->toBe('main');
 })->with('cores');
 
+it('ends a run while collectors of this poller are at work, and leaves their rows alone', function (int $poller_id, string $connection) {
+	$harness            = array('poller_id' => $poller_id) + hmib_test_remote_harness($connection, array('30'), array('40'));
+	// None of this run's own, so that a run that goes on does not wait for them.
+	$harness['answers'] = array('hmib_remote_config' => '2', 'plugin_hmib_processes WHERE poller_id = ? AND taskid' => '0',
+		'SELECT COUNT(*) FROM plugin_hmib_processes WHERE poller_id = ?' => '1') + $harness['answers'];
+
+	$run = hmib_test_poller_script(array('-M'), $harness);
+
+	expect($run['exit'])->toBe(0);
+	expect($run['out'])->toEndWith("WARNING: Another Host Mib Collector is still running!  Exiting\n");
+	expect(hmib_test_script_launches($run))->toBe(array());
+
+	$sql = array_column($run['log'], 'sql');
+
+	expect(preg_grep('/FROM plugin_hmib_hrSystem|FROM host/', $sql))->toBe(array());
+	// Only the rows of collectors that have died.
+	expect(array_values(preg_grep('/^(DELETE|REPLACE|INSERT|UPDATE)\b.*plugin_hmib_processes/s', $sql)))
+		->toBe(array('DELETE FROM plugin_hmib_processes WHERE (UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started)) > ?'));
+})->with(array(
+	'the main poller'    => array(1, 'online'),
+	'a connected remote' => array(3, 'online'),
+	'a cut-off remote'   => array(3, 'offline'),
+));
+
 it('sets up the shared tables one poller at a time', function (int $poller_id) {
 	$GLOBALS['__test_added_columns'] = array();
 

@@ -67,6 +67,7 @@ beforeEach(function () {
 	$GLOBALS['__test_db_calls']   = array();
 	$GLOBALS['__exec_background'] = array();
 	$GLOBALS['__walks']           = array();
+	$GLOBALS['__walk_error']      = '';
 	$GLOBALS['__gets']            = array();
 	$GLOBALS['__test_config']     = array('path_php_binary' => '/usr/bin/php');
 	$GLOBALS['config']['base_path'] = '/var/www/cacti';
@@ -78,7 +79,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	$GLOBALS['config'] = $GLOBALS['__hmib_config_restore'];
+	$GLOBALS['config']     = $GLOBALS['__hmib_config_restore'];
+	$GLOBALS['snmp_error'] = '';
 });
 
 /**
@@ -141,16 +143,35 @@ it('launches collection workers with --host-id', function () {
 	expect($GLOBALS['__exec_background'][0])->toContain('/plugins/hmib/poller_hmib.php --host-id=9 ');
 });
 
-it('registers a discovery worker before dropping its placeholder, and records a Host MIB device', function () {
-	$GLOBALS['key'] = '2147483648';
-	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'] = array(array('oid' => '.1.3.6.1.2.1.25.1.1.0', 'value' => '1'));
-
-	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', array(
+/** The host row of Device 5, for a discovery worker. */
+function hmib_test_discovery_host(): array {
+	return array(
 		'id' => 5, 'description' => 'alpha', 'hostname' => 'alpha', 'snmp_community' => 'public',
 		'snmp_version' => 2, 'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '',
 		'snmp_priv_passphrase' => '', 'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161,
 		'snmp_timeout' => 500, 'max_oids' => 10,
-	));
+	);
+}
+
+it('counts a walk that gets no answer, and does not register the Device', function () {
+	$GLOBALS['__test_cacti_log'] = array();
+	$GLOBALS['__walk_error']     = 'Timeout: No Response from alpha';
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', hmib_test_discovery_host());
+
+	hmib_discover_host(5);
+
+	// The walk and the GET of the system description.
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('There were 2 SNMP errors')->toContain('Device[5]');
+	expect(preg_grep('/plugin_hmib_hrSystem/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+});
+
+it('registers a discovery worker before dropping its placeholder, and records a Host MIB device', function () {
+	$GLOBALS['key'] = '2147483648';
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'] = array(array('oid' => '.1.3.6.1.2.1.25.1.1.0', 'value' => '1'));
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM host', hmib_test_discovery_host());
 
 	hmib_discover_host(5);
 
