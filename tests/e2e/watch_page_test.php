@@ -312,6 +312,10 @@ it('searches the names and the descriptions of the rules', function (string $sea
 	expect($list['text'])->toContain('bbbproc')->not->toContain('aaaproc');
 })->with(array('name' => 'bbbpr', 'description' => 'secon'));
 
+it('labels the fields of the filter', function () {
+	expect(hmib_e2e_watch_page()['body'])->toContain("<label for='filter'>Search</label>", "<label for='rows'>Rules</label>");
+});
+
 it('orders by name when asked for a column the list does not have', function () {
 	hmib_test_sql("INSERT INTO plugin_hmib_watch (name) VALUES ('bbbproc'), ('aaaproc')");
 

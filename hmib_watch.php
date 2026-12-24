@@ -546,16 +546,16 @@ function hmib_watch_filter(): void {
 	<tr class='even'>
 		<td>
 			<form id='watch'>
-			<table class='filterTable'>
+			<table class='filterTable' role='presentation'>
 				<tr>
 					<td>
-						<?php print __('Search', 'hmib'); ?>
+						<label for='filter'><?php print __('Search', 'hmib'); ?></label>
 					</td>
 					<td>
 						<input type='text' id='filter' size='25' value='<?php print html_escape_request_var('filter'); ?>'>
 					</td>
 					<td>
-						<?php print __('Rules', 'hmib'); ?>
+						<label for='rows'><?php print __('Rules', 'hmib'); ?></label>
 					</td>
 					<td>
 						<select id='rows'>

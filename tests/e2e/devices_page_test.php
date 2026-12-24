@@ -207,6 +207,58 @@ it('offers in the Device filter only the devices of the chosen OS type', functio
 	expect($page['body'])->toContain("<option value='" . $template . "' >Server &lt;b&gt;</option>");
 })->with(array('running', 'history', 'hardware', 'storage', 'software'));
 
+it('labels each filter field once and keeps the chosen values', function (string $action, array $chosen) {
+	$type = hmib_test_sql("SELECT id FROM plugin_hmib_types WHERE description != '' ORDER BY id LIMIT 1")->fetchColumn();
+
+	hmib_fx_history(9001, 'alphad', 3600);
+	hmib_fx_history(9001, "<b>it's</b>", 3600);
+	hmib_fx_process(9001, 2, "<b>it's</b>");
+	hmib_fx_software(9001, 1, 'alpha-tools');
+	hmib_fx_hw_device(9001, 1, 'alpha disk');
+	hmib_fx_storage(9001, 1, '/alpha', 1000, 500);
+	hmib_test_sql('UPDATE plugin_hmib_hrSWInstalled SET type = 4');
+	hmib_test_sql('UPDATE plugin_hmib_hrDevices SET type = ?', array($type));
+	hmib_test_sql('UPDATE plugin_hmib_hrStorage SET type = ?', array($type));
+
+	$chosen = str_replace('{type}', (string) $type, $chosen + array('rows' => '20', 'filter' => 'nomatch'));
+
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&clear=true');
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&' . http_build_query($chosen));
+
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&clear=true');
+
+	hmib_e2e_assert_clean($page);
+
+	$html = new DOMDocument();
+	$html->loadHTML($page['body'], LIBXML_NOERROR);
+
+	$xpath = new DOMXPath($html);
+
+	foreach ($chosen as $id => $value) {
+		$field = $xpath->query("//*[@id='" . $id . "']");
+
+		expect($field)->toHaveCount(1);
+		expect($xpath->query("//label[@for='" . $id . "']"))->toHaveCount(1);
+		expect($id == 'filter' ? $field[0]->getAttribute('value') : $xpath->evaluate('string(option[@selected]/@value)', $field[0]))->toBe($value);
+	}
+
+	expect($xpath->query('//option/b'))->toHaveCount(0);
+
+	if (isset($chosen['process'])) {
+		expect($xpath->query('//*[@id="process"]/option[text()="<b>it\'s</b>" and @value="<b>it\'s</b>"]'))->toHaveCount(1);
+	}
+
+	expect($xpath->query("//button[@id='refresh' or @id='clear']"))->toHaveCount(2);
+})->with(array(
+	'devices'  => array('devices', array('process' => 'alphad', 'status' => '-2')),
+	'running'  => array('running', array('process' => 'alphad')),
+	'history'  => array('history', array('process' => 'alphad')),
+	'hardware' => array('hardware', array('type' => '{type}', 'status' => '3')),
+	'storage'  => array('storage', array('type' => '{type}')),
+	'software' => array('software', array('type' => '4')),
+));
+
 it('sorts the Use History tab by every column of a shift-click multi-column sort', function () {
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun_last_seen (host_id, name) VALUES (9001, ?), (9001, ?), (9002, ?)', array('aaa-proc', 'zzz-proc', 'mmm-proc'));
 

@@ -206,6 +206,66 @@ switch(get_nfilter_request_var('action')) {
 bottom_footer();
 
 /**
+ * Prints the Go and Clear button cell the Host MIB filters share.
+ *
+ * @return void
+ */
+function hmib_filter_buttons(): void {
+	?>
+	<td>
+		<span>
+			<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
+			<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
+		</span>
+	</td>
+	<?php
+}
+
+/**
+ * Prints the Search filter cells the Host MIB filters share.
+ *
+ * @return void
+ */
+function hmib_filter_search(): void {
+	?>
+	<td>
+		<label for='filter'><?php print __('Search', 'hmib'); ?></label>
+	</td>
+	<td>
+		<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
+	</td>
+	<?php
+}
+
+/**
+ * Prints the label and drop down cells of one filter, with the value of the
+ * request variable of the same name selected.
+ *
+ * @param string      $id      The id of the drop down and its request variable.
+ * @param string      $label   The translated label.
+ * @param array       $options The translated names by value.
+ * @param string|null $first   The name of the first option, -1; All when null.
+ *
+ * @return void
+ */
+function hmib_filter_select(string $id, string $label, array $options, ?string $first = null): void {
+	?>
+	<td>
+		<label for='<?php print $id; ?>'><?php print $label; ?></label>
+	</td>
+	<td>
+		<select id='<?php print $id; ?>'>
+			<?php
+	foreach (['-1' => $first ?? __('All', 'hmib')] + $options as $value => $name) {
+		print "<option value='" . html_escape((string) $value) . "'" . ((string) get_request_var($id) === (string) $value ? ' selected' : '') . '>' . html_escape((string) $name) . '</option>';
+	}
+	?>
+		</select>
+	</td>
+	<?php
+}
+
+/**
  * Prints the OS Type, Device and Template filter cells the Host MIB tabs
  * share. Each list offers only what has Host MIB data, and the Device list
  * follows the chosen OS type.
@@ -217,7 +277,7 @@ bottom_footer();
 function hmib_filter_type_device_template(bool $device = true): void {
 	?>
 	<td>
-		<?php print __('OS Type', 'hmib'); ?>
+		<label for='ostype'><?php print __('OS Type', 'hmib'); ?></label>
 	</td>
 	<td>
 		<select id='ostype'>
@@ -243,7 +303,7 @@ function hmib_filter_type_device_template(bool $device = true): void {
 	if ($device) {
 		?>
 		<td>
-			<?php print __('Device', 'hmib'); ?>
+			<label for='device'><?php print __('Device', 'hmib'); ?></label>
 		</td>
 		<td>
 			<select id='device'>
@@ -278,7 +338,7 @@ function hmib_filter_type_device_template(bool $device = true): void {
 
 	?>
 	<td>
-		<?php print __('Template', 'hmib'); ?>
+		<label for='template'><?php print __('Template', 'hmib'); ?></label>
 	</td>
 	<td>
 		<select id='template'>
@@ -405,27 +465,17 @@ function hmib_events(): void {
 	<tr class='even'>
 		<td>
 			<form id='events' method='get' action='hmib.php?action=events'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<?php hmib_filter_type_device_template(); ?>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 					</tr>
 				</table>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
+						<?php hmib_filter_search(); ?>
 						<td>
-							<?php print __('Search', 'hmib'); ?>
-						</td>
-						<td>
-							<input type='text' size='25' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<?php print __('View', 'hmib'); ?>
+							<label for='view'><?php print __('View', 'hmib'); ?></label>
 						</td>
 						<td>
 							<select id='view'>
@@ -435,26 +485,16 @@ function hmib_events(): void {
 							</select>
 						</td>
 						<?php if ($view != 'alarms') { ?>
-						<td>
-							<?php print __('Process', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='process'>
-								<option value='-1'<?php print get_request_var('process') == '-1' ? ' selected' : ''; ?>><?php print __('All', 'hmib'); ?></option>
-								<?php
+						<?php
 	$procs = db_fetch_assoc("SELECT DISTINCT name
 		FROM plugin_hmib_hrSWRun_events
 		WHERE name != ''" . hmib_host_filter_sql('host_id') . '
 		ORDER BY name');
 
-	foreach ((array) $procs as $p) {
-		print "<option value='" . html_escape($p['name']) . "'" . (get_request_var('process') == $p['name'] ? ' selected' : '') . '>' . html_escape($p['name']) . '</option>';
-	}
+	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
 	?>
-							</select>
-						</td>
 						<td>
-							<?php print __('Event', 'hmib'); ?>
+							<label for='event'><?php print __('Event', 'hmib'); ?></label>
 						</td>
 						<td>
 							<select id='event'>
@@ -467,7 +507,7 @@ function hmib_events(): void {
 							</select>
 						</td>
 						<td>
-							<?php print __('Range', 'hmib'); ?>
+							<label for='range'><?php print __('Range', 'hmib'); ?></label>
 						</td>
 						<td>
 							<select id='range'>
@@ -479,19 +519,7 @@ function hmib_events(): void {
 							</select>
 						</td>
 						<?php } ?>
-						<td>
-							<?php print __('Entries', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='rows'>
-								<option value='-1'<?php print get_request_var('rows') == '-1' ? ' selected' : ''; ?>><?php print __('Default', 'hmib'); ?></option>
-								<?php
-	foreach ((array) $item_rows as $key => $name) {
-		print "<option value='" . (int) $key . "'" . (get_request_var('rows') == $key ? ' selected' : '') . '>' . html_escape($name) . '</option>';
-	}
-	?>
-							</select>
-						</td>
+						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
 				</table>
 			</form>
@@ -952,60 +980,24 @@ function hmib_history(): void {
 	<tr class='even'>
 		<td>
 			<form id='history' method='get' action='hmib.php?action=history'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<?php hmib_filter_type_device_template(); ?>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 					</tr>
 				</table>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
-						<td>
-							<?php print __('Search', 'hmib'); ?>
-						</td>
-						<td>
-							<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<?php print __('Process', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='process'>
-								<option value='-1'<?php if (get_request_var('process') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-								<?php
+						<?php hmib_filter_search(); ?>
+						<?php
 	$procs = db_fetch_assoc("SELECT DISTINCT name
-									FROM plugin_hmib_hrSWRun_last_seen AS hrswr
-									WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
-									ORDER BY name');
+		FROM plugin_hmib_hrSWRun_last_seen AS hrswr
+		WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
+		ORDER BY name');
 
-	if (cacti_sizeof($procs)) {
-		foreach ($procs as $p) {
-			print "<option value='" . html_escape($p['name']) . "' " . (get_request_var('process') == $p['name'] ? 'selected' : '') . '>' . html_escape($p['name']) . '</option>';
-		}
-	}
+	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
 	?>
-							</select>
-						</td>
-						<td>
-							<?php print __('Entries', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='rows'>
-								<option value='-1'<?php if (get_request_var('rows') == '-1') {?> selected<?php }?>><?php print __('Default', 'hmib'); ?></option>
-								<?php
-	if (cacti_sizeof($item_rows)) {
-		foreach ($item_rows as $key => $name) {
-			print "<option value='" . (int) $key . "' " . (get_request_var('rows') == $key ? 'selected' : '') . '>' . $name . '</option>';
-		}
-	}
-	?>
-							</select>
-						</td>
+						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
 				</table>
 			</form>
@@ -1297,60 +1289,24 @@ function hmib_running(): void {
 	<tr class='even'>
 		<td>
 			<form id='running' method='get' action='hmib.php?action=running'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<?php hmib_filter_type_device_template(); ?>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 					</tr>
 				</table>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
-						<td>
-							<?php print __('Search', 'hmib'); ?>
-						</td>
-						<td>
-							<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<?php print __('Process', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='process'>
-								<option value='-1'<?php if (get_request_var('process') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-								<?php
+						<?php hmib_filter_search(); ?>
+						<?php
 	$procs = db_fetch_assoc("SELECT DISTINCT name
-									FROM plugin_hmib_hrSWRun_last_seen AS hrswr
-										WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
-									ORDER BY name');
+		FROM plugin_hmib_hrSWRun_last_seen AS hrswr
+		WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
+		ORDER BY name');
 
-	if (cacti_sizeof($procs)) {
-		foreach ($procs as $p) {
-			print "<option value='" . html_escape($p['name']) . "' " . (get_request_var('process') == $p['name'] ? 'selected' : '') . '>' . html_escape($p['name']) . '</option>';
-		}
-	}
+	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
 	?>
-							</select>
-						</td>
-						<td>
-							<?php print __('Entries', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='rows'>
-								<option value='-1'<?php if (get_request_var('rows') == '-1') {?> selected<?php }?>><?php print __('Default', 'hmib'); ?></option>
-								<?php
-	if (cacti_sizeof($item_rows)) {
-		foreach ($item_rows as $key => $name) {
-			print "<option value='" . (int) $key . "' " . (get_request_var('rows') == $key ? 'selected' : '') . '>' . $name . '</option>';
-		}
-	}
-	?>
-							</select>
-						</td>
+						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
 				</table>
 			</form>
@@ -1691,73 +1647,25 @@ function hmib_hardware(): void {
 	<tr class='even'>
 		<td>
 			<form id='hardware' method='get'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<?php hmib_filter_type_device_template(); ?>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 					</tr>
 				</table>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
-						<td>
-							<?php print __('Search', 'hmib'); ?>
-						</td>
-						<td>
-							<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<?php print __('Type', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='type'>
-							<option value='-1'<?php if (get_request_var('type') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-							<?php
+						<?php hmib_filter_search(); ?>
+						<?php
 	$types = db_fetch_assoc('SELECT DISTINCT hrd.type as type, ht.id as id, ht.description as description
-								FROM plugin_hmib_hrDevices as hrd
-								LEFT JOIN plugin_hmib_types as ht ON (hrd.type = ht.id)' . hmib_host_filter_sql('hrd.host_id', ' WHERE ') . '
-								ORDER BY description');
+		FROM plugin_hmib_hrDevices as hrd
+		LEFT JOIN plugin_hmib_types as ht ON (hrd.type = ht.id)' . hmib_host_filter_sql('hrd.host_id', ' WHERE ') . '
+		ORDER BY description');
 
-	if (cacti_sizeof($types)) {
-		foreach ($types as $t) {
-			print "<option value='" . html_escape((string) $t['id']) . "' " . (get_request_var('type') == $t['id'] ? 'selected' : '') . '>' . html_escape($t['description']) . '</option>';
-		}
-	}
+	hmib_filter_select('type', __('Type', 'hmib'), array_column((array) $types, 'description', 'id'));
 	?>
-							</select>
-						</td>
-						<td>
-							<?php print __('Status', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='status'>
-								<option value='-1'<?php if (get_request_var('status') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-								<?php
-	foreach ($hmib_hrDeviceStatus as $skey => $sval) {
-		print "<option value='" . (int) $skey . "'" . (get_request_var('status') == $skey ? ' selected' : '') . '>' . html_escape($sval) . '</option>';
-	}
-	?>
-							</select>
-						</td>
-						<td>
-							<?php print __('Entries', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='rows'>
-								<option value='-1'<?php if (get_request_var('rows') == '-1') {?> selected<?php }?>><?php print __('Default', 'hmib'); ?></option>
-								<?php
-		if (cacti_sizeof($item_rows)) {
-			foreach ($item_rows as $key => $name) {
-				print "<option value='" . (int) $key . "' " . (get_request_var('rows') == $key ? 'selected' : '') . '>' . $name . '</option>';
-			}
-		}
-	?>
-							</select>
-						</td>
+						<?php hmib_filter_select('status', __('Status', 'hmib'), $hmib_hrDeviceStatus); ?>
+						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
 				</table>
 			</form>
@@ -2134,60 +2042,24 @@ function hmib_storage(): void {
 	<tr class='even'>
 		<td>
 			<form id='storage' method='get'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<?php hmib_filter_type_device_template(); ?>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 					</tr>
 				</table>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
-						<td>
-							<label for='filter'><?php print __('Search', 'hmib'); ?></label>
-						</td>
-						<td>
-							<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<label for='type'><?php print __('Type', 'hmib'); ?></label>
-						</td>
-						<td>
-							<select id='type'>
-								<option value='-1'<?php if (get_request_var('type') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-								<?php
-		$types = db_fetch_assoc('SELECT DISTINCT hrsto.type as type, ht.id as id, ht.description as description
-									FROM plugin_hmib_hrStorage AS hrsto
-									LEFT JOIN plugin_hmib_types as ht ON (hrsto.type = ht.id)' . hmib_host_filter_sql('hrsto.host_id', ' WHERE ') . '
-									ORDER BY description');
+						<?php hmib_filter_search(); ?>
+						<?php
+	$types = db_fetch_assoc('SELECT DISTINCT hrsto.type as type, ht.id as id, ht.description as description
+		FROM plugin_hmib_hrStorage AS hrsto
+		LEFT JOIN plugin_hmib_types as ht ON (hrsto.type = ht.id)' . hmib_host_filter_sql('hrsto.host_id', ' WHERE ') . '
+		ORDER BY description');
 
-	if (cacti_sizeof($types)) {
-		foreach ($types as $t) {
-			print "<option value='" . html_escape((string) $t['id']) . "' " . (get_request_var('type') == $t['id'] ? 'selected' : '') . '>' . html_escape($t['description']) . '</option>';
-		}
-	}
+	hmib_filter_select('type', __('Type', 'hmib'), array_column((array) $types, 'description', 'id'));
 	?>
-							</select>
-						</td>
-						<td>
-							<label for='rows'><?php print __('Volumes', 'hmib'); ?></label>
-						</td>
-						<td>
-							<select id='rows'>
-								<option value='-1'<?php if (get_request_var('rows') == '-1') {?> selected<?php }?>><?php print __('Default', 'hmib'); ?></option>
-								<?php
-	if (cacti_sizeof($item_rows)) {
-		foreach ($item_rows as $key => $name) {
-			print "<option value='" . (int) $key . "' " . (get_request_var('rows') == $key ? 'selected' : '') . '>' . $name . '</option>';
-		}
-	}
-	?>
-							</select>
-						</td>
+						<?php hmib_filter_select('rows', __('Volumes', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
 				</table>
 			</form>
@@ -2468,107 +2340,41 @@ function hmib_devices(): void {
 	<tr class='even'>
 		<td>
 			<form id='devices' action='hmib.php?action=devices'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<?php hmib_filter_type_device_template(false); ?>
-						<td>
-							<label for='process'><?php print __('Process', 'hmib'); ?></label>
-						</td>
-						<td>
-							<select id='process'>
-								<option value='-1'<?php if (get_request_var('process') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-								<?php
-	$processes = db_fetch_assoc("SELECT DISTINCT name
-									FROM plugin_hmib_hrSWRun
-									WHERE name != ''" . hmib_host_filter_sql('host_id') . '
-									ORDER BY name');
+						<?php
+	$procs = db_fetch_assoc("SELECT DISTINCT name
+		FROM plugin_hmib_hrSWRun
+		WHERE name != ''" . hmib_host_filter_sql('host_id') . '
+		ORDER BY name');
 
-	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
-			print "<option value='" . html_escape($p['name']) . "' " . (get_request_var('process') == $p['name'] ? 'selected' : '') . '>' . html_escape($p['name']) . '</option>';
-		}
-	}
+	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
 	?>
-							</select>
-						</td>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 					</tr>
 				</table>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
-						<td>
-							<?php print __('Search', 'hmib'); ?>
-						</td>
-						<td>
-							<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<?php print __('Status', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='status'>
-								<option value='-1'<?php if (get_request_var('type') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-								<?php
+						<?php hmib_filter_search(); ?>
+						<?php
 	$statuses = db_fetch_assoc('SELECT DISTINCT status
-									FROM host
-									INNER JOIN plugin_hmib_hrSystem
-									ON host.id=plugin_hmib_hrSystem.host_id' . hmib_host_filter_sql('plugin_hmib_hrSystem.host_id', ' WHERE '));
+		FROM host
+		INNER JOIN plugin_hmib_hrSystem
+		ON host.id=plugin_hmib_hrSystem.host_id' . hmib_host_filter_sql('plugin_hmib_hrSystem.host_id', ' WHERE '));
 
-	$statuses = array_merge($statuses, ['-2' => ['status' => '-2']]);
+	$names = [
+		'0'  => __('Unknown', 'hmib'),
+		'1'  => __('Down', 'hmib'),
+		'2'  => __('Recovering', 'hmib'),
+		'3'  => __('Up', 'hmib'),
+		'-2' => __('Disabled', 'hmib')
+	];
 
-	if (cacti_sizeof($statuses)) {
-		foreach ($statuses as $s) {
-			$status = '';
-
-			switch($s['status']) {
-				case '0':
-					$status = __('Unknown', 'hmib');
-
-					break;
-				case '1':
-					$status = __('Down', 'hmib');
-
-					break;
-				case '2':
-					$status = __('Recovering', 'hmib');
-
-					break;
-				case '3':
-					$status = __('Up', 'hmib');
-
-					break;
-				case '-2':
-					$status = __('Disabled', 'hmib');
-
-					break;
-			}
-			print "<option value='" . (int) $s['status'] . "' " . (get_request_var('status') == $s['status'] ? 'selected' : '') . '>' . $status . '</option>';
-		}
-	}
+	hmib_filter_select('status', __('Status', 'hmib'), array_intersect_key($names, array_column((array) $statuses, 'status', 'status') + ['-2' => '-2']));
 	?>
-							</select>
-						</td>
 						<?php print hmib_devices_site_filter($sites); ?>
-						<td>
-							<?php print __('Devices', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='rows'>
-								<option value='-1'<?php if (get_request_var('rows') == '-1') {?> selected<?php }?>><?php print __('Default', 'hmib'); ?></option>
-								<?php
-	if (cacti_sizeof($item_rows)) {
-		foreach ($item_rows as $key => $name) {
-			print "<option value='" . (int) $key . "' " . (get_request_var('rows') == $key ? 'selected' : '') . '>' . $name . '</option>';
-		}
-	}
-	?>
-							</select>
-						</td>
+						<?php hmib_filter_select('rows', __('Devices', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
 				</table>
 			</form>
@@ -3020,59 +2826,23 @@ function hmib_software(): void {
 	<tr class='even'>
 		<td>
 			<form id='software' method='get'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<?php hmib_filter_type_device_template(); ?>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 					</tr>
 				</table>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
-						<td>
-							<?php print __('Search', 'hmib'); ?>
-						</td>
-						<td>
-							<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<?php print __('Type', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='type'>
-								<option value='-1'<?php if (get_request_var('type') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-								<?php
+						<?php hmib_filter_search(); ?>
+						<?php
 	$types = db_fetch_assoc('SELECT DISTINCT type
-									FROM plugin_hmib_hrSWInstalled' . hmib_host_filter_sql('host_id', ' WHERE ') . '
-									ORDER BY type');
+		FROM plugin_hmib_hrSWInstalled' . hmib_host_filter_sql('host_id', ' WHERE ') . '
+		ORDER BY type');
 
-	if (cacti_sizeof($types)) {
-		foreach ($types as $t) {
-			print "<option value='" . (int) $t['type'] . "' " . (get_request_var('type') == $t['type'] ? 'selected' : '') . '>' . $hmib_hrSWTypes[$t['type']] . '</option>';
-		}
-	}
+	hmib_filter_select('type', __('Type', 'hmib'), array_intersect_key($hmib_hrSWTypes, array_column((array) $types, 'type', 'type')));
 	?>
-							</select>
-						</td>
-						<td>
-							<?php print __('Applications', 'hmib'); ?>
-						</td>
-						<td>
-							<select id='rows'>
-								<option value='-1'<?php if (get_request_var('rows') == '-1') {?> selected<?php }?>><?php print __('Default', 'hmib'); ?></option>
-								<?php
-	if (cacti_sizeof($item_rows)) {
-		foreach ($item_rows as $key => $name) {
-			print "<option value='" . (int) $key . "' " . (get_request_var('rows') == $key ? 'selected' : '') . '>' . $name . '</option>';
-		}
-	}
-	?>
-							</select>
-						</td>
+						<?php hmib_filter_select('rows', __('Applications', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
 				</table>
 			</form>
@@ -3509,10 +3279,10 @@ function hmib_summary(): void {
 	<tr class='even'>
 		<td>
 			<form name='host_summary'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
 						<td>
-							<?php print __('Types', 'hmib'); ?>
+							<label for='htop'><?php print __('Types', 'hmib'); ?></label>
 						</td>
 						<td>
 							<select id='htop'>
@@ -3523,12 +3293,7 @@ function hmib_summary(): void {
 								<option value='20'<?php if (get_request_var('htop') == '20') {?> selected<?php }?>><?php print __('%d Record', 20, 'hmib'); ?>s</option>
 							</select>
 						</td>
-						<td>
-							<span>
-								<button id='refresh' type='button' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
+						<?php hmib_filter_buttons(); ?>
 						<td>
 							<?php print $templates_missing ? '<strong>' . __('NOTE: Import the Host MIB Device Package to view Graphs.', 'hmib') . '</strong>' : ''; ?>
 						</td>
@@ -3776,16 +3541,11 @@ function hmib_summary(): void {
 	<tr class='even'>
 		<td>
 			<form id='proc_summary'>
-				<table class='filterTable'>
+				<table class='filterTable' role='presentation'>
 					<tr>
+						<?php hmib_filter_search(); ?>
 						<td>
-							<?php print __('Search', 'hmib'); ?>
-						</td>
-						<td>
-							<input type='text' size='30' id='filter' value='<?php print html_escape_request_var('filter'); ?>'>
-						</td>
-						<td>
-							<?php print __('Processes', 'hmib'); ?>
+							<label for='ptop'><?php print __('Processes', 'hmib'); ?></label>
 						</td>
 						<td>
 							<select id='ptop'>

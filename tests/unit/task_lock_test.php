@@ -123,8 +123,6 @@ function task_lock_load_captured(): void {
 		return;
 	}
 
-	eval('namespace HmibShutdown; function register_shutdown_function(callable $callback) { $GLOBALS["__shutdown"][] = $callback; }');
-
 	$source = plugin_test_read_source('poller_hmib.php');
 
 	preg_match('/^function hmib_host_lock\(.*?^}\n/ms', $source, $match, PREG_OFFSET_CAPTURE);
@@ -132,7 +130,8 @@ function task_lock_load_captured(): void {
 	$path = tempnam(sys_get_temp_dir(), 'hmib');
 
 	try {
-		file_put_contents($path, "<?php namespace HmibShutdown;\n" . $match[0][0]);
+		// one line, so that the function starts on line 2 as the line map expects
+		file_put_contents($path, '<?php namespace HmibShutdown; function register_shutdown_function(callable $callback) { $GLOBALS["__shutdown"][] = $callback; }' . "\n" . $match[0][0]);
 
 		// as hmib_test_define_function() does, so that the lines count for poller_hmib.php
 		$GLOBALS['__hmib_function_map'][$path] = array('poller_hmib.php', 1 + substr_count(substr($source, 0, $match[0][1]), "\n"));

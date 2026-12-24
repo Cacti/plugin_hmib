@@ -1306,7 +1306,7 @@ function hmib_host_type_filter(): void {
 	<tr class='even'>
 		<td>
 			<form id='types'>
-			<table class='filterTable'>
+			<table class='filterTable' role='presentation'>
 				<tr>
 					</td>
 					<td>
