@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: \n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-23 19:39-0500\n"
-"PO-Revision-Date: 2026-11-25 00:18+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
-"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
-"Language: sv-SE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-23 19:39-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -88,23 +76,20 @@ msgstr "Mall"
 
 #: hmib.php
 msgid "Last 24 Hours"
-msgstr ""
+msgstr "Sista 24 timmar"
 
 #: hmib.php
-#, fuzzy, php-format
-#| msgid "%d Days"
+#, php-format
 msgid "Last %d Days"
-msgstr "%d dagar"
+msgstr "Senaste %d dagarna"
 
 #: hmib.php
 msgid "Alarms"
-msgstr ""
+msgstr "Larm"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Processes"
 msgid "Process Events"
-msgstr "Processer"
+msgstr "Processhändelser"
 
 #: hmib.php hmib_types.php hmib_watch.php
 msgid "Go"
@@ -120,15 +105,15 @@ msgstr "Sök"
 
 #: hmib.php
 msgid "View"
-msgstr ""
+msgstr "Visa"
 
 #: hmib.php
 msgid "Events"
-msgstr ""
+msgstr "Händelser"
 
 #: hmib.php
 msgid "Stability"
-msgstr ""
+msgstr "Stabilitet"
 
 #: hmib.php includes/summary.php
 msgid "Process"
@@ -136,11 +121,11 @@ msgstr "Process"
 
 #: hmib.php
 msgid "Event"
-msgstr ""
+msgstr "Händelse"
 
 #: hmib.php
 msgid "Range"
-msgstr ""
+msgstr "Omfattning"
 
 #: hmib.php
 msgid "Entries"
@@ -156,107 +141,95 @@ msgstr "Värdnamn"
 
 #: hmib.php
 msgid "Restarts"
-msgstr ""
+msgstr "Startar"
 
 #: hmib.php
 msgid "Stops"
-msgstr ""
+msgstr "Stoppar"
 
 #: hmib.php
 msgid "Starts"
-msgstr ""
+msgstr "Startar"
 
 #: hmib.php
 msgid "Average Up Time"
-msgstr ""
+msgstr "Genomsnittlig drifttid"
 
 #: hmib.php
 msgid "How long the process ran, on average, before it stopped or restarted."
-msgstr ""
+msgstr "Hur lång tid processen körde, i genomsnitt, innan den stoppades eller startades om."
 
 #: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
 msgid "Last Event"
-msgstr "Sågs senast"
+msgstr "Senaste händelse"
 
 #: hmib.php
 msgid "Time"
-msgstr ""
+msgstr "Tid"
 
 #: hmib.php
 msgid "How long the process had been running when it stopped or restarted."
-msgstr ""
+msgstr "Hur länge processen hade varit igång när den avbrutits eller startades om."
 
 #: hmib.php
 msgid "Was Up For"
-msgstr ""
+msgstr "Varit igång"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Installed"
 msgid "Instances"
-msgstr "Installerad"
+msgstr "Instanser"
 
 #: hmib.php
 msgid "The number of processes of this name before and after the event."
-msgstr ""
+msgstr "Antalet processer med denna namn före och efter händelsen."
 
 #: hmib.php
-#, fuzzy
-#| msgid "Device Driver"
 msgid "(Device reboot)"
-msgstr "Enhetsdrivrutin"
+msgstr "(Enhet startade om)"
 
 #: hmib.php
 msgid "Edit Device"
 msgstr "Redigera enhet"
 
 #: hmib.php
-#, fuzzy
-#| msgid "No Process History Found"
 msgid "No Process Events Found"
 msgstr "Ingen processhistorik hittades"
 
 #: hmib.php
 msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
-msgstr ""
+msgstr "Händelser registreras för processer som körs under minst två insamlingar, från och med den andra insamlingen av körande processer efter att en enhet har lagts till."
 
 #: hmib.php includes/health.php
 msgid "Pending"
-msgstr ""
+msgstr "Väntande"
 
 #: hmib.php
 msgid "Delivered"
-msgstr ""
+msgstr "Levererad"
 
 #: hmib.php
 msgid "Suppressed"
-msgstr ""
+msgstr "Undertryckt"
 
 #: hmib.php
 msgid "Skipped"
-msgstr ""
+msgstr "Hoppades över"
 
 #: hmib.php
 msgid "Failed"
-msgstr ""
+msgstr "Misslyckades"
 
 #: hmib.php includes/intropage.php
 msgid "Kind"
-msgstr ""
+msgstr "Typ"
 
 #: hmib.php
-#, fuzzy
-#| msgid "SNMP ObjectID"
 msgid "Subject"
-msgstr "SNMP ObjectID"
+msgstr "Ämne"
 
 #: hmib.php hmib_watch.php includes/intropage.php
-#, fuzzy
-#| msgid "Never"
 msgid "Severity"
-msgstr "Aldrig"
+msgstr "Allvarlighetsgrad"
 
 #: hmib.php
 msgid "Status"
@@ -264,31 +237,27 @@ msgstr "Status"
 
 #: hmib.php
 msgid "Since"
-msgstr ""
+msgstr "Sedan"
 
 #: hmib.php
 msgid "Value / Threshold"
-msgstr ""
+msgstr "Värde / Tröskel"
 
 #: hmib.php
 msgid "Delivery"
-msgstr ""
+msgstr "Leverans"
 
 #: hmib.php
 msgid "Open"
-msgstr ""
+msgstr "Öppen"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Recovering"
 msgid "Recovered"
-msgstr "Återhämtar sig"
+msgstr "Återställd"
 
 #: hmib.php
-#, fuzzy
-#| msgid "No Hardware Found"
 msgid "No Alarms Found"
-msgstr "Ingen maskinvara funnen"
+msgstr "Ingen alarm hittades"
 
 #: hmib.php
 msgid "Running Process History"
@@ -296,7 +265,7 @@ msgstr "Historik över aktiva processer"
 
 #: hmib.php
 msgid "Last Seen"
-msgstr "Sågs senast"
+msgstr "Senast synlig"
 
 #: hmib.php
 msgid "Use Time (d:h:m)"
@@ -443,14 +412,12 @@ msgid "Actions"
 msgstr "Åtgärder"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Location"
 msgid "Collection"
-msgstr "Placering"
+msgstr "Samling"
 
 #: hmib.php
 msgid "Whether the Host MIB collectors got data from this Device on their last run. Open the Device Dashboard for the details."
-msgstr ""
+msgstr "Om Host MIB-insamlarna fick data från denna enhet under sitt senaste körs. Öppna enhetsdashboard för detaljer."
 
 #: hmib.php
 msgid "Uptime(d:h:m)"
@@ -461,10 +428,9 @@ msgid "Users"
 msgstr "Användare"
 
 #: hmib.php
-#, fuzzy, no-php-format
-#| msgid "CPU %%%"
+#, no-php-format
 msgid "CPU %%"
-msgstr "CPU %%%"
+msgstr "CPU %%"
 
 #: hmib.php includes/summary.php
 msgid "CPUs"
@@ -525,13 +491,11 @@ msgstr "Inga enheter hittades"
 #: hmib.php
 #, php-format
 msgid "No data from: %s"
-msgstr ""
+msgstr "Ingen data från: %s"
 
 #: hmib.php
-#, fuzzy
-#| msgid "No system information has been collected for this device yet."
 msgid "Nothing has been collected from this Device yet."
-msgstr "Ingen systeminformation har ännu samlats in för den här enheten."
+msgstr "Ingen data har samlats in från denna enhet ännu."
 
 #: hmib.php
 msgid "Software Inventory"
@@ -727,7 +691,7 @@ msgstr "Systeminformation"
 
 #: hmib.php
 msgid "Collection Health"
-msgstr ""
+msgstr "Insamlingshälsa"
 
 #: hmib.php
 msgid "CPU Utilization"
@@ -763,7 +727,7 @@ msgstr "Historik över processanvändning"
 
 #: hmib.php
 msgid "Open Alarms"
-msgstr ""
+msgstr "Öppna larm"
 
 #: hmib.php
 msgid "Hardware Devices"
@@ -775,21 +739,19 @@ msgstr "Installerad programvara"
 
 #: hmib.php includes/intropage.php
 msgid "No open alarms"
-msgstr ""
+msgstr "Inga öppna larm"
 
 #: hmib.php
 msgid "Restarts (7 days)"
-msgstr ""
+msgstr "Startningar (7 dagar)"
 
 #: hmib.php
 msgid "Stops (7 days)"
-msgstr ""
+msgstr "Stopp (7 dagar)"
 
 #: hmib.php
-#, fuzzy
-#| msgid "No running processes recorded."
 msgid "No long-running process has started, stopped or restarted."
-msgstr "Inga körande processer har registrerats."
+msgstr "Inga långvariga processer har startats, stoppats eller återstartats."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -937,37 +899,33 @@ msgstr "Ingen historik över processanvändning har registrerats."
 #: hmib.php
 #, php-format
 msgid "No data was collected for: %s. Those cards show what was last collected, or nothing. See the Collection Health card for why."
-msgstr ""
+msgstr "Ingen data samlades in för: %s. Dessa korts visar det som samlades in sist eller inget. Se hälsan för insamlingsdata för orsaken."
 
 #: hmib.php includes/health.php
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: hmib.php
 msgid "No Data"
-msgstr ""
+msgstr "Ingen data"
 
 #: hmib.php
 msgid "Collection health is recorded from the next Host MIB poller run."
-msgstr ""
+msgstr "Insamlingshälsa registreras från nästa körs av Host MIB-insamlaren."
 
 #: hmib.php
 msgid "Collector"
-msgstr ""
+msgstr "Datainsamlare"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
 msgid "Last Run"
-msgstr "Sågs senast"
+msgstr "Sista körningen"
 
 #: hmib.php
 msgid "Rows"
-msgstr ""
+msgstr "Rader"
 
 #: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
 msgid "Last Success"
 msgstr "Sågs senast"
 
@@ -985,7 +943,7 @@ msgstr "Visa mindre"
 
 #: hmib.php
 msgid "Open in a dialog"
-msgstr "Öppna i dialogruta"
+msgstr "Öppna i en dialogruta"
 
 #: hmib.php
 msgid "Refresh"
@@ -997,7 +955,7 @@ msgstr "Ta bort från sidan"
 
 #: hmib.php
 msgid "Drag to reorder card"
-msgstr "Dra för att ändra kortens ordning"
+msgstr "Dra för att ändra ordning på kortet"
 
 #: hmib.php
 msgid "Invalid request. Please try again."
@@ -1017,27 +975,27 @@ msgstr "Okänt kort."
 
 #: hmib.php
 msgid "You are not allowed to poll Devices. This needs the Host MIB Admin permission."
-msgstr ""
+msgstr "Du har inte rätt att insamla enheter. Det krävs behörighet till Host MIB Admin."
 
 #: hmib.php
 msgid "Host MIB polling is disabled in Settings > Host MIB."
-msgstr ""
+msgstr "Host MIB-insamling är inaktiverad i Inställningar > Host MIB."
 
 #: hmib.php
 msgid "This Device is already being polled. Try again when it finishes."
-msgstr ""
+msgstr "Den här enheten insamlas redan. Försök igen när insamlingen är färdig."
 
 #: hmib.php
 msgid "This poll is no longer known. Reload the page to see the latest data."
-msgstr ""
+msgstr "Den här insamlingen är inte längre känd. Ladda om sidan för att se den senaste data."
 
 #: hmib.php
 msgid "The collection stopped before it finished. See the Cacti log for why."
-msgstr ""
+msgstr "Samlingen avbröts innan den färdig var. Se Cacti-loggen för orsaken."
 
 #: hmib.php
 msgid "The collection did not start. Check the PHP binary path in Settings > Paths and the Cacti log."
-msgstr ""
+msgstr "Samlingen startade inte. Kontrollera PHP-binärfilens sökväg i Inställningar > Sökvägar och Cacti-loggen."
 
 #: hmib.php
 msgid "Host MIB Dashboard"
@@ -1074,7 +1032,7 @@ msgstr "Sök efter värd-MIB-enheter medan du skriver för att öppna enhetens i
 
 #: hmib.php
 msgid "Add card"
-msgstr "Lägg till kort"
+msgstr "Lägg till kreditkort"
 
 #: hmib.php
 msgid "Add a card…"
@@ -1082,70 +1040,65 @@ msgstr "Lägg till ett kort…"
 
 #: hmib.php
 msgid "Collect every Host MIB table from this Device now, whatever its collection frequency."
-msgstr ""
+msgstr "Samla alla Host MIB-tabeller från denna enhet nu, oavsett dess insamlingsfrekvens."
 
 #: hmib.php
 msgid "Poll Now"
-msgstr ""
+msgstr "Poll Now"
 
 #: hmib.php
 msgid "Starting poll…"
-msgstr ""
+msgstr "Startar insamling…"
 
 #: hmib.php
 msgid "Polling… {seconds}s"
-msgstr ""
+msgstr "Insamling… {seconds}s"
 
 #: hmib.php
 msgid "Poll complete. Reloading the Dashboard…"
-msgstr ""
+msgstr "Insamling klar. Laddar om dashbordet…"
 
 #: hmib.php
 msgid "The poll is taking longer than 10 minutes. Check the Cacti log."
-msgstr ""
+msgstr "Pollningen tar längre än 10 minuter. Kontrollera Cactis logg."
 
 #: hmib.php
 msgid "The poll could not be started. Check the Cacti log."
-msgstr ""
+msgstr "Pollningen kunde inte startas. Kontrollera Cactis logg."
 
 #: hmib.php
 msgid "Sites"
-msgstr ""
+msgstr "Platser"
 
 #: hmib.php
-#, fuzzy
-#| msgid "All Types"
 msgid "All Sites"
-msgstr "Alla typer"
+msgstr "Alla platser"
 
 #: hmib.php
 msgid "Selected"
-msgstr ""
+msgstr "Valda"
 
 #: hmib.php
 msgid "No Site"
-msgstr ""
+msgstr "Ingen plats"
 
 #: hmib.php
 msgid "# Selected"
-msgstr ""
+msgstr "# Vald"
 
 #: hmib.php
 #, php-format
 msgid "Site %s (deleted)"
-msgstr ""
+msgstr "Plats %s (tar bort)"
 
 #: hmib.php
-#, fuzzy
-#| msgid "All Types"
 msgid "Site"
-msgstr "Alla typer"
+msgstr "Plats"
 
 #: hmib.php
-#, fuzzy, php-format
-#| msgid "No device selected."
+#, php-format
 msgid "%d Selected"
-msgstr "Ingen enhet har valts."
+msgstr "%d valda"
 
 #: hmib.php
 msgid "Scope"
@@ -1322,18 +1275,16 @@ msgid "Vendor snmp Object ID"
 msgstr "Leverantörens SNMP-objekt-ID"
 
 #: hmib_types.php
-#, fuzzy
-#| msgid "Host MIB Table Collection Frequencies"
 msgid "Collection Frequencies"
-msgstr "Värden MIB-tabelluppsamlingsfrekvenser"
+msgstr "Samlingsskattning"
 
 #: hmib_types.php
 msgid "How often to collect this table from Devices of this type."
-msgstr ""
+msgstr "Hur ofta ska detta tabelldata samlas från enheter av denna typ?"
 
 #: hmib_types.php
 msgid "Use global setting"
-msgstr ""
+msgstr "Använd global inställning"
 
 #: hmib_types.php
 #, php-format
@@ -1397,352 +1348,308 @@ msgid "Export Host Types to Share with Others"
 msgstr "Exportera värdtyper att dela med andra"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Runnable"
 msgid "Enable"
-msgstr "Körbar"
+msgstr "Aktivera"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Disabled"
 msgid "Disable"
-msgstr "Inaktiverad"
+msgstr "Inaktivera"
 
 #: hmib_watch.php
 msgid "Exact"
-msgstr ""
+msgstr "Exakt"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Add card"
 msgid "Wildcard"
-msgstr "Lägg till kort"
+msgstr "Jokertecken"
 
 #: hmib_watch.php includes/summary.php
 msgid "Critical"
-msgstr ""
+msgstr "Kritiskt"
 
 #: hmib_watch.php includes/summary.php
 msgid "Major"
-msgstr ""
+msgstr "Allvarlig"
 
 #: hmib_watch.php includes/summary.php
 msgid "Minor"
-msgstr ""
+msgstr "Mindre"
 
 #: hmib_watch.php
 msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
-msgstr ""
+msgstr "En processnamn kan inte innehålla \"/\": endast delen före första \"/\" i rapporterad namn sparas."
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgid "Click 'Continue' to Delete the following Watch Rule(s)"
-msgstr "Klicka på ”Fortsätt” för att ta bort följande värdtyp(er)"
+msgstr "Klicka på 'Fortsätt' för att ta bort följande värdtyp(er)"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgid "Click 'Continue' to Enable the following Watch Rule(s)"
-msgstr "Klicka på ”Fortsätt” för att ta bort följande värdtyp(er)"
+msgstr "Klicka på 'Fortsätt' för att aktivera följande värdtyp(er)"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgid "Click 'Continue' to Disable the following Watch Rule(s)"
-msgstr "Klicka på ”Fortsätt” för att ta bort följande värdtyp(er)"
+msgstr "Klicka på 'Fortsätt' för att inaktivera följande värdtyp(er)"
 
 #: hmib_watch.php
 msgid "Watch Rule not found"
-msgstr ""
+msgstr "Värdtyp hittades inte"
 
 #: hmib_watch.php
 msgid "Any"
-msgstr ""
+msgstr "Valfri"
 
 #: hmib_watch.php
-#, fuzzy, php-format
-#| msgid "Delete Host Type(s)"
+#, php-format
 msgid "Deleted OS Type (%d)"
-msgstr "Ta bort värdtyp(er)"
+msgstr "Ta bort värdtyp (%d)"
 
 #: hmib_watch.php
-#, fuzzy, php-format
-#| msgid "Device %d"
+#, php-format
 msgid "Deleted Device (%d)"
-msgstr "Enhet %d"
+msgstr "Ta bort enhet (%d)"
 
 #: hmib_watch.php
 msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
-msgstr ""
+msgstr "Processen som måste köras, enligt vad enheten rapporterar (sensitiv för storlek). En maskinvarnregel kan använda * och ?. Endast delen före varje / i rapporterat namn sparas, så / är inte tillåtet."
 
 #: hmib_watch.php
 msgid "Match"
-msgstr ""
+msgstr "Matchning"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "No process use history recorded."
 msgid "How the process name is compared."
-msgstr "Ingen historik över processanvändning har registrerats."
+msgstr "Så processnamnet jämförs."
 
 #: hmib_watch.php
 msgid "Only watch Devices of this OS type."
-msgstr ""
+msgstr "Vägbara endast enheter av denna OS-typ."
 
 #: hmib_watch.php
 msgid "Only watch this Device."
-msgstr ""
+msgstr "Vägbara endast denna enhet."
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Running"
 msgid "Minimum Running"
-msgstr "Pågår"
+msgstr "Minsta körande antal"
 
 #: hmib_watch.php
 msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
-msgstr ""
+msgstr "Larm utlöses när färre matchande processer än detta kör, 1 till 1000."
 
 #: hmib_watch.php
 msgid "The severity of the alarm."
-msgstr ""
+msgstr "Svårighetsgraden på larmet."
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Runnable"
 msgid "Enabled"
-msgstr "Körbar"
+msgstr "Aktiverad"
 
 #: hmib_watch.php
 msgid "Disabling a rule recovers its open alarms."
-msgstr ""
+msgstr "Inaktivering av en regel återställer dess öppna larm."
 
 #: hmib_watch.php
 msgid "Sent with the alarm."
-msgstr ""
+msgstr "Skickas med larmet."
 
 #: hmib_watch.php
-#, fuzzy, php-format
-#| msgid "Host MIB OS Types [edit: %s]"
+#, php-format
 msgid "Host MIB Watch Rule [edit: %s]"
-msgstr "Värd MIB OS-typer [redigera: %s]"
+msgstr "Värd MIB-vårdregel [redigera: %s]"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Host MIB OS Types [new]"
 msgid "Host MIB Watch Rule [new]"
-msgstr "Värd-MIB-operativsystemtyper [ny]"
+msgstr "Värd-MIB-operativsystemtyp [ny]"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Host MIB OS Type Filters"
 msgid "Host MIB Watch List Filters"
 msgstr "Filter för värd-MIB-operativsystemtyper"
 
 #: hmib_watch.php
 msgid "Minimum"
-msgstr ""
+msgstr "Minvärde"
 
 #: hmib_watch.php
 msgid "Watch Rules"
-msgstr ""
+msgstr "Vårdregler"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "Delete Host Type(s)"
 msgid "Deleted OS Type"
-msgstr "Ta bort värdtyp(er)"
+msgstr "Värdtyp borttagen"
 
 #: hmib_watch.php
 msgid "No"
-msgstr ""
+msgstr "Nej"
 
 #: hmib_watch.php
 msgid "Yes"
-msgstr ""
+msgstr "Ja"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "No Devices Found"
 msgid "No Watch Rules Found"
-msgstr "Inga enheter hittades"
+msgstr "Inga värd-MIB-operativsystemtyper hittades"
 
 #: hmib_watch.php
 msgid "Rules"
-msgstr ""
+msgstr "Regler"
 
 #: includes/alarms.php
-#, fuzzy
-#| msgid "Device Driver"
 msgid "device removed"
-msgstr "Enhetsdrivrutin"
+msgstr "enhetsdrivrutin borttagen"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "Storage"
+#, php-format
 msgid "Storage %s"
-msgstr "Lagring"
+msgstr "Lagring %s"
 
 #: includes/alarms.php
 msgid "no threshold is set"
-msgstr ""
+msgstr "ingen tröskel är satt"
 
 #: includes/alarms.php
 msgid "collector no longer checked"
-msgstr ""
+msgstr "samling har inte längre kontrollerats"
 
 #: includes/alarms.php
 #, php-format
 msgid "warning %.1f%%"
-msgstr ""
+msgstr "varning %.1f%%"
 
 #: includes/alarms.php
 #, php-format
 msgid "critical %.1f%%"
-msgstr ""
+msgstr "kritisk %.1f%%"
 
 #: includes/alarms.php
 #, php-format
 msgid "%s at %.1f%% on %s (%s)"
-msgstr ""
+msgstr "%s vid %.1f%% på %s (%s)"
 
 #: includes/alarms.php
 msgid "no longer reported or monitored"
-msgstr ""
+msgstr "inte längre rapporterad eller övervakad"
 
 #: includes/alarms.php
 msgid "threshold alerting moved to thold"
-msgstr ""
+msgstr "varning om tröskelvärde har flyttats till thold"
 
 #: includes/alarms.php
 #, php-format
 msgid "%s: SNMP collection of %s keeps failing"
-msgstr ""
+msgstr "%s: SNMP-samling av %s misslyckas fortsatt"
 
 #: includes/alarms.php
 #, php-format
 msgid "%s: SNMP collection of %s succeeded"
-msgstr ""
+msgstr "%s: SNMP-samling av %s lyckades"
 
 #: includes/events.php
 msgid "Restart"
-msgstr ""
+msgstr "Starta om"
 
 #: includes/events.php
 msgid "Stop"
-msgstr ""
+msgstr "Stoppa"
 
 #: includes/events.php
 msgid "Start"
-msgstr ""
+msgstr "Starta"
 
 #: includes/events.php
 msgid "Reboot"
-msgstr ""
+msgstr "Omstart"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "System Name"
 msgid "System"
-msgstr "Systemnamn"
+msgstr "System"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "Top Processes by Memory"
 msgid "Process CPU and Memory"
-msgstr "Mest aktiva processer efter minnesanvändning"
+msgstr "Processer och minnesanvändning"
 
 #: includes/health.php
-#, fuzzy
-#| msgid "Processes"
 msgid "Processors"
-msgstr "Processer"
+msgstr "Processorer"
 
 #: includes/health.php
 msgid "Incomplete"
-msgstr ""
+msgstr "Omfullständig"
 
 #: includes/health.php
 msgid "Failing"
-msgstr ""
+msgstr "Misslyckas"
 
 #: includes/health.php
 msgid "Not collected yet. Each collector runs at its own frequency (Settings > Host MIB); use Poll Now on the Device Dashboard to collect everything now."
-msgstr ""
+msgstr "Har inte sammanfattats ännu. Varje samling sker enligt sin egen frekvens (Inställningar > Värd MIB); använd \"Poll Now\" på enhetspanelen för att samla alla data nu."
 
 #: includes/health.php
 #, php-format
 msgid "The agent answers SNMP but returns nothing under %s, so the other collectors are skipped. It may not support the Host Resources MIB, or its SNMP view may hide it."
-msgstr ""
+msgstr "Agenten svarar på SNMP men returnerar inget under %s, så andra samlingar hoppar över. Det kan vara att enheten inte stödjer Host Resources MIB, eller att dess SNMP-visning döljer det."
 
 #: includes/health.php
 #, php-format
 msgid "The agent answered but returned no rows for %s. Its SNMP view most likely does not include the Host Resources MIB; see examples/snmpd.conf.example."
-msgstr ""
+msgstr "Agenten svarade men returnerade inga rader för %s. Det är mest sannolikt att SNMP-visningen inte inkluderar Host Resources MIB; se exempel/snmpd.conf.example."
 
 #: includes/health.php
 msgid "no answer"
-msgstr ""
+msgstr "Ingen svar"
 
 #: includes/health.php
 #, php-format
 msgid "The agent did not answer for %s (%s), so the other collectors are skipped. Check the Device's SNMP settings and that it is reachable."
-msgstr ""
+msgstr "Agenten svarade inte för %s (%s), så andra samlingar har hoppats över. Kontrollera enhetens SNMP-inställningar och att den är nåbar."
 
 #: includes/health.php
 #, php-format
 msgid "Part of the system information walk failed (%s), so some system fields may be out of date. The other collectors still ran."
-msgstr ""
+msgstr "Del av systeminformationen misslyckades (%s), så några systemfält kan vara utdatade. Andra samlingar kördes ändå."
 
 #: includes/health.php
 #, php-format
 msgid "The walk of %s failed (%s). The rows from the last successful collection are shown."
-msgstr ""
+msgstr "Sökningen av %s misslyckades (%s). Rader från den senaste lyckade samlingen visas."
 
 #: includes/intropage.php
 #, php-format
 msgid "The %s card of the Host MIB Fleet Dashboard for the Devices you may see."
-msgstr ""
+msgstr "Den %s-korten på Host MIB Fleet Dashboard kan du se för enheterna."
 
 #: includes/intropage.php
-#, fuzzy
-#| msgid "Host MIB Details"
 msgid "Host MIB alarms"
-msgstr "Värd MIB Detaljer"
+msgstr "Värd MIB-larm"
 
 #: includes/intropage.php
 msgid "The open Host MIB alarms of the Devices you may see."
-msgstr ""
+msgstr "De öppna Värd MIB-larmen för enheterna kan du se."
 
 #: includes/intropage.php
 msgid "This card is too large to show here."
-msgstr ""
+msgstr "Den här karten är för stor för att visa här."
 
 #: includes/intropage.php
-#, fuzzy
-#| msgid "View Fleet Dashboard"
 msgid "Open the Fleet Dashboard"
-msgstr "Visa instrumentpanelen för flottan"
+msgstr "Öppna instrumentpanelen för enhetsflottan"
 
 #: includes/intropage.php includes/summary.php
 #, php-format
 msgid "+%s more"
-msgstr ""
+msgstr "+%s mer"
 
 #: includes/intropage.php
-#, fuzzy
-#| msgid "View Hardware"
 msgid "View alarms"
-msgstr "Visa maskinvara"
+msgstr "Visa larm"
 
 #: includes/intropage.php
 msgid "This Host MIB panel no longer exists."
-msgstr ""
+msgstr "Den här värd MIB-panelen finns inte längre."
 
 #: includes/intropage.php
 msgid "You do not have permission to view the Host MIB Fleet Dashboard."
-msgstr ""
+msgstr "Du har inte behörighet att visa värd MIB Fleet Dashboard."
 
 #: includes/summary.php
 msgid "Fleet Overview"
@@ -1781,10 +1688,8 @@ msgid "No Host MIB devices in this scope yet."
 msgstr "Det finns ännu inga värd-MIB-enheter i det här omfånget."
 
 #: includes/summary.php
-#, fuzzy
-#| msgid "View Devices"
 msgid "List these Devices"
-msgstr "Visa enheter"
+msgstr "Visa dessa enheter"
 
 #: includes/summary.php
 msgid "Total RAM"
@@ -1831,53 +1736,47 @@ msgid "No process statistics recorded."
 msgstr "Ingen processstatistik har registrerats."
 
 #: includes/summary.php
-#, fuzzy
-#| msgid "Processes"
 msgid "Process Missing"
-msgstr "Processer"
+msgstr "Process saknas"
 
 #: includes/summary.php
-#, fuzzy
-#| msgid "Device %d"
 msgid "Device Reboot"
-msgstr "Enhet %d"
+msgstr "Enhet omstart"
 
 #: includes/summary.php
-#, fuzzy
-#| msgid "Location"
 msgid "Collection Failed"
-msgstr "Placering"
+msgstr "Samling misslyckades"
 
 #: includes/summary.php
 msgid "Info"
-msgstr ""
+msgstr "Info"
 
 #: includes/watch.php
 msgid "rule no longer applies"
-msgstr ""
+msgstr "Regel gäller inte längre"
 
 #: includes/watch.php
 #, php-format
 msgid "%s: %d of %d required \"%s\" processes running"
-msgstr ""
+msgstr "%s: %d av %d krävda \"%s\" processer kör"
 
 #: includes/watch.php
 msgid "rule removed"
-msgstr ""
+msgstr "Regel borttagen"
 
 #: poller_hmib.php
 #, php-format
 msgid "%s appears to have rebooted (%d of %d long-running processes restarted)"
-msgstr ""
+msgstr "%s verkar ha omstartat (%d av %d långvariga processer startade om)"
 
 #: poller_hmib.php
 #, php-format
 msgid "No data for column %s"
-msgstr ""
+msgstr "Ingen data för kolumn %s"
 
 #: poller_hmib.php
 msgid "Database error, see the Cacti log"
-msgstr ""
+msgstr "Databasfel, se Cacti-loggen"
 
 #: setup.php
 msgid "Host MIB Viewer"
@@ -1889,7 +1788,7 @@ msgstr "Tillägg -> MIB-admin för värd"
 
 #: setup.php
 msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
-msgstr ""
+msgstr "Mönstret för ignorerade lagringsvolymer är inte ett giltigt regulärt uttryck. Föregående värde har behållits."
 
 #: setup.php
 msgid "Host MIB"
@@ -1909,11 +1808,11 @@ msgstr "Markera rutan för att aktivera Host MIB-insamling. Annars fungerar inte
 
 #: setup.php
 msgid "Remote Data Collectors Collect Their Own Devices"
-msgstr ""
+msgstr "Avståndsdatainsamlare samlar sina egna enheter"
 
 #: setup.php
 msgid "Each Remote Data Collector collects its own Devices, and keeps collecting and alerting through its own Alarm Manager when it cannot reach the main server. When unchecked, the main server collects every Device."
-msgstr ""
+msgstr "Varje avståndsdatainsamlare samlar sina egna enheter och fortsätter samlar och avvisa genom sin egen alarmhantering när den inte kan nå huvudservern. Om inte markerat, samlar huvudservern alla enheter."
 
 #: setup.php
 msgid "Automatically Discover Cacti Devices"
@@ -1959,14 +1858,12 @@ msgid "%d Years"
 msgstr "%d år"
 
 #: setup.php
-#, fuzzy
-#| msgid "Process History Retention"
 msgid "Process Event Retention"
 msgstr "Bevarande av processhistorik"
 
 #: setup.php
 msgid "How long should the Process Events tab keep the start, stop, restart and reboot events of a process?"
-msgstr ""
+msgstr "Hur lång tid ska Processhistorik-fliken behålla start, stopp, omstart och omstart av en process?"
 
 #: setup.php
 msgid "Default Row Count"
@@ -2012,80 +1909,76 @@ msgid "%d Process"
 msgstr "%d process"
 
 #: setup.php
-#, fuzzy
-#| msgid "Testing"
 msgid "Alerting"
-msgstr "Testar"
+msgstr "Aviseringar"
 
 #: setup.php
 msgid "CPU Warning Level (%)"
-msgstr ""
+msgstr "CPU-varningnivå (%)"
 
 #: setup.php
 msgid "CPU use at or above this percentage is a warning."
-msgstr ""
+msgstr "CPU-användning på eller över detta procent är en varning."
 
 #: setup.php
 msgid "Leave blank or set to 0 to turn this level off."
-msgstr ""
+msgstr "Lämna tom eller sätt till 0 för att inaktivera nivån."
 
 #: setup.php
 msgid "CPU Critical Level (%)"
-msgstr ""
+msgstr "CPU-kritisk nivå (%)"
 
 #: setup.php
 msgid "CPU use at or above this percentage is critical."
-msgstr ""
+msgstr "CPU-användning på eller över detta procent är kritisk."
 
 #: setup.php
 msgid "Memory Warning Level (%)"
-msgstr ""
+msgstr "Minnesvarningnivå (%)"
 
 #: setup.php
 msgid "Memory use at or above this percentage is a warning."
-msgstr ""
+msgstr "Minnesanvändning på eller över detta procent är en varning."
 
 #: setup.php
 msgid "Memory Critical Level (%)"
-msgstr ""
+msgstr "Minneskritisk nivå (%)"
 
 #: setup.php
 msgid "Memory use at or above this percentage is critical."
-msgstr ""
+msgstr "Minnesanvändning på eller över detta procent är kritisk."
 
 #: setup.php
 msgid "Storage Warning Level (%)"
-msgstr ""
+msgstr "Lagringssvarning på %"
 
 #: setup.php
 msgid "Storage use at or above this percentage is a warning."
-msgstr ""
+msgstr "Användning av lagring på eller över detta procent är en varning."
 
 #: setup.php
 msgid "Storage Critical Level (%)"
-msgstr ""
+msgstr "Lagringsskärt på %"
 
 #: setup.php
 msgid "Storage use at or above this percentage is critical."
-msgstr ""
+msgstr "Användning av lagring på eller över detta procent är kritisk."
 
 #: setup.php
-#, fuzzy
-#| msgid "Storage Volumes"
 msgid "Ignored Storage Volumes"
-msgstr "Lagringsvolymer"
+msgstr "Lagringsvolymer som ignoreras"
 
 #: setup.php
 msgid "Regular expression, without delimiters, of storage volumes that are never alerted on. Leave empty to ignore none."
-msgstr ""
+msgstr "Regelbaserad uttryck utan delare för lagring som aldrig skickar varning. Lämna tom för att ignorera inga volymer."
 
 #: setup.php
 msgid "Collection Failures Before Alerting"
-msgstr ""
+msgstr "Antal samlingar i rad som måste misslyckas innan ett larm aktiveras"
 
 #: setup.php
 msgid "How many collections in a row must fail before an alert is raised?"
-msgstr ""
+msgstr "Hur många samlingar i rad måste misslyckas innan ett larm aktiveras?"
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -2170,7 +2063,7 @@ msgstr "Hantering"
 
 #: setup.php
 msgid "Watch Lists"
-msgstr ""
+msgstr "Väntelistor"
 
 #: setup.php
 msgid "Normal User"
@@ -2213,10 +2106,8 @@ msgid "Host MIB Process Use History"
 msgstr "Host MIB Process Använd historia"
 
 #: setup.php
-#, fuzzy
-#| msgid "Host MIB Process Use History"
 msgid "Host MIB Process Events"
-msgstr "Host MIB Process Använd historia"
+msgstr "Hämtning av processanvändning i värdar (MIB)"
 
 #: setup.php
 msgid "Host MIB Software Inventory"
@@ -2235,10 +2126,8 @@ msgid "(Edit)"
 msgstr "(Redigera)"
 
 #: setup.php
-#, fuzzy
-#| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
-msgstr "Värden MIB Grafer"
+msgstr "Väntelistor för värdar (MIB)"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Välj en åtgärd:"
