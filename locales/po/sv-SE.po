@@ -4,7 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-23 19:39-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-23 19:39-0500\nPO-Revision-Date: 2026-12-26 12:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -1032,7 +1032,7 @@ msgstr "Sök efter värd-MIB-enheter medan du skriver för att öppna enhetens i
 
 #: hmib.php
 msgid "Add card"
-msgstr "Lägg till kreditkort"
+msgstr "Lägg till kort"
 
 #: hmib.php
 msgid "Add a card…"
@@ -1044,7 +1044,7 @@ msgstr "Samla alla Host MIB-tabeller från denna enhet nu, oavsett dess insamlin
 
 #: hmib.php
 msgid "Poll Now"
-msgstr "Poll Now"
+msgstr "Samla in data nu"
 
 #: hmib.php
 msgid "Starting poll…"
