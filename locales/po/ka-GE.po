@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: Cacti\n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-23 19:39-0500\n"
-"PO-Revision-Date: 2026-12-21 05:07+0000\n"
-"Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
-"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\n"
-"Language: ka-GE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-23 19:39-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Ekaterine papava <papava.e@gtu.ge>\nLanguage-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\nLanguage: ka-GE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -1449,10 +1437,9 @@ msgid "Any"
 msgstr ""
 
 #: hmib_watch.php
-#, fuzzy, php-format
-#| msgid "Delete Host Type(s)"
+#, php-format
 msgid "Deleted OS Type (%d)"
-msgstr "ჰოსტის ტიპების წაშლა"
+msgstr "წაიშალა ოს-ის ტიპი (%d)"
 
 #: hmib_watch.php
 #, fuzzy, php-format
@@ -1567,10 +1554,9 @@ msgid "device removed"
 msgstr "მოწყობილობის დრაივერი"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "Storage"
+#, php-format
 msgid "Storage %s"
-msgstr "საცავი"
+msgstr "საცავი %s"
 
 #: includes/alarms.php
 msgid "no threshold is set"
