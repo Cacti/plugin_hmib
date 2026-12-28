@@ -407,6 +407,7 @@ Cacti's Settings page, 'Host MIB' tab.  A frequency is Disabled, or 1, 5, 10 or
 | hmib_hrStorage_freq | Storage Frequency | 1 hour | a frequency |
 | hmib_hrDevices_freq | Device Frequency | 1 hour | a frequency |
 | hmib_hrProcessor_freq | Processor Frequency | 5 minutes | a frequency |
+| hmib_alert_email | Alert Email Addresses | (blank) | email addresses separated by commas; used only without Alarm Manager; blank sends none |
 | hmib_alert_cpu_warning | CPU Warning Level (%) | 70 | a percentage up to 100; blank or 0 is off |
 | hmib_alert_cpu_critical | CPU Critical Level (%) | 90 | a percentage up to 100; blank or 0 is off |
 | hmib_alert_memory_warning | Memory Warning Level (%) | 70 | a percentage up to 100; blank or 0 is off |
@@ -508,8 +509,8 @@ header turns amber when a process stopped or restarted in the last day.
 ### Alerting
 
 hmib delivers alerts through the Alarm Manager plugin (event contract version
-1), which sends them on to email, Slack and so on.  hmib has no sender of its
-own.  It raises these alarms:
+1), which sends them on to email, Slack and so on.  Without it, hmib emails them to
+'Alert Email Addresses' when that is set.  It raises these alarms:
 
 | Alarm | Raised when | Severity | Recovers when |
 |-------|-------------|----------|---------------|
@@ -533,7 +534,11 @@ next main poller run.
 **Delivery.**  Each poller sends the alarms of its own Devices at the end of its
 run.  A delivery Alarm Manager does not accept is retried for up to 24 hours,
 then marked failed and logged; an event it rejects as invalid fails at once.
-Without Alarm Manager, alarms still show in hmib and nothing is sent.
+While Alarm Manager is not enabled, alarms are emailed to 'Alert Email
+Addresses' with Cacti's mail settings, one mail per address, and retried the
+same way until one address is accepted.  Left blank, alarms still show in hmib
+and nothing is sent.  An alarm that was emailed also recovers by email, and one
+that Alarm Manager has open waits up to 24 hours for it to be enabled again.
 
 **Maintenance.**  With the maint plugin enabled, alerts of a Device in a
 maintenance window are not sent and the Alarms view shows them as Suppressed.
@@ -556,7 +561,20 @@ be running.  A rule has:
   after a '/'), matched exactly or with the wildcards * and ?;
 * an optional OS type and an optional Device, 'Any' by default;
 * the minimum number running (default 1), a severity (default major), and a
-  description that is sent with the alarm.
+  description that is sent with the alarm;
+* optionally 'Watch Memory', off by default, which raises alarms on the memory
+  of the matching processes: growth over a period, sustained use over a limit
+  and repeated use over a limit.  Turning it off clears those conditions;
+* 'Send Notifications', on by default.  When off, the rule's alarms still open
+  and close in hmib, with Skipped as their delivery, but are not sent.  The
+  recovery of an alarm that was already sent still is.  Turned on again, it
+  applies from the next alarm: one that is already open is not sent.
+
+A watch rule does not choose who is notified: the alarm rules of Alarm Manager
+do.  They can filter on the source (hmib), the severity, the Device and the
+summary, which holds the process name.  While Alarm Manager is not
+enabled, a rule emails its own 'Email Addresses', or 'Alert Email Addresses'
+when it has none.
 
 Rules are checked after each successful running-process collection.  A failed or
 empty one is never evaluated; a 'collection_failed' alarm covers that case.

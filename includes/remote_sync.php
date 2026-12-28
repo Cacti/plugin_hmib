@@ -842,9 +842,9 @@ function hmib_sync_send_alarms(array $alarms, array $deliveries, PDO $main): voi
 		$deliveries[$i] = ['alarm_id' => $main_ids[$row['alarm_id']]] + array_diff_key($row, ['id' => 0]);
 	}
 
-	// Alarm Manager has what main has as delivered. The state is replaced last,
+	// What main has as delivered or emailed was sent. The state is replaced last,
 	// as the other columns depend on the old one.
-	$replace = fn (string $column): string => "$column = IF(state = 'delivered', $column, VALUES($column))";
+	$replace = fn (string $column): string => "$column = IF(state IN ('delivered', 'emailed'), $column, VALUES($column))";
 
 	hmib_sync_insert('INSERT', 'plugin_hmib_alarm_outbox', $deliveries, $main,
 		' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map($replace, ['poller_id', 'transition', 'payload', 'attempts', 'last_error', 'created', 'updated', 'state'])));

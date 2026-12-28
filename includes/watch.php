@@ -24,18 +24,38 @@
 
 
 /*
- * Watch lists: processes that must be running. A rule applies to any Device,
- * to one OS type or to one Device; after each good running-process collection
- * the matching processes are counted and the 'process_missing' alarm of each
- * rule is raised or recovered.
+ * Watch lists: processes that must be running, or whose memory is watched. A
+ * rule applies to any Device, to one OS type or to one Device; after each good
+ * running-process collection the matching processes are counted and the
+ * 'process_missing' alarm of each rule is raised or recovered. After each good
+ * performance collection their memory is measured, and each memory condition of
+ * a rule raises or recovers its own alarm: growth over a period, sustained use
+ * over a limit, and repeated use over a limit.
+ *
+ * shortcut: a restart is seen by its process ids alone, as for process events: a
+ * process that gets its old id back after a reboot goes unnoticed; compare its CPU
+ * time too if that turns up.
+ * shortcut: a remote that is cut off from the main server has none of this history,
+ * so there a new memory alarm waits for the warm-up again; sync the three tables if
+ * remotes stay cut off for long.
  */
 
 const HMIB_WATCH_MATCH_TYPES = ['exact', 'wildcard'];
 
 const HMIB_WATCH_SEVERITIES = ['critical', 'major', 'minor', 'warning'];
 
+const HMIB_WATCH_MEASURES = ['largest', 'total'];
+
+// Each memory condition with the rule columns that must all be set for it to apply.
+const HMIB_WATCH_MEMORY_KINDS = [
+	'memory_growth'    => ['growth_percent', 'growth_period'],
+	'memory_sustained' => ['sustained_mb', 'sustained_time'],
+	'memory_repeated'  => ['repeated_mb', 'repeated_count', 'repeated_window'],
+];
+
 /**
- * Creates the watch rule table when it does not exist yet.
+ * Creates the watch rule table and the tables of its memory conditions when they
+ * do not exist yet, and adds the columns an older watch rule table lacks.
  *
  * @return void
  */
@@ -54,6 +74,68 @@ function hmib_watch_setup(): void {
 		INDEX `scope` (`host_id`, `host_type_id`))
 		ENGINE=InnoDB
 		COMMENT='Processes that must be running';");
+
+	// The last column stands for all of them, so that a run asks once.
+	if (!db_column_exists('plugin_hmib_watch', 'email')) {
+		$columns = [
+			'memory_measure'     => 'largest',
+			'memory_warmup'      => 0,
+			'growth_percent'     => 0,
+			'growth_min_mb'      => 0,
+			'growth_period'      => 0,
+			'growth_severity'    => 'warning',
+			'sustained_mb'       => 0,
+			'sustained_time'     => 0,
+			'sustained_severity' => 'major',
+			'repeated_mb'        => 0,
+			'repeated_count'     => 0,
+			'repeated_window'    => 0,
+			'repeated_severity'  => 'minor',
+			'graph'              => '',
+			'notify'             => 'on',
+			'email'              => '',
+		];
+
+		foreach ($columns as $name => $default) {
+			// core takes the unsigned key as set whatever its value
+			$type = is_int($default) ? ['type' => 'int(10)', 'unsigned' => true] : ['type' => ['graph' => 'char(2)', 'notify' => 'char(2)', 'email' => 'varchar(255)'][$name] ?? 'varchar(10)'];
+
+			api_plugin_db_add_column('hmib', 'plugin_hmib_watch', $type + ['name' => $name, 'NULL' => false, 'default' => (string) $default]);
+		}
+	}
+
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_watch_memory` (
+		`rule_id` int(10) unsigned NOT NULL,
+		`host_id` int(10) unsigned NOT NULL,
+		`pids` mediumtext NOT NULL,
+		`since` int(10) unsigned NOT NULL default '0',
+		`restarted` tinyint(3) unsigned NOT NULL default '0',
+		`last_seen` int(10) unsigned NOT NULL default '0',
+		`over_since` int(10) unsigned NOT NULL default '0',
+		PRIMARY KEY (`rule_id`, `host_id`),
+		INDEX `host_id` (`host_id`))
+		ENGINE=InnoDB
+		COMMENT='The processes a memory rule measures, since when, and since when over its limit';");
+
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_watch_history` (
+		`rule_id` int(10) unsigned NOT NULL,
+		`host_id` int(10) unsigned NOT NULL,
+		`start` int(10) unsigned NOT NULL,
+		`total` bigint(20) unsigned NOT NULL default '0',
+		`readings` int(10) unsigned NOT NULL default '0',
+		PRIMARY KEY (`rule_id`, `host_id`, `start`),
+		INDEX `host_id` (`host_id`))
+		ENGINE=InnoDB
+		COMMENT='Memory (KB) of watched processes, added up per time slice, for growth';");
+
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_watch_breaches` (
+		`rule_id` int(10) unsigned NOT NULL,
+		`host_id` int(10) unsigned NOT NULL,
+		`time` int(10) unsigned NOT NULL,
+		PRIMARY KEY (`rule_id`, `host_id`, `time`),
+		INDEX `host_id` (`host_id`))
+		ENGINE=InnoDB
+		COMMENT='When a watched process was over the repeated memory limit of a rule';");
 }
 
 /**
@@ -191,7 +273,532 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 }
 
 /**
- * Recovers the open alarms of a rule that was deleted or disabled.
+ * Where the alarms of a watch rule are sent now, for its form.
+ *
+ * @param string $email The addresses used without Alarm Manager; empty for none.
+ *
+ * @return string HTML.
+ */
+function hmib_watch_notify_text(string $email): string {
+	global $config;
+
+	if (api_plugin_is_enabled('alarmmanager')) {
+		$text = __esc('Alerts are sent to Alarm Manager. Its alarm rules choose who is notified.', 'hmib');
+
+		if (api_user_realm_auth('alarmmanager_admin.php')) {
+			$text .= ' <a class="linkEditMain" href="' . html_escape(($config['url_path'] ?? '/') . 'plugins/alarmmanager/alarmmanager_admin.php?section=rules') . '">' . __esc('Open Alarm Rules', 'hmib') . '</a>';
+		}
+
+		return $text;
+	}
+
+	if ($email !== '') {
+		return html_escape(__('Alerts are emailed to %s, as Alarm Manager is not enabled.', str_replace(',', ', ', $email), 'hmib'));
+	}
+
+	return '<span class="deviceDown">' . __esc('Alerts are not sent anywhere. Enable the Alarm Manager plugin, or enter email addresses below or in the Host MIB settings.', 'hmib') . '</span>';
+}
+
+/**
+ * The seconds in a duration such as 30m, 24h or 14d. Pure.
+ *
+ * @param string $text A whole number followed by m, h or d; empty for none.
+ *
+ * @return int|null Null when it is no duration.
+ */
+function hmib_duration_seconds(string $text): ?int {
+	$text = trim($text);
+
+	if ($text === '') {
+		return 0;
+	}
+
+	if (!preg_match('/\A(\d{1,6})\s*([mhd])\z/i', $text, $matches)) {
+		return null;
+	}
+
+	return (int) $matches[1] * ['m' => 60, 'h' => 3600, 'd' => 86400][strtolower($matches[2])];
+}
+
+/**
+ * A duration as hmib_duration_seconds() reads it, in its largest whole unit. Pure.
+ *
+ * @param int $seconds The duration, a whole number of minutes.
+ *
+ * @return string Empty for 0.
+ */
+function hmib_duration_text(int $seconds): string {
+	foreach (['d' => 86400, 'h' => 3600] as $unit => $size) {
+		if ($seconds > 0 && $seconds % $size === 0) {
+			return intdiv($seconds, $size) . $unit;
+		}
+	}
+
+	return $seconds > 0 ? intdiv($seconds, 60) . 'm' : '';
+}
+
+/**
+ * The memory conditions a rule sets. Pure.
+ *
+ * @param array $rule The rule.
+ *
+ * @return string[] Keys of HMIB_WATCH_MEMORY_KINDS.
+ */
+function hmib_watch_memory_kinds(array $rule): array {
+	return array_keys(array_filter(HMIB_WATCH_MEMORY_KINDS, function (array $columns) use ($rule): bool {
+		foreach ($columns as $column) {
+			if ((int) ($rule[$column] ?? 0) <= 0) {
+				return false;
+			}
+		}
+
+		return true;
+	}));
+}
+
+/**
+ * The matching processes and their memory: that of the largest one, or of all of
+ * them together. Pure.
+ *
+ * @param array $processes Rows with index, name and perfMemory (KB).
+ * @param array $rule      The rule: name, match_type and memory_measure.
+ *
+ * @return array{pids: int[], kb: int, name: string} The name is that of the largest process.
+ */
+function hmib_watch_memory_reading(array $processes, array $rule): array {
+	$pids    = [];
+	$total   = 0;
+	$largest = -1;
+	$name    = '';
+
+	foreach ($processes as $process) {
+		if (!hmib_watch_matches((string) $process['name'], $rule)) {
+			continue;
+		}
+
+		$kb     = (int) $process['perfMemory'];
+		$pids[] = (int) $process['index'];
+		$total += $kb;
+
+		if ($kb > $largest) {
+			$largest = $kb;
+			$name    = (string) $process['name'];
+		}
+	}
+
+	return ['pids' => $pids, 'kb' => $rule['memory_measure'] === 'total' ? $total : max(0, $largest), 'name' => $name];
+}
+
+/**
+ * Follows the processes of a rule from one collection to the next. They count as
+ * restarted when none of them survived; replacing some workers of a pool is no
+ * restart. Pure.
+ *
+ * @param array|null $state The pids, since and restarted stored before; null when never seen.
+ * @param int[]      $pids  The process ids running now, at least one.
+ * @param int        $now   The time of this collection.
+ *
+ * @return array{pids: int[], since: int, restarted: int}
+ */
+function hmib_watch_memory_track(?array $state, array $pids, int $now): array {
+	if ($state !== null && cacti_sizeof(array_intersect($state['pids'], $pids))) {
+		return ['pids' => $pids, 'since' => $state['since'], 'restarted' => $state['restarted']];
+	}
+
+	return ['pids' => $pids, 'since' => $now, 'restarted' => $state === null ? 0 : 1];
+}
+
+/**
+ * The growth between the averages at the start and at the end of a period. Pure.
+ *
+ * @param array $window  first (start of the oldest slice), and the total (KB) and
+ *                       number of the readings at each end: from_total,
+ *                       from_readings, to_total, to_readings.
+ * @param int   $period  The period in seconds.
+ * @param int   $average The seconds averaged at each end.
+ * @param int   $now     The end of the period.
+ *
+ * @return array{from: float, to: float, percent: float, per_day: float}|null
+ *         KB; null when the readings do not cover the period.
+ */
+function hmib_watch_memory_growth(array $window, int $period, int $average, int $now): ?array {
+	if ($window['first'] === null || (int) $window['first'] > $now - $period
+		|| (int) $window['from_total'] <= 0 || (int) $window['to_readings'] <= 0) {
+		return null;
+	}
+
+	$from = (float) ($window['from_total'] / $window['from_readings']);
+	$to   = (float) ($window['to_total'] / $window['to_readings']);
+
+	return ['from' => $from, 'to' => $to, 'percent' => ($to - $from) / $from * 100, 'per_day' => ($to - $from) / ($period - $average) * 86400];
+}
+
+/**
+ * The seconds averaged at each end of a growth period: the setting, or half the
+ * period when that is less.
+ *
+ * @param int $period The period in seconds.
+ *
+ * @return int
+ */
+function hmib_watch_memory_average(int $period): int {
+	return min(hmib_duration_seconds((string) read_config_option('hmib_alert_process_average')) ?: 86400, intdiv($period, 2));
+}
+
+/**
+ * The length of a history slice: an hour, or a quarter of a shorter averaging time.
+ *
+ * @param int $average The seconds averaged at each end of the period.
+ *
+ * @return int
+ */
+function hmib_watch_memory_bucket(int $average): int {
+	return max(60, min(3600, intdiv($average, 4)));
+}
+
+/**
+ * The share of a limit an open memory alarm must fall to before it recovers.
+ *
+ * @return float
+ */
+function hmib_watch_memory_clear_share(): float {
+	$percent = read_config_option('hmib_alert_process_clear');
+
+	return (is_numeric($percent) && $percent > 0 && $percent <= 100 ? $percent : 90) / 100;
+}
+
+/**
+ * The seconds between two readings beyond which use in between is unknown.
+ *
+ * @param int $frequency The performance collection frequency of the Device.
+ *
+ * @return int
+ */
+function hmib_watch_memory_max_gap(int $frequency): int {
+	$missed = read_config_option('hmib_alert_process_missed');
+	$missed = is_numeric($missed) && $missed >= 0 ? (int) $missed : 2;
+
+	// The half allows for a late collection.
+	return (int) (($missed + 1.5) * max($frequency, (int) read_config_option('poller_interval')));
+}
+
+/**
+ * Measures the watched processes of a Device after a performance collection and
+ * raises or recovers the alarm of each memory condition. Readings during a rule's
+ * warm-up are left out, and a condition that cannot be judged keeps its alarm as
+ * it is.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @param array                 $host     The host row.
+ * @param array<string, string> $outcomes collector => 'ok'|'empty'|'failed', of the collectors run this cycle.
+ * @param int|null              $now      The time of the collection; now when omitted.
+ *
+ * @return void
+ */
+function hmib_watch_memory_evaluate(array $host, array $outcomes, ?int $now = null): void {
+	if (($outcomes['hrSWRunPerf'] ?? '') !== 'ok') {
+		return;
+	}
+
+	$now     = $now ?? time();
+	$host_id = (int) $host['id'];
+	$states  = $open = $processes = false;
+
+	// As in hmib_watch_evaluate(), every read comes before the first write.
+	$type_row = db_fetch_row_prepared('SELECT hrst.*, hrs.host_type
+		FROM plugin_hmib_hrSystem AS hrs
+		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst ON hrs.host_type = hrst.id
+		WHERE hrs.host_id = ?',
+		[$host_id]);
+
+	$rules = is_array($type_row) ? hmib_watch_rules_for_host($host_id, (int) ($type_row['host_type'] ?? 0)) : false;
+
+	if (is_array($rules)) {
+		$rules  = array_filter(array_column($rules, null, 'id'), 'hmib_watch_memory_kinds');
+		$states = db_fetch_assoc_prepared('SELECT * FROM plugin_hmib_watch_memory WHERE host_id = ?', [$host_id]);
+		$open   = db_fetch_assoc_prepared("SELECT kind, subject
+			FROM plugin_hmib_alarms
+			WHERE host_id = ?
+			AND kind IN ('memory_growth', 'memory_sustained', 'memory_repeated')
+			AND status = 'raised'",
+			[$host_id]);
+		$processes = cacti_sizeof($rules) ? db_fetch_assoc_prepared('SELECT `index`, name, perfMemory FROM plugin_hmib_hrSWRun WHERE host_id = ?', [$host_id]) : [];
+	}
+
+	if (!is_array($states) || !is_array($open) || !is_array($processes)) {
+		cacti_log('WARNING: Memory of the watched processes of Device[' . $host_id . '] not evaluated: a database read failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+		return;
+	}
+
+	$raised = [];
+
+	foreach ($open as $alarm) {
+		if (in_array($alarm['kind'], hmib_watch_memory_kinds($rules[$alarm['subject']] ?? []), true)) {
+			$raised[$alarm['subject']][$alarm['kind']] = true;
+		} else {
+			hmib_alarms_close([$alarm['kind']], __('rule no longer applies', 'hmib'), $host_id, $alarm['subject']);
+		}
+	}
+
+	$states = array_column($states, null, 'rule_id');
+
+	foreach (array_diff_key($states, $rules) as $rule_id => $state) {
+		hmib_watch_memory_forget((int) $rule_id, $host_id, true);
+	}
+
+	$max_gap = hmib_watch_memory_max_gap(hmib_collector_frequency('hrSWRunPerf', $type_row));
+
+	foreach ($rules as $id => $rule) {
+		$verdicts = hmib_watch_memory_judge($rule, $host_id, $processes, $states[$id] ?? null, $raised[$id] ?? [], $max_gap, $now);
+
+		foreach ($verdicts as $kind => $verdict) {
+			// Fine and nothing to recover: no transaction needed.
+			if (!$verdict['met'] && !isset($raised[$id][$kind])) {
+				continue;
+			}
+
+			$column = substr($kind, strlen('memory_')) . '_severity';
+
+			hmib_alarm_apply($host, $kind, (string) $id, $verdict['met'] ? $rule[$column] : null, [
+				'summary'   => $host['description'] . ': ' . $verdict['summary'],
+				'details'   => trim(($verdict['details'] ?? '') . ' ' . $rule['description']),
+				'metric'    => $verdict['metric'],
+				'value'     => $verdict['value'],
+				'threshold' => $verdict['threshold'],
+				'rule_name' => $rule['name'],
+			]);
+		}
+	}
+}
+
+/**
+ * Stores one reading of a rule on a Device and judges the rule's conditions.
+ *
+ * @param array      $rule      The rule.
+ * @param int        $host_id   The Cacti host id.
+ * @param array      $processes Rows with index, name and perfMemory (KB) of the Device.
+ * @param array|null $stored    The row of plugin_hmib_watch_memory; null when there is none.
+ * @param array      $raised    The kinds whose alarm is open, as keys.
+ * @param int        $max_gap   The seconds between readings beyond which use is unknown.
+ * @param int        $now       The time of the collection.
+ *
+ * @return array<string, array> By kind: met, summary, details, metric, value and
+ *                              threshold. A kind that cannot be judged is left out.
+ */
+function hmib_watch_memory_judge(array $rule, int $host_id, array $processes, ?array $stored, array $raised, int $max_gap, int $now): array {
+	$rule_id = (int) $rule['id'];
+	$kinds   = hmib_watch_memory_kinds($rule);
+	$reading = hmib_watch_memory_reading($processes, $rule);
+	$ended   = function (string $summary) use ($kinds): array {
+		return array_fill_keys($kinds, ['met' => false, 'summary' => $summary, 'metric' => 'process_memory', 'value' => null, 'threshold' => null]);
+	};
+
+	if (!cacti_sizeof($reading['pids'])) {
+		// The row stays, to tell a restart when the process is back.
+		return $ended(__('%s is not running', $rule['name'], 'hmib'));
+	}
+
+	// An agent reports 0 for what it cannot measure.
+	if ($reading['kb'] <= 0) {
+		return [];
+	}
+
+	$state = hmib_watch_memory_track($stored === null ? null : [
+		'pids'      => hmib_process_events_pids($stored['pids']),
+		'since'     => (int) $stored['since'],
+		'restarted' => (int) $stored['restarted'],
+	], $reading['pids'], $now);
+
+	if ($stored !== null && $state['since'] !== (int) $stored['since']) {
+		hmib_watch_memory_forget($rule_id, $host_id);
+	}
+
+	$warm = $now >= $state['since'] + (int) $rule['memory_warmup'];
+	$mb   = $reading['kb'] / 1024;
+	$over = 0;
+
+	if ($warm && $mb > (int) $rule['sustained_mb']) {
+		$over = $stored !== null && $stored['over_since'] > 0 && $state['since'] === (int) $stored['since'] && $now - $stored['last_seen'] <= $max_gap ? (int) $stored['over_since'] : $now;
+	}
+
+	db_execute_prepared('INSERT INTO plugin_hmib_watch_memory
+		(rule_id, host_id, pids, since, restarted, last_seen, over_since)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE pids = VALUES(pids), since = VALUES(since), restarted = VALUES(restarted), last_seen = VALUES(last_seen), over_since = VALUES(over_since)',
+		[$rule_id, $host_id, implode(',', $state['pids']), $state['since'], $state['restarted'], $now, $over]);
+
+	if (!$warm) {
+		// Without a known restart an open alarm is not over: its history is just not here.
+		return $state['restarted'] ? $ended(__('%s was restarted', $rule['name'], 'hmib')) : [];
+	}
+
+	$verdicts = [];
+	$clear    = hmib_watch_memory_clear_share();
+	$subject  = $rule['memory_measure'] === 'total' ? __('all %d %s processes', cacti_sizeof($reading['pids']), $rule['name'], 'hmib') : __('%s (largest of %d)', $reading['name'], cacti_sizeof($reading['pids']), 'hmib');
+	$number   = function (float $value): string {
+		return number_format_i18n($value, $value < 100 ? 1 : 0);
+	};
+
+	if (in_array('memory_growth', $kinds, true)) {
+		$growth = hmib_watch_memory_record($rule, $host_id, $reading['kb'], $now);
+
+		if ($growth !== null) {
+			$share   = isset($raised['memory_growth']) ? $clear : 1;
+			$details = __('Compares the average at the start of the period with the average at its end. The rate is %s MB a day.', $number($growth['per_day'] / 1024), 'hmib');
+			$limit   = (int) $rule['sustained_mb'];
+
+			if (in_array('memory_sustained', $kinds, true) && $growth['per_day'] > 0 && $limit > $mb) {
+				$details .= ' ' . __('At this rate it reaches the limit of %d MB in about %d days.', $limit, ceil(($limit - $mb) * 1024 / $growth['per_day']), 'hmib');
+			}
+
+			$verdicts['memory_growth'] = [
+				'met'       => $growth['percent'] > $rule['growth_percent'] * $share && $growth['to'] - $growth['from'] >= $rule['growth_min_mb'] * 1024 * $share,
+				'summary'   => __('memory of %s changed by %s%% in %s, from %s MB to %s MB', $subject, $number($growth['percent']), hmib_duration_text((int) $rule['growth_period']), $number($growth['from'] / 1024), $number($growth['to'] / 1024), 'hmib'),
+				'details'   => $details,
+				'metric'    => 'process_memory_growth_percent',
+				'value'     => round($growth['percent'], 1),
+				'threshold' => (int) $rule['growth_percent'],
+			];
+		}
+	}
+
+	if (in_array('memory_sustained', $kinds, true)) {
+		$verdicts['memory_sustained'] = [
+			'met'       => isset($raised['memory_sustained']) ? $mb > $rule['sustained_mb'] * $clear : $over > 0 && $now - $over >= (int) $rule['sustained_time'],
+			'summary'   => __('memory of %s is %s MB, limit %d MB for %s', $subject, $number($mb), $rule['sustained_mb'], hmib_duration_text((int) $rule['sustained_time']), 'hmib'),
+			'metric'    => 'process_memory_mb',
+			'value'     => round($mb, 1),
+			'threshold' => (int) $rule['sustained_mb'],
+		];
+	}
+
+	if (in_array('memory_repeated', $kinds, true)) {
+		$window = $now - (int) $rule['repeated_window'];
+
+		if ($mb > (int) $rule['repeated_mb']) {
+			db_execute_prepared('INSERT IGNORE INTO plugin_hmib_watch_breaches (rule_id, host_id, time) VALUES (?, ?, ?)', [$rule_id, $host_id, $now]);
+		}
+
+		db_execute_prepared('DELETE FROM plugin_hmib_watch_breaches WHERE rule_id = ? AND host_id = ? AND time <= ?', [$rule_id, $host_id, $window]);
+
+		// A row, not a cell, so that a failure differs from none.
+		$row = db_fetch_row_prepared('SELECT COUNT(*) AS breaches FROM plugin_hmib_watch_breaches WHERE rule_id = ? AND host_id = ?', [$rule_id, $host_id]);
+
+		if (isset($row['breaches'])) {
+			$verdicts['memory_repeated'] = [
+				'met'       => $row['breaches'] >= $rule['repeated_count'],
+				'summary'   => __('memory of %s was over %d MB %d times in %s, now %s MB', $subject, $rule['repeated_mb'], $row['breaches'], hmib_duration_text((int) $rule['repeated_window']), $number($mb), 'hmib'),
+				'metric'    => 'process_memory_breaches',
+				'value'     => (int) $row['breaches'],
+				'threshold' => (int) $rule['repeated_count'],
+			];
+		}
+	}
+
+	return $verdicts;
+}
+
+/**
+ * Adds a reading to the history of a rule on a Device, drops what is too old, and
+ * works out the growth over the rule's period.
+ *
+ * @param array $rule    The rule.
+ * @param int   $host_id The Cacti host id.
+ * @param int   $kb      The memory measured.
+ * @param int   $now     The time of the collection.
+ *
+ * @return array|null As hmib_watch_memory_growth().
+ */
+function hmib_watch_memory_record(array $rule, int $host_id, int $kb, int $now): ?array {
+	$period  = (int) $rule['growth_period'];
+	$average = hmib_watch_memory_average($period);
+	$bucket  = hmib_watch_memory_bucket($average);
+	$key     = [(int) $rule['id'], $host_id];
+
+	db_execute_prepared('INSERT INTO plugin_hmib_watch_history (rule_id, host_id, start, total, readings)
+		VALUES (?, ?, ?, ?, 1)
+		ON DUPLICATE KEY UPDATE total = total + VALUES(total), readings = readings + 1',
+		[...$key, $now - $now % $bucket, $kb]);
+
+	db_execute_prepared('DELETE FROM plugin_hmib_watch_history WHERE rule_id = ? AND host_id = ? AND start < ?', [...$key, $now - $period - $average]);
+
+	$window = db_fetch_row_prepared('SELECT MIN(start) AS first,
+		SUM(IF(start >= ? AND start < ?, total, 0)) AS from_total, SUM(IF(start >= ? AND start < ?, readings, 0)) AS from_readings,
+		SUM(IF(start > ?, total, 0)) AS to_total, SUM(IF(start > ?, readings, 0)) AS to_readings
+		FROM plugin_hmib_watch_history
+		WHERE rule_id = ? AND host_id = ?',
+		[$now - $period, $now - $period + $average, $now - $period, $now - $period + $average, $now - $average, $now - $average, ...$key]);
+
+	return cacti_sizeof($window) ? hmib_watch_memory_growth($window, $period, $average, $now) : null;
+}
+
+/**
+ * Drops the readings kept for a rule.
+ *
+ * @param int  $rule_id The rule id.
+ * @param int  $host_id Only this Device; 0 for all.
+ * @param bool $all     Also which processes it follows, so that the warm-up starts anew.
+ *
+ * @return void
+ */
+function hmib_watch_memory_forget(int $rule_id, int $host_id = 0, bool $all = false): void {
+	$where  = ' WHERE rule_id = ?' . ($host_id > 0 ? ' AND host_id = ?' : '');
+	$params = $host_id > 0 ? [$rule_id, $host_id] : [$rule_id];
+
+	db_execute_prepared('DELETE FROM plugin_hmib_watch_history' . $where, $params);
+	db_execute_prepared('DELETE FROM plugin_hmib_watch_breaches' . $where, $params);
+
+	if ($all) {
+		db_execute_prepared('DELETE FROM plugin_hmib_watch_memory' . $where, $params);
+	}
+}
+
+/**
+ * Drops what a rule measured as far as a change of the rule makes it meaningless:
+ * all of it when other processes are measured or in another way, or else only what
+ * was counted against a limit that changed.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @param array $old The rule before the change.
+ * @param array $new The rule after it.
+ *
+ * @return void
+ */
+function hmib_watch_memory_rule_changed(array $old, array $new): void {
+	$changed = function (string ...$columns) use ($old, $new): bool {
+		foreach ($columns as $column) {
+			if ((string) $old[$column] !== (string) $new[$column]) {
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	$rule_id = (int) $old['id'];
+
+	if ($changed('name', 'match_type', 'memory_measure')) {
+		hmib_alarms_close(array_keys(HMIB_WATCH_MEMORY_KINDS), __('rule changed', 'hmib'), null, (string) $rule_id);
+		hmib_watch_memory_forget($rule_id, 0, true);
+
+		return;
+	}
+
+	if ($changed('sustained_mb')) {
+		db_execute_prepared('UPDATE plugin_hmib_watch_memory SET over_since = 0 WHERE rule_id = ?', [$rule_id]);
+	}
+
+	if ($changed('repeated_mb')) {
+		db_execute_prepared('DELETE FROM plugin_hmib_watch_breaches WHERE rule_id = ?', [$rule_id]);
+	}
+}
+
+/**
+ * Recovers the open alarms of a rule that was deleted or disabled, and drops what
+ * it measured.
  *
  * Must not be called inside a transaction.
  *
@@ -200,5 +807,6 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
  * @return void
  */
 function hmib_watch_rule_removed(int $rule_id): void {
-	hmib_alarms_close(['process_missing'], __('rule removed', 'hmib'), null, (string) $rule_id);
+	hmib_alarms_close(array_merge(['process_missing'], array_keys(HMIB_WATCH_MEMORY_KINDS)), __('rule removed', 'hmib'), null, (string) $rule_id);
+	hmib_watch_memory_forget($rule_id, 0, true);
 }

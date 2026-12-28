@@ -23,6 +23,8 @@ const HMIB_E2E_HEALTH_TABLES = array(
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_hrSWRun',
 	'plugin_hmib_collector_status',
+	'snmp_query',
+	'graph_local',
 );
 
 beforeAll(fn () => hmib_e2e_suite_open());
@@ -65,6 +67,19 @@ it('explains an empty process list filtered to a device whose process collector 
 	hmib_e2e_assert_clean($page);
 	expect($page['text'])->toContain('No Running Software Found');
 	expect($page['text'])->toContain('SNMP view');
+});
+
+it('links a running process to its graphs on that Device', function () {
+	$query = hmib_fx_template_row('snmp_query', 'fbe8833aa1f246bdc868e0a6d524e209', 'device_apps_dq');
+	hmib_fx_process(9201, 1, 'nginx');
+	hmib_fx_process(9201, 2, 'sshd');
+	hmib_test_sql("INSERT INTO graph_local (id, host_id, snmp_query_id, snmp_index, graph_template_id) VALUES (811, 9201, $query, 'nginx', 0), (812, 9202, $query, 'sshd', 0)");
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=running&header=false&device=9201&filter=');
+
+	hmib_e2e_assert_clean($page);
+	preg_match_all('/graph_add=([0-9,]+)/', $page['body'], $links);
+	expect($links[1])->toBe(array('811'));
 });
 
 it('renders the Devices tab and the Dashboard before the poller has created the status table', function () {

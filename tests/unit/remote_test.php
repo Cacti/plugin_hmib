@@ -195,6 +195,7 @@ function db_fetch_cell($sql, $col = '', $log = true, $conn = false) { return hmi
 function db_fetch_cell_prepared($sql, $params = array(), $col = '', $log = true, $conn = false) { return hmib_harness_db(__FUNCTION__, $sql, '', $log, $conn); }
 function db_table_exists($table) { return true; }
 function db_index_exists($table, $index) { return true; }
+function db_column_exists($table, $column) { return true; }
 function db_affected_rows() { return 1; }
 function db_fetch_insert_id() { return 77; }
 function db_error() { return ''; }

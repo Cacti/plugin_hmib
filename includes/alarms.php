@@ -32,7 +32,7 @@
 require_once(__DIR__ . '/remote.php');
 require_once(__DIR__ . '/remote_sync.php');
 
-const HMIB_ALARM_KINDS = ['process_missing', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage'];
+const HMIB_ALARM_KINDS = ['process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage'];
 
 const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
 
@@ -508,10 +508,46 @@ function hmib_alarms_close_removed(): int {
 }
 
 /**
+ * Emails one alarm event with the mail settings of Cacti. Each address gets its own
+ * mail and one that is accepted is enough: a retry because of one refused address
+ * would send the others the same mail again and again.
+ *
+ * @param array  $event The event, as hmib_alarm_event() builds it.
+ * @param string $to    The addresses, separated by commas.
+ *
+ * @return array{status: string, error: string} As Alarm Manager answers.
+ */
+function hmib_alarm_email(array $event, string $to): array {
+	$recovered = $event['transition'] === 'recovered';
+	$subject   = $recovered ? __('Host MIB recovered: %s', $event['summary'], 'hmib') : __('Host MIB %s: %s', $event['severity'], $event['summary'], 'hmib');
+	$body      = implode("\n", array_filter([
+		$event['summary'],
+		$event['details'],
+		__('Device: %s (%s)', $event['device']['description'], $event['device']['hostname'], 'hmib'),
+		$recovered ? __('Status: recovered', 'hmib') : __('Severity: %s', $event['severity'], 'hmib'),
+		__('Time: %s', date('Y-m-d H:i:s', strtotime($event['occurred_at'])), 'hmib'),
+	], fn (string $line): bool => $line !== '')) . "\n";
+	$sent  = false;
+	$error = '';
+
+	foreach (array_filter(array_map('trim', explode(',', $to))) as $address) {
+		$result = (string) send_mail($address, '', $subject, $body);
+		$sent   = $sent || $result === '';
+		$error  = $result !== '' ? $result : $error;
+	}
+
+	return ['status' => $sent ? 'accepted' : 'failed', 'error' => $error];
+}
+
+/**
  * Sends this poller's pending outbox rows to Alarm Manager, in order. Rows that
  * maint suppresses are not sent; a suppressed alarm still open when its
  * maintenance ends is re-armed so the next evaluation raises it again. A run
- * that handled any row logs its counts.
+ * that handled any row logs its counts. Alarms of a watch rule with notifications
+ * off are not sent, except the recovery of one that was sent before. While Alarm
+ * Manager is not enabled they are emailed instead, to the addresses of the watch rule
+ * or else those of the settings, when there are any; the rest
+ * of an emailed episode is emailed too.
  *
  * Alarm Manager refuses submissions made inside a transaction, so this must not
  * be called inside one.
@@ -579,7 +615,22 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		return $counts;
 	}
 
+	$rules = cacti_sizeof($rows) ? db_fetch_assoc("SELECT a.id, w.notify, w.email
+		FROM plugin_hmib_watch AS w
+		INNER JOIN plugin_hmib_alarms AS a
+		ON a.subject = w.id
+		WHERE (w.notify = '' OR w.email != '')
+		AND a.kind IN ('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated')") : [];
+
+	// unknown, so nothing is sent that should not be; the next run tries again
+	if (!is_array($rules)) {
+		return $counts;
+	}
+
+	$rules   = array_column($rules, null, 'id');
 	$enabled = api_plugin_is_enabled('alarmmanager');
+	$default = trim((string) read_config_option('hmib_alert_email'));
+	$no_mail = [];
 	$waiting = [];
 	$note    = function (string $entity, $id): void {
 		if (!hmib_sync_note($entity, (int) $id)) {
@@ -609,19 +660,40 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 			$raise = '';
 		}
 
+		$quiet = ($rules[$row['alarm_id']]['notify'] ?? 'on') === '';
+		$email = ($rules[$row['alarm_id']]['email'] ?? '') ?: $default;
+
+		// A recovery is sent when Alarm Manager heard of the alarm: by its raise, or by an update after it.
+		if ($row['transition'] === 'recovered' && ($quiet || $raise === 'skipped')) {
+			$quiet = !in_array($raise, ['delivered', 'emailed'], true) && (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM plugin_hmib_alarm_outbox
+				WHERE alarm_id = ? AND transition = 'updated' AND state IN ('delivered', 'emailed') AND id < ?
+				AND id > (SELECT MAX(id) FROM plugin_hmib_alarm_outbox WHERE alarm_id = ? AND transition = 'raised' AND id < ?)",
+				[$row['alarm_id'], $row['id'], $row['alarm_id'], $row['id']]) === 0;
+		}
+
+		// What Alarm Manager has open stays with it, also while it is disabled for an upgrade.
+		$by_email = $email !== '' && ($raise === 'emailed' || (!$enabled && $raise !== 'delivered'));
+
 		if ($raise === 'suppressed' || ($row['transition'] !== 'recovered' && $in_maint((int) $row['host_id']))) {
 			$state = 'suppressed';
+		} elseif ($quiet) {
+			$state = 'skipped';
 		} elseif (!$enabled && $raise === 'delivered' && $row['transition'] === 'recovered' && time() - (int) $row['created_ts'] < 86400) {
 			// Alarm Manager has this alarm open: wait for it to come back.
 			$state = 'pending';
-		} elseif (!$enabled) {
+		} elseif ($by_email && isset($no_mail[$email])) {
+			// one failure a run for the same addresses: each can take the whole timeout of the mail server
+			$waiting[$row['alarm_id']] = true;
+
+			continue;
+		} elseif (!$enabled && !$by_email) {
 			$state = 'skipped';
 			cacti_log('HMIB: Alarm Manager is not enabled, not sending ' . $label, false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 		} else {
 			$attempts++;
 
 			try {
-				$result = is_array($event) ? $submit($event) : ['error' => 'invalid_payload'];
+				$result = is_array($event) ? ($by_email ? hmib_alarm_email($event, $email) : $submit($event)) : ['error' => 'invalid_payload'];
 			} catch (Throwable $e) {
 				$result = ['error' => $e->getMessage()];
 			}
@@ -629,8 +701,13 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 			$status = is_array($result) ? (string) ($result['status'] ?? 'failed') : 'failed';
 
 			if ($status === 'accepted' || $status === 'already_accepted') {
-				$state = 'delivered';
+				$state = $by_email ? 'emailed' : 'delivered';
 			} else {
+
+				if ($by_email) {
+					$no_mail[$email] = true;
+				}
+
 				$error = mb_strcut((string) ($result['error'] ?? $status), 0, 255);
 				// Alarm Manager will never accept these, however often they are sent.
 				$permanent = in_array($error, ['invalid_event', 'event_identity_conflict', 'invalid_payload'], true);
@@ -644,7 +721,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 			}
 		}
 
-		$counts[$state === 'pending' ? 'retry' : $state]++;
+		$counts[['pending' => 'retry', 'emailed' => 'delivered'][$state] ?? $state]++;
 
 		db_execute_prepared('UPDATE plugin_hmib_alarm_outbox SET state = ?, attempts = ?, last_error = ?, updated = NOW() WHERE id = ?',
 			[$state, $attempts, $error, $row['id']]);
@@ -654,7 +731,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		}
 
 		// The episode keeps a late row from marking a newer raise of the alarm.
-		$flag = $state === 'suppressed' ? 'suppressed' : ($state === 'delivered' && $row['transition'] !== 'recovered' ? 'raise_delivered' : '');
+		$flag = $state === 'suppressed' ? 'suppressed' : (in_array($state, ['delivered', 'emailed'], true) && $row['transition'] !== 'recovered' ? 'raise_delivered' : '');
 
 		if ($flag !== '') {
 			db_execute_prepared("UPDATE plugin_hmib_alarms SET $flag = 1 WHERE id = ? AND episode = ?",
@@ -737,7 +814,7 @@ function hmib_alarms_prune(int $days): void {
 			ON a.id = o.alarm_id AND a.status = 'raised' AND o.transition = 'raised'
 			LEFT JOIN plugin_hmib_alarm_outbox AS p
 			ON p.alarm_id = o.alarm_id AND p.state = 'pending' AND o.transition = 'raised'
-			WHERE o.state IN ('delivered', 'suppressed', 'skipped', 'failed')
+			WHERE o.state IN ('delivered', 'emailed', 'suppressed', 'skipped', 'failed')
 			AND o.updated < NOW() - INTERVAL ? DAY
 			AND a.id IS NULL AND p.id IS NULL", [$days]);
 	}
@@ -757,6 +834,7 @@ function hmib_alarms_prune(int $days): void {
 function hmib_alarms_after_collection(array $host, array $outcomes): void {
 	hmib_alarms_evaluate_collection($host, $outcomes);
 	hmib_alarms_evaluate_thresholds($host, $outcomes);
+	hmib_watch_memory_evaluate($host, $outcomes);
 }
 
 /**
@@ -972,7 +1050,7 @@ function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
 		}
 	}
 
-	foreach (array_intersect_key($outcomes, array_flip(['hrSystem', 'hrSWRun', 'hrStorage', 'hrProcessor'])) as $collector => $outcome) {
+	foreach (array_intersect_key($outcomes, array_flip(['hrSystem', 'hrSWRun', 'hrSWRunPerf', 'hrStorage', 'hrProcessor'])) as $collector => $outcome) {
 		// An empty system group is an SNMP answer without Host Resources: neither
 		// a failure nor a recovery. An empty table is a failure.
 		if ($collector === 'hrSystem' && $outcome === 'empty') {
@@ -1007,10 +1085,11 @@ function hmib_alarms_evaluate_collection(array $host, array $outcomes): void {
 
 /**
  * Whether a table collector still matters for a Device: it is enabled for its OS
- * type, and hrSWRun has a watch rule while the others have native thresholds.
+ * type, and hrSWRun has a watch rule, hrSWRunPerf one with a memory condition, or
+ * the others have native thresholds.
  *
  * @param int    $host_id   The Cacti host id.
- * @param string $collector hrSWRun, hrStorage or hrProcessor.
+ * @param string $collector hrSWRun, hrSWRunPerf, hrStorage or hrProcessor.
  *
  * @return bool|null Null when that cannot be read, so nothing is written.
  */
@@ -1030,11 +1109,15 @@ function hmib_alarms_collector_applies(int $host_id, string $collector): ?bool {
 		return false;
 	}
 
-	if ($collector !== 'hrSWRun') {
+	if ($collector !== 'hrSWRun' && $collector !== 'hrSWRunPerf') {
 		return hmib_threshold_mode() === 'native';
 	}
 
 	$rules = hmib_watch_rules_for_host($host_id, (int) ($type_row['host_type'] ?? 0));
 
-	return is_array($rules) ? !empty($rules) : null;
+	if (!is_array($rules)) {
+		return null;
+	}
+
+	return cacti_sizeof($collector === 'hrSWRun' ? $rules : array_filter($rules, 'hmib_watch_memory_kinds')) > 0;
 }

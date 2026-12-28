@@ -441,6 +441,21 @@ if (!function_exists('api_plugin_is_enabled')) {
 	}
 }
 
+if (!function_exists('api_user_realm_auth')) {
+	function api_user_realm_auth($filename = '') {
+		return true;
+	}
+}
+
+if (!function_exists('send_mail')) {
+	// $GLOBALS['__test_mail_errors'][$to] makes the mail to an address fail.
+	function send_mail($to, $from, $subject, $body, $attachments = '', $headers = '', $html = false) {
+		$GLOBALS['__test_mails'][] = array($to, $subject, $body);
+
+		return $GLOBALS['__test_mail_errors'][$to] ?? '';
+	}
+}
+
 if (!function_exists('api_plugin_hook_function')) {
 	// A test lists the callables answering a hook, in order, in $GLOBALS['__test_hooks'][$name].
 	function api_plugin_hook_function($name, $parm = null) {

@@ -24,6 +24,9 @@ const HMIB_E2E_ALARM_TABLES = array(
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_alarms',
 	'plugin_hmib_alarm_outbox',
+	'plugin_hmib_watch',
+	'snmp_query',
+	'graph_local',
 );
 
 beforeAll(fn () => hmib_e2e_suite_open());
@@ -68,6 +71,24 @@ it('lists open alarms first with delivery state', function () {
 
 	hmib_e2e_assert_clean($page);
 	expect($page['text'])->toContain('No Alarms Found');
+});
+
+it('links the alarm of a watch rule to the graphs of its process', function () {
+	$query = hmib_fx_template_row('snmp_query', 'fbe8833aa1f246bdc868e0a6d524e209', 'device_apps_dq');
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, match_type) VALUES (900001, 'nginx', 'exact'), (900002, 'php*', 'wildcard')");
+	hmib_test_sql("INSERT INTO graph_local (id, host_id, snmp_query_id, snmp_index, graph_template_id) VALUES (801, 9311, $query, 'nginx', 0), (802, 9311, $query, 'php-fpm', 0), (803, 9312, $query, 'nginx', 0)");
+	hmib_fx_alarm(9311, '900001', array('kind' => 'memory_growth', 'summary' => 'leaks'));
+	hmib_fx_alarm(9311, '900002', array('kind' => 'process_missing'));
+	hmib_fx_alarm(9313, '900009', array('kind' => 'memory_sustained'));
+	hmib_fx_alarm(9313, '/var', array('kind' => 'storage'));
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=events&view=alarms&reset=1&header=false');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['text'])->toContain('Process Memory Growth')->toContain('leaks');
+	preg_match_all('/graph_add=([0-9,]+)/', $page['body'], $links);
+	sort($links[1]);
+	expect($links[1])->toBe(array('801', '801,802'));
 });
 
 it('hides alarms of devices the user cannot see', function () {

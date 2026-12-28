@@ -99,3 +99,119 @@ it('selects, raises and recovers rules against the database', function () {
 
 	expect(hmib_test_watch_status()[1])->toBe('cleared');
 });
+
+it('sends nothing for a rule with notifications off, except the recovery of an alarm already sent', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	hmib_test_watch_insert(2, 0, 0);
+	hmib_test_sql("UPDATE plugin_hmib_watch SET notify = '' WHERE id = 2");
+
+	$host = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+	$sent = array();
+	$send = function () use (&$sent) {
+		hmib_alarms_dispatch(1, function (array $event) use (&$sent) {
+			$sent[] = $event['alarm_key'] . ' ' . $event['transition'];
+
+			return array('status' => 'accepted');
+		}, fn () => false);
+	};
+	$apply = fn (string $kind, string $rule, ?string $want) => hmib_alarm_apply($host, $kind, $rule, $want, array('summary' => 's'));
+
+	$apply('process_missing', '1', 'major');
+	$apply('process_missing', '2', 'major');
+	$apply('memory_growth', '2', 'major');
+	// an alarm of another kind whose subject is the id of the rule
+	$apply('storage', '2', 'major');
+	$send();
+	expect($sent)->toBe(array('hmib:9001:process_missing:1 raised', 'hmib:9001:storage:2 raised'));
+	expect(hmib_test_sql("SELECT status FROM plugin_hmib_alarms WHERE kind = 'memory_growth'")->fetchColumn())->toBe('raised');
+
+	// Rule 1 is turned off once its alarm was sent; rule 2 is deleted, so nothing marks it any more.
+	$sent = array();
+	hmib_test_sql("UPDATE plugin_hmib_watch SET notify = '' WHERE id = 1");
+	hmib_test_sql('DELETE FROM plugin_hmib_watch WHERE id = 2');
+	hmib_watch_rule_removed(2);
+	$apply('process_missing', '1', null);
+	$send();
+	expect($sent)->toBe(array('hmib:9001:process_missing:1 recovered'));
+
+	// Turned on again while open: its update is sent, so its recovery is too.
+	$sent = array();
+	$apply('process_missing', '1', 'major');
+	$send();
+	hmib_test_sql("UPDATE plugin_hmib_watch SET notify = 'on' WHERE id = 1");
+	$apply('process_missing', '1', 'critical');
+	$send();
+	$apply('process_missing', '1', null);
+	$send();
+	expect($sent)->toBe(array('hmib:9001:process_missing:1 updated', 'hmib:9001:process_missing:1 recovered'));
+});
+
+it('emails alarms while Alarm Manager is not enabled, and their recovery also after that', function () {
+	hmib_fx_host(9001, 'one');
+	$host  = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+	$apply = fn (string $subject, ?string $want) => hmib_alarm_apply($host, 'storage', $subject, $want, array('summary' => 'disk ' . $subject));
+	$send  = fn () => hmib_alarms_dispatch(1, fn () => array('status' => 'accepted'), fn () => false);
+	$state = fn () => hmib_test_sql('SELECT state FROM plugin_hmib_alarm_outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+	try {
+		// Alarm Manager has disk a open before it is disabled.
+		$apply('a', 'major');
+		$send();
+		$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
+		$GLOBALS['__test_config']['hmib_alert_email'] = 'bad@example.com, ops@example.com';
+		$GLOBALS['__test_format_i18n'] = true;
+		$GLOBALS['__test_mails'] = array();
+		$GLOBALS['__test_mail_errors'] = array('bad@example.com' => 'refused', 'ops@example.com' => 'down');
+
+		$apply('a', null);
+		$apply('b', 'major');
+		$apply('c', 'major');
+		expect($send()['retry'])->toBe(2);
+		// disk c is not tried once the mail of disk b failed
+		expect(array_column($GLOBALS['__test_mails'], 1))->toBe(array('Host MIB major: disk b', 'Host MIB major: disk b'));
+		expect($state())->toBe(array('delivered', 'pending', 'pending', 'pending'));
+
+		// One accepted address is enough.
+		unset($GLOBALS['__test_mail_errors']['ops@example.com']);
+		expect($send()['delivered'])->toBe(2);
+		expect($state())->toBe(array('delivered', 'pending', 'emailed', 'emailed'));
+		expect(end($GLOBALS['__test_mails'])[2])->toContain('disk c')->toContain('one (h)')->toContain('Severity: major');
+
+		$GLOBALS['__test_disabled_plugins'] = array();
+		$GLOBALS['__test_mails']            = array();
+		$apply('b', null);
+		$send();
+		expect($state())->toBe(array('delivered', 'delivered', 'emailed', 'emailed', 'emailed'));
+		expect(array_column($GLOBALS['__test_mails'], 1))->toBe(array('Host MIB recovered: disk b', 'Host MIB recovered: disk b'));
+	} finally {
+		$GLOBALS['__test_disabled_plugins'] = array();
+		unset($GLOBALS['__test_mails'], $GLOBALS['__test_mail_errors'], $GLOBALS['__test_format_i18n']);
+	}
+});
+
+it('emails a rule to its own addresses, and a failure there does not hold up other rules', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	hmib_test_watch_insert(2, 0, 0);
+	hmib_test_sql("UPDATE plugin_hmib_watch SET email = 'web@example.com' WHERE id = 1");
+	$host = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+
+	try {
+		$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
+		$GLOBALS['__test_config']['hmib_alert_email'] = 'ops@example.com';
+		$GLOBALS['__test_mails'] = array();
+		$GLOBALS['__test_mail_errors'] = array('web@example.com' => 'refused');
+
+		foreach (array('1', '2') as $rule) {
+			hmib_alarm_apply($host, 'process_missing', $rule, 'major', array('summary' => 's'));
+		}
+
+		$counts = hmib_alarms_dispatch(1, null, fn () => false);
+		expect(array_column($GLOBALS['__test_mails'], 0))->toBe(array('web@example.com', 'ops@example.com'));
+		expect(array($counts['retry'], $counts['delivered']))->toBe(array(1, 1));
+	} finally {
+		$GLOBALS['__test_disabled_plugins'] = array();
+		unset($GLOBALS['__test_mails'], $GLOBALS['__test_mail_errors']);
+	}
+});

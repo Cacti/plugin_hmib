@@ -33,6 +33,18 @@ require_once(__DIR__ . '/includes/watch.php');
 require_once(__DIR__ . '/includes/remote_sync.php');
 require_once(__DIR__ . '/includes/thold.php');
 
+// The files the signed packages in templates/ install that have since been fixed
+// here, with the SHA-256 of what is in the package. Its scripts paste a process name
+// into their SQL, and only The Cacti Group can sign new packages.
+const HMIB_PACKAGE_OUTDATED = [
+	'resource/script_server/hmib_apps.xml' => 'c0b9c87ce04b2885e38ef85bd0d25227f4f451622039e814f0f16d1c1560c6cb',
+	'resource/script_server/hmib_host_types.xml' => '12613726cd8a9c624c877aa2056b0dbb499800ee5db22f8842f4fc6b3fa75c08',
+	'resource/script_server/hmib_sum_apps.xml' => 'b5d0c54571ff3234f9d59f21d751539671d3d6adc843b490f8473d5838bfa5ab',
+	'scripts/ss_hmib_apps.php' => 'ee8d00498cb32e68570db6f273626183b591dea1ded82ef14e7735e4fce7b43b',
+	'scripts/ss_hmib_htypes.php' => '88720f865c1651b202d19b98a0859af090ab2edc7d829043ca4b12d4a950f74f',
+	'scripts/ss_hmib_sum_apps.php' => '17a8cf18329056d8f99cc5486249606f025c0929ca1a305ebb4850c52c971064',
+];
+
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
  * Cacti versions. Newer Cacti releases enforce a Content-Security-Policy that
@@ -105,6 +117,9 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarms`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_alarm_outbox`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_memory`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_history`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_breaches`');
 	// Sequences restart with new tables, so the next install needs a new identity.
 	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 	db_execute("DELETE FROM settings WHERE name LIKE 'hmib\_remote\_sent\_%' OR name LIKE 'hmib\_remote\_asked\_%'");
@@ -113,7 +128,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
-	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox')");
+	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox', 'plugin_hmib_watch')");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_processes`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_types`');
 }
@@ -217,6 +232,7 @@ function hmib_check_upgrade(): void {
 
 		// Remove files tombstoned in manifest.json plus the dev-only tests/ tree.
 		hmib_prune_files();
+		hmib_refresh_package_files();
 
 		db_execute_prepared("UPDATE plugin_config SET version = ? WHERE directory='hmib'", [$current]);
 		db_execute_prepared('UPDATE plugin_config SET
@@ -329,6 +345,66 @@ function hmib_filter_level(string $value): string|false {
 	$valid = $value === '' || filter_var($value, FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => 0, 'max_range' => 100]]) !== false;
 
 	return $valid ? $value : false;
+}
+
+/**
+ * Accepts a duration such as 30m, 24h or 14d, or blank, as a setting.
+ *
+ * @param string $value The submitted value.
+ *
+ * @return string|false The value, or false to refuse it.
+ */
+function hmib_filter_duration(string $value): string|false {
+	return hmib_duration_seconds($value) !== null ? trim($value) : false;
+}
+
+/**
+ * Accepts a whole number, or blank, as a setting.
+ *
+ * @param string $value The submitted value.
+ *
+ * @return string|false The value, or false to refuse it.
+ */
+function hmib_filter_whole_number(string $value): string|false {
+	return preg_match('/\A\d*\z/', $value) ? $value : false;
+}
+
+/**
+ * Accepts email addresses separated by commas, or blank, as a setting.
+ *
+ * @param string $value The submitted value.
+ *
+ * @return string|false The value, or false to refuse it.
+ */
+function hmib_filter_emails(string $value): string|false {
+	$emails = trim($value) === '' ? [] : array_map('trim', explode(',', $value));
+
+	return $emails === array_filter($emails, fn (string $email): bool => filter_var($email, FILTER_VALIDATE_EMAIL) !== false) ? implode(',', $emails) : false;
+}
+
+/**
+ * A text setting for the memory conditions of watch rules.
+ *
+ * @param string       $name        The label.
+ * @param string       $description The help text.
+ * @param string       $default     The value when it was never saved.
+ * @param string       $length      The most characters it takes.
+ * @param int          $filter      The FILTER_ constant that checks a submitted value.
+ * @param array|string $options     The options of that filter.
+ *
+ * @return array
+ */
+function hmib_process_setting(string $name, string $description, string $default, string $length, int $filter, array|string $options): array {
+	return [
+		'friendly_name' => $name,
+		'description'   => $description,
+		'method'        => 'textbox',
+		'default'       => $default,
+		'max_length'    => $length,
+		'size'          => '5',
+		'filter'        => $filter,
+		'options'       => ['options' => $options]
+	];
 }
 
 /**
@@ -460,6 +536,16 @@ function hmib_config_settings(): void {
 			'friendly_name' => __('Alerting', 'hmib'),
 			'method'        => 'spacer',
 			],
+		'hmib_alert_email' => [
+			'friendly_name' => __('Alert Email Addresses', 'hmib'),
+			'description'   => __('Used only while the Alarm Manager plugin is not enabled: alarms are emailed to these addresses, separated by commas, with the mail settings of Cacti. Leave blank to send no email.', 'hmib'),
+			'method'        => 'textbox',
+			'default'       => '',
+			'max_length'    => '255',
+			'size'          => '60',
+			'filter'        => FILTER_CALLBACK,
+			'options'       => ['options' => 'hmib_filter_emails']
+			],
 		'hmib_alert_cpu_warning' => [
 			'friendly_name' => __('CPU Warning Level (%)', 'hmib'),
 			'description'   => __('CPU use at or above this percentage is a warning.', 'hmib') . ' ' . __('Leave blank or set to 0 to turn this level off.', 'hmib'),
@@ -538,6 +624,13 @@ function hmib_config_settings(): void {
 			'filter'        => FILTER_VALIDATE_INT,
 			'options'       => ['options' => ['min_range' => 1]]
 			],
+		'hmib_alert_process_growth_percent' => hmib_process_setting(__('Process Memory Growth (%)', 'hmib'), __('New watch rules start with this. The growth of a process over the growth period that raises an alarm. Leave blank to start new rules without it.', 'hmib'), '20', '5', FILTER_CALLBACK, 'hmib_filter_whole_number'),
+		'hmib_alert_process_growth_min_mb' => hmib_process_setting(__('Process Memory Minimum Growth (MB)', 'hmib'), __('New watch rules start with this. Growth of fewer MB raises no alarm, whatever the percentage.', 'hmib'), '50', '8', FILTER_CALLBACK, 'hmib_filter_whole_number'),
+		'hmib_alert_process_growth_period' => hmib_process_setting(__('Process Memory Growth Period', 'hmib'), __('New watch rules start with this. The time over which growth is measured, such as 14d. Use m for minutes, h for hours or d for days.', 'hmib'), '14d', '7', FILTER_CALLBACK, 'hmib_filter_duration'),
+		'hmib_alert_process_warmup' => hmib_process_setting(__('Process Warm-up', 'hmib'), __('New watch rules start with this. The memory of a process is left out for this long after it starts, such as 24h.', 'hmib'), '24h', '7', FILTER_CALLBACK, 'hmib_filter_duration'),
+		'hmib_alert_process_average' => hmib_process_setting(__('Process Memory Averaging Time', 'hmib'), __('Growth compares the average over this time at the start of the period with that at its end, such as 1d, which evens out a daily cycle. At most half the period is used.', 'hmib'), '1d', '7', FILTER_CALLBACK, 'hmib_filter_duration'),
+		'hmib_alert_process_missed' => hmib_process_setting(__('Missed Process Collections Allowed', 'hmib'), __('After more missed collections in a row than this, the time a process has been over its limit starts again.', 'hmib'), '2', '3', FILTER_VALIDATE_INT, ['min_range' => 0, 'max_range' => 999]),
+		'hmib_alert_process_clear' => hmib_process_setting(__('Process Memory Recovery Level (%)', 'hmib'), __('An open growth or sustained memory alarm recovers when the value is at or below this percentage of its limit, so that a value near the limit does not raise it again and again.', 'hmib'), '90', '3', FILTER_VALIDATE_INT, ['min_range' => 1, 'max_range' => 100]),
 		'hmib_autodiscovery_header' => [
 			'friendly_name' => __('Host Auto Discovery Frequency', 'hmib'),
 			'method'        => 'spacer',
@@ -965,6 +1058,34 @@ function hmib_get_disk(array $host_index): array|string {
 
 		// No row: ss_host_disk.php then asks the device over SNMP (Cacti issue 5282).
 		return $value === false || $value === null ? $host_index : ($value ?: '0');
+	}
+}
+
+/**
+ * Replaces the outdated files that a package of templates/ put into Cacti's scripts
+ * and resource directories with the fixed ones shipped there. A file that is not
+ * exactly the outdated one, such as one an administrator changed, is left alone.
+ *
+ * @return void
+ *
+ * @global array $config Cacti global configuration array; used to resolve
+ *                       the Cacti directory.
+ */
+function hmib_refresh_package_files(): void {
+	global $config;
+
+	foreach (HMIB_PACKAGE_OUTDATED as $name => $outdated) {
+		$installed = $config['base_path'] . '/' . $name;
+
+		if (!is_file($installed) || hash_file('sha256', $installed) !== $outdated) {
+			continue;
+		}
+
+		if (is_writable($installed) && copy(__DIR__ . '/templates/' . $name, $installed)) {
+			cacti_log('NOTE: Replaced the outdated ' . $installed . ' with the fixed one of the plugin', false, 'HMIB');
+		} else {
+			cacti_log('WARNING: ' . $installed . ' is outdated and not writable, copy plugins/hmib/templates/' . $name . ' over it: a process name reported by a Device can run SQL through the old scripts', false, 'HMIB');
+		}
 	}
 }
 

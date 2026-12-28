@@ -822,7 +822,7 @@ function process_hosts(): void {
 			}
 
 			// one statement per table covers every removed device
-			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_hrSystem'] as $table) {
+			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_hrSystem'] as $table) {
 				db_execute("DELETE hr FROM $table AS hr
 					LEFT JOIN host
 					ON host.id=hr.host_id
@@ -1688,8 +1688,9 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		// Columns every agent has, without which rows would be stored wrong.
 		$required = [
-			'hrStorage' => ['type', 'description', 'allocationUnits', 'size', 'used'],
-			'hrSWRun'   => ['name'],
+			'hrStorage'   => ['type', 'description', 'allocationUnits', 'size', 'used'],
+			'hrSWRun'     => ['name'],
+			'hrSWRunPerf' => ['perfMemory'],
 		];
 
 		foreach ($tree as $mname => $oid) {
@@ -1740,7 +1741,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		}
 
 		// An empty column amid returned rows would be stored as zeros or blanks:
-		// storage alarms would recover, and watched processes go missing, falsely.
+		// storage and memory alarms would recover, and watched processes go missing, falsely.
 		if (!$walk_failed && cacti_sizeof($empty_columns) && cacti_sizeof($hostMib)) {
 			$walk_failed = true;
 			$walk_error  = __('No data for column %s', implode(', ', $empty_columns), 'hmib');

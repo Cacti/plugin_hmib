@@ -16,6 +16,8 @@
 beforeAll(function () {
 	$called_by_script_server = true;
 
+	require_once __DIR__ . '/../../setup.php';
+
 	foreach (array('ss_hmib_apps', 'ss_hmib_sum_apps', 'ss_hmib_htypes') as $script) {
 		require_once __DIR__ . '/../../templates/scripts/' . $script . '.php';
 	}
@@ -104,3 +106,77 @@ it('asks for the index count in every packaged script query', function (string $
 
 	expect((string) $xml->arg_num_indexes)->toBe('num_indexes');
 })->with(array('hmib_apps.xml', 'hmib_sum_apps.xml', 'hmib_host_types.xml'));
+
+/** The files in the two packages: name => contents. */
+function hmib_test_package_files(): array {
+	$files = array();
+
+	foreach (array('Host_Mib_Device_Level_Application_Stats', 'Host_Mib_Summary_Device') as $package) {
+		$xml = simplexml_load_string(gzdecode(file_get_contents(__DIR__ . '/../../templates/' . $package . '.xml.gz')));
+
+		foreach ($xml->files->file as $file) {
+			if (preg_match('#^(scripts|resource)/#', (string) $file->name)) {
+				$files[(string) $file->name] = base64_decode((string) $file->data);
+			}
+		}
+	}
+
+	return $files;
+}
+
+it('knows every file of the packages that differs from the one in templates', function () {
+	$outdated = array();
+
+	foreach (hmib_test_package_files() as $name => $contents) {
+		if ($contents !== file_get_contents(__DIR__ . '/../../templates/' . $name)) {
+			$outdated[$name] = hash('sha256', $contents);
+		}
+	}
+
+	ksort($outdated);
+	$known = HMIB_PACKAGE_OUTDATED;
+	ksort($known);
+
+	expect($known)->toBe($outdated);
+});
+
+it('replaces the outdated scripts a package installed, and no other', function () {
+	$base = sys_get_temp_dir() . '/hmib-scripts-' . getmypid();
+	mkdir($base . '/scripts', 0777, true);
+	mkdir($base . '/resource/script_server', 0777, true);
+
+	$packaged = hmib_test_package_files();
+	$apps     = $base . '/scripts/ss_hmib_apps.php';
+	$sum      = $base . '/scripts/ss_hmib_sum_apps.php';
+	$restore  = $GLOBALS['config'];
+
+	file_put_contents($apps, $packaged['scripts/ss_hmib_apps.php']);
+	file_put_contents($sum, "<?php\n// changed by the administrator\n");
+
+	$GLOBALS['config']['base_path'] = $base;
+	$GLOBALS['__test_cacti_log']    = array();
+
+	try {
+		hmib_refresh_package_files();
+
+		expect(file_get_contents($apps))->toBe(file_get_contents(__DIR__ . '/../../templates/scripts/ss_hmib_apps.php'));
+		expect(file_get_contents($sum))->toContain('changed by the administrator');
+		expect(file_exists($base . '/scripts/ss_hmib_htypes.php'))->toBeFalse();
+		expect(implode(' ', $GLOBALS['__test_cacti_log']))->toContain('Replaced')->toContain('ss_hmib_apps.php');
+
+		$GLOBALS['__test_cacti_log'] = array();
+		hmib_refresh_package_files();
+		expect($GLOBALS['__test_cacti_log'])->toBe(array());
+
+		// one it may not write is reported
+		file_put_contents($apps, $packaged['scripts/ss_hmib_apps.php']);
+		chmod($apps, 0444);
+		hmib_refresh_package_files();
+		expect(implode(' ', $GLOBALS['__test_cacti_log']))->toContain('WARNING')->toContain('ss_hmib_apps.php');
+	} finally {
+		$GLOBALS['config'] = $restore;
+		chmod($apps, 0644);
+		array_map('unlink', glob($base . '/scripts/*'));
+		array_map('rmdir', array($base . '/scripts', $base . '/resource/script_server', $base . '/resource', $base));
+	}
+});
