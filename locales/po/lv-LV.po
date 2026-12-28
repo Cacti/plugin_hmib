@@ -2165,8 +2165,14 @@ msgid "%d Minutes"
 msgstr "%d minūtes"
 
 #: setup.php
-msgid "Management"
-msgstr "Vadība"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Ievietot"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2239,6 +2245,9 @@ msgstr "(Rediģēt)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Resursdatora MIB grafiki"
+
+#~ msgid "Management"
+#~ msgstr "Vadība"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Izvēlieties darbību:"
