@@ -54,6 +54,9 @@ it('creates every table the plugin owns', function () {
 		'plugin_hmib_alarms',
 		'plugin_hmib_alarm_outbox',
 		'plugin_hmib_watch',
+		'plugin_hmib_watch_memory',
+		'plugin_hmib_watch_history',
+		'plugin_hmib_watch_breaches',
 	) as $table) {
 		expect($sql)->toContain($table);
 	}
@@ -80,6 +83,7 @@ it('adds the event id of the alarm outbox, the poller of the process table and t
 	hmib_setup_table();
 
 	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))
-		->toBe(array('event_id', 'poller_id', 'hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq'));
-	expect(array_slice(array_column($GLOBALS['__test_added_columns'], 0), 0, 2))->toBe(array('plugin_hmib_alarm_outbox', 'plugin_hmib_processes'));
+		->toBe(array('event_id', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
+		'sustained_severity', 'repeated_mb', 'repeated_count', 'repeated_window', 'repeated_severity', 'graph', 'notify', 'email', 'poller_id', 'hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq'));
+	expect(array_values(array_unique(array_slice(array_column($GLOBALS['__test_added_columns'], 0), 0, 18))))->toBe(array('plugin_hmib_alarm_outbox', 'plugin_hmib_watch', 'plugin_hmib_processes'));
 });

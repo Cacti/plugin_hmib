@@ -60,7 +60,7 @@ beforeEach(function () {
 	$GLOBALS['__test_cacti_log']        = array();
 	$GLOBALS['__test_disabled_plugins'] = array('thold');
 	$GLOBALS['__test_config']           = array('hmib_alert_collection_failures' => '3', 'hmib_hrSWRun_freq' => '300',
-		'hmib_hrStorage_freq' => '300', 'hmib_hrProcessor_freq' => '300');
+		'hmib_hrStorage_freq' => '300', 'hmib_hrProcessor_freq' => '300', 'hmib_hrSWRunPerf_freq' => '300');
 	$GLOBALS['__walks']                 = array();
 	$GLOBALS['__gets']                  = array();
 	$GLOBALS['__walk_error']            = '';
@@ -97,7 +97,7 @@ beforeEach(function () {
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'SELECT subject', function () {
 		$rows = array();
 
-		foreach (array('hrSystem', 'hrSWRun', 'hrStorage', 'hrProcessor') as $subject) {
+		foreach (array('hrSystem', 'hrSWRun', 'hrSWRunPerf', 'hrStorage', 'hrProcessor') as $subject) {
 			$row = hmib_test_coll_row($subject);
 
 			if (($row['status'] ?? '') === 'raised' || ($row['streak'] ?? 0) > 0) {
@@ -135,7 +135,7 @@ function hmib_test_coll_row(string $subject): array {
 
 /** The subjects whose alarm is raised. */
 function hmib_test_coll_open(): array {
-	return array_values(array_filter(array('hrSystem', 'hrSWRun', 'hrStorage', 'hrProcessor'), function ($subject) {
+	return array_values(array_filter(array('hrSystem', 'hrSWRun', 'hrSWRunPerf', 'hrStorage', 'hrProcessor'), function ($subject) {
 		return (hmib_test_coll_row($subject)['status'] ?? '') === 'raised';
 	}));
 }
@@ -210,6 +210,15 @@ it('counts hrSWRun only when a watch rule applies', function () {
 	});
 
 	expect(hmib_test_coll_run(array('hrSWRun' => 'failed')))->toBe(array('raised hrSWRun'));
+});
+
+it('counts hrSWRunPerf only when a watch rule has a memory condition', function () {
+	hmib_test_coll_rule();
+	expect(hmib_test_coll_run(array('hrSWRunPerf' => 'failed')))->toBe(array());
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_watch', array(array('id' => '7', 'name' => 'nginx'),
+		array('id' => '8', 'name' => 'nginx', 'sustained_mb' => '100', 'sustained_time' => '600')));
+	expect(hmib_test_coll_run(array('hrSWRunPerf' => 'failed')))->toBe(array('raised hrSWRunPerf'));
 });
 
 it('writes nothing for a failed hrSWRun when the watch rules cannot be read', function (string $function, string $query) {
@@ -312,7 +321,7 @@ it('keeps open alarms when it cannot tell whether the collector is still checked
 ));
 
 it('ignores collectors no alarm depends on', function () {
-	expect(hmib_test_coll_run(array('hrDevices' => 'failed', 'hrSWInstalled' => 'empty', 'hrSWRunPerf' => 'failed')))->toBe(array());
+	expect(hmib_test_coll_run(array('hrDevices' => 'failed', 'hrSWInstalled' => 'empty')))->toBe(array());
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 });
 

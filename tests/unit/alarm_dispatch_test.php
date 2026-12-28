@@ -45,7 +45,7 @@ function hmib_test_pending(array $rows): void {
 
 // The stored state of the raise that precedes an updated or recovered row.
 function hmib_test_raise_state(string $state): void {
-	hmib_test_mock_db('db_fetch_cell_prepared', "transition = 'raised'", $state);
+	hmib_test_mock_db('db_fetch_row_prepared', "transition = 'raised'", array('id' => 0, 'state' => $state));
 }
 
 /** @return array<int, array> Outbox outcome writes: state, attempts, last_error, id. */
@@ -373,4 +373,12 @@ it('prunes only finished outbox rows, never alarms', function () {
 	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
 	expect($GLOBALS['__test_db_calls'][0]['sql'])->toStartWith('DELETE o FROM plugin_hmib_alarm_outbox AS o');
 	expect($GLOBALS['__test_db_calls'][0]['params'])->toBe(array(30));
+});
+
+it('sends nothing while it cannot read which rules have notifications off', function () use ($no_maint) {
+	hmib_test_pending(array(hmib_test_dispatch_row(1)));
+	hmib_test_mock_db('db_fetch_assoc', 'w.notify', false);
+
+	expect(array_sum(hmib_alarms_dispatch(1, fn () => array('status' => 'accepted'), $no_maint)))->toBe(0);
+	expect(hmib_test_outcomes())->toBe(array());
 });

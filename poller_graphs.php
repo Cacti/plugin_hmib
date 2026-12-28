@@ -41,8 +41,7 @@ require_once($config['base_path'] . '/lib/snmp.php');
 require_once($config['base_path'] . '/lib/sort.php');
 require_once($config['base_path'] . '/lib/template.php');
 require_once($config['base_path'] . '/lib/utility.php');
-require_once(__DIR__ . '/includes/thresholds.php');
-require_once(__DIR__ . '/includes/thold.php');
+require_once(__DIR__ . '/setup.php');
 
 // process calling arguments
 $parms = $_SERVER['argv'];
@@ -96,6 +95,14 @@ if (cacti_sizeof($parms)) {
 if (read_config_option('hmib_enabled') == '' || !api_plugin_is_enabled('hmib')) {
 	print 'WARNING: The Host Mib Collection is Down!  Exiting' . PHP_EOL;
 	exit(0);
+}
+
+// Apart from the automation, which may be off: a watch rule asks for its graphs itself.
+// Hourly, as it reindexes a Device while one of its graphs cannot be made; saving a rule resets it.
+if ($forcerun || $start - (int) read_config_option('hmib_watch_graphs_lastrun') >= 3600) {
+	set_config_option('hmib_watch_graphs_lastrun', $start);
+	hmib_refresh_package_files();
+	add_watch_graphs();
 }
 
 // see if its time to run
@@ -245,6 +252,69 @@ function add_host_based_graphs(): void {
 		}
 	} else {
 		debug('No Hosts Found');
+	}
+}
+
+/**
+ * Adds the memory, CPU and running count graphs of the processes whose watch rule
+ * asks for them, on each Device where one runs. Called hourly from this script's
+ * main flow, whether or not graph automation is on.
+ *
+ * @return void
+ */
+function add_watch_graphs(): void {
+	$rules = db_fetch_assoc("SELECT * FROM plugin_hmib_watch WHERE enabled = 'on' AND graph = 'on' ORDER BY id");
+
+	if (!cacti_sizeof($rules)) {
+		return;
+	}
+
+	$dq = (int) db_fetch_cell("SELECT id
+		FROM snmp_query
+		WHERE hash='fbe8833aa1f246bdc868e0a6d524e209'");
+
+	if ($dq === 0) {
+		cacti_log('WARNING: Watch rules ask for process graphs, but the data query for them is not installed: import plugins/hmib/templates/Host_Mib_Device_Level_Application_Stats.xml.gz under Import Packages', false, 'HMIB');
+
+		return;
+	}
+
+	$processes = db_fetch_assoc("SELECT DISTINCT hrswr.host_id, hrs.host_type, hrswr.name
+		FROM plugin_hmib_hrSWRun AS hrswr
+		INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = hrswr.host_id
+		INNER JOIN host ON host.id = hrswr.host_id
+		WHERE hrs.host_status = 3 AND host.disabled = '' AND host.deleted = '' AND hrswr.name != ''
+		ORDER BY hrswr.host_id, hrswr.name");
+
+	$wanted = [];
+
+	foreach ($processes ?: [] as $process) {
+		foreach ($rules as $rule) {
+			if (in_array((int) $rule['host_id'], [0, (int) $process['host_id']], true)
+				&& in_array((int) $rule['host_type_id'], [0, (int) $process['host_type']], true)
+				&& hmib_watch_matches($process['name'], $rule)) {
+				$wanted[(int) $process['host_id']][] = $process['name'];
+
+				break;
+			}
+		}
+	}
+
+	$templates = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM snmp_query_graph WHERE snmp_query_id = ?', [$dq]);
+
+	foreach ($wanted as $host_id => $names) {
+		$graphs = array_column(db_fetch_assoc_prepared('SELECT snmp_index, COUNT(DISTINCT graph_template_id) AS graphs
+			FROM graph_local
+			WHERE host_id = ? AND snmp_query_id = ?
+			GROUP BY snmp_index',
+			[$host_id, $dq]) ?: [], 'graphs', 'snmp_index');
+
+		$missing = array_filter($names, fn (string $name): bool => ($graphs[$name] ?? 0) < $templates);
+
+		if (cacti_sizeof($missing)) {
+			debug("Processing Watched Processes of Host[$host_id]");
+			add_host_dq_graphs($host_id, $dq, 'appName', '\A(?:' . implode('|', array_map(fn (string $name): string => preg_quote($name, '/'), $missing)) . ')\z');
+		}
 	}
 }
 

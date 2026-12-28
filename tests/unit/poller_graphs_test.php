@@ -57,14 +57,16 @@ if (!function_exists('test_data_sources')) {
 
 if (!function_exists('add_host_dq_graphs')) {
 	function add_host_dq_graphs($host_id, $dq, $field = '', $regex = '', $include = true) {
-		$GLOBALS['__graph_calls'][] = array('dq', $host_id, $dq);
+		$GLOBALS['__graph_calls'][] = array_merge(array('dq', $host_id, $dq), $regex !== '' && $field === 'appName' ? array($field, $regex) : array());
 	}
 }
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../includes/thresholds.php';
 	require_once __DIR__ . '/../../includes/thold.php';
+	require_once __DIR__ . '/../../setup.php';
 
+	hmib_test_define_function('poller_graphs.php', 'add_watch_graphs');
 	hmib_test_define_function('poller_graphs.php', 'add_host_based_graphs');
 	hmib_test_define_function('poller_graphs.php', 'add_summary_graphs');
 	hmib_test_define_function('poller_graphs.php', 'hmib_gt_graph');
@@ -292,4 +294,61 @@ it('passes a data query value with shell characters to add_graphs.php as one arg
 afterEach(function () {
 	$GLOBALS['__test_config']           = array();
 	$GLOBALS['__test_disabled_plugins'] = array();
+});
+
+/** Rules with a graph, the processes that run, and the graphs there are. */
+function hmib_test_watch_graph_mocks(array $rules, array $running, array $graphs, $query = '31') {
+	hmib_test_mock_db('db_fetch_cell', "hash='fbe8833aa1f246bdc868e0a6d524e209'", $query);
+	hmib_test_mock_db('db_fetch_assoc', 'FROM plugin_hmib_watch', $rules);
+	hmib_test_mock_db('db_fetch_assoc', 'FROM plugin_hmib_hrSWRun', $running);
+	hmib_test_mock_db('db_fetch_cell_prepared', 'FROM snmp_query_graph', '3');
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM graph_local', $graphs);
+}
+
+function hmib_test_graph_rule(array $extra): array {
+	return $extra + array('id' => '1', 'name' => 'nginx', 'match_type' => 'exact', 'host_id' => '0', 'host_type_id' => '0');
+}
+
+it('graphs the running processes of the rules that ask for it', function () {
+	hmib_test_watch_graph_mocks(array(
+		hmib_test_graph_rule(array()),
+		hmib_test_graph_rule(array('name' => 'php*', 'match_type' => 'wildcard', 'host_id' => '9')),
+		hmib_test_graph_rule(array('name' => 'sshd', 'host_type_id' => '4')),
+	), array(
+		array('host_id' => '9', 'host_type' => '3', 'name' => 'nginx'),
+		array('host_id' => '9', 'host_type' => '3', 'name' => 'php-fpm8.4'),
+		array('host_id' => '9', 'host_type' => '3', 'name' => 'sshd'),
+		array('host_id' => '10', 'host_type' => '4', 'name' => 'php-fpm8.4'),
+		array('host_id' => '10', 'host_type' => '4', 'name' => 'sshd'),
+	), array());
+
+	add_watch_graphs();
+
+	expect($GLOBALS['__graph_calls'])->toBe(array(
+		array('dq', 9, 31, 'appName', '\A(?:nginx|php\-fpm8\.4)\z'),
+		array('dq', 10, 31, 'appName', '\A(?:sshd)\z'),
+	));
+});
+
+it('leaves processes alone that have all their graphs', function () {
+	hmib_test_watch_graph_mocks(array(hmib_test_graph_rule(array('name' => '*', 'match_type' => 'wildcard'))), array(
+		array('host_id' => '9', 'host_type' => '3', 'name' => 'nginx'),
+		array('host_id' => '9', 'host_type' => '3', 'name' => 'sshd'),
+	), array(array('snmp_index' => 'nginx', 'graphs' => '3'), array('snmp_index' => 'sshd', 'graphs' => '2')));
+
+	add_watch_graphs();
+
+	expect($GLOBALS['__graph_calls'])->toBe(array(array('dq', 9, 31, 'appName', '\A(?:sshd)\z')));
+});
+
+it('says that the data query is missing only when a rule needs it', function () {
+	hmib_test_watch_graph_mocks(array(), array(), array(), false);
+	$GLOBALS['__test_cacti_log'] = array();
+	add_watch_graphs();
+	expect($GLOBALS['__test_cacti_log'])->toBe(array());
+
+	hmib_test_watch_graph_mocks(array(hmib_test_graph_rule(array())), array(array('host_id' => '9', 'host_type' => '3', 'name' => 'nginx')), array(), false);
+	add_watch_graphs();
+	expect(implode(' ', $GLOBALS['__test_cacti_log']))->toContain('Host_Mib_Device_Level_Application_Stats.xml.gz');
+	expect($GLOBALS['__graph_calls'])->toBe(array());
 });
