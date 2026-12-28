@@ -2164,8 +2164,14 @@ msgid "%d Minutes"
 msgstr "%d minitra"
 
 #: setup.php
-msgid "Management"
-msgstr "Fitantanana"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Manafatra"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2238,6 +2244,9 @@ msgstr "(Fanovana)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Kisary Host MIB"
+
+#~ msgid "Management"
+#~ msgstr "Fitantanana"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Safidio ny hetsika:"
