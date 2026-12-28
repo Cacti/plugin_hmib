@@ -2165,8 +2165,14 @@ msgid "%d Minutes"
 msgstr "%d Minuten"
 
 #: setup.php
-msgid "Management"
-msgstr "Verwaltung"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Daten importieren"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2239,6 +2245,9 @@ msgstr "(Verändern)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Host MIB Grafiken"
+
+#~ msgid "Management"
+#~ msgstr "Verwaltung"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Eine Aktion wählen:"
