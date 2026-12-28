@@ -2165,8 +2165,14 @@ msgid "%d Minutes"
 msgstr "%d Dakika"
 
 #: setup.php
-msgid "Management"
-msgstr "Yönetim"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "İçe Aktar"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2239,6 +2245,9 @@ msgstr "(Düzenle)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Konak MIB Grafikleri"
+
+#~ msgid "Management"
+#~ msgstr "Yönetim"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Eylem Seçiniz:"
