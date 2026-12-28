@@ -2164,8 +2164,14 @@ msgid "%d Minutes"
 msgstr "%d ደቂቃዎች"
 
 #: setup.php
-msgid "Management"
-msgstr "አስተዳደር"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "አስመጣ"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2238,6 +2244,9 @@ msgstr "(አርትዕ)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "የአስተናጋጅ MIB ግራፎች"
+
+#~ msgid "Management"
+#~ msgstr "አስተዳደር"
 
 #~ msgid "Choose an action:"
 #~ msgstr "እርምጃ ይምረጡ:"
