@@ -4,7 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-23 19:39-0500\nPO-Revision-Date: 2026-12-26 12:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-12-23 19:39-0500\n"
+"PO-Revision-Date: 2026-12-26 12:23+0000\n"
+"Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
+"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
+"Language: sv-SE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -2058,8 +2070,14 @@ msgid "%d Minutes"
 msgstr "%d minuter"
 
 #: setup.php
-msgid "Management"
-msgstr "Hantering"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Importera"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2128,6 +2146,9 @@ msgstr "(Redigera)"
 #: setup.php
 msgid "Host MIB Watch Lists"
 msgstr "Väntelistor för värdar (MIB)"
+
+#~ msgid "Management"
+#~ msgstr "Hantering"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Välj en åtgärd:"
