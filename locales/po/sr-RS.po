@@ -2163,8 +2163,14 @@ msgid "%d Minutes"
 msgstr "%d минута"
 
 #: setup.php
-msgid "Management"
-msgstr "Управљање"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Увези"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2237,6 +2243,9 @@ msgstr "(Уреди)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Host MIB графикони"
+
+#~ msgid "Management"
+#~ msgstr "Управљање"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Изаберите радњу:"
