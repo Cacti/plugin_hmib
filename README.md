@@ -191,8 +191,8 @@ Installing the plugin:
   other users from User Management: edit the user and open the Permissions tab;
 
 * adds a 'Host MIB' tab to Cacti's top tabs for users who have the Viewer realm,
-  'OS Types' and 'Watch Lists' pages under Management, and a 'Host MIB' tab on Cacti's Settings
-  page.
+  an 'HMIB' section in the console menu with 'OS Types' and 'Watch Lists',
+  and a 'Host MIB' tab on Cacti's Settings page.
 
 After installing, turn the poller on: go to Cacti's Settings page, open the
 'Host MIB' tab and check 'Host MIB Poller Enabled'.  It is off by default, and
@@ -348,7 +348,7 @@ The Host MIB tab has these pages:
 ### Operating system types
 
 Each Device is assigned an OS Type by comparing what it reports with the types
-under Management, OS Types (needs the Host MIB Admin realm).  A type matches a
+under HMIB, OS Types (needs the Host MIB Admin realm).  A type matches a
 Device when the Device's sysDescr contains the type's 'System Description Match'
 (SQL LIKE wildcards such as % are allowed) and its sysObjectID starts with the
 type's 'Vendor snmp Object ID'.
@@ -376,7 +376,7 @@ type's 'Vendor snmp Object ID'.
 
 ### Collection frequencies per OS type
 
-The OS type edit form under Management, OS Types, has a 'Collection Frequencies'
+The OS type edit form under HMIB, OS Types, has a 'Collection Frequencies'
 section with one choice per table.  'Use global setting', the default, takes the
 frequency from the Settings page.  Whether a table is due is decided per Device,
 from the last time it was attempted, successful or not.  The OS type CSV export
@@ -549,7 +549,7 @@ Device removed from Cacti are recovered.  Finished deliveries are deleted after
 
 ### Watch lists
 
-Management, Watch Lists ('Host MIB Admin' realm) names the processes that must
+HMIB, Watch Lists ('Host MIB Admin' realm) names the processes that must
 be running.  A rule has:
 
 * a process name, as the Device reports it (case-sensitive, without any part

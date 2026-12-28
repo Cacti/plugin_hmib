@@ -2069,7 +2069,11 @@ msgid "%d Minutes"
 msgstr ""
 
 #: setup.php
-msgid "Management"
+msgid "Import/Export"
+msgstr ""
+
+#: setup.php
+msgid "HMIB"
 msgstr ""
 
 #: setup.php

@@ -619,7 +619,7 @@ function hmib_config_settings(): void {
  * option list and the SNMP OID tree maps (hrSystem, hrSWRun,
  * hrSWRunPerf, hrSWInstalled, hrStorage, hrDevices, hrProcessor) used
  * by the poller collectors, surfaces any pending session message,
- * registers the OS Types management menu entry and user-realm role
+ * registers the HMIB console menu section and user-realm role
  * augmentations, and triggers a schema/hooks upgrade check. Called by
  * Cacti's plugin framework via the 'config_arrays' hook on every page
  * load.
@@ -627,8 +627,9 @@ function hmib_config_settings(): void {
  * @return void
  *
  * @global array $menu             Cacti's admin menu registry;
- *                                appended with this plugin's OS Types
- *                                entry.
+ *                                given this plugin's HMIB section.
+ * @global array $menu_glyphs      Cacti's admin menu icons; given the
+ *                                icon of the HMIB section.
  * @global array $messages         Cacti's session-message display
  *                                registry.
  * @global array $hmib_frequencies Populated here with the map of
@@ -649,7 +650,7 @@ function hmib_config_settings(): void {
  *                                SNMP OID tree map.
  */
 function hmib_config_arrays(): void {
-	global $menu, $messages, $hmib_frequencies;
+	global $menu, $menu_glyphs, $messages, $hmib_frequencies;
 	global $hrSystem, $hrSWRun, $hrSWRunPerf, $hrSWInstalled, $hrStorage, $hrDevices, $hrProcessor;
 
 	$hmib_frequencies = [
@@ -736,8 +737,22 @@ function hmib_config_arrays(): void {
 		$messages['hmib_message'] = ['message' => $_SESSION['hmib_message'], 'type' => 'info'];
 	}
 
-	$menu[__('Management')]['plugins/hmib/hmib_types.php'] = __('OS Types', 'hmib');
-	$menu[__('Management')]['plugins/hmib/hmib_watch.php'] = __('Watch Lists', 'hmib');
+	// A console section of its own below Import/Export, like the syslog plugin's
+	$sections = [];
+
+	foreach ($menu ?? [] as $header => $items) {
+		$sections[$header] = $items;
+
+		if ($header == __('Import/Export')) {
+			$sections[__('HMIB', 'hmib')] = [
+				'plugins/hmib/hmib_types.php' => __('OS Types', 'hmib'),
+				'plugins/hmib/hmib_watch.php' => __('Watch Lists', 'hmib')
+			];
+		}
+	}
+
+	$menu                            = $sections;
+	$menu_glyphs[__('HMIB', 'hmib')] = 'fa fa-server';
 
 	if (function_exists('auth_augment_roles')) {
 		auth_augment_roles(__('Normal User'), ['hmib.php']);

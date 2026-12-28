@@ -7,7 +7,7 @@
 
 /*
  * Unit coverage for hmib_config_arrays() in setup.php - populates the SNMP
- * OID lookup tables and registers the OS Types menu entry. It also calls
+ * OID lookup tables and registers the HMIB menu section. It also calls
  * hmib_check_upgrade() at the end, so PHP_SELF/current-page is set to a
  * page outside that function's guard list to avoid touching the database.
  */
@@ -28,20 +28,30 @@ beforeAll(function () {
 });
 
 beforeEach(function () {
-	$GLOBALS['menu'] = array();
+	$GLOBALS['menu'] = array(
+		'Management'    => array('host.php' => 'Devices'),
+		'Import/Export' => array('templates_import.php' => 'Import Templates'),
+		'Configuration' => array('settings.php' => 'Settings'),
+	);
+	$GLOBALS['menu_glyphs'] = array();
 	test_set_current_page('graphs.php');
 });
 
-it('registers the OS Types menu entry and populates the SNMP OID tables', function () {
-	global $menu, $hrSystem, $hrSWRun, $hrStorage;
+it('registers the HMIB menu section and populates the SNMP OID tables', function () {
+	global $menu, $menu_glyphs, $hrSystem, $hrSWRun, $hrStorage;
 
 	hmib_config_arrays();
 
-	expect($menu)->toHaveKey('Management');
-	expect($menu['Management'])->toBe(array(
-		'plugins/hmib/hmib_types.php' => 'OS Types',
-		'plugins/hmib/hmib_watch.php' => 'Watch Lists',
+	expect($menu)->toBe(array(
+		'Management'    => array('host.php' => 'Devices'),
+		'Import/Export' => array('templates_import.php' => 'Import Templates'),
+		'HMIB'          => array(
+			'plugins/hmib/hmib_types.php' => 'OS Types',
+			'plugins/hmib/hmib_watch.php' => 'Watch Lists',
+		),
+		'Configuration' => array('settings.php' => 'Settings'),
 	));
+	expect($menu_glyphs)->toHaveKey('HMIB');
 
 	expect($hrSystem['sysDescr'])->toBe('.1.3.6.1.2.1.1.1.0');
 	expect($hrSWRun['baseOID'])->toBe('.1.3.6.1.2.1.25.4.2.1');
