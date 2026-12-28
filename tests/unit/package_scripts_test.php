@@ -170,12 +170,12 @@ it('replaces the outdated scripts a package installed, and no other', function (
 
 		// one it may not write is reported
 		file_put_contents($apps, $packaged['scripts/ss_hmib_apps.php']);
-		chmod($apps, 0444);
+		chmod($apps, 0400);
 		hmib_refresh_package_files();
 		expect(implode(' ', $GLOBALS['__test_cacti_log']))->toContain('WARNING')->toContain('ss_hmib_apps.php');
 	} finally {
 		$GLOBALS['config'] = $restore;
-		chmod($apps, 0644);
+		chmod($apps, 0600);
 		array_map('unlink', glob($base . '/scripts/*'));
 		array_map('rmdir', array($base . '/scripts', $base . '/resource/script_server', $base . '/resource', $base));
 	}
