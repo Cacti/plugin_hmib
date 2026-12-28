@@ -2164,8 +2164,14 @@ msgid "%d Minutes"
 msgstr "Nkeji %d"
 
 #: setup.php
-msgid "Management"
-msgstr "Njikwa"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Bubata"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2238,6 +2244,9 @@ msgstr "(Dezie)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Eserese Gasị Host MIB"
+
+#~ msgid "Management"
+#~ msgstr "Njikwa"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Họrọ omume:"
