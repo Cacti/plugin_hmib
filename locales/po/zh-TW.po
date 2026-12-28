@@ -2151,8 +2151,14 @@ msgid "%d Minutes"
 msgstr "%d 分鐘"
 
 #: setup.php
-msgid "Management"
-msgstr "管理"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "匯入"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2225,6 +2231,9 @@ msgstr "（編輯）"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "主機MIB圖"
+
+#~ msgid "Management"
+#~ msgstr "管理"
 
 #~ msgid "Choose an action:"
 #~ msgstr "選擇一個動作："
