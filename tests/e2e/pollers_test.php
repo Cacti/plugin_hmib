@@ -42,6 +42,8 @@ const HMIB_E2E_POLLER_TABLES = array(
 	'plugin_hmib_watch_memory',
 	'plugin_hmib_watch_history',
 	'plugin_hmib_watch_breaches',
+	'plugin_hmib_watch_recent',
+	'plugin_hmib_watch_baseline',
 );
 
 beforeEach(function () {
@@ -614,12 +616,14 @@ it('purges the rows of removed devices and keeps process history by default', fu
 	hmib_test_sql('INSERT INTO plugin_hmib_watch_memory (rule_id, host_id, pids) VALUES (900001, 9005, 1)');
 	hmib_test_sql('INSERT INTO plugin_hmib_watch_history (rule_id, host_id, start) VALUES (900001, 9005, 1)');
 	hmib_test_sql('INSERT INTO plugin_hmib_watch_breaches (rule_id, host_id, time) VALUES (900001, 9005, 1)');
+	hmib_test_sql('INSERT INTO plugin_hmib_watch_recent (rule_id, host_id, time) VALUES (900001, 9005, 1)');
+	hmib_test_sql('INSERT INTO plugin_hmib_watch_baseline (rule_id, host_id) VALUES (900001, 9005)');
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_autopurge', 'on'));
 
 	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--force'), 120);
 
 	expect($run['out'])->toContain("Purging Host with ID '9005'");
-	expect(hmib_test_sql('SELECT (SELECT COUNT(*) FROM plugin_hmib_watch_memory) + (SELECT COUNT(*) FROM plugin_hmib_watch_history) + (SELECT COUNT(*) FROM plugin_hmib_watch_breaches)')->fetchColumn())->toBe(0);
+	expect(hmib_test_sql('SELECT (SELECT COUNT(*) FROM plugin_hmib_watch_memory) + (SELECT COUNT(*) FROM plugin_hmib_watch_history) + (SELECT COUNT(*) FROM plugin_hmib_watch_breaches) + (SELECT COUNT(*) FROM plugin_hmib_watch_recent) + (SELECT COUNT(*) FROM plugin_hmib_watch_baseline)')->fetchColumn())->toBe(0);
 	expect(hmib_test_sql('SELECT host_id FROM plugin_hmib_hrSystem ORDER BY host_id')->fetchAll(PDO::FETCH_COLUMN))->toBe(array(9001));
 	expect(hmib_test_sql('SELECT DISTINCT host_id FROM plugin_hmib_hrSWRun')->fetchAll(PDO::FETCH_COLUMN))->toBe(array(9001));
 	expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrStorage')->fetchColumn())->toBe(0);

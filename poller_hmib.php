@@ -822,7 +822,7 @@ function process_hosts(): void {
 			}
 
 			// one statement per table covers every removed device
-			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_hrSystem'] as $table) {
+			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_watch_recent', 'plugin_hmib_watch_baseline', 'plugin_hmib_hrSystem'] as $table) {
 				db_execute("DELETE hr FROM $table AS hr
 					LEFT JOIN host
 					ON host.id=hr.host_id

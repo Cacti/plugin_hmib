@@ -30,7 +30,15 @@ require_once(__DIR__ . '/includes/permissions.php');
 $hmib_watch_actions = [
 	1 => __('Delete', 'hmib'),
 	2 => __('Enable', 'hmib'),
-	3 => __('Disable', 'hmib')
+	3 => __('Disable', 'hmib'),
+	4 => __('Rebaseline', 'hmib')
+];
+
+// What can be done with the baselines of one rule; Clear is offered on an open alarm.
+$hmib_baseline_actions = [
+	4 => __('Rebaseline', 'hmib'),
+	5 => __('Accept Baseline', 'hmib'),
+	6 => __('Clear Alarm', 'hmib')
 ];
 
 // set default action
@@ -47,6 +55,10 @@ switch (get_nfilter_request_var('action')) {
 		exit;
 	case 'actions':
 		hmib_watch_form_actions();
+
+		break;
+	case 'baseline':
+		hmib_watch_baseline_actions();
 
 		break;
 	case 'edit':
@@ -123,6 +135,15 @@ function hmib_watch_memory_limits(): array {
 		'repeated_count'     => [1, 10000, false],
 		'repeated_window'    => [60, $year, true],
 		'repeated_severity'  => [HMIB_WATCH_SEVERITIES],
+		'rapid_percent'      => [1, 10000, false],
+		'rapid_min_mb'       => [1, $mb, false],
+		'rapid_time'         => [1800, 86400, true],
+		'rapid_severity'     => [HMIB_WATCH_SEVERITIES],
+		'baseline_percent'   => [1, 10000, false],
+		'baseline_min_mb'    => [1, $mb, false],
+		'baseline_time'      => [60, $year, true],
+		'baseline_learn'     => [3600, 90 * 86400, true],
+		'baseline_severity'  => [HMIB_WATCH_SEVERITIES],
 	];
 }
 
@@ -184,6 +205,9 @@ function hmib_watch_memory_text(array $rule): string {
 		'memory_repeated'  => __('Over %d MB %d times in %s', $rule['repeated_mb'], $rule['repeated_count'], hmib_duration_text((int) $rule['repeated_window']), 'hmib'),
 	];
 
+	$texts['memory_rapid']    = __('Up %d%% in %s', $rule['rapid_percent'], hmib_duration_text((int) $rule['rapid_time']), 'hmib');
+	$texts['memory_baseline'] = __('%d%% above baseline for %s', $rule['baseline_percent'], hmib_duration_text((int) $rule['baseline_time']), 'hmib');
+
 	return implode('; ', array_intersect_key($texts, array_flip(hmib_watch_memory_kinds($rule))));
 }
 
@@ -232,10 +256,26 @@ function hmib_watch_form_save(): void {
 		'email'        => $emails !== false && strlen($emails) <= 255
 	];
 
-	$memory = isset_request_var('memory') && get_nfilter_request_var('memory') === 'on';
+	$ticked = function (string $field): bool {
+		return isset_request_var($field) && get_nfilter_request_var($field) === 'on';
+	};
+
+	$memory = $ticked('memory');
+	$checks = [];
+
+	foreach (array_keys(HMIB_WATCH_MEMORY_KINDS) as $kind) {
+		$check          = substr($kind, strlen('memory_'));
+		$checks[$check] = $memory && $ticked($check);
+	}
+
+	$save['rapid_manual'] = $ticked('rapid_manual') ? 'on' : '';
 
 	// 'off', as the form takes an empty value for one that was not typed
-	$typed = ['memory' => $memory ? 'on' : 'off', 'notify' => $save['notify'] ?: 'off'] + $save;
+	$typed = ['notify' => $save['notify'] ?: 'off', 'rapid_manual' => $save['rapid_manual'] ?: 'off'] + $save;
+
+	foreach (['memory' => $memory] + $checks as $field => $on) {
+		$typed[$field] = $on ? 'on' : 'off';
+	}
 
 	$save['email'] = (string) $emails;
 
@@ -249,7 +289,7 @@ function hmib_watch_form_save(): void {
 			continue;
 		}
 
-		if (!$memory) {
+		if (!($checks[strstr($field, '_', true)] ?? $memory)) {
 			$save[$field]  = 0;
 			$valid[$field] = true;
 
@@ -263,10 +303,10 @@ function hmib_watch_form_save(): void {
 		$valid[$field] = $value !== null && ($value === 0 || ($value >= $min && $value <= $max));
 	}
 
-	// The first field of a condition turns it on; it then needs the others.
-	foreach (HMIB_WATCH_MEMORY_KINDS as $columns) {
-		foreach (array_slice($columns, 1) as $field) {
-			$valid[$field] = $valid[$field] && ($save[$columns[0]] === 0 || $save[$field] > 0);
+	// A check that is turned on needs all its fields.
+	foreach (HMIB_WATCH_MEMORY_KINDS as $kind => $columns) {
+		foreach ($checks[substr($kind, strlen('memory_'))] ? $columns : [] as $field) {
+			$valid[$field] = $valid[$field] && $save[$field] > 0;
 		}
 	}
 
@@ -288,7 +328,7 @@ function hmib_watch_form_save(): void {
 		if (str_contains($save['name'], '/')) {
 			raise_message('hmib_watch_slash', __('A process name cannot contain "/": only the part before the first "/" of a reported name is kept.', 'hmib'), MESSAGE_LEVEL_ERROR);
 		} elseif (!$valid['memory']) {
-			raise_message('hmib_watch_memory', __('Fill in at least one memory condition, or turn off Watch Memory.', 'hmib'), MESSAGE_LEVEL_ERROR);
+			raise_message('hmib_watch_memory', __('Turn on at least one memory check, or turn off Watch Memory.', 'hmib'), MESSAGE_LEVEL_ERROR);
 		} else {
 			raise_message(3);
 		}
@@ -345,14 +385,22 @@ function hmib_watch_form_actions(): void {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		foreach ($selected_items ?: [] as $item) {
-			$id = (int) $item;
+			$id   = (int) $item;
+			$rule = hmib_watch_get_rule($id);
 
-			if (!cacti_sizeof(hmib_watch_get_rule($id))) {
+			if (!cacti_sizeof($rule)) {
+				continue;
+			}
+
+			if ($action === 4) {
+				hmib_watch_baseline_run(4, $rule, array_column(hmib_watch_baseline_rows($rule), 'host_id'));
+
 				continue;
 			}
 
 			if ($action === 1) {
 				db_execute_prepared('DELETE FROM plugin_hmib_watch WHERE id = ?', [$id]);
+				db_execute_prepared('DELETE FROM plugin_hmib_watch_baseline WHERE rule_id = ?', [$id]);
 			} else {
 				db_execute_prepared('UPDATE plugin_hmib_watch SET enabled = ? WHERE id = ?', [$action === 2 ? 'on' : '', $id]);
 			}
@@ -373,7 +421,7 @@ function hmib_watch_form_actions(): void {
 		if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
 			$rule = hmib_watch_get_rule((int) $matches[1]);
 
-			if (cacti_sizeof($rule)) {
+			if (cacti_sizeof($rule) && ($action !== 4 || hmib_watch_has_baseline($rule))) {
 				$list .= '<li>' . html_escape($rule['name']) . '</li>';
 				$ids[] = $matches[1];
 			}
@@ -381,7 +429,12 @@ function hmib_watch_form_actions(): void {
 	}
 
 	if (!cacti_sizeof($ids)) {
-		raise_message(40);
+		if ($action === 4) {
+			raise_message('hmib_watch_baseline', __('None of the selected Watch Rules has a baseline.', 'hmib'), MESSAGE_LEVEL_ERROR);
+		} else {
+			raise_message(40);
+		}
+
 		header('Location: hmib_watch.php?header=false');
 		exit;
 	}
@@ -389,27 +442,44 @@ function hmib_watch_form_actions(): void {
 	$prompts = [
 		1 => __('Click \'Continue\' to Delete the following Watch Rule(s)', 'hmib'),
 		2 => __('Click \'Continue\' to Enable the following Watch Rule(s)', 'hmib'),
-		3 => __('Click \'Continue\' to Disable the following Watch Rule(s)', 'hmib')
+		3 => __('Click \'Continue\' to Disable the following Watch Rule(s)', 'hmib'),
+		4 => __('Click \'Continue\' to learn the baselines of the following Watch Rule(s) again on all their Devices. This also closes their open alarms about rapid growth and use above the baseline. Until the new baselines are learned, only rapid growth is watched. Make sure first that no Device has a memory leak, as that would become the new normal.', 'hmib')
 	];
 
+	hmib_watch_confirm($hmib_watch_actions[$action], $prompts[$action], $list, ['action' => 'actions', 'selected_items' => serialize($ids), 'drp_action' => (string) $action]);
+}
+
+/**
+ * The page that asks to confirm an action.
+ *
+ * @param string                $title  The action.
+ * @param string                $prompt What it does.
+ * @param string                $list   What it applies to: HTML of li elements.
+ * @param array<string, string> $hidden The fields to post when it is confirmed.
+ *
+ * @return void
+ */
+function hmib_watch_confirm(string $title, string $prompt, string $list, array $hidden): void {
 	top_header();
 
 	form_start('hmib_watch.php');
 
-	html_start_box($hmib_watch_actions[$action], '60%', false, 3, 'center', '');
+	html_start_box($title, '60%', false, 3, 'center', '');
 
 	print "<tr>
 		<td class='textArea'>
-			<p>" . $prompts[$action] . "</p>
+			<p>" . $prompt . "</p>
 			<ul class='itemList'>$list</ul>
 		</td>
 	</tr>
 	<tr class='even'>
-		<td colspan='2' class='saveRow'>
-			<input type='hidden' name='action' value='actions'>
-			<input type='hidden' name='selected_items' value='" . serialize($ids) . "'>
-			<input type='hidden' name='drp_action' value='" . $action . "'>
-			<button type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo'>" . __esc('Cancel', 'hmib') . "</button>
+		<td colspan='2' class='saveRow'>";
+
+	foreach ($hidden as $name => $value) {
+		print "<input type='hidden' name='" . $name . "' value='" . html_escape($value) . "'>";
+	}
+
+	print "<button type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo'>" . __esc('Cancel', 'hmib') . "</button>
 			<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active'>" . __esc('Continue', 'hmib') . '</button>
 		</td>
 	</tr>';
@@ -429,6 +499,235 @@ function hmib_watch_form_actions(): void {
 		</script>";
 
 	bottom_footer();
+}
+
+/**
+ * Whether a rule compares memory with a baseline.
+ *
+ * @param array $rule The rule.
+ *
+ * @return bool
+ */
+function hmib_watch_has_baseline(array $rule): bool {
+	return in_array('memory_baseline', hmib_watch_memory_kinds($rule), true);
+}
+
+/**
+ * The baselines of a rule on the Devices it applies to and the user may see, those
+ * that wait for an administrator first.
+ *
+ * @param array $rule The rule.
+ *
+ * @return array
+ */
+function hmib_watch_baseline_rows(array $rule): array {
+	return db_fetch_assoc_prepared("SELECT b.*, h.description AS device
+		FROM plugin_hmib_watch_baseline AS b
+		INNER JOIN host AS h ON h.id = b.host_id
+		LEFT JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = b.host_id
+		WHERE b.rule_id = ?
+		AND ? IN (0, b.host_id)
+		AND ? IN (0, hrs.host_type)" . hmib_host_filter_sql('b.host_id') . "
+		ORDER BY (b.state = 'rising' OR (b.state != '' AND b.basis != ?)) DESC, h.description, b.host_id",
+		[$rule['id'], $rule['host_id'], $rule['host_type_id'], hmib_baseline_basis($rule)]) ?: [];
+}
+
+/**
+ * Applies an action to the baselines of a rule.
+ *
+ * @param int   $action   A key of $hmib_baseline_actions.
+ * @param array $rule     The rule.
+ * @param int[] $host_ids The Devices.
+ *
+ * @return void
+ */
+function hmib_watch_baseline_run(int $action, array $rule, array $host_ids): void {
+	$apply = [4 => 'hmib_baseline_relearn', 5 => 'hmib_baseline_accept', 6 => 'hmib_baseline_clear'][$action];
+	$user  = (string) get_username((int) ($_SESSION['sess_user_id'] ?? 0));
+
+	foreach ($host_ids as $host_id) {
+		$apply($rule, (int) $host_id, $user);
+	}
+}
+
+/**
+ * The actions on the baselines of one rule: shows the confirmation for the chosen
+ * Devices, or on the confirmed POST applies the action to them.
+ *
+ * @return void
+ */
+function hmib_watch_baseline_actions(): void {
+	global $hmib_baseline_actions;
+
+	$action = (int) get_filter_request_var('drp_action');
+	$rule   = hmib_watch_get_rule((int) get_filter_request_var('rule_id'));
+	$alarms = isset_request_var('from') && get_nfilter_request_var('from') === 'alarms';
+	$return = $alarms ? 'hmib.php?action=events&view=alarms&header=false' : 'hmib_watch.php?header=false&action=edit&id=' . (int) ($rule['id'] ?? 0);
+
+	// An alarm can be cleared without a baseline; the rest is about baselines.
+	if (!cacti_sizeof($rule) || !isset($hmib_baseline_actions[$action]) || ($action !== 6 && !hmib_watch_has_baseline($rule))) {
+		header('Location: ' . ($alarms ? $return : 'hmib_watch.php?header=false'));
+		exit;
+	}
+
+	// Cacti checks the CSRF token of a POST only
+	$confirmed = $_SERVER['REQUEST_METHOD'] === 'POST' && isset_request_var('selected_items');
+
+	if ($confirmed) {
+		$chosen = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')) ?: [];
+	} elseif (isset_request_var('host_id')) {
+		$chosen = [get_filter_request_var('host_id')];
+	} else {
+		$chosen = preg_replace('/^chk_([0-9]+)$/', '$1', preg_grep('/^chk_[0-9]+$/', array_keys($_POST)));
+	}
+
+	$chosen = array_map('intval', $chosen);
+	$rows   = array_filter(hmib_watch_baseline_rows($rule), fn (array $row): bool => in_array((int) $row['host_id'], $chosen, true));
+
+	if (!cacti_sizeof($rows)) {
+		raise_message(40);
+		header('Location: ' . $return);
+		exit;
+	}
+
+	if ($confirmed) {
+		hmib_watch_baseline_run($action, $rule, array_column($rows, 'host_id'));
+		header('Location: ' . $return);
+		exit;
+	}
+
+	$prompts = [
+		4 => __('Click \'Continue\' to learn the baseline of "%s" again on the following Device(s). This also closes their open alarms about rapid growth and use above the baseline. Until the new baseline is learned, in %s, only rapid growth is watched. If memory is still climbing because of a leak, the leak becomes the new normal.', $rule['name'], hmib_duration_text((int) $rule['baseline_learn']), 'hmib'),
+		5 => __('Click \'Continue\' to take the memory "%s" used while its baseline was learned as normal on the following Device(s), although it was still climbing.', $rule['name'], 'hmib'),
+		6 => __('Click \'Continue\' to close the alarms about rapid growth and use above the baseline of "%s" on the following Device(s). The baseline stays as it is. A new alarm is raised only when memory climbs as much again from where it is now.', $rule['name'], 'hmib')
+	];
+
+	$list = '';
+
+	foreach ($rows as $row) {
+		$list .= '<li>' . html_escape($row['device'] . ': ' . ($row['learned'] > 0
+			? __('baseline %s MB, now %s MB', hmib_watch_memory_number($row['kb'] / 1024), hmib_watch_memory_number($row['last_kb'] / 1024), 'hmib')
+			: __('no baseline yet, now %s MB', hmib_watch_memory_number($row['last_kb'] / 1024), 'hmib'))) . '</li>';
+	}
+
+	hmib_watch_confirm($hmib_baseline_actions[$action], html_escape($prompts[$action]), $list, [
+		'action'         => 'baseline',
+		'rule_id'        => (string) $rule['id'],
+		'drp_action'     => (string) $action,
+		'from'           => $alarms ? 'alarms' : '',
+		'selected_items' => serialize(array_map('strval', array_column($rows, 'host_id')))
+	]);
+}
+
+/**
+ * The baselines of a rule per Device, below its form.
+ *
+ * @param array $rule The rule as stored.
+ *
+ * @return void
+ */
+function hmib_watch_baseline_list(array $rule): void {
+	global $hmib_baseline_actions;
+
+	$page  = max(1, isset_request_var('page') ? (int) get_filter_request_var('page') : 1);
+	$count = max(1, (int) read_config_option('num_rows_table'));
+	$rows  = hmib_watch_baseline_rows($rule);
+	$total = cacti_sizeof($rows);
+	$rows  = array_slice($rows, ($page - 1) * $count, $count);
+
+	$labels = [
+		'waiting'  => __('Waiting for the first reading', 'hmib'),
+		'ready'    => __('Learned', 'hmib'),
+		'rising'   => __('Still climbing while learned: accept it or rebaseline', 'hmib'),
+		'outdated' => __('Out of date, as the rule changed: rebaseline', 'hmib')
+	];
+
+	form_start('hmib_watch.php', 'baselines');
+
+	print html_nav_bar('hmib_watch.php?action=edit&id=' . $rule['id'], MAX_DISPLAY_PAGES, $page, $count, $total, 7, __('Baselines', 'hmib'), 'page', 'main');
+
+	html_start_box(__('Memory Baselines', 'hmib'), '100%', false, 3, 'center', '');
+
+	html_header_checkbox([__('Device', 'hmib'), __('Status', 'hmib'), __('Baseline', 'hmib'), __('Usual Range', 'hmib'), __('Now', 'hmib'), __('Learned', 'hmib'), __('Last Change', 'hmib')], false);
+
+	foreach ($rows as $row) {
+		$id     = $row['host_id'];
+		$status = hmib_baseline_status($row, $rule);
+		$known  = $row['learned'] > 0;
+		$change = $row['changed_by'] === '' ? '-' : __('%s by %s', date('Y-m-d H:i', (int) $row['changed']), $row['changed_by'], 'hmib');
+
+		if ($row['previous_kb'] > 0) {
+			$change .= ', ' . __('before %s MB', hmib_watch_memory_number($row['previous_kb'] / 1024), 'hmib');
+		}
+
+		form_alternate_row('line' . $id, true);
+		form_selectable_ecell($row['device'], $id);
+		form_selectable_ecell($labels[$status] ?? __('Learning, %d%% done', min(99, floor($row['seconds'] / $rule['baseline_learn'] * 100)), 'hmib'), $id);
+		form_selectable_ecell($known ? __('%s MB', hmib_watch_memory_number($row['kb'] / 1024), 'hmib') : '-', $id);
+		form_selectable_ecell($known ? __('%s to %s MB', hmib_watch_memory_number($row['low'] / 1024), hmib_watch_memory_number($row['high'] / 1024), 'hmib') : '-', $id);
+		form_selectable_ecell($row['last_kb'] > 0 ? __('%s MB', hmib_watch_memory_number($row['last_kb'] / 1024), 'hmib') : '-', $id);
+		form_selectable_cell($known ? date('Y-m-d H:i', (int) $row['learned']) : '-', $id);
+		form_selectable_ecell($change, $id);
+		form_checkbox_cell($row['device'], $id);
+		form_end_row();
+	}
+
+	if (!cacti_sizeof($rows)) {
+		print "<tr><td colspan='8'><em>" . __esc('No baselines yet. The first one of a Device is learned by itself, from its next collection on.', 'hmib') . '</em></td></tr>';
+	}
+
+	html_end_box(false);
+
+	// Not the action list of core: its button has the id of the Save button above.
+	if (cacti_sizeof($rows)) {
+		print "<div class='actionsDropdown'><div>
+			<input type='hidden' name='action' value='baseline'>
+			<input type='hidden' name='rule_id' value='" . (int) $rule['id'] . "'>
+			<select name='drp_action' id='baseline_action' aria-label='" . __esc('Action', 'hmib') . "'>
+				<option value='4'>" . html_escape($hmib_baseline_actions[4]) . "</option>
+				<option value='5'>" . html_escape($hmib_baseline_actions[5]) . "</option>
+			</select>
+			<button type='submit' id='baseline_go' class='ui-button ui-corner-all ui-widget'>" . __esc('Go', 'hmib') . '</button>
+		</div></div>';
+	}
+
+	form_end();
+}
+
+/**
+ * Whether the form must show its advanced fields: one was refused, or a check that
+ * is on has another value than it would start with.
+ *
+ * @param array                 $rule     The rule as the form shows it; empty for a new one.
+ * @param array<string, string> $advanced The fields with what they start with.
+ *
+ * @return bool
+ */
+function hmib_watch_advanced_used(array $rule, array $advanced): bool {
+	foreach ($advanced as $field => $default) {
+		$typed = $_SESSION['sess_field_values'][$field] ?? '';
+		$check = strstr($field, '_', true);
+		$first = HMIB_WATCH_MEMORY_KINDS['memory_' . $check][0] ?? '';
+		$on    = $first === '' ? cacti_sizeof(hmib_watch_memory_kinds($rule)) > 0 : !empty($rule[$first]);
+
+		if ($typed === '' && !$on) {
+			continue;
+		}
+
+		$value = $typed !== '' ? $typed : (string) $rule[$field];
+
+		if ($field === 'memory_warmup') {
+			// 24h is also 1d
+			$value   = (string) hmib_duration_seconds($value);
+			$default = (string) hmib_duration_seconds($default);
+		}
+
+		if ($value !== $default || isset($_SESSION['sess_error_fields'][$field])) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**
@@ -465,6 +764,9 @@ function hmib_watch_edit(): void {
 		$devices[$rule['host_id']] = __('Deleted Device (%d)', $rule['host_id'], 'hmib');
 	}
 
+	$stored = $rule;
+	$kinds  = hmib_watch_memory_kinds($rule);
+
 	// 0 is shown as blank, and a time with its unit
 	foreach (cacti_sizeof($rule) ? hmib_watch_memory_limits() : [] as $field => $limit) {
 		if (!is_array($limit[0])) {
@@ -472,12 +774,37 @@ function hmib_watch_edit(): void {
 		}
 	}
 
-	$memory = cacti_sizeof(hmib_watch_memory_kinds($rule)) > 0;
+	$memory = cacti_sizeof($kinds) > 0;
 
-	// A blank value of a stored condition must not come back as the default.
-	$default = function (string $setting) use ($memory): string {
-		return $memory ? '' : (string) read_config_option('hmib_alert_process_' . $setting);
+	// What the fields of a check start with when it is turned on.
+	// A blank value of a check that is on must not come back as that.
+	$preset = function (string $kind, string $value) use ($kinds): string {
+		return in_array($kind, $kinds, true) ? '' : $value;
 	};
+
+	$check = function (string $kind, string $name, string $description) use ($kinds): array {
+		return [
+			'method'        => 'checkbox',
+			'friendly_name' => $name,
+			'description'   => $description,
+			'value'         => in_array($kind, $kinds, true) ? 'on' : '',
+			'default'       => ''
+		];
+	};
+
+	// The fields only shown on request, with what they start with.
+	$advanced = [
+		'memory_warmup'      => (string) read_config_option('hmib_alert_process_warmup'),
+		'sustained_severity' => 'major',
+		'baseline_min_mb'    => '50',
+		'baseline_severity'  => 'warning',
+		'rapid_min_mb'       => '50',
+		'rapid_severity'     => 'warning',
+		'rapid_manual'       => 'on',
+		'growth_min_mb'      => (string) read_config_option('hmib_alert_process_growth_min_mb'),
+		'growth_severity'    => 'warning',
+		'repeated_severity'  => 'minor'
+	];
 
 	$fields = [
 		'name' => [
@@ -579,42 +906,58 @@ function hmib_watch_edit(): void {
 		'memory' => [
 			'method'        => 'checkbox',
 			'friendly_name' => __('Watch Memory', 'hmib'),
-			'description'   => __('Raise alarms on the memory of the matching processes. Turning this off clears the memory conditions of the rule.', 'hmib'),
+			'description'   => __('Raise alarms on the memory of the matching processes. Turning this off clears the memory checks of the rule.', 'hmib'),
 			'value'         => $memory ? 'on' : '',
 			'default'       => ''
 		],
 		'memory_measure' => [
 			'method'        => 'drop_array',
 			'friendly_name' => __('Measure', 'hmib'),
-			'description'   => __('What the memory conditions below look at when several matching processes run.', 'hmib'),
+			'description'   => __('What the memory checks below look at when several matching processes run.', 'hmib'),
 			'value'         => '|arg1:memory_measure|',
 			'default'       => 'largest',
 			'array'         => array_combine(HMIB_WATCH_MEASURES, [__('Largest single process', 'hmib'), __('Total of all processes', 'hmib')])
 		],
-		'memory_warmup' => hmib_watch_number_field('memory_warmup', __('Warm-up', 'hmib'), __('Leave out the memory of a process for this long after it starts, and after each restart. Use m for minutes, h for hours or d for days, such as 30m, 24h or 2d. Leave blank for no warm-up. A process that already runs when its rule is added warms up from then.', 'hmib'), $default('warmup'), 7),
-		'growth_header' => [
-			'method'        => 'spacer',
-			'friendly_name' => __('Memory Growth', 'hmib')
+		'advanced' => [
+			'method'        => 'checkbox',
+			'friendly_name' => __('Show Advanced Options', 'hmib'),
+			'description'   => __('Also show the warm-up, and the severity, the smallest increase and how the alarm closes of each check. They apply whether they are shown or not.', 'hmib'),
+			'value'         => hmib_watch_advanced_used($rule, $advanced) ? 'on' : '',
+			'default'       => ''
 		],
-		'growth_percent' => hmib_watch_number_field('growth_percent', __('Growth (%)', 'hmib'), __('Raise an alarm when memory grew by more than this percentage over the period, as with a memory leak. Leave blank to turn this condition off.', 'hmib'), $default('growth_percent'), 5),
-		'growth_min_mb' => hmib_watch_number_field('growth_min_mb', __('Minimum Growth (MB)', 'hmib'), __('Only when it also grew by at least this many MB. Leave blank for no minimum.', 'hmib'), $default('growth_min_mb'), 8),
-		'growth_period' => hmib_watch_number_field('growth_period', __('Period', 'hmib'), __('The time over which growth is measured, such as 14d. It can only be judged once the process has run this long after its warm-up.', 'hmib'), $default('growth_period'), 7),
-		'growth_severity' => hmib_watch_severity_field('growth_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), 'warning'),
-		'sustained_header' => [
-			'method'        => 'spacer',
-			'friendly_name' => __('Sustained Memory', 'hmib')
-		],
-		'sustained_mb' => hmib_watch_number_field('sustained_mb', __('Limit (MB)', 'hmib'), __('Raise an alarm when memory stays over this for the time below. Leave blank to turn this condition off.', 'hmib'), '', 8),
+		'memory_warmup' => hmib_watch_number_field('memory_warmup', __('Warm-up', 'hmib'), __('Leave out the memory of a process for this long after it starts, and after each restart. Use m for minutes, h for hours or d for days, such as 30m, 24h or 2d. Leave blank for no warm-up. A process that already runs when its rule is added warms up from then.', 'hmib'), $memory ? '' : $advanced['memory_warmup'], 7),
+		'sustained' => $check('memory_sustained', __('Static Limit', 'hmib'), __('Raise an alarm when memory stays over a fixed limit. Needs no baseline.', 'hmib')),
+		'sustained_mb' => hmib_watch_number_field('sustained_mb', __('Limit (MB)', 'hmib'), __('Raise an alarm when memory stays over this for the time below.', 'hmib'), '', 8),
 		'sustained_time' => hmib_watch_number_field('sustained_time', __('For', 'hmib'), __('How long it must stay over the limit without a break, such as 30m.', 'hmib'), '', 7),
-		'sustained_severity' => hmib_watch_severity_field('sustained_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), 'major'),
-		'repeated_header' => [
-			'method'        => 'spacer',
-			'friendly_name' => __('Repeated Memory', 'hmib')
+		'sustained_severity' => hmib_watch_severity_field('sustained_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), $advanced['sustained_severity']),
+		'baseline' => $check('memory_baseline', __('Baseline', 'hmib'), __('Learn what the process normally uses on each Device, and raise an alarm when it stays above that. A baseline is learned once: restarts do not change it, and only an administrator can have it learned again. Turning this off keeps what was learned but does not use it.', 'hmib')),
+		'baseline_percent' => hmib_watch_number_field('baseline_percent', __('Above Baseline (%)', 'hmib'), __('Raise an alarm when memory stays more than this percentage above the baseline of the Device.', 'hmib'), $preset('memory_baseline', '20'), 5),
+		'baseline_time' => hmib_watch_number_field('baseline_time', __('For', 'hmib'), __('How long it must stay above without a break, such as 30m.', 'hmib'), $preset('memory_baseline', '30m'), 7),
+		'baseline_min_mb' => hmib_watch_number_field('baseline_min_mb', __('Minimum Increase (MB)', 'hmib'), __('Only when it is also at least this many MB above. Leave blank for no minimum.', 'hmib'), $preset('memory_baseline', $advanced['baseline_min_mb']), 8),
+		'baseline_learn' => hmib_watch_number_field('baseline_learn', __('Learn Over', 'hmib'), __('How long a process is watched to learn its baseline, not counting its warm-up, from 1h to 90d. A week covers the difference between working days and weekends.', 'hmib'), $preset('memory_baseline', '7d'), 7),
+		'baseline_severity' => hmib_watch_severity_field('baseline_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), $advanced['baseline_severity']),
+		'rapid' => $check('memory_rapid', __('Rapid Growth', 'hmib'), __('Raise an alarm when memory climbs quickly. Where a baseline is learned, only when memory is also above its usual range.', 'hmib')),
+		'rapid_percent' => hmib_watch_number_field('rapid_percent', __('Climb (%)', 'hmib'), __('Raise an alarm when memory climbed by this percentage within the time below.', 'hmib'), $preset('memory_rapid', '10'), 5),
+		'rapid_time' => hmib_watch_number_field('rapid_time', __('Within', 'hmib'), __('The time over which the climb is measured, from 30m to 24h. It should span at least six collections.', 'hmib'), $preset('memory_rapid', '1h'), 7),
+		'rapid_min_mb' => hmib_watch_number_field('rapid_min_mb', __('Minimum Climb (MB)', 'hmib'), __('Only when it also climbed by at least this many MB. Leave blank for no minimum.', 'hmib'), $preset('memory_rapid', $advanced['rapid_min_mb']), 8),
+		'rapid_severity' => hmib_watch_severity_field('rapid_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), $advanced['rapid_severity']),
+		'rapid_manual' => [
+			'method'        => 'checkbox',
+			'friendly_name' => __('Keep Open Until Cleared', 'hmib'),
+			'description'   => __('The alarm stays open, even when memory drops or the process restarts, until someone clears it or has the baseline learned again. When off, it recovers once memory no longer climbs.', 'hmib'),
+			'value'         => '|arg1:rapid_manual|',
+			'default'       => cacti_sizeof($rule) ? '' : 'on'
 		],
-		'repeated_mb' => hmib_watch_number_field('repeated_mb', __('Limit (MB)', 'hmib'), __('Raise an alarm when collections find memory over this the number of times below. Leave blank to turn this condition off.', 'hmib'), '', 8),
+		'growth' => $check('memory_growth', __('Long-term Growth', 'hmib'), __('Raise an alarm when memory grew over a long period, as with a slow memory leak.', 'hmib')),
+		'growth_percent' => hmib_watch_number_field('growth_percent', __('Growth (%)', 'hmib'), __('Raise an alarm when memory grew by more than this percentage over the period.', 'hmib'), $preset('memory_growth', (string) read_config_option('hmib_alert_process_growth_percent')), 5),
+		'growth_min_mb' => hmib_watch_number_field('growth_min_mb', __('Minimum Growth (MB)', 'hmib'), __('Only when it also grew by at least this many MB. Leave blank for no minimum.', 'hmib'), $preset('memory_growth', $advanced['growth_min_mb']), 8),
+		'growth_period' => hmib_watch_number_field('growth_period', __('Period', 'hmib'), __('The time over which growth is measured, such as 14d. It can only be judged once the process has run this long after its warm-up.', 'hmib'), $preset('memory_growth', (string) read_config_option('hmib_alert_process_growth_period')), 7),
+		'growth_severity' => hmib_watch_severity_field('growth_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), $advanced['growth_severity']),
+		'repeated' => $check('memory_repeated', __('Repeated Use', 'hmib'), __('Raise an alarm when memory is over a limit again and again.', 'hmib')),
+		'repeated_mb' => hmib_watch_number_field('repeated_mb', __('Limit (MB)', 'hmib'), __('Raise an alarm when collections find memory over this the number of times below.', 'hmib'), '', 8),
 		'repeated_count' => hmib_watch_number_field('repeated_count', __('Times', 'hmib'), __('How many collections must find it over the limit.', 'hmib'), '', 5),
 		'repeated_window' => hmib_watch_number_field('repeated_window', __('Within', 'hmib'), __('The time in which they are counted, such as 4h. It must be long enough for that many collections.', 'hmib'), '', 7),
-		'repeated_severity' => hmib_watch_severity_field('repeated_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), 'minor'),
+		'repeated_severity' => hmib_watch_severity_field('repeated_severity', __('Severity', 'hmib'), __('The severity of this alarm.', 'hmib'), $advanced['repeated_severity']),
 		'id' => [
 			'method' => 'hidden_zero',
 			'value'  => '|arg1:id|'
@@ -624,6 +967,11 @@ function hmib_watch_edit(): void {
 			'value'  => '1'
 		]
 	];
+
+	// It is not used then; hidden, so that a save keeps it.
+	if (api_plugin_is_enabled('alarmmanager')) {
+		$fields['email']['method'] = 'hidden';
+	}
 
 	form_start('hmib_watch.php');
 
@@ -643,12 +991,39 @@ function hmib_watch_edit(): void {
 	?>
 	<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
 	$(function() {
-		$('#memory').change(function() {
-			$('[id^="row_memory_"], [id^="row_growth_"], [id^="row_sustained_"], [id^="row_repeated_"]').not('#row_memory_header').toggle($(this).prop('checked'));
+		var checks   = <?php print json_encode(array_map(fn (string $kind): string => substr($kind, strlen('memory_')), array_keys(HMIB_WATCH_MEMORY_KINDS))); ?>;
+		var advanced = <?php print json_encode(array_keys($advanced)); ?>;
+
+		checks.forEach(function(check) {
+			$('[id^="row_' + check + '_"]').find('.formFieldName').css('padding-left', '2em');
+		});
+
+		$('#memory, #advanced, #' + checks.join(', #')).change(function() {
+			var memory = $('#memory').prop('checked');
+
+			$('[id^="row_memory_"], #row_advanced').not('#row_memory_header').toggle(memory);
+
+			checks.forEach(function(check) {
+				$('#row_' + check).toggle(memory);
+				$('[id^="row_' + check + '_"]').toggle(memory && $('#' + check).prop('checked'));
+			});
+
+			if (!$('#advanced').prop('checked')) {
+				$('#row_' + advanced.join(', #row_')).hide();
+			}
+		}).first().trigger('change');
+
+		// No process is too few when none is asked for.
+		$('#min_count').on('input change', function() {
+			$('#row_severity').toggle($(this).val().trim() !== '0');
 		}).trigger('change');
 	});
 	</script>
 	<?php
+
+	if (hmib_watch_has_baseline($stored)) {
+		hmib_watch_baseline_list($stored);
+	}
 }
 
 /**

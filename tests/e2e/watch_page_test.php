@@ -22,6 +22,8 @@ const HMIB_E2E_WATCH_TABLES = array(
 	'plugin_hmib_watch_memory',
 	'plugin_hmib_watch_history',
 	'plugin_hmib_watch_breaches',
+	'plugin_hmib_watch_recent',
+	'plugin_hmib_watch_baseline',
 	'plugin_hmib_alarms',
 	'plugin_hmib_alarm_outbox',
 );
@@ -73,11 +75,19 @@ function hmib_e2e_watch_rules(): array {
 
 function hmib_e2e_watch_save(array $fields, string $role = 'admin', bool $token = true) {
 	// a test that fills in a memory field means to watch memory
-	$fields += array('memory' => array_intersect(array('memory_warmup', 'growth_percent', 'sustained_mb', 'repeated_mb'), array_keys($fields)) ? 'on' : '');
+	$fields += array('memory' => array_intersect(array('memory_warmup', 'growth_percent', 'sustained_mb', 'repeated_mb', 'rapid', 'baseline'), array_keys($fields)) ? 'on' : '');
+
+	// and one that fills in the first field of these checks to turn them on
+	foreach (array('sustained' => 'sustained_mb', 'growth' => 'growth_percent', 'repeated' => 'repeated_mb') as $check => $field) {
+		$fields += array($check => ($fields[$field] ?? '') !== '' ? 'on' : '');
+	}
+
 	$fields += array('action' => 'save', 'save_component_watch' => '1', 'id' => '0', 'name' => 'nginx', 'match_type' => 'exact',
 		'host_type_id' => '0', 'host_id' => '0', 'min_count' => '1', 'severity' => 'major', 'enabled' => 'on', 'notify' => 'on', 'email' => '', 'description' => '',
 		'memory_measure' => 'largest', 'memory_warmup' => '', 'growth_percent' => '', 'growth_min_mb' => '', 'growth_period' => '', 'growth_severity' => 'warning',
-		'sustained_mb' => '', 'sustained_time' => '', 'sustained_severity' => 'major', 'repeated_mb' => '', 'repeated_count' => '', 'repeated_window' => '', 'repeated_severity' => 'minor');
+		'sustained_mb' => '', 'sustained_time' => '', 'sustained_severity' => 'major', 'repeated_mb' => '', 'repeated_count' => '', 'repeated_window' => '', 'repeated_severity' => 'minor',
+		'rapid_percent' => '', 'rapid_min_mb' => '', 'rapid_time' => '', 'rapid_severity' => 'warning', 'rapid_manual' => 'on',
+		'baseline_percent' => '', 'baseline_min_mb' => '', 'baseline_time' => '', 'baseline_learn' => '', 'baseline_severity' => 'warning');
 
 	return hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_watch.php', $fields, $role, array(), $token);
 }
@@ -191,6 +201,7 @@ it('rejects values outside their limits', function (array $fields) {
 	'period unit'     => array(array('growth_percent' => '20', 'growth_period' => '14')),
 	'big growth'      => array(array('growth_percent' => '10001', 'growth_period' => '14d')),
 	'minimum growth'  => array(array('growth_percent' => '20', 'growth_period' => '14d', 'growth_min_mb' => '-1')),
+	'no growth %'     => array(array('memory' => 'on', 'growth' => 'on', 'growth_period' => '14d')),
 	'no time'         => array(array('sustained_mb' => '100')),
 	'no count'        => array(array('repeated_mb' => '100', 'repeated_window' => '4h')),
 	'no window'       => array(array('repeated_mb' => '100', 'repeated_count' => '2')),
@@ -199,6 +210,13 @@ it('rejects values outside their limits', function (array $fields) {
 	'growth severity' => array(array('growth_severity' => 'info')),
 	'sustained sev.'  => array(array('sustained_severity' => '')),
 	'repeated sev.'   => array(array('repeated_severity' => 'x')),
+	'no climb %'      => array(array('rapid' => 'on', 'rapid_time' => '1h', 'sustained_mb' => '100', 'sustained_time' => '30m')),
+	'no climb time'   => array(array('rapid' => 'on', 'rapid_percent' => '10')),
+	'short climb'     => array(array('rapid' => 'on', 'rapid_percent' => '10', 'rapid_time' => '29m')),
+	'rapid severity'  => array(array('rapid_severity' => 'x')),
+	'no baseline %'   => array(array('baseline' => 'on', 'baseline_time' => '30m', 'baseline_learn' => '7d')),
+	'no learning'     => array(array('baseline' => 'on', 'baseline_percent' => '20', 'baseline_time' => '30m')),
+	'short learning'  => array(array('baseline' => 'on', 'baseline_percent' => '20', 'baseline_time' => '30m', 'baseline_learn' => '30m')),
 	'zero minimum'    => array(array('min_count' => '0')),
 	'big minimum'     => array(array('min_count' => '1001')),
 	'severity'        => array(array('severity' => 'info')),
@@ -360,7 +378,9 @@ it('stores the memory conditions of a rule and shows them again', function () {
 	$id = $rules[0]['id'];
 	expect(array_map('strval', array_slice($rules[0], array_search('memory_measure', array_keys($rules[0]), true))))->toBe(array(
 		'memory_measure' => 'total', 'memory_warmup' => '86400', 'growth_percent' => '20', 'growth_min_mb' => '50', 'growth_period' => '1209600', 'growth_severity' => 'minor',
-		'sustained_mb' => '2048', 'sustained_time' => '1800', 'sustained_severity' => 'critical', 'repeated_mb' => '1024', 'repeated_count' => '5', 'repeated_window' => '14400', 'repeated_severity' => 'warning', 'graph' => 'on', 'notify' => 'on', 'email' => ''));
+		'sustained_mb' => '2048', 'sustained_time' => '1800', 'sustained_severity' => 'critical', 'repeated_mb' => '1024', 'repeated_count' => '5', 'repeated_window' => '14400', 'repeated_severity' => 'warning', 'graph' => 'on', 'notify' => 'on', 'email' => '',
+		'rapid_percent' => '0', 'rapid_min_mb' => '0', 'rapid_time' => '0', 'rapid_severity' => 'warning', 'rapid_manual' => 'on',
+		'baseline_percent' => '0', 'baseline_min_mb' => '0', 'baseline_time' => '0', 'baseline_learn' => '0', 'baseline_severity' => 'warning'));
 	expect((int) $rules[0]['min_count'])->toBe(0);
 	// the graphs are looked at on the next run
 	expect(hmib_test_sql("SELECT value FROM settings WHERE name = 'hmib_watch_graphs_lastrun'")->fetchColumn())->toBe('0');
@@ -377,15 +397,15 @@ it('stores the memory conditions of a rule and shows them again', function () {
 	expect($list['text'])->toContain('Growth over 20% in 14d')->toContain('Over 2048 MB for 30m')->toContain('Over 1024 MB 5 times in 4h');
 });
 
-it('keeps a condition off when its first field is blank, whatever the others say', function () {
-	hmib_e2e_watch_save(array('growth_percent' => '', 'growth_period' => '14d', 'growth_min_mb' => '50', 'sustained_mb' => '100', 'sustained_time' => '30m'));
+it('keeps a check off when its box is not ticked, whatever its fields say', function () {
+	hmib_e2e_watch_save(array('growth' => '', 'growth_percent' => '20', 'growth_period' => '14d', 'growth_min_mb' => '50', 'sustained_mb' => '100', 'sustained_time' => '30m'));
 
 	$rules = hmib_e2e_watch_rules();
 	expect($rules)->toHaveCount(1);
 	expect((int) $rules[0]['growth_percent'])->toBe(0);
 
-	// a blank stored value must not come back as the default for new rules
-	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=' . $rules[0]['id'])['body'])->toMatch("/id='growth_percent'[^>]*value=''/");
+	// its fields offer what a new check starts with
+	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=' . $rules[0]['id'])['body'])->toMatch("/id='growth_percent'[^>]*value='20'/")->not->toMatch("/id='growth'[^>]* checked/")->toMatch("/id='sustained'[^>]* checked/");
 });
 
 it('watches no memory unless asked to, and stops when it is turned off', function () {
@@ -487,4 +507,237 @@ it('shows what was typed after a refused save, and starts over what a changed ru
 
 	hmib_e2e_watch_save(array('id' => (string) $id, 'sustained_mb' => '100', 'sustained_time' => '30m', 'name' => 'java'));
 	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_watch_memory')->fetchColumn())->toBe(0);
+});
+
+/** Adds a rule with rapid growth and a baseline, learned on Device 9001, with an open alarm of each. */
+function hmib_e2e_watch_baseline(string $state = 'ready', array $values = array()): array {
+	hmib_fx_host(9001, '<b>web</b>');
+
+	$values += array('id' => 90, 'name' => 'java', 'rapid_percent' => 10, 'rapid_time' => 3600, 'baseline_percent' => 20, 'baseline_time' => 1800, 'baseline_learn' => 604800);
+	hmib_test_sql('INSERT INTO plugin_hmib_watch (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')', array_values($values));
+
+	$rule = hmib_e2e_watch_rules()[0];
+	hmib_test_sql('INSERT INTO plugin_hmib_watch_baseline (rule_id, host_id, state, basis, kb, low, high, learned, last_kb, seconds) VALUES (90, 9001, ?, ?, 512000, 501760, 522240, ?, 614400, 302400)',
+		array($state, hmib_baseline_basis($rule), $state === 'learning' ? 0 : 1700000000));
+
+	foreach (array('memory_rapid', 'memory_baseline') as $kind) {
+		hmib_test_sql("INSERT INTO plugin_hmib_alarms (alarm_key, host_id, kind, subject, status, severity, episode, sequence) VALUES (?, 9001, ?, '90', 'raised', 'warning', 1, 1)", array('hmib:9001:' . $kind . ':90', $kind));
+	}
+
+	return $rule;
+}
+
+function hmib_e2e_watch_baseline_post(array $fields, string $role = 'admin', bool $token = true) {
+	$response = hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_watch.php', $fields + array('action' => 'baseline', 'rule_id' => '90'), $role, array(), $token);
+
+	return $response + array('text' => hmib_e2e_text($response['body']));
+}
+
+function hmib_e2e_watch_baseline_row(): array {
+	return hmib_test_sql('SELECT * FROM plugin_hmib_watch_baseline')->fetch(PDO::FETCH_ASSOC);
+}
+
+function hmib_e2e_watch_open_alarms(): int {
+	return (int) hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchColumn();
+}
+
+it('stores rapid growth and the baseline of a rule only when their boxes are ticked', function () {
+	$fields = array('rapid_percent' => '15', 'rapid_min_mb' => '', 'rapid_time' => '2h', 'rapid_severity' => 'major', 'rapid_manual' => '',
+		'baseline_percent' => '25', 'baseline_min_mb' => '100', 'baseline_time' => '45m', 'baseline_learn' => '14d', 'baseline_severity' => 'minor');
+
+	hmib_e2e_watch_save(array('sustained_mb' => '100', 'sustained_time' => '30m') + $fields);
+	$rule = hmib_e2e_watch_rules()[0];
+	expect(array((int) $rule['rapid_percent'], (int) $rule['baseline_percent'], (int) $rule['baseline_learn']))->toBe(array(0, 0, 0));
+
+	$path = 'hmib_watch.php?action=edit&header=false&id=' . $rule['id'];
+	$edit = hmib_e2e_watch_page($path);
+	hmib_e2e_assert_clean($edit);
+	expect($edit['body'])->not->toMatch("/id='(rapid|baseline)'[^>]* checked/")->not->toContain('Memory Baselines');
+	// what a tick starts with
+	expect($edit['body'])->toMatch("/id='rapid_percent'[^>]*value='10'/")->toMatch("/id='rapid_time'[^>]*value='1h'/")
+		->toMatch("/id='baseline_percent'[^>]*value='20'/")->toMatch("/id='baseline_learn'[^>]*value='7d'/");
+
+	hmib_e2e_watch_save(array('id' => $rule['id'], 'rapid' => 'on', 'baseline' => 'on') + $fields);
+	expect(array_map('strval', array_slice(hmib_e2e_watch_rules()[0], -10)))->toBe(array('rapid_percent' => '15', 'rapid_min_mb' => '0', 'rapid_time' => '7200', 'rapid_severity' => 'major', 'rapid_manual' => '',
+		'baseline_percent' => '25', 'baseline_min_mb' => '100', 'baseline_time' => '2700', 'baseline_learn' => '1209600', 'baseline_severity' => 'minor'));
+
+	$edit = hmib_e2e_watch_page($path);
+	hmib_e2e_assert_clean($edit);
+	expect($edit['body'])->toMatch("/id='rapid'[^>]* checked/")->toMatch("/id='baseline'[^>]* checked/")->not->toMatch("/id='rapid_manual'[^>]* checked/")
+		->toMatch("/id='rapid_min_mb'[^>]*value=''/")->toContain('Memory Baselines')->toContain('No baselines yet');
+
+	expect(hmib_e2e_watch_page()['text'])->toContain('Up 15% in 2h; 25% above baseline for 45m');
+});
+
+it('shows where the baseline of each Device stands', function (string $state, string $text) {
+	hmib_e2e_watch_baseline($state === 'outdated' ? 'ready' : $state);
+
+	if ($state === 'outdated') {
+		hmib_test_sql("UPDATE plugin_hmib_watch SET name = 'nginx'");
+	}
+
+	hmib_test_sql("UPDATE plugin_hmib_watch_baseline SET changed_by = '<i>sean</i>', changed = 1700000000, previous_kb = 409600");
+
+	$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=90');
+	hmib_e2e_assert_clean($edit);
+	expect($edit['text'])->toContain($text)->toContain('600 MB')->toContain('before 400 MB')->toContain('<b>web</b>');
+	expect($edit['body'])->not->toContain('<b>web</b>')->not->toContain('<i>sean</i>');
+	expect(substr_count($edit['text'], '490 to 510 MB'))->toBe($state === 'learning' ? 0 : 1);
+})->with(array(
+	'learning' => array('learning', 'Learning, 50% done'),
+	'ready'    => array('ready', '500 MB'),
+	'rising'   => array('rising', 'Still climbing while learned'),
+	'outdated' => array('outdated', 'Out of date'),
+));
+
+it('learns a baseline again only after a confirmation', function () {
+	hmib_e2e_watch_baseline();
+
+	$confirm = hmib_e2e_watch_baseline_post(array('drp_action' => '4', 'chk_9001' => 'on'));
+	hmib_e2e_assert_clean($confirm);
+	expect($confirm['text'])->toContain('<b>web</b>: baseline 500 MB, now 600 MB')->toContain('in 7d');
+	expect($confirm['body'])->toContain("name='selected_items'");
+	expect(hmib_e2e_watch_baseline_row()['state'])->toBe('ready');
+
+	$done = hmib_e2e_watch_baseline_post(array('drp_action' => '4', 'selected_items' => serialize(array('9001'))));
+	expect($done['headers']['location'])->toBe(array('hmib_watch.php?header=false&action=edit&id=90'));
+
+	$row = hmib_e2e_watch_baseline_row();
+	expect(array($row['state'], (int) $row['previous_kb'], $row['changed_by']))->toBe(array('learning', 512000, 'hmibe2eadmin'));
+	expect(hmib_e2e_watch_open_alarms())->toBe(0);
+});
+
+it('names a Device without a baseline yet in the confirmation', function () {
+	hmib_e2e_watch_baseline('learning');
+
+	$confirm = hmib_e2e_watch_baseline_post(array('drp_action' => '4', 'chk_9001' => 'on'));
+	hmib_e2e_assert_clean($confirm);
+	expect($confirm['text'])->toContain('no baseline yet, now 600 MB');
+
+	// nothing chosen
+	expect(hmib_e2e_watch_baseline_post(array('drp_action' => '4'))['headers']['location'])->toBe(array('hmib_watch.php?header=false&action=edit&id=90'));
+});
+
+it('accepts a baseline and clears an alarm, going back to where it was asked for', function () {
+	hmib_e2e_watch_baseline('rising');
+	hmib_e2e_watch_baseline_post(array('drp_action' => '5', 'selected_items' => serialize(array('9001'))));
+	expect(hmib_e2e_watch_baseline_row()['state'])->toBe('ready');
+	expect(hmib_e2e_watch_open_alarms())->toBe(2);
+
+	// the link of the Alarms view only asks
+	$confirm = hmib_e2e_watch_page('hmib_watch.php?action=baseline&from=alarms&drp_action=6&rule_id=90&host_id=9001');
+	hmib_e2e_assert_clean($confirm);
+	expect($confirm['text'])->toContain('close the alarms');
+	expect(hmib_e2e_watch_open_alarms())->toBe(2);
+
+	$done = hmib_e2e_watch_baseline_post(array('drp_action' => '6', 'from' => 'alarms', 'selected_items' => serialize(array('9001'))));
+	expect($done['headers']['location'])->toBe(array('hmib.php?action=events&view=alarms&header=false'));
+	expect(hmib_e2e_watch_open_alarms())->toBe(0);
+	expect((int) hmib_e2e_watch_baseline_row()['cleared_kb'])->toBe(614400);
+	expect((int) hmib_e2e_watch_baseline_row()['kb'])->toBe(512000);
+});
+
+it('changes no baseline on a GET, without a token or without the right', function () {
+	hmib_e2e_watch_baseline();
+	$items = serialize(array('9001'));
+
+	hmib_e2e_watch_page('hmib_watch.php?action=baseline&drp_action=4&rule_id=90&selected_items=' . rawurlencode($items));
+	hmib_e2e_watch_baseline_post(array('drp_action' => '4', 'selected_items' => $items), 'admin', false);
+	hmib_e2e_watch_baseline_post(array('drp_action' => '4', 'selected_items' => $items), 'viewer');
+
+	expect(hmib_e2e_watch_baseline_row()['state'])->toBe('ready');
+	expect(hmib_e2e_watch_open_alarms())->toBe(2);
+});
+
+it('goes back without a change when the choice makes no sense', function (array $fields, string $location) {
+	hmib_e2e_watch_baseline('ready', array('baseline_percent' => $fields['percent'] ?? 20));
+	unset($fields['percent']);
+
+	$response = hmib_e2e_watch_baseline_post($fields + array('drp_action' => '4', 'selected_items' => serialize(array('9001'))));
+
+	expect($response['headers']['location'])->toBe(array($location));
+	expect(hmib_e2e_watch_baseline_row()['state'])->toBe('ready');
+	expect(hmib_e2e_watch_open_alarms())->toBe(2);
+})->with(array(
+	'unknown Device'   => array(array('selected_items' => serialize(array('9999'))), 'hmib_watch.php?header=false&action=edit&id=90'),
+	'broken list'      => array(array('selected_items' => 'x'), 'hmib_watch.php?header=false&action=edit&id=90'),
+	'unknown action'   => array(array('drp_action' => '9'), 'hmib_watch.php?header=false'),
+	'unknown rule'     => array(array('rule_id' => '91', 'from' => 'alarms'), 'hmib.php?action=events&view=alarms&header=false'),
+	'check turned off' => array(array('percent' => 0), 'hmib_watch.php?header=false'),
+));
+
+it('does not touch the baseline of a Device the admin may not see', function () {
+	hmib_e2e_watch_baseline();
+	hmib_test_sql("UPDATE user_auth SET policy_hosts = 2, policy_graphs = 2, policy_graph_templates = 2, policy_trees = 2 WHERE username = 'hmibe2eadmin'");
+
+	try {
+		hmib_e2e_watch_baseline_post(array('drp_action' => '4', 'selected_items' => serialize(array('9001'))));
+		hmib_e2e_watch_action(4, 90);
+		$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=90');
+	} finally {
+		hmib_test_sql("UPDATE user_auth SET policy_hosts = 1, policy_graphs = 1, policy_graph_templates = 1, policy_trees = 1 WHERE username = 'hmibe2eadmin'");
+	}
+
+	expect(hmib_e2e_watch_baseline_row()['state'])->toBe('ready');
+	expect($edit['text'])->not->toContain('<b>web</b>');
+});
+
+it('rebaselines whole rules from the list, and drops the baselines of a deleted one', function () {
+	hmib_e2e_watch_baseline();
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name) VALUES (95, 'plainproc')");
+
+	$confirm = hmib_e2e_watch_baseline_post(array('action' => 'actions', 'drp_action' => '4', 'chk_90' => 'on', 'chk_95' => 'on'));
+	hmib_e2e_assert_clean($confirm);
+	expect($confirm['text'])->toContain('java')->not->toContain('plainproc');
+
+	expect(hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_watch.php', array('action' => 'actions', 'drp_action' => '4', 'chk_95' => 'on'))['status'])->toBe(302);
+	expect(hmib_e2e_watch_page()['body'])->toContain('None of the selected Watch Rules has a baseline');
+
+	hmib_e2e_watch_action(4, 90);
+	expect(hmib_e2e_watch_baseline_row()['state'])->toBe('learning');
+	expect(hmib_e2e_watch_open_alarms())->toBe(0);
+
+	hmib_e2e_watch_action(3, 90);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_watch_baseline')->fetchColumn())->toBe(1);
+	hmib_e2e_watch_action(1, 90);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_watch_baseline')->fetchColumn())->toBe(0);
+});
+
+it('shows the advanced options by itself only when one of them is in use', function () {
+	$shown = "/id='advanced'[^>]* checked/";
+	$check = array('sustained_mb' => '100', 'sustained_time' => '30m', 'memory_warmup' => '1d');
+	$new   = 'hmib_watch.php?action=edit&header=false';
+
+	expect(hmib_e2e_watch_page($new)['body'])->toContain("id='advanced'")->not->toMatch($shown);
+
+	hmib_e2e_watch_save($check);
+	$id = hmib_e2e_watch_rules()[0]['id'];
+	expect(hmib_e2e_watch_page($new . '&id=' . $id)['body'])->not->toMatch($shown);
+
+	// a check that is off does not count
+	hmib_e2e_watch_save(array('id' => $id, 'growth_severity' => 'critical') + $check);
+	expect(hmib_e2e_watch_page($new . '&id=' . $id)['body'])->not->toMatch($shown);
+
+	hmib_e2e_watch_save(array('id' => $id, 'sustained_severity' => 'minor') + $check);
+	expect(hmib_e2e_watch_page($new . '&id=' . $id)['body'])->toMatch($shown);
+
+	// a refused value must be in sight
+	hmib_e2e_watch_save(array('id' => $id, 'memory_warmup' => 'soon') + $check);
+	expect(hmib_e2e_watch_page($new . '&id=' . $id)['body'])->toMatch($shown)->toMatch("/id='memory_warmup'[^>]*value='soon'/");
+});
+
+it('hides the email addresses while Alarm Manager is enabled, and keeps them', function () {
+	hmib_e2e_watch_save(array('email' => 'web@example.com'));
+	$path = 'hmib_watch.php?action=edit&header=false&id=' . hmib_e2e_watch_rules()[0]['id'];
+	expect(hmib_e2e_watch_page($path)['body'])->toContain("id='row_email'");
+
+	hmib_test_sql("INSERT INTO plugin_config (directory, name, status, version) VALUES ('alarmmanager', 'Alarm Manager', 1, '1.0.3')");
+
+	try {
+		$edit = hmib_e2e_watch_page($path);
+	} finally {
+		hmib_test_sql("DELETE FROM plugin_config WHERE directory = 'alarmmanager'");
+	}
+
+	expect($edit['body'])->not->toContain("id='row_email'")->toMatch("/type='hidden'[^>]*name='email'[^>]*value='web@example.com'/")->toContain('sent to Alarm Manager');
 });
