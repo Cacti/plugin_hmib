@@ -213,7 +213,7 @@ function hmib_setup_table(): void {
 		(13,'.1.3.6.1.4.1.311.1.1.3.1.3', 'Windows Version 5.2','Windows 2003 DC','2003'),
 		(14,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 5.2','Windows 2003 Server','2003'),
 		(16,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 6.2','Windows 2012 Server','2012'),
-		(17,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 6.3','Windows 2016 Server','2016'),
+		(17,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 6.3','Windows 2012 R2 Server','2012R2'),
 		(18,'.1.3.6.1.4.1.8072.3.2.10', 'Linux','Linux','Linux'),
 		(19,'.1.3.6.1.4.1.8072.3.2.10', 'Linux%gentoo%','Gentoo Linux','Gentoo'),
 		(20,'.1.3.6.1.4.1.8072.3.2.10', 'Linux%ubuntu%','Ubuntu','ubuntu'),
@@ -226,6 +226,8 @@ function hmib_setup_table(): void {
 		(27,'.1.3', 'UCOS','Cisco Unity','CUC'),
 		(28,'.1.3.6.1.4.1.2.3.1.2.1.1.3', 'IBM%AIX%06.01%','AIX','6.1'),
 		(29,'', 'VMware ESXi','VMware ESXi','ESXi');");
+
+	hmib_os_types_setup();
 
 	db_execute("INSERT INTO `plugin_hmib_types` VALUES
 		(1,'.1.3.6.1.2.1.25.3.1.12','Co-Processor'),
@@ -346,6 +348,65 @@ function hmib_convert_innodb(): array {
 	}
 
 	return $converted;
+}
+
+/**
+ * Adds the current operating systems to the OS types: Windows 10, 11 and
+ * Server 2016 to 2025, the common Linux distributions, the BSDs, macOS,
+ * Solaris and AIX 7. The collector gives each Device the last type, in id
+ * order, that matches it, so the rows are appended after the existing types,
+ * each one after the more generic rows it refines. Rows whose sysObjectID and
+ * sysDescrMatch already exist are skipped. Also renames the stock 'Windows
+ * Version 6.3' type, which matches Windows Server 2012 R2, not 2016, unless an
+ * administrator has renamed it. Called from hmib_setup_table() and once on
+ * upgrade from a version before 4.1.0.
+ *
+ * @return void
+ */
+function hmib_os_types_setup(): void {
+	$windows = '.1.3.6.1.4.1.311.1.1.3.1';
+	$linux   = '.1.3.6.1.4.1.8072.3.2.10';
+	$aix     = '.1.3.6.1.4.1.2.3.1.2.1.1.3';
+
+	// sysObjectID prefix, sysDescr pattern, name, version
+	$types = [
+		// The SNMP service reports Version 6.3 from 2012 R2 on, so only the build tells them apart.
+		[$windows, 'Windows Version 6.3 (Build 14393', 'Windows 2016 Server', '2016'],
+		[$windows, 'Windows Version 6.3 (Build 17763', 'Windows 2019 Server', '2019'],
+		[$windows, 'Windows Version 6.3 (Build 20348', 'Windows 2022 Server', '2022'],
+		[$windows, 'Windows Version 6.3 (Build 26100', 'Windows 2025 Server', '2025'],
+		// After the servers: Windows 10 LTSC and Windows 11 24H2 share their builds.
+		[$windows . '.1', 'Windows Version 6.3 (Build 1', 'Windows 10', '10'],
+		[$windows . '.1', 'Windows Version 6.3 (Build 2', 'Windows 11', '11'],
+		[$linux, 'Linux%Debian%', 'Debian', 'Debian'],
+		[$linux, 'Linux%.el7%', 'RHEL/CentOS 7', '7'],
+		[$linux, 'Linux%.el8%', 'RHEL/Rocky/Alma 8', '8'],
+		[$linux, 'Linux%.el9%', 'RHEL/Rocky/Alma 9', '9'],
+		[$linux, 'Linux%.el10%', 'RHEL/Rocky/Alma 10', '10'],
+		[$linux, 'Linux%uek%', 'Oracle Linux', 'OL'],
+		[$linux, 'Linux%amzn2%', 'Amazon Linux 2', '2'],
+		[$linux, 'Linux%amzn2023%', 'Amazon Linux 2023', '2023'],
+		[$linux, 'Linux%-default%', 'SUSE', 'SUSE'],
+		[$linux, 'Linux%-pve%', 'Proxmox VE', 'PVE'],
+		['.1.3', 'FreeBSD', 'FreeBSD', 'FreeBSD'],
+		['.1.3', 'pfSense', 'pfSense', 'pfSense'],
+		['.1.3', 'TrueNAS', 'TrueNAS', 'TrueNAS'],
+		['.1.3', 'Darwin', 'macOS', 'macOS'],
+		['.1.3', 'SunOS', 'Solaris', 'Solaris'],
+		[$aix, 'IBM%AIX%07.01%', 'AIX', '7.1'],
+		[$aix, 'IBM%AIX%07.02%', 'AIX', '7.2'],
+		[$aix, 'IBM%AIX%07.03%', 'AIX', '7.3'],
+	];
+
+	db_execute_prepared('INSERT IGNORE INTO `plugin_hmib_hrSystemTypes` (sysObjectID, sysDescrMatch, name, version) VALUES ' .
+		implode(', ', array_fill(0, cacti_sizeof($types), '(?, ?, ?, ?)')),
+		array_merge(...$types));
+
+	db_execute("UPDATE `plugin_hmib_hrSystemTypes`
+		SET name = 'Windows 2012 R2 Server', version = '2012R2'
+		WHERE sysObjectID = '.1.3.6.1.4.1.311.1.1.3.1.2'
+		AND sysDescrMatch = 'Windows Version 6.3'
+		AND name = 'Windows 2016 Server'");
 }
 
 /**

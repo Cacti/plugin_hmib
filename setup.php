@@ -244,6 +244,11 @@ function hmib_check_upgrade(): void {
 		hmib_processes_setup();
 		hmib_thold_templates_import();
 
+		// Once only, so a default OS type an administrator deleted stays deleted.
+		if (version_compare((string) $old, '4.1.0', '<')) {
+			hmib_os_types_setup();
+		}
+
 		// Due checks use each Device's last attempt, so these are unused.
 		foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
 			db_execute_prepared('DELETE FROM settings WHERE name = ?', ['hmib_' . $collector . '_lastrun']);
