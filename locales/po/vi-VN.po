@@ -2165,8 +2165,14 @@ msgid "%d Minutes"
 msgstr "%d phút"
 
 #: setup.php
-msgid "Management"
-msgstr "Sự quản lý"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Nhập"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2239,6 +2245,9 @@ msgstr "(Sửa)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Đồ thị máy chủ MIB"
+
+#~ msgid "Management"
+#~ msgstr "Sự quản lý"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Chọn hành động:"
