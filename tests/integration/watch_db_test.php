@@ -190,6 +190,66 @@ it('emails alarms while Alarm Manager is not enabled, and their recovery also af
 	}
 });
 
+it('sends a recovery only where the alarm was sent, whichever of its events that was', function () {
+	hmib_fx_host(9001, 'one');
+	$host  = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+	$apply = fn (string $subject, ?string $want) => hmib_alarm_apply($host, 'storage', $subject, $want, array('summary' => 'disk ' . $subject));
+	$send  = fn () => hmib_alarms_dispatch(1, fn () => array('status' => 'accepted'), fn () => false);
+	$state = fn (string $subject) => hmib_test_sql('SELECT o.state FROM plugin_hmib_alarm_outbox AS o INNER JOIN plugin_hmib_alarms AS a ON a.id = o.alarm_id WHERE a.subject = ? ORDER BY o.id', array($subject))->fetchAll(PDO::FETCH_COLUMN);
+	$am    = function (bool $on) {
+		$GLOBALS['__test_disabled_plugins'] = $on ? array() : array('alarmmanager');
+	};
+
+	try {
+		$GLOBALS['__test_mails'] = $GLOBALS['__test_mail_errors'] = array();
+
+		// The mail server is down for a day: nobody heard of disk a.
+		$am(false);
+		$GLOBALS['__test_config']['hmib_alert_email'] = 'ops@example.com';
+		$GLOBALS['__test_mail_errors'] = array('ops@example.com' => 'down');
+		$apply('a', 'major');
+		hmib_test_sql('UPDATE plugin_hmib_alarm_outbox SET created = NOW() - INTERVAL 2 DAY');
+		$send();
+		$GLOBALS['__test_mails'] = $GLOBALS['__test_mail_errors'] = array();
+		$apply('a', null);
+		$send();
+		expect($state('a'))->toBe(array('failed', 'skipped'));
+		expect($GLOBALS['__test_mails'])->toBe(array());
+
+		// Raises nobody was told of; the update of disk b is emailed, that of disk c goes to Alarm Manager.
+		$GLOBALS['__test_config']['hmib_alert_email'] = '';
+		$apply('b', 'major');
+		$apply('c', 'major');
+		$send();
+		$GLOBALS['__test_config']['hmib_alert_email'] = 'ops@example.com';
+		$apply('b', 'critical');
+		$send();
+		$am(true);
+		$apply('c', 'critical');
+		$send();
+
+		// Retention must not drop the updates that tell where the open alarms went.
+		hmib_test_sql('UPDATE plugin_hmib_alarm_outbox SET updated = NOW() - INTERVAL 60 DAY');
+		hmib_alarms_prune(30);
+
+		$apply('b', null);
+		$send();
+		expect($state('b'))->toBe(array('skipped', 'emailed', 'emailed'));
+
+		$am(false);
+		$apply('c', null);
+		$send();
+		expect($state('c'))->toBe(array('skipped', 'delivered', 'pending'));
+
+		$am(true);
+		$send();
+		expect($state('c'))->toBe(array('skipped', 'delivered', 'delivered'));
+	} finally {
+		$GLOBALS['__test_disabled_plugins'] = array();
+		unset($GLOBALS['__test_mails'], $GLOBALS['__test_mail_errors']);
+	}
+});
+
 it('emails a rule to its own addresses, and a failure there does not hold up other rules', function () {
 	hmib_fx_host(9001, 'one');
 	hmib_test_watch_insert(1, 0, 0);

@@ -611,8 +611,11 @@ function hmib_watch_memory_judge(array $rule, int $host_id, array $processes, ?a
 		'restarted' => (int) $stored['restarted'],
 	], $reading['pids'], $now);
 
-	if ($stored !== null && $state['since'] !== (int) $stored['since']) {
+	$restart = $stored !== null && $state['since'] !== (int) $stored['since'];
+
+	if ($restart) {
 		hmib_watch_memory_forget($rule_id, $host_id);
+		$raised = [];
 	}
 
 	$warm = $now >= $state['since'] + (int) $rule['memory_warmup'];
@@ -697,7 +700,8 @@ function hmib_watch_memory_judge(array $rule, int $host_id, array $processes, ?a
 		}
 	}
 
-	return $verdicts;
+	// The open alarms were about the process before, unless the new one meets the condition already.
+	return $restart ? array_filter($verdicts, fn (array $verdict): bool => $verdict['met']) + $ended(__('%s was restarted', $rule['name'], 'hmib')) : $verdicts;
 }
 
 /**

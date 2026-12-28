@@ -255,6 +255,23 @@ it('recovers on a restart, forgets the history and warms up again', function () 
 	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered', 'memory_sustained:raised'));
 });
 
+it('recovers on a restart without a warm-up too, and measures the new process at once', function () {
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 120, 'growth_percent' => 20, 'growth_period' => 7200, 'repeated_mb' => 100, 'repeated_count' => 100, 'repeated_window' => 86400));
+	hmib_test_memory_replay(0, 7200, 60, fn (int $at) => 150 + $at / 60);
+	expect(hmib_test_memory_transitions())->toEqualCanonicalizing(array('memory_growth:raised', 'memory_sustained:raised', 'memory_repeated:raised'));
+
+	hmib_test_memory_collect(7260, array(77 => 150));
+	expect(array_slice(hmib_test_memory_transitions(), 3))->toEqualCanonicalizing(array('memory_growth:recovered', 'memory_sustained:recovered', 'memory_repeated:recovered'));
+	expect(hmib_test_memory_alarm()['summary'])->toContain('was restarted');
+	expect(hmib_test_memory_count('plugin_hmib_watch_history'))->toBe(1);
+	expect(hmib_test_memory_count('plugin_hmib_watch_breaches'))->toBe(1);
+
+	hmib_test_memory_collect(7320, array(77 => 150));
+	expect(hmib_test_memory_transitions())->toHaveCount(6);
+	hmib_test_memory_collect(7380, array(77 => 150));
+	expect(array_slice(hmib_test_memory_transitions(), 6))->toBe(array('memory_sustained:raised'));
+});
+
 it('recovers when the process stops, and an open alarm outlasts a lost history', function () {
 	hmib_test_memory_insert(array('memory_warmup' => 600, 'sustained_mb' => 100, 'sustained_time' => 60));
 	hmib_test_memory_replay(0, 660, 60, fn () => 150);

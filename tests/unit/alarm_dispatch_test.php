@@ -45,7 +45,7 @@ function hmib_test_pending(array $rows): void {
 
 // The stored state of the raise that precedes an updated or recovered row.
 function hmib_test_raise_state(string $state): void {
-	hmib_test_mock_db('db_fetch_cell_prepared', "transition = 'raised'", $state);
+	hmib_test_mock_db('db_fetch_row_prepared', "transition = 'raised'", array('id' => 0, 'state' => $state));
 }
 
 /** @return array<int, array> Outbox outcome writes: state, attempts, last_error, id. */

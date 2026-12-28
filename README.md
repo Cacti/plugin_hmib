@@ -543,7 +543,7 @@ that Alarm Manager has open waits up to 24 hours for it to be enabled again.
 **Maintenance.**  With the maint plugin enabled, alerts of a Device in a
 maintenance window are not sent and the Alarms view shows them as Suppressed.
 A problem that is still there when the window ends is raised again.  A recovery
-is sent when its alert was delivered.
+is sent only when its alert was, and the same way.
 
 The Process Events tab's Alarms view lists open alarms first, then recently
 closed ones, limited to the Devices you may see.  The Device Dashboard has an

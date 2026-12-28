@@ -652,33 +652,42 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 
 		// An update or recovery follows its raise: suppressed only if that was.
 		if ($row['transition'] === 'recovered' || $row['transition'] === 'updated') {
-			$raise = db_fetch_cell_prepared("SELECT state FROM plugin_hmib_alarm_outbox
+			$raised = db_fetch_row_prepared("SELECT id, state FROM plugin_hmib_alarm_outbox
 				WHERE alarm_id = ? AND transition = 'raised' AND id < ?
 				ORDER BY id DESC
 				LIMIT 1", [$row['alarm_id'], $row['id']]);
 		} else {
-			$raise = '';
+			$raised = [];
+		}
+
+		$raise = $raised['state'] ?? '';
+
+		// How the alarm was first sent, 'delivered' or 'emailed': by its raise or by an update after it. Empty when it was not.
+		$channel = in_array($raise, ['delivered', 'emailed'], true) ? $raise : '';
+
+		if ($raise !== '' && $raise !== 'suppressed' && $channel === '') {
+			$channel = (string) db_fetch_cell_prepared("SELECT state FROM plugin_hmib_alarm_outbox
+				WHERE alarm_id = ? AND transition = 'updated' AND state IN ('delivered', 'emailed') AND id > ? AND id < ?
+				ORDER BY id
+				LIMIT 1", [$row['alarm_id'], $raised['id'], $row['id']]);
 		}
 
 		$quiet = ($rules[$row['alarm_id']]['notify'] ?? 'on') === '';
 		$email = ($rules[$row['alarm_id']]['email'] ?? '') ?: $default;
 
-		// A recovery is sent when Alarm Manager heard of the alarm: by its raise, or by an update after it.
-		if ($row['transition'] === 'recovered' && ($quiet || $raise === 'skipped')) {
-			$quiet = !in_array($raise, ['delivered', 'emailed'], true) && (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM plugin_hmib_alarm_outbox
-				WHERE alarm_id = ? AND transition = 'updated' AND state IN ('delivered', 'emailed') AND id < ?
-				AND id > (SELECT MAX(id) FROM plugin_hmib_alarm_outbox WHERE alarm_id = ? AND transition = 'raised' AND id < ?)",
-				[$row['alarm_id'], $row['id'], $row['alarm_id'], $row['id']]) === 0;
+		// A recovery is sent only when the alarm was. Without its raise on record that is unknown, so it is sent.
+		if ($row['transition'] === 'recovered' && ($quiet || $raise !== '')) {
+			$quiet = $channel === '';
 		}
 
 		// What Alarm Manager has open stays with it, also while it is disabled for an upgrade.
-		$by_email = $email !== '' && ($raise === 'emailed' || (!$enabled && $raise !== 'delivered'));
+		$by_email = $email !== '' && ($channel === 'emailed' || (!$enabled && $channel !== 'delivered'));
 
 		if ($raise === 'suppressed' || ($row['transition'] !== 'recovered' && $in_maint((int) $row['host_id']))) {
 			$state = 'suppressed';
 		} elseif ($quiet) {
 			$state = 'skipped';
-		} elseif (!$enabled && $raise === 'delivered' && $row['transition'] === 'recovered' && time() - (int) $row['created_ts'] < 86400) {
+		} elseif (!$enabled && $channel === 'delivered' && $row['transition'] === 'recovered' && time() - (int) $row['created_ts'] < 86400) {
 			// Alarm Manager has this alarm open: wait for it to come back.
 			$state = 'pending';
 		} elseif ($by_email && isset($no_mail[$email])) {
@@ -800,8 +809,8 @@ function hmib_alarms_fail_orphans(): int {
 
 /**
  * Deletes finished outbox rows older than the retention. Alarm rows are never
- * deleted. A raise is kept while its alarm is open or has rows still to send:
- * the dispatcher reads it.
+ * deleted. Raises and updates are kept while their alarm is open or has rows still
+ * to send: the dispatcher reads from them where the alarm was sent.
  *
  * @param int $days Days to keep; 0 keeps them all.
  *
@@ -811,9 +820,9 @@ function hmib_alarms_prune(int $days): void {
 	if ($days > 0) {
 		db_execute_prepared("DELETE o FROM plugin_hmib_alarm_outbox AS o
 			LEFT JOIN plugin_hmib_alarms AS a
-			ON a.id = o.alarm_id AND a.status = 'raised' AND o.transition = 'raised'
+			ON a.id = o.alarm_id AND a.status = 'raised' AND o.transition IN ('raised', 'updated')
 			LEFT JOIN plugin_hmib_alarm_outbox AS p
-			ON p.alarm_id = o.alarm_id AND p.state = 'pending' AND o.transition = 'raised'
+			ON p.alarm_id = o.alarm_id AND p.state = 'pending' AND o.transition IN ('raised', 'updated')
 			WHERE o.state IN ('delivered', 'emailed', 'suppressed', 'skipped', 'failed')
 			AND o.updated < NOW() - INTERVAL ? DAY
 			AND a.id IS NULL AND p.id IS NULL", [$days]);
