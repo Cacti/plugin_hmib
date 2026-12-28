@@ -356,10 +356,11 @@ function hmib_convert_innodb(): array {
  * Solaris and AIX 7. The collector gives each Device the last type, in id
  * order, that matches it, so the rows are appended after the existing types,
  * each one after the more generic rows it refines. Rows whose sysObjectID and
- * sysDescrMatch already exist are skipped. Also renames the stock 'Windows
- * Version 6.3' type, which matches Windows Server 2012 R2, not 2016, unless an
- * administrator has renamed it. Called from hmib_setup_table() and once on
- * upgrade from a version before 4.1.0.
+ * sysDescrMatch already exist are kept, and moved after the new rows that must
+ * come before them, with the Devices and watch rules of their type. Also
+ * renames the stock 'Windows Version 6.3' type, which matches Windows Server
+ * 2012 R2, not 2016, unless an administrator has renamed it. Called from
+ * hmib_setup_table() and once on upgrade from a version before 4.1.0.
  *
  * @return void
  */
@@ -401,6 +402,33 @@ function hmib_os_types_setup(): void {
 	db_execute_prepared('INSERT IGNORE INTO `plugin_hmib_hrSystemTypes` (sysObjectID, sysDescrMatch, name, version) VALUES ' .
 		implode(', ', array_fill(0, cacti_sizeof($types), '(?, ?, ?, ?)')),
 		array_merge(...$types));
+
+	// A type that was there already keeps its id, which may come before a more generic
+	// one added now: each one out of order moves to the end, and what refers to it with it.
+	// shortcut: a type an administrator added after a moved one, to refine it, now comes
+	// before it; move those along too if that turns up.
+	$max  = (int) db_fetch_cell('SELECT MAX(id) FROM plugin_hmib_hrSystemTypes');
+	$next = $max;
+	$last = 0;
+
+	foreach ($types as $type) {
+		$id = (int) db_fetch_cell_prepared('SELECT id FROM plugin_hmib_hrSystemTypes WHERE sysObjectID = ? AND sysDescrMatch = ?', array_slice($type, 0, 2));
+
+		if ($id > 0 && $id < $last) {
+			$next++;
+			db_execute_prepared('UPDATE plugin_hmib_hrSystemTypes SET id = ? WHERE id = ?', [$next, $id]);
+			db_execute_prepared('UPDATE plugin_hmib_hrSystem SET host_type = ? WHERE host_type = ?', [$next, $id]);
+			db_execute_prepared('UPDATE plugin_hmib_watch SET host_type_id = ? WHERE host_type_id = ?', [$next, $id]);
+			$id = $next;
+		}
+
+		$last = max($last, $id);
+	}
+
+	// MySQL 5.7 leaves the counter below an id set by UPDATE; a value under the largest id sets it past that.
+	if ($next > $max) {
+		db_execute('ALTER TABLE `plugin_hmib_hrSystemTypes` AUTO_INCREMENT = 1');
+	}
 
 	db_execute("UPDATE `plugin_hmib_hrSystemTypes`
 		SET name = 'Windows 2012 R2 Server', version = '2012R2'
