@@ -52,7 +52,7 @@ it('binds the stored match patterns when assigning a type', function () {
 
 	expect($updates)->toHaveCount(1);
 	expect($updates[0]['fn'])->toBe('db_execute_prepared');
-	expect($updates[0]['params'])->toBe(array('4', '%.1.3.6.1.4.1.8072%', "%it's a 'quote'%"));
+	expect($updates[0]['params'])->toBe(array('4', '.1.3.6.1.4.1.8072%', "%it's a 'quote'%"));
 });
 
 it('never places a stored pattern in the SQL text', function () {

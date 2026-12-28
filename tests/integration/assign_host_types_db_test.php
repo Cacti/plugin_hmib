@@ -9,11 +9,11 @@
 
 /*
  * Runs hmib_assign_host_types() against a real Cacti schema in MariaDB and
- * compares the result with the loop rescan_types() used before it: for each
- * distinct sysObjectID and sysDescr pair of the unclassified devices, try the
- * stored types in order and stop at the first one that changes a row. That
- * loop is kept here as the reference, with the stored types read in id order.
- * The fixtures come from the seeded generator in tests/support/prng.php.
+ * compares the result with the poller's rule (poller_hmib.php): every stored
+ * type, in id order, overwrites the type of the devices it matches, so the last
+ * match wins. That loop is kept here as the reference, applied to the devices
+ * that had no type. The fixtures come from the seeded generator in
+ * tests/support/prng.php.
  *
  * The connection comes from HMIB_TEST_DB_HOST, HMIB_TEST_DB_PORT,
  * HMIB_TEST_DB_USER, HMIB_TEST_DB_PASS and HMIB_TEST_DB_NAME, then from the
@@ -144,26 +144,22 @@ function hmib_assign_types() {
 	hmib_assign_host_types();
 }
 
-/** The reference: one UPDATE per stored type for each distinct reported pair. */
+/** The reference: the poller's loop, applied to the devices that had no type. */
 function hmib_assign_run_reference() {
-	$count   = 0;
-	$pairs   = hmib_assign_sql("SELECT DISTINCT sysObjectID, sysDescr, host_type FROM plugin_hmib_hrSystem WHERE sysObjectID != '' AND sysDescr != '' AND host_type = 0")->fetchAll();
-	$known   = hmib_assign_sql('SELECT id, sysDescrMatch, sysObjectID FROM plugin_hmib_hrSystemTypes ORDER BY id')->fetchAll();
-	$update  = hmib_assign_pdo()->prepare('UPDATE plugin_hmib_hrSystem SET host_type = ?
-		WHERE host_type = 0 AND sysObjectID LIKE ? AND sysDescr LIKE ?');
+	$unclassified = hmib_assign_sql('SELECT host_id FROM plugin_hmib_hrSystem WHERE host_type = 0')->fetchAll(PDO::FETCH_COLUMN);
+	$known        = hmib_assign_sql('SELECT id, sysDescrMatch, sysObjectID FROM plugin_hmib_hrSystemTypes ORDER BY id')->fetchAll();
 
-	foreach ($pairs as $pair) {
-		foreach ($known as $type) {
-			$update->execute(array($type['id'], '%' . $type['sysObjectID'] . '%', '%' . $type['sysDescrMatch'] . '%'));
-			$count++;
-
-			if ($update->rowCount() > 0) {
-				break;
-			}
-		}
+	if (!count($unclassified)) {
+		return;
 	}
 
-	return $count;
+	$update = hmib_assign_pdo()->prepare('UPDATE plugin_hmib_hrSystem SET host_type = ?
+		WHERE host_id IN (' . implode(', ', array_fill(0, count($unclassified), '?')) . ')
+		AND sysDescr LIKE ? AND sysObjectID LIKE ?');
+
+	foreach ($known as $type) {
+		$update->execute(array_merge(array($type['id']), $unclassified, array('%' . $type['sysDescrMatch'] . '%', $type['sysObjectID'] . '%')));
+	}
 }
 
 /** A reproducible fixture of stored types and devices. */
@@ -250,7 +246,7 @@ afterEach(function () {
 	}
 });
 
-it('classifies the unclassified devices exactly as the per-pair loop did, for 150 random fixtures', function (string $mode) {
+it('classifies the unclassified devices exactly as the poller would, for 150 random fixtures', function (string $mode) {
 	hmib_assign_sql('SET SESSION sql_mode = ?', array($mode));
 
 	for ($seed = 1; $seed <= 150; $seed++) {
@@ -286,7 +282,7 @@ it('assigns something in most random fixtures, so the comparison is not vacuous'
 	expect($assigned)->toBeGreaterThan(120);
 });
 
-it('leaves a device that has a type alone and gives the first matching type to the rest', function () {
+it('leaves a device that has a type alone and gives the last matching type to the rest', function () {
 	hmib_assign_load(array(
 		'types' => array(array(2, '.1.3', 'Linux'), array(1, '.1.3.6', 'Linux')),
 		'hosts' => array(1 => array(0, '.1.3.6.1', 'Linux box'), 2 => array(9, '.1.3.6.1', 'Linux box'), 3 => array(0, '.9', 'Plan 9')),
@@ -294,10 +290,10 @@ it('leaves a device that has a type alone and gives the first matching type to t
 
 	hmib_assign_run_new();
 
-	expect(hmib_assign_result())->toBe(array(1 => 1, 2 => 9, 3 => 0));
+	expect(hmib_assign_result())->toBe(array(1 => 2, 2 => 9, 3 => 0));
 });
 
-it('matches IPv4, IPv6 and numeric looking values as text', function () {
+it('matches IPv4, IPv6 and numeric looking values as text, from the start of the sysObjectID', function () {
 	hmib_assign_load(array(
 		'types' => array(array(1, '10.0', 'switch'), array(2, '2001:db8', 'router'), array(3, '1e3', 'probe'), array(4, '0x', 'old')),
 		'hosts' => array(
@@ -312,7 +308,7 @@ it('matches IPv4, IPv6 and numeric looking values as text', function () {
 
 	hmib_assign_run_new();
 
-	expect(hmib_assign_result())->toBe(array(1 => 1, 2 => 2, 3 => 0, 4 => 3, 5 => 4, 6 => 1));
+	expect(hmib_assign_result())->toBe(array(1 => 1, 2 => 2, 3 => 0, 4 => 3, 5 => 4, 6 => 0));
 });
 
 it('treats the stored patterns as LIKE substrings, not as regular expressions', function () {
@@ -336,43 +332,3 @@ it('does nothing when there are no stored types or no devices', function () {
 	expect(hmib_assign_run_new())->toBe(1);
 	expect(hmib_assign_result())->toBe(array());
 });
-
-it('applies every matching type where the per-pair loop stopped early', function () {
-	// One device with both values reported, one with only a sysObjectID. The loop
-	// tried as many types as there were fully reported pairs (one), and the first
-	// type matched the second device, so the first device kept no type.
-	$fixture = array(
-		'types' => array(array(1, '.9', ''), array(2, '.1.3', 'Linux')),
-		'hosts' => array(1 => array(0, '.1.3.6', 'Linux box'), 2 => array(0, '.9.1', '')),
-	);
-
-	hmib_assign_load($fixture);
-	hmib_assign_run_reference();
-
-	expect(hmib_assign_result())->toBe(array(1 => 0, 2 => 1));
-
-	hmib_assign_clear();
-	hmib_assign_load($fixture);
-	hmib_assign_run_new();
-
-	expect(hmib_assign_result())->toBe(array(1 => 2, 2 => 1));
-});
-
-it('issues one statement per stored type where the loop issued one per type and pair', function (int $devices, int $types) {
-	$fixture = array('types' => array(), 'hosts' => array());
-
-	for ($i = 1; $i <= $types; $i++) {
-		$fixture['types'][] = array($i, '.1.3.' . $i, 'No such description ' . $i);
-	}
-
-	for ($i = 1; $i <= $devices; $i++) {
-		$fixture['hosts'][$i] = array(0, '.1.9.' . $i, 'Unmatched device ' . $i);
-	}
-
-	hmib_assign_load($fixture);
-	expect(hmib_assign_run_reference())->toBe($devices * $types);
-
-	hmib_assign_clear();
-	hmib_assign_load($fixture);
-	expect(hmib_assign_run_new())->toBe($types);
-})->with(array('20 devices, 5 types' => array(20, 5), '200 devices, 20 types' => array(200, 20)));
