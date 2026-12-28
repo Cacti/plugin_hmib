@@ -47,9 +47,10 @@ if (!function_exists('array_rekey')) {
 	}
 }
 
+// As in tests/unit/poller_hmib_indexed_oid_test.php, which defines it first in a full run.
 if (!function_exists('db_get_table_column_types')) {
 	function db_get_table_column_types($table) {
-		return array();
+		return array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'));
 	}
 }
 
@@ -243,6 +244,32 @@ it('adds the performance interval to the stored time seen only when it was colle
 	checkHost(5);
 
 	expect((int) $total())->toBe(600);
+})->with('sql modes');
+
+it('keeps when a process id was first seen until another process takes the id', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$host = array('id' => 9001, 'description' => 'one') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+	$tree = array('baseOID' => '.1.3.6.1.2.1.25.4.2.1', 'index' => '.1.3.6.1.2.1.25.4.2.1.1', 'name' => '.1.3.6.1.2.1.25.4.2.1.2');
+
+	$GLOBALS['__walks'][$tree['index']] = array(array('oid' => $tree['index'] . '.11', 'value' => '11'), array('oid' => $tree['index'] . '.12', 'value' => '12'));
+	$GLOBALS['__walks'][$tree['name']]  = array(array('oid' => $tree['name'] . '.11', 'value' => 'sshd'), array('oid' => $tree['name'] . '.12', 'value' => 'cron'));
+
+	try {
+		hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name, first_seen) VALUES (9001, 11, 'sshd', '2026-01-01 00:00:00'), (9001, 12, 'httpd', '2026-01-01 00:00:00')");
+
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRun'))->toBe('ok');
+
+		$rows = hmib_test_sql('SELECT `index`, name, first_seen > NOW() - INTERVAL 1 MINUTE AS reset FROM plugin_hmib_hrSWRun WHERE host_id = 9001 ORDER BY `index`')->fetchAll(PDO::FETCH_ASSOC);
+
+		expect($rows)->toEqual(array(
+			array('index' => 11, 'name' => 'sshd', 'reset' => 0),
+			array('index' => 12, 'name' => 'cron', 'reset' => 1),
+		));
+	} finally {
+		$GLOBALS['__walks'] = array();
+	}
 })->with('sql modes');
 
 it('keeps the last success of the system collection when the MIB-II system group comes back empty', function (string $mode) {

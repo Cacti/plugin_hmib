@@ -333,7 +333,12 @@ The Host MIB tab has these pages:
 * Dashboard: cards for one Device.  The tab appears after you open it from a
   Device row.
 
-* Storage, Hardware, Processes, Inventory (installed software).
+* Processes: the processes running now, with their CPU time, memory and how
+  long each has been running (days:hours:minutes).  SNMP does not report when a
+  process started, so the time counts from the collection that first found its
+  process id.
+
+* Storage, Hardware, Inventory (installed software).
 
 * Use History: for each Device and process name, when the process was last seen
   and for how long (days:hours:minutes) it has been seen running.  'Process

@@ -92,6 +92,7 @@ function hmib_tables_create(): void {
 		`status` int(10) unsigned NOT NULL default '0',
 		`perfCPU` int(10) unsigned NOT NULL default '0',
 		`perfMemory` int(10) unsigned NOT NULL default '0',
+		`first_seen` timestamp NOT NULL default CURRENT_TIMESTAMP,
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`index`,`host_id`),
 		INDEX `host_id` (`host_id`),
@@ -176,6 +177,8 @@ function hmib_tables_create(): void {
 		COMMENT='The process names that we are interested in tracking at the host level';");
 
 	hmib_type_frequency_setup();
+	// A remote's local tables come from here, not from the upgrade.
+	hmib_hrswrun_index_setup();
 }
 
 /**
@@ -301,14 +304,34 @@ function hmib_setup_table(): void {
 /**
  * Indexes the running processes by Device. The collector marks and prunes a
  * Device's rows by host_id, which the primary key (index, host_id) cannot serve,
- * so each Device scanned, and on InnoDB locked, the rows of every Device. Called
- * on upgrade.
+ * so each Device scanned, and on InnoDB locked, the rows of every Device. Also
+ * adds first_seen, from which the Running Processes view shows how long each
+ * process id has run, and dates the processes running at the upgrade from the
+ * process events state. Called on install and upgrade.
  *
  * @return void
  */
 function hmib_hrswrun_index_setup(): void {
 	if (!db_index_exists('plugin_hmib_hrSWRun', 'host_id')) {
 		db_execute('ALTER TABLE `plugin_hmib_hrSWRun` ADD INDEX `host_id` (`host_id`)');
+	}
+
+	// Asked directly, as core caches what it knows of a table's columns.
+	$added = !db_fetch_cell("SHOW COLUMNS FROM `plugin_hmib_hrSWRun` LIKE 'first_seen'");
+
+	api_plugin_db_add_column('hmib', 'plugin_hmib_hrSWRun', ['name' => 'first_seen', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP', 'after' => 'perfMemory']);
+
+	// Otherwise every process would start at the upgrade. The state is kept by
+	// name, so each process id of a name gets the oldest one's time.
+	if ($added) {
+		db_execute('UPDATE plugin_hmib_hrSWRun AS hrswr
+			INNER JOIN plugin_hmib_hrSWRun_state AS state
+			ON state.host_id = hrswr.host_id
+			AND state.name = hrswr.name
+			SET hrswr.first_seen = FROM_UNIXTIME(state.since)
+			WHERE state.up = 1
+			AND state.since > 0
+			AND state.since < UNIX_TIMESTAMP(hrswr.first_seen)');
 	}
 }
 

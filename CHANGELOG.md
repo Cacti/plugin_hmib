@@ -2,6 +2,7 @@ ChangeLog
 
 --- develop ---
 * feature: Record when long-running processes start, stop or restart, and when a Device reboots, by comparing each running-process collection with the one before. Short-lived processes are left out: a process is only followed once one of its process ids was seen in two collections in a row. A new Process Events tab lists the events or, in its Stability view, ranks processes by restarts and stops with their average up time; the Device Dashboard has a Process Events card; 'Process Event Retention' (30 days by default) purges old events
+* feature: The Running Processes view shows how long each process has been running. SNMP does not report when a process started, so the time counts from the collection that first found its process id, and starts again when another process takes that id. On upgrade, the processes already running take their start from the process events of their name; others running when hmib first collected the Device count from then
 * feature: Alerts through the Alarm Manager plugin when a watched process is missing, SNMP collection keeps failing, a Device reboots, or CPU, memory or storage crosses a warning or critical level; a new Alarms view, a dashboard card and an Intropage panel show them
 * feature: Watch lists (Management, Watch Lists) name the processes that must be running, for any Device, one OS type or one Device
 * feature: Watch rules can watch the memory of a process ('Watch Memory', off by default), to find memory leaks: an alarm when it grew by more than a percentage over a period, when it stays over a limit for a time, or when it was over a limit a number of times within a time, each with its own severity. A warm-up leaves out the first readings after a process starts or restarts, and a rule can look at the largest matching process or at their total. The values new rules start with, the averaging time, the missed collections allowed and the recovery level are settings
@@ -19,6 +20,7 @@ ChangeLog
 * feature: Auto discovery checks Devices in parallel, newest first
 * feature: The plugin's tables are converted from MyISAM to InnoDB on upgrade
 * feature: A benchmark with simulated SNMP agents (tests/bench) to check collection time at scale
+* issue: The CPU hours of the Running Processes view, its totals and the Summary's process table were 100 times too high: hrSWRunPerfCPU counts centiseconds, not seconds. They are now shown with two decimals
 * issue: A Device deleted while the Host MIB poller runs no longer leaves a process lock that holds up collection for up to 10 minutes
 * issue: When the database refuses the rows of a collection, the Device's stored rows of that table and their alarms are kept and Collection Health shows Failed; before, the stored rows were deleted and the collection counted as OK
 * issue: On the current Cacti 1.2.x the link from a Host MIB row to its Device lost the Device id; it opens the Device again

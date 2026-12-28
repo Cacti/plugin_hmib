@@ -365,7 +365,8 @@ if (!function_exists('hmib_test_column_sql')) {
 			. (isset($column['unsigned']) ? ' unsigned' : '')
 			. (($column['NULL'] ?? null) === false ? ' NOT NULL' : '')
 			. ($default === null ? '' : ' DEFAULT ' . ($default === 'CURRENT_TIMESTAMP' ? $default : db_qstr($default)))
-			. (isset($column['auto_increment']) ? ' AUTO_INCREMENT' : '');
+			. (isset($column['auto_increment']) ? ' AUTO_INCREMENT' : '')
+			. (isset($column['after']) ? ' AFTER `' . $column['after'] . '`' : '');
 	}
 }
 
