@@ -2164,8 +2164,14 @@ msgid "%d Minutes"
 msgstr "Iminota %d"
 
 #: setup.php
-msgid "Management"
-msgstr "Imicungire"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Injiza"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2238,6 +2244,9 @@ msgstr "(Hindura)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Ibishushanyo bya Mwakirizi MIB"
+
+#~ msgid "Management"
+#~ msgstr "Imicungire"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Hitamo igikorwa:"
