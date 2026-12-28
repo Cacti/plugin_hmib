@@ -2164,8 +2164,14 @@ msgid "%d Minutes"
 msgstr "Dakika %d"
 
 #: setup.php
-msgid "Management"
-msgstr "Usimamizi"
+#, fuzzy
+#| msgid "Import"
+msgid "Import/Export"
+msgstr "Ingiza"
+
+#: setup.php
+msgid "HMIB"
+msgstr ""
 
 #: setup.php
 msgid "Watch Lists"
@@ -2238,6 +2244,9 @@ msgstr "(Hariri)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Grafu za Host MIB"
+
+#~ msgid "Management"
+#~ msgstr "Usimamizi"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Chagua kitendo:"
