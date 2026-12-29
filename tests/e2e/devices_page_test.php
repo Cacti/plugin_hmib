@@ -133,6 +133,13 @@ it('shows a dash where CPU or memory could not be measured', function () {
 	expect($page['text'])->toContain('—');
 });
 
+it('shows the CPU % of one processor for a Device that reports no processors', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET numCpus = 0 WHERE host_id = 9001');
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 42.5, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9001');
+
+	expect(hmib_e2e_running()['text'])->toContain('42.5');
+});
+
 it('shows a dash for a CPU % measured more than three performance collections ago', function () {
 	// The performance collection runs every 300 seconds by default.
 	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 73.3, perf_time = UNIX_TIMESTAMP() - 960 WHERE host_id = 9001');
