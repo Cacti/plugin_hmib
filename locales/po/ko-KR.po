@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 00:52+0000\n"
+"POT-Creation-Date: 2026-12-29 02:09+0000\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/hmib/ko/>\n"
@@ -319,12 +319,34 @@ msgid "Running Processes"
 msgstr "프로세스 실행"
 
 #: hmib.php
+msgid "Hide"
+msgstr ""
+
+#: hmib.php
+msgid "Kernel Threads"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Show more"
+msgid "Show"
+msgstr "더 보기"
+
+#: hmib.php
 msgid "Path"
 msgstr "경로"
 
 #: hmib.php
 msgid "Parameters"
 msgstr "매개변수"
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
+msgstr ""
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -333,6 +355,10 @@ msgstr "CPU (시간)"
 #: hmib.php
 msgid "Memory (MB)"
 msgstr "메모리 (MB)"
+
+#: hmib.php
+msgid "Mem %"
+msgstr ""
 
 #: hmib.php
 #, fuzzy
@@ -345,8 +371,20 @@ msgid "How long this process id has been running, counted from the collection th
 msgstr ""
 
 #: hmib.php
+msgid "Restarts (7d)"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts and stops of this process in the last 7 days."
+msgstr ""
+
+#: hmib.php
 msgid "Type"
 msgstr "유형"
+
+#: hmib.php
+msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -357,20 +395,38 @@ msgid "No Running Software Found"
 msgstr "실행중인 소프트웨어 없음"
 
 #: hmib.php
-msgid "Total CPU [h]:"
-msgstr "총 CPU [h] :"
+#, fuzzy
+#| msgid "Processes"
+msgid "Processes:"
+msgstr "프로세스"
 
 #: hmib.php
-msgid "Total Size [MB]:"
-msgstr "총 크기 [MB] :"
+#, fuzzy
+#| msgid "Not Runnable"
+msgid "Not Runnable:"
+msgstr "실행 불가"
 
 #: hmib.php
-msgid "Avg. CPU [h]:"
-msgstr "평균 CPU [h] :"
+#, fuzzy
+#| msgid "Invalid"
+msgid "Invalid:"
+msgstr "유효하지 않은"
 
 #: hmib.php
-msgid "Avg. Size [MB]:"
-msgstr "평균 크기 [MB] :"
+#, fuzzy
+#| msgid "Memory (MB)"
+msgid "Memory [MB]:"
+msgstr "메모리 (MB)"
+
+#: hmib.php
+#, fuzzy
+#| msgid "CPU %"
+msgid "CPU %:"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Mem %:"
+msgstr ""
 
 #: hmib.php
 msgid "Hardware Inventory"
@@ -919,10 +975,6 @@ msgstr "사용 %"
 #: hmib.php
 msgid "No storage volumes detected."
 msgstr "감지된 스토리지 볼륨이 없습니다."
-
-#: hmib.php
-msgid "CPU (s)"
-msgstr "CPU (초)"
 
 #: hmib.php hmib_watch.php includes/alarms.php includes/summary.php
 msgid "Memory"
@@ -2298,10 +2350,6 @@ msgid "Total RAM"
 msgstr "총 RAM"
 
 #: includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: includes/summary.php
 msgid "Memory %"
 msgstr "메모리 %"
 
@@ -2902,6 +2950,21 @@ msgstr "(편집)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "호스트 MIB 그래프"
+
+#~ msgid "Total CPU [h]:"
+#~ msgstr "총 CPU [h] :"
+
+#~ msgid "Total Size [MB]:"
+#~ msgstr "총 크기 [MB] :"
+
+#~ msgid "Avg. CPU [h]:"
+#~ msgstr "평균 CPU [h] :"
+
+#~ msgid "Avg. Size [MB]:"
+#~ msgstr "평균 크기 [MB] :"
+
+#~ msgid "CPU (s)"
+#~ msgstr "CPU (초)"
 
 #, fuzzy
 #~| msgid "Max Memory"

@@ -171,7 +171,7 @@ it('dates the running processes of an earlier version from their process events 
 	// Not up yet, or not followed at all: from the upgrade.
 	expect($seen())->toEqual(array(11 => 1700000000, 12 => 1700000000, 13 => 0, 14 => 0));
 	expect(hmib_test_sql("SHOW COLUMNS FROM plugin_hmib_hrSWRun")->fetchAll(PDO::FETCH_COLUMN))
-		->toBe(array('host_id', 'index', 'name', 'path', 'parameters', 'type', 'status', 'perfCPU', 'perfMemory', 'first_seen', 'present'));
+		->toBe(array('host_id', 'index', 'name', 'path', 'parameters', 'type', 'status', 'perfCPU', 'perfMemory', 'first_seen', 'cpu_percent', 'perf_time', 'present'));
 
 	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET first_seen = NOW() WHERE `index` = 11');
 	hmib_hrswrun_index_setup();

@@ -112,6 +112,16 @@ it('filters the Process Events rows', function (string $query, array $shown) {
 	'software, package search'   => array('view=software&range=0&filter=oldsv', array('oldsvc')),
 ));
 
+it('filters on a process name as it is, punctuation and all', function (string $name) {
+	hmib_fx_event(9311, $name, 'restart');
+	hmib_fx_event(9311, 'sd-pam', 'stop');
+
+	$text = hmib_e2e_evt_results('range=0&view=events&process=' . rawurlencode($name));
+
+	expect($text)->toContain($name);
+	expect($text)->not->toContain('shownsvc');
+})->with(array('(sd-pam)', 'c++', 'a,b=c'));
+
 it('says that no Process Events were found', function (string $view) {
 	expect(hmib_e2e_evt_results('view=' . $view . '&filter=nomatch'))->toContain('No Process Events Found')
 		->toContain('Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added.');

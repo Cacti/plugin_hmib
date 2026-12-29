@@ -676,6 +676,7 @@ function process_hosts(): void {
 	hmib_alarms_setup();
 	hmib_watch_setup();
 	hmib_processes_setup();
+	hmib_hrswrun_index_setup();
 
 	if ($setup_locked) {
 		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_setup_', DATABASE()))");
@@ -1709,7 +1710,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			'hrStorage'     => ['type', 'description', 'allocationUnits', 'size', 'used'],
 			'hrSWInstalled' => ['name'],
 			'hrSWRun'       => ['name'],
-			'hrSWRunPerf'   => ['perfMemory'],
+			'hrSWRunPerf'   => ['perfMemory', 'perfCPU'],
 		];
 
 		foreach ($tree as $mname => $oid) {
@@ -1782,20 +1783,42 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		$sql_suffix = '';
 		$sql_prefix = "INSERT INTO $table";
 
-		// A process id taken by another process starts its running time again. It
-		// comes before the name is updated, as MySQL applies the updates in order.
-		$first_seen = $table == 'plugin_hmib_hrSWRun' && isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), ' : '';
+		// A process id taken by another process starts its running time again, and
+		// its CPU is measured anew, unless the performance collection stored it first,
+		// unnamed. It comes before the name is updated, as MySQL applies the updates in order.
+		$named      = "`name` <=> VALUES(`name`) OR `name` = ''";
+		$first_seen = $table == 'plugin_hmib_hrSWRun' && isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), '
+			. "cpu_percent=IF($named, cpu_percent, NULL), perf_time=IF($named, perf_time, NULL), " : '';
+
+		// Centiseconds of CPU per second are the percent of one core. Before perfCPU
+		// is updated too, and signed, as an unsigned subtraction below 0 is an error.
+		// Net-SNMP answers from a 30 second cache, so a Poll Now right after a
+		// collection keeps the last measure, and the counter and time it was taken
+		// at, rather than measuring 0 or from a counter newer than its time.
+		$recent      = 'perf_time IS NOT NULL AND UNIX_TIMESTAMP() < perf_time + 30';
+		$cpu_percent = $table == 'plugin_hmib_hrSWRun' && isset($tree['perfCPU']) ? "cpu_percent=IF($recent, cpu_percent, IF(perf_time IS NOT NULL AND VALUES(perfCPU) >= perfCPU, "
+			. '(CAST(VALUES(perfCPU) AS SIGNED) - CAST(perfCPU AS SIGNED)) / (UNIX_TIMESTAMP() - CAST(perf_time AS SIGNED)), NULL)), ' : '';
 
 		if (cacti_sizeof($tree)) {
 			foreach ($tree as $bname => $oid) {
 				if ($bname != 'baseOID' && $bname != 'index') {
 					$values .= (strlen($values) ? '`, `' : '`') . $bname;
-					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE ' . $first_seen . '`index`=VALUES(`index`), `' : ', `') . $bname . '`=VALUES(`' . $bname . '`)';
+					$update  = '`' . $bname . '`=VALUES(`' . $bname . '`)';
+
+					// perf_time after the counter, which reads it.
+					if ($cpu_percent !== '' && $bname == 'perfCPU') {
+						$update = "`perfCPU`=IF($recent, perfCPU, VALUES(perfCPU)), perf_time=IF($recent, perf_time, UNIX_TIMESTAMP())";
+					}
+
+					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE ' . $first_seen . $cpu_percent . '`index`=VALUES(`index`), ' : ', ') . $update;
 				}
 			}
 		}
 
-		$sql_prefix .= ' (`host_id`, `index`, ' . $values . '`) VALUES ';
+		// A process the performance collection stores first is measured from now on.
+		$perf_time = $cpu_percent !== '' ? ', UNIX_TIMESTAMP()' : '';
+
+		$sql_prefix .= ' (`host_id`, `index`, ' . $values . '`' . ($perf_time !== '' ? ', `perf_time`' : '') . ') VALUES ';
 		$sql_suffix .= ', present=1';
 
 		// Locate the values names
@@ -1957,7 +1980,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		if (cacti_sizeof($new_array)) {
 			foreach ($new_array as $index => $item) {
-				$sql_insert .= ($sql_insert != '' ? '), (' : '(') . '?, ?, ';
+				$sql_insert .= ($sql_insert != '' ? $perf_time . '), (' : '(') . '?, ?, ';
 
 				$sql_params[] = $host['id'];
 				$sql_params[] = $index;
@@ -2016,7 +2039,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 				}
 			}
 
-			$sql_insert .= ')';
+			$sql_insert .= $perf_time . ')';
 		}
 
 		// Core has logged the error. The rows stay marked, which only the DELETE below reads.

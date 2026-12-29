@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 00:52+0000\n"
+"POT-Creation-Date: 2026-12-29 02:09+0000\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -318,12 +318,34 @@ msgid "Running Processes"
 msgstr "Usoro Na-agba Ọsọ"
 
 #: hmib.php
+msgid "Hide"
+msgstr ""
+
+#: hmib.php
+msgid "Kernel Threads"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Show more"
+msgid "Show"
+msgstr "Gosi karịa"
+
+#: hmib.php
 msgid "Path"
 msgstr "Ụzọ"
 
 #: hmib.php
 msgid "Parameters"
 msgstr "Paramita gasị"
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
+msgstr ""
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -332,6 +354,10 @@ msgstr "CPU (Elekere)"
 #: hmib.php
 msgid "Memory (MB)"
 msgstr "Nchekwa (MB)"
+
+#: hmib.php
+msgid "Mem %"
+msgstr ""
 
 #: hmib.php
 #, fuzzy
@@ -344,8 +370,20 @@ msgid "How long this process id has been running, counted from the collection th
 msgstr ""
 
 #: hmib.php
+msgid "Restarts (7d)"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts and stops of this process in the last 7 days."
+msgstr ""
+
+#: hmib.php
 msgid "Type"
 msgstr "Ụdị"
+
+#: hmib.php
+msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -356,20 +394,38 @@ msgid "No Running Software Found"
 msgstr "Ahụghị Sọftụwia Na-agba Ọsọ Ọ bụla"
 
 #: hmib.php
-msgid "Total CPU [h]:"
-msgstr "Mkpokọta CPU [h]:"
+#, fuzzy
+#| msgid "Processes"
+msgid "Processes:"
+msgstr "Usoro"
 
 #: hmib.php
-msgid "Total Size [MB]:"
-msgstr "Mkpokọta Nha [MB]:"
+#, fuzzy
+#| msgid "Not Runnable"
+msgid "Not Runnable:"
+msgstr "Enweghị Ike Ịgba Ọsọ"
 
 #: hmib.php
-msgid "Avg. CPU [h]:"
-msgstr "Nkezi CPU [h]:"
+#, fuzzy
+#| msgid "Invalid"
+msgid "Invalid:"
+msgstr "Adịghị irè"
 
 #: hmib.php
-msgid "Avg. Size [MB]:"
-msgstr "Nkezi Nha [MB]:"
+#, fuzzy
+#| msgid "Memory (MB)"
+msgid "Memory [MB]:"
+msgstr "Nchekwa (MB)"
+
+#: hmib.php
+#, fuzzy
+#| msgid "CPU %"
+msgid "CPU %:"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Mem %:"
+msgstr ""
 
 #: hmib.php
 msgid "Hardware Inventory"
@@ -918,10 +974,6 @@ msgstr "Ejiri %"
 #: hmib.php
 msgid "No storage volumes detected."
 msgstr "Achọpụtaghị olu nchekwa ọ bụla."
-
-#: hmib.php
-msgid "CPU (s)"
-msgstr "CPU (s)"
 
 #: hmib.php hmib_watch.php includes/alarms.php includes/summary.php
 msgid "Memory"
@@ -2297,10 +2349,6 @@ msgid "Total RAM"
 msgstr "Mkpokọta RAM"
 
 #: includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: includes/summary.php
 msgid "Memory %"
 msgstr "Nchekwa %"
 
@@ -2901,6 +2949,21 @@ msgstr "(Dezie)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Eserese Gasị Host MIB"
+
+#~ msgid "Total CPU [h]:"
+#~ msgstr "Mkpokọta CPU [h]:"
+
+#~ msgid "Total Size [MB]:"
+#~ msgstr "Mkpokọta Nha [MB]:"
+
+#~ msgid "Avg. CPU [h]:"
+#~ msgstr "Nkezi CPU [h]:"
+
+#~ msgid "Avg. Size [MB]:"
+#~ msgstr "Nkezi Nha [MB]:"
+
+#~ msgid "CPU (s)"
+#~ msgstr "CPU (s)"
 
 #, fuzzy
 #~| msgid "Max Memory"
