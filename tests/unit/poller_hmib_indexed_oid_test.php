@@ -347,16 +347,19 @@ it('fails the process collection when only the name column comes back empty', fu
 	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
 });
 
-it('fails the performance collection when the memory column comes back empty', function () {
+it('fails the performance collection when the CPU or the memory column comes back empty', function (string $empty, string $answered) {
 	$tree = array('perfCPU' => '.1.3.6.1.2.1.25.5.1.1.1', 'perfMemory' => '.1.3.6.1.2.1.25.5.1.1.2');
 	$host = hmib_test_storage_host();
 
-	$GLOBALS['__walks'][$tree['perfCPU']] = array(array('oid' => $tree['perfCPU'] . '.1', 'value' => '1'));
+	$GLOBALS['__walks'][$tree[$answered]] = array(array('oid' => $tree[$answered] . '.1', 'value' => '1'));
 
-	// stored, the missing column would read as processes that use no memory
+	// stored, the missing column would read as processes that use no memory, or
+	// as a CPU counter at 0 that the next collection measures a spike from
 	expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRunPerf'))->toBe('failed');
-	expect(hmib_test_table_writes())->toBe(array());
-});
+	expect(array_filter($GLOBALS['__test_db_calls'], function ($call) {
+		return str_contains($call['sql'], 'plugin_hmib_hrSWRun');
+	}))->toBe(array());
+})->with(array('CPU' => array('perfCPU', 'perfMemory'), 'memory' => array('perfMemory', 'perfCPU')));
 
 it('collects processes as before with every name, or with no rows at all', function (array $without, string $outcome) {
 	$host = hmib_test_storage_host();

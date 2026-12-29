@@ -1691,7 +1691,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		$required = [
 			'hrStorage'   => ['type', 'description', 'allocationUnits', 'size', 'used'],
 			'hrSWRun'     => ['name'],
-			'hrSWRunPerf' => ['perfMemory'],
+			'hrSWRunPerf' => ['perfMemory', 'perfCPU'],
 		];
 
 		foreach ($tree as $mname => $oid) {
@@ -1764,26 +1764,34 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		$sql_suffix = '';
 		$sql_prefix = "INSERT INTO $table";
 
-		// A process id taken by another process starts its running time again. It
-		// comes before the name is updated, as MySQL applies the updates in order.
-		$first_seen = $table == 'plugin_hmib_hrSWRun' && isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), ' : '';
+		// A process id taken by another process starts its running time again, and
+		// its CPU is measured anew, unless the performance collection stored it first,
+		// unnamed. It comes before the name is updated, as MySQL applies the updates in order.
+		$named      = "`name` <=> VALUES(`name`) OR `name` = ''";
+		$first_seen = $table == 'plugin_hmib_hrSWRun' && isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), '
+			. "cpu_percent=IF($named, cpu_percent, NULL), perf_time=IF($named, perf_time, NULL), " : '';
 
 		// Centiseconds of CPU per second are the percent of one core. Before perfCPU
 		// is updated too, and signed, as an unsigned subtraction below 0 is an error.
 		// Net-SNMP answers from a 30 second cache, so a Poll Now right after a
-		// collection keeps the last measure rather than measuring 0.
-		// shortcut: a pid reused by a process with a higher counter gives one wrong sample; key on the name too if users report spikes.
-		// shortcut: perfCPU still moves within the 30 seconds, which understates the next measure if the agent's cache was renewed; keep perfCPU too if that shows.
+		// collection keeps the last measure, and the counter and time it was taken
+		// at, rather than measuring 0 or from a counter newer than its time.
 		$recent      = 'perf_time IS NOT NULL AND UNIX_TIMESTAMP() < perf_time + 30';
 		$cpu_percent = $table == 'plugin_hmib_hrSWRun' && isset($tree['perfCPU']) ? "cpu_percent=IF($recent, cpu_percent, IF(perf_time IS NOT NULL AND VALUES(perfCPU) >= perfCPU, "
-			. '(CAST(VALUES(perfCPU) AS SIGNED) - CAST(perfCPU AS SIGNED)) / (UNIX_TIMESTAMP() - CAST(perf_time AS SIGNED)), NULL)), '
-			. "perf_time=IF($recent, perf_time, UNIX_TIMESTAMP()), " : '';
+			. '(CAST(VALUES(perfCPU) AS SIGNED) - CAST(perfCPU AS SIGNED)) / (UNIX_TIMESTAMP() - CAST(perf_time AS SIGNED)), NULL)), ' : '';
 
 		if (cacti_sizeof($tree)) {
 			foreach ($tree as $bname => $oid) {
 				if ($bname != 'baseOID' && $bname != 'index') {
 					$values .= (strlen($values) ? '`, `' : '`') . $bname;
-					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE ' . $first_seen . $cpu_percent . '`index`=VALUES(`index`), `' : ', `') . $bname . '`=VALUES(`' . $bname . '`)';
+					$update  = '`' . $bname . '`=VALUES(`' . $bname . '`)';
+
+					// perf_time after the counter, which reads it.
+					if ($cpu_percent !== '' && $bname == 'perfCPU') {
+						$update = "`perfCPU`=IF($recent, perfCPU, VALUES(perfCPU)), perf_time=IF($recent, perf_time, UNIX_TIMESTAMP())";
+					}
+
+					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE ' . $first_seen . $cpu_percent . '`index`=VALUES(`index`), ' : ', ') . $update;
 				}
 			}
 		}
