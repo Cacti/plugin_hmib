@@ -847,7 +847,7 @@ function hmib_sync_send_alarms(array $alarms, array $deliveries, PDO $main): voi
 	$replace = fn (string $column): string => "$column = IF(state IN ('delivered', 'emailed'), $column, VALUES($column))";
 
 	hmib_sync_insert('INSERT', 'plugin_hmib_alarm_outbox', $deliveries, $main,
-		' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map($replace, ['poller_id', 'transition', 'payload', 'attempts', 'last_error', 'created', 'updated', 'state'])));
+		' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map($replace, ['poller_id', 'transition', 'payload', 'attempts', 'last_error', 'email', 'created', 'updated', 'state'])));
 }
 
 /**

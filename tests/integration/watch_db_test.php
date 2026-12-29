@@ -275,3 +275,38 @@ it('emails a rule to its own addresses, and a failure there does not hold up oth
 		unset($GLOBALS['__test_mails'], $GLOBALS['__test_mail_errors']);
 	}
 });
+
+it('emails the rest of an episode where its alarm went, also once the rule is gone or has other addresses', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	hmib_test_watch_insert(2, 0, 0);
+	hmib_test_sql("UPDATE plugin_hmib_watch SET email = 'web@example.com'");
+	$host = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+	$send = fn () => hmib_alarms_dispatch(1, fn () => throw new RuntimeException('must not submit'), fn () => false);
+
+	try {
+		$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
+		$GLOBALS['__test_config']['hmib_alert_email'] = '';
+		$GLOBALS['__test_mails'] = array();
+
+		foreach (array('1', '2') as $rule) {
+			hmib_alarm_apply($host, 'process_missing', $rule, 'major', array('summary' => 's'));
+		}
+
+		$send();
+
+		// Rule 1 is deleted and rule 2 gets other addresses, while Alarm Manager is back.
+		hmib_test_sql('DELETE FROM plugin_hmib_watch WHERE id = 1');
+		hmib_watch_rule_removed(1);
+		hmib_test_sql("UPDATE plugin_hmib_watch SET email = 'other@example.com' WHERE id = 2");
+		hmib_alarm_apply($host, 'process_missing', '2', null, array('summary' => 's'));
+		$GLOBALS['__test_disabled_plugins'] = array();
+		$send();
+
+		expect(array_column($GLOBALS['__test_mails'], 0))->toBe(array_fill(0, 4, 'web@example.com'));
+		expect(hmib_test_sql('SELECT CONCAT(state, " ", email) FROM plugin_hmib_alarm_outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toBe(array_fill(0, 4, 'emailed web@example.com'));
+	} finally {
+		$GLOBALS['__test_disabled_plugins'] = array();
+		unset($GLOBALS['__test_mails']);
+	}
+});

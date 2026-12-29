@@ -909,7 +909,7 @@ it('sends the alarms of a remote through its local database, then goes back to m
 
 	$update = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => strpos($call['sql'], 'UPDATE plugin_hmib_alarm_outbox SET state') === 0));
 
-	expect($update[0]['params'])->toBe($throws ? array('pending', 1, 'boom', 5) : array('delivered', 1, '', 5));
+	expect($update[0]['params'])->toBe($throws ? array('pending', 1, 'boom', '', 5) : array('delivered', 1, '', '', 5));
 })->with(array('returns' => array(false), 'throws' => array(true)));
 
 it('writes its heartbeat as soon as it holds the run lock, and while its earlier run holds it', function (bool $released) {

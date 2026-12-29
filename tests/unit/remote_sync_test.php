@@ -88,7 +88,7 @@ it('creates its tables in the local database only', function () {
 	expect(array_unique(array_column($GLOBALS['__test_db_calls'], 'conn')))->toBe(array('local connection'));
 
 	$creates = implode("\n", array_column(hmib_test_sync_calls('CREATE TABLE'), 'sql'));
-	expect(hmib_test_sync_calls('CREATE TABLE'))->toHaveCount(21);
+	expect(hmib_test_sync_calls('CREATE TABLE'))->toHaveCount(23);
 	expect($creates)->toContain('`plugin_hmib_hrSystem`', '`plugin_hmib_hrSystemTypes`', '`plugin_hmib_alarm_outbox`', '`plugin_hmib_sync_outbox`');
 
 	// No OS types, core index or InnoDB conversion.
