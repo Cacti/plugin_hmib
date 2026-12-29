@@ -66,6 +66,7 @@ beforeAll(function () {
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
 	hmib_test_define_function('poller_hmib.php', 'hmib_splitBaseIndex');
 	hmib_test_define_function('poller_hmib.php', 'collectHostIndexedOid');
+	hmib_test_define_function('poller_hmib.php', 'collect_hrStorage', 'hmib_real_collect_hrStorage');
 });
 
 beforeEach(function () {
@@ -309,6 +310,29 @@ it('fails the collection when a column alerting needs comes back empty', functio
 	expect(hmib_test_table_writes())->toBe(array());
 	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
 })->with(array('type', 'description', 'allocationUnits', 'size', 'used'));
+
+it('walks the filesystems after the storage, and leaves their outcome on the host row', function () {
+	global $hrStorage, $hrFS;
+
+	$host = hmib_test_storage_host();
+	$hrFS = array('index' => '.1.3.6.1.2.1.25.3.8.1.1', 'mountPoint' => '.1.3.6.1.2.1.25.3.8.1.2', 'access' => '.1.3.6.1.2.1.25.3.8.1.5');
+
+	$hrStorage = hmib_test_storage_walks(array());
+
+	foreach ($hrFS as $oid) {
+		$GLOBALS['__walks'][$oid] = array(array('oid' => $oid . '.1', 'value' => '1'));
+	}
+
+	expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+	expect($host['hmib_fs_outcome'])->toBe('ok');
+
+	// Without the storage, the filesystems are not walked.
+	$GLOBALS['__walks'] = array();
+	$hrStorage          = hmib_test_storage_walks(array('used'));
+
+	expect(hmib_real_collect_hrStorage($host))->toBe('failed');
+	expect($host['hmib_fs_outcome'])->toBe('failed');
+});
 
 it('stores the table of an agent without the index or allocation failure columns', function () {
 	$host = hmib_test_storage_host();
