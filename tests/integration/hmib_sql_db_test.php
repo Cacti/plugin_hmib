@@ -467,9 +467,10 @@ it('stores the time and uptimes of a Device as a walk answers them, and keeps th
 
 	// The part of the map hmib_config_arrays() sets; calling it would run the upgrade check.
 	$GLOBALS['hrSystem'] = array(
-		'uptime'    => '.1.3.6.1.2.1.25.1.1.0',
-		'date'      => '.1.3.6.1.2.1.25.1.2.0',
-		'sysUptime' => '.1.3.6.1.2.1.1.3.0',
+		'uptime'       => '.1.3.6.1.2.1.25.1.1.0',
+		'date'         => '.1.3.6.1.2.1.25.1.2.0',
+		'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
+		'sysUptime'    => '.1.3.6.1.2.1.1.3.0',
 	);
 
 	$host = array('id' => 7, 'description' => 'host seven') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
@@ -559,7 +560,7 @@ it('stores the two times of the hour the clocks go back apart, in a session with
 	// 2026-11-01 1:30 in Toronto, before (UTC-4) and after (UTC-5) the clocks go back.
 	[$host, $tree] = hmib_test_package_walks(array('before' => '07 EA 0B 01 01 1E 00 00 2D 04 00', 'after' => '07 EA 0B 01 01 1E 00 00 2D 05 00'));
 
-	$GLOBALS['hrSystem'] = array('date' => '.1.3.6.1.2.1.25.1.2.0');
+	$GLOBALS['hrSystem'] = array('date' => '.1.3.6.1.2.1.25.1.2.0', 'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0');
 	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'] = array(array('oid' => '.1.3.6.1.2.1.25.1.2.0', 'value' => '07 EA 0B 01 01 1E 00 00 2D 05 00'));
 
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem (host_id) VALUES (9003)');
