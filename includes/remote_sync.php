@@ -583,7 +583,8 @@ function hmib_sync_state($cnn): array {
 	}
 
 	try {
-		foreach (['plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_collector_status', 'plugin_hmib_alarms'] as $table) {
+		// The filesystems hold whether each mount was seen writable, which a read-only alarm needs.
+		foreach (['plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_hrFS', 'plugin_hmib_collector_status', 'plugin_hmib_alarms'] as $table) {
 			$tables[$table] = hmib_sync_rows("SELECT * FROM $table WHERE $own", $params, false, $cnn);
 		}
 

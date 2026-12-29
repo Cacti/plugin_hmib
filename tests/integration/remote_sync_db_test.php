@@ -554,7 +554,7 @@ it('sends the configuration without maint windows while maint is disabled', func
 	expect($GLOBALS['__test_cacti_log'])->toBe(array());
 });
 
-const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_collector_status', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_hrFS', 'plugin_hmib_collector_status', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
 
 /**
  * Makes this remote 3, connected, with Devices of its own (9002, 9003), one
@@ -597,6 +597,8 @@ function hmib_test_state_servers(array $real_main = array(), array $real_local =
 function hmib_test_state_rows(PDO $server, int $host_id): void {
 	$server->exec("INSERT INTO plugin_hmib_hrSystem (host_id, host_type, date) VALUES ($host_id, 20, FROM_UNIXTIME(1700000000))");
 	$server->exec("INSERT INTO plugin_hmib_hrSWRun_state (host_id, name, pids, up, since) VALUES ($host_id, 'sshd', '7,8', 1, 1690000000), ($host_id, 'cron', '9', 0, 1)");
+	// A writable mount: cut off, the remote compares the next read with it.
+	$server->exec("INSERT INTO plugin_hmib_hrFS (host_id, `index`, mountPoint, access, storageIndex) VALUES ($host_id, 1, '/data', 1, 31)");
 	$server->exec("INSERT INTO plugin_hmib_collector_status (host_id, collector, last_attempt, last_success) VALUES ($host_id, 'hrSWRun', FROM_UNIXTIME(1700000060), FROM_UNIXTIME(1700000000)), ($host_id, 'hrStorage', FROM_UNIXTIME(1700000060), NULL)");
 }
 

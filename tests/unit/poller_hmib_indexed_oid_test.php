@@ -334,6 +334,22 @@ it('walks the filesystems after the storage, and leaves their outcome on the hos
 	expect($host['hmib_fs_outcome'])->toBe('failed');
 });
 
+it('fails the filesystem collection when a mount lacks its access, though another has it', function () {
+	$tree = array('index' => '.1.3.6.1.2.1.25.3.8.1.1', 'mountPoint' => '.1.3.6.1.2.1.25.3.8.1.2', 'access' => '.1.3.6.1.2.1.25.3.8.1.5');
+	$host = hmib_test_storage_host();
+
+	foreach ($tree as $column => $oid) {
+		$GLOBALS['__walks'][$oid] = array(array('oid' => $oid . '.1', 'value' => '1'));
+
+		if ($column != 'access') {
+			$GLOBALS['__walks'][$oid][] = array('oid' => $oid . '.2', 'value' => '2');
+		}
+	}
+
+	expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('failed');
+	expect(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn (string $sql): bool => str_contains($sql, 'INSERT INTO plugin_hmib_hrFS')))->toBe(array());
+});
+
 it('stores the table of an agent without the index or allocation failure columns', function () {
 	$host = hmib_test_storage_host();
 

@@ -551,6 +551,15 @@ it('dates when a mount seen writable turns read-only, and only then', function (
 			expect(collectHostIndexedOid($GLOBALS['__fs_host'], HMIB_TEST_FS_TREE, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('failed');
 		}
 
+		// So does one that has them for another mount only.
+		foreach (array('mountPoint', 'access') as $column) {
+			$rows = array(1 => array('index' => 1, 'mountPoint' => '/data', 'access' => 1), 2 => array('index' => 2, 'mountPoint' => '/run/credentials', 'access' => 2));
+			unset($rows[1][$column]);
+			hmib_test_table_walks(HMIB_TEST_FS_TREE, $rows);
+
+			expect(collectHostIndexedOid($GLOBALS['__fs_host'], HMIB_TEST_FS_TREE, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('failed');
+		}
+
 		expect(hmib_test_sql('SELECT mountPoint, access, ro_since IS NOT NULL FROM plugin_hmib_hrFS WHERE host_id = 9004 AND `index` = 1')->fetch(PDO::FETCH_NUM))->toEqual(array('/data', 2, 1));
 
 		expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_collector_status WHERE host_id = 9004')->fetchColumn())->toEqual(0);

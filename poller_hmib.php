@@ -1943,6 +1943,19 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			}
 		}
 
+		// Mounts seldom change during a walk, so one without its path or access is a
+		// partial walk, which would date, recover or close it falsely. Processes do
+		// come and go between the walks of their columns, so their rows are not checked.
+		if ($name == 'hrFS') {
+			foreach ($new_array as $item) {
+				if (cacti_sizeof(array_diff($required['hrFS'], array_keys($item)))) {
+					debug("Partial $name data from '" . $host['description'] . "', keeping the stored rows");
+
+					return 'failed';
+				}
+			}
+		}
+
 		// dump the output to the database
 		$sql_insert = '';
 		$sql_params = [];
