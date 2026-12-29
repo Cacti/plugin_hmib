@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 00:52+0000\n"
+"POT-Creation-Date: 2026-12-29 02:09+0000\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Russian <https://translate.cacti.net/projects/cacti/hmib/ru/>\n"
@@ -319,12 +319,34 @@ msgid "Running Processes"
 msgstr "Запущенные процессы"
 
 #: hmib.php
+msgid "Hide"
+msgstr ""
+
+#: hmib.php
+msgid "Kernel Threads"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Show more"
+msgid "Show"
+msgstr "Показать больше"
+
+#: hmib.php
 msgid "Path"
 msgstr "Путь"
 
 #: hmib.php
 msgid "Parameters"
 msgstr "Параметры"
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
+msgstr ""
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -333,6 +355,10 @@ msgstr "CPU (Часы)"
 #: hmib.php
 msgid "Memory (MB)"
 msgstr "Память (МБ)"
+
+#: hmib.php
+msgid "Mem %"
+msgstr ""
 
 #: hmib.php
 #, fuzzy
@@ -345,8 +371,20 @@ msgid "How long this process id has been running, counted from the collection th
 msgstr ""
 
 #: hmib.php
+msgid "Restarts (7d)"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts and stops of this process in the last 7 days."
+msgstr ""
+
+#: hmib.php
 msgid "Type"
 msgstr "Тип"
+
+#: hmib.php
+msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -357,20 +395,38 @@ msgid "No Running Software Found"
 msgstr "Не найдено работающего программного обеспечения"
 
 #: hmib.php
-msgid "Total CPU [h]:"
-msgstr "Общий процессор [ч]:"
+#, fuzzy
+#| msgid "Processes"
+msgid "Processes:"
+msgstr "Процессы"
 
 #: hmib.php
-msgid "Total Size [MB]:"
-msgstr "Общий размер [МБ]:"
+#, fuzzy
+#| msgid "Not Runnable"
+msgid "Not Runnable:"
+msgstr "Невозможно запустить"
 
 #: hmib.php
-msgid "Avg. CPU [h]:"
-msgstr "Эйвг. CPU [h]:"
+#, fuzzy
+#| msgid "Invalid"
+msgid "Invalid:"
+msgstr "Недействительный"
 
 #: hmib.php
-msgid "Avg. Size [MB]:"
-msgstr "Эйвг. Размер [МБ]:"
+#, fuzzy
+#| msgid "Memory (MB)"
+msgid "Memory [MB]:"
+msgstr "Память (МБ)"
+
+#: hmib.php
+#, fuzzy
+#| msgid "CPU %"
+msgid "CPU %:"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Mem %:"
+msgstr ""
 
 #: hmib.php
 msgid "Hardware Inventory"
@@ -919,10 +975,6 @@ msgstr "Использовано %"
 #: hmib.php
 msgid "No storage volumes detected."
 msgstr "Тома хранения не обнаружены."
-
-#: hmib.php
-msgid "CPU (s)"
-msgstr "CPU (с)"
 
 #: hmib.php hmib_watch.php includes/alarms.php includes/summary.php
 msgid "Memory"
@@ -2298,10 +2350,6 @@ msgid "Total RAM"
 msgstr "Всего ОЗУ"
 
 #: includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: includes/summary.php
 msgid "Memory %"
 msgstr "Память %"
 
@@ -2902,6 +2950,21 @@ msgstr "(Редактировать)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Графики MIB хоста"
+
+#~ msgid "Total CPU [h]:"
+#~ msgstr "Общий процессор [ч]:"
+
+#~ msgid "Total Size [MB]:"
+#~ msgstr "Общий размер [МБ]:"
+
+#~ msgid "Avg. CPU [h]:"
+#~ msgstr "Эйвг. CPU [h]:"
+
+#~ msgid "Avg. Size [MB]:"
+#~ msgstr "Эйвг. Размер [МБ]:"
+
+#~ msgid "CPU (s)"
+#~ msgstr "CPU (с)"
 
 #, fuzzy
 #~| msgid "Max Memory"

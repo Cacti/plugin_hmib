@@ -79,7 +79,7 @@ it('creates InnoDB tables, except the MEMORY process table', function () {
 	}
 });
 
-it('adds the event id and email of the alarm outbox, the poller of the process table, the frequency columns of the OS types and when a running process was first seen', function () {
+it('adds the event id and email of the alarm outbox, the poller of the process table, the frequency columns of the OS types and when a running process was first seen and its CPU measured', function () {
 	$GLOBALS['__test_added_columns'] = array();
 
 	hmib_setup_table();
@@ -87,7 +87,7 @@ it('adds the event id and email of the alarm outbox, the poller of the process t
 	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))
 		->toBe(array('event_id', 'email', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
 		'sustained_severity', 'repeated_mb', 'repeated_count', 'repeated_window', 'repeated_severity', 'graph', 'notify', 'email',
-		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'poller_id', 'hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq', 'first_seen'));
+		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'poller_id', 'hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq', 'hrMemorySize', 'first_seen', 'cpu_percent', 'perf_time'));
 	expect(array_values(array_unique(array_slice(array_column($GLOBALS['__test_added_columns'], 0), 0, 29))))->toBe(array('plugin_hmib_alarm_outbox', 'plugin_hmib_watch', 'plugin_hmib_processes'));
 });
 

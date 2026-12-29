@@ -151,6 +151,21 @@ it('renders a single card expanded over AJAX', function (string $path, array $fi
 	'fleet card'  => array('hmib.php?action=summary_card', array('ostype' => -1, 'card' => 'top_memory', 'expanded' => '1'), 'top_memory'),
 ));
 
+it('ranks the Top Processes card by current CPU and leaves out kernel threads', function () {
+	// rich-host has 2 processors: 151% of one core is 75.5% of the host.
+	hmib_test_sql("UPDATE plugin_hmib_hrSWRun SET cpu_percent = 151, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9101 AND name = 'cron'");
+	hmib_test_sql("UPDATE plugin_hmib_hrSWRun SET cpu_percent = 20, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9101 AND name = 'httpd'");
+	hmib_fx_process(9101, 9, 'kthreadd', array('type' => 2, 'cpu' => 999999, 'cpu_percent' => 400));
+
+	$html = hmib_dash_card('hmib.php?action=dashboard_card', array('device' => 9101, 'card' => 'processes', 'expanded' => '1'))['html'];
+
+	expect($html)->toContain('CPU %');
+	expect($html)->toContain('75.5');
+	expect(strpos($html, 'cron'))->toBeLessThan(strpos($html, 'httpd'));
+	expect($html)->not->toContain('kthreadd');
+	expect($html)->toMatch('/sshd<\/td><td[^>]*>—<\/td>/');
+});
+
 it('shows the Fleet empty state for a scope with no devices', function () {
 	$json = hmib_dash_card('hmib.php?action=summary_card', array('ostype' => 0, 'card' => 'overview'));
 

@@ -87,3 +87,27 @@ it('stores corrected memory for a Linux-like host', function () {
 	expect((float) $system['swapSize'])->toEqual(200 * 1024);
 	expect((float) $system['swapUsed'])->toEqual(25);
 });
+
+it('takes the RAM size from hrMemorySize, as bsnmpd also lists kernel memory zones as RAM', function () {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'FreeBSD', '.1.3.6');
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET hrMemorySize = 8160760 WHERE host_id = 9001');
+
+	// As a pfSense agent answers: the zone's 2147483647 items of 1240 bytes make 2.66 TB of "RAM".
+	$rows = array(
+		array(1, 12, 'Real Memory Metrics', 4096, 198052, 195277),
+		array(2, 12, 'UMA: pf Ethernet anchors', 1240, 2147483647, 0),
+		array(3, 13, 'Swap:/dev/gpt/swap1', 4096, 262112, 0),
+	);
+
+	foreach ($rows as $row) {
+		hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, allocationUnits, size, used)
+			VALUES (9001, ?, ?, ?, ?, ?, ?)', $row);
+	}
+
+	ob_start();
+	hmib_update_summaries(9001);
+	ob_end_clean();
+
+	expect((float) hmib_test_sql('SELECT memSize FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn())->toEqual(8160760 * 1024);
+});

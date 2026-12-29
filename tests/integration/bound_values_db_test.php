@@ -18,21 +18,10 @@
 
 require_once __DIR__ . '/../support/db.php';
 require_once __DIR__ . '/../support/fixtures.php';
+require_once __DIR__ . '/../support/snmp.php';
 
 if (!function_exists('debug')) {
 	function debug($message) {
-	}
-}
-
-// Same parameters as Cacti core's lib/snmp.php; answers from $GLOBALS['__walks'].
-if (!function_exists('cacti_snmp_walk')) {
-	function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
-		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
-		$port = 161, $timeout_ms = 500, $retries = 0, $bulk_walk_size = 10, $environ = 'SNMP',
-		$engineid = '', $value_output_format = 1) {
-		$GLOBALS['snmp_error'] = $GLOBALS['__walk_error'] ?? '';
-
-		return $GLOBALS['__walks'][$oid] ?? array();
 	}
 }
 
@@ -125,9 +114,10 @@ it('stores system values with quotes and backslashes exactly as the device sent 
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem (host_id, sysName, sysDescr) VALUES (?, ?, ?)', array(9003, 'old', 'old'));
 
 	$GLOBALS['hrSystem'] = array(
-		'sysName'     => '.1.3.6.1.2.1.1.5.0',
-		'sysDescr'    => '.1.3.6.1.2.1.1.1.0',
-		'sysLocation' => '.1.3.6.1.2.1.1.6.0',
+		'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
+		'sysName'      => '.1.3.6.1.2.1.1.5.0',
+		'sysDescr'     => '.1.3.6.1.2.1.1.1.0',
+		'sysLocation'  => '.1.3.6.1.2.1.1.6.0',
 	);
 
 	$name     = "it's \\ a 'name'";

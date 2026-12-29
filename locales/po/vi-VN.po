@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 00:52+0000\n"
+"POT-Creation-Date: 2026-12-29 02:09+0000\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Vietnamese <https://translate.cacti.net/projects/cacti/hmib/vi/>\n"
@@ -319,12 +319,34 @@ msgid "Running Processes"
 msgstr "Chạy quy trình"
 
 #: hmib.php
+msgid "Hide"
+msgstr ""
+
+#: hmib.php
+msgid "Kernel Threads"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Show more"
+msgid "Show"
+msgstr "Hiển thị thêm"
+
+#: hmib.php
 msgid "Path"
 msgstr "Đường dẫn"
 
 #: hmib.php
 msgid "Parameters"
 msgstr "Tham số"
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
+msgstr ""
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -333,6 +355,10 @@ msgstr "CPU (giờ)"
 #: hmib.php
 msgid "Memory (MB)"
 msgstr "Bộ nhớ (MB)"
+
+#: hmib.php
+msgid "Mem %"
+msgstr ""
 
 #: hmib.php
 #, fuzzy
@@ -345,8 +371,20 @@ msgid "How long this process id has been running, counted from the collection th
 msgstr ""
 
 #: hmib.php
+msgid "Restarts (7d)"
+msgstr ""
+
+#: hmib.php
+msgid "Restarts and stops of this process in the last 7 days."
+msgstr ""
+
+#: hmib.php
 msgid "Type"
 msgstr "Loại"
+
+#: hmib.php
+msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Processes"
@@ -357,20 +395,38 @@ msgid "No Running Software Found"
 msgstr "Không tìm thấy phần mềm đang chạy"
 
 #: hmib.php
-msgid "Total CPU [h]:"
-msgstr "Tổng số CPU [h]:"
+#, fuzzy
+#| msgid "Processes"
+msgid "Processes:"
+msgstr "Quy trình"
 
 #: hmib.php
-msgid "Total Size [MB]:"
-msgstr "Tổng kích thước [MB]:"
+#, fuzzy
+#| msgid "Not Runnable"
+msgid "Not Runnable:"
+msgstr "Không thể chạy"
 
 #: hmib.php
-msgid "Avg. CPU [h]:"
-msgstr "Trung bình CPU [h]:"
+#, fuzzy
+#| msgid "Invalid"
+msgid "Invalid:"
+msgstr "Không hợp lệ"
 
 #: hmib.php
-msgid "Avg. Size [MB]:"
-msgstr "Trung bình Kích thước [MB]:"
+#, fuzzy
+#| msgid "Memory (MB)"
+msgid "Memory [MB]:"
+msgstr "Bộ nhớ (MB)"
+
+#: hmib.php
+#, fuzzy
+#| msgid "CPU %"
+msgid "CPU %:"
+msgstr "CPU %"
+
+#: hmib.php
+msgid "Mem %:"
+msgstr ""
 
 #: hmib.php
 msgid "Hardware Inventory"
@@ -919,10 +975,6 @@ msgstr "% Đã sử dụng"
 #: hmib.php
 msgid "No storage volumes detected."
 msgstr "Không phát hiện ổ đĩa lưu trữ nào."
-
-#: hmib.php
-msgid "CPU (s)"
-msgstr "CPU (giây)"
 
 #: hmib.php hmib_watch.php includes/alarms.php includes/summary.php
 msgid "Memory"
@@ -2298,10 +2350,6 @@ msgid "Total RAM"
 msgstr "Tổng RAM"
 
 #: includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
-#: includes/summary.php
 msgid "Memory %"
 msgstr "Bộ nhớ %"
 
@@ -2902,6 +2950,21 @@ msgstr "(Sửa)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Đồ thị máy chủ MIB"
+
+#~ msgid "Total CPU [h]:"
+#~ msgstr "Tổng số CPU [h]:"
+
+#~ msgid "Total Size [MB]:"
+#~ msgstr "Tổng kích thước [MB]:"
+
+#~ msgid "Avg. CPU [h]:"
+#~ msgstr "Trung bình CPU [h]:"
+
+#~ msgid "Avg. Size [MB]:"
+#~ msgstr "Trung bình Kích thước [MB]:"
+
+#~ msgid "CPU (s)"
+#~ msgstr "CPU (giây)"
 
 #, fuzzy
 #~| msgid "Max Memory"

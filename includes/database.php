@@ -93,6 +93,8 @@ function hmib_tables_create(): void {
 		`perfCPU` int(10) unsigned NOT NULL default '0',
 		`perfMemory` int(10) unsigned NOT NULL default '0',
 		`first_seen` timestamp NOT NULL default CURRENT_TIMESTAMP,
+		`cpu_percent` float default NULL,
+		`perf_time` int(10) unsigned default NULL,
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`index`,`host_id`),
 		INDEX `host_id` (`host_id`),
@@ -177,6 +179,7 @@ function hmib_tables_create(): void {
 		COMMENT='The process names that we are interested in tracking at the host level';");
 
 	hmib_type_frequency_setup();
+	hmib_hrsystem_setup();
 	// A remote's local tables come from here, not from the upgrade.
 	hmib_hrswrun_index_setup();
 	hmib_date_columns_setup();
@@ -310,7 +313,9 @@ function hmib_setup_table(): void {
  * so each Device scanned, and on InnoDB locked, the rows of every Device. Also
  * adds first_seen, from which the Running Processes view shows how long each
  * process id has run, and dates the processes running at the upgrade from the
- * process events state. Called on install and upgrade.
+ * process events state, and cpu_percent and perf_time, from which the view shows
+ * each process's CPU use between two performance collections. Called on install
+ * and upgrade.
  *
  * @return void
  */
@@ -323,6 +328,10 @@ function hmib_hrswrun_index_setup(): void {
 	$added = !db_fetch_cell("SHOW COLUMNS FROM `plugin_hmib_hrSWRun` LIKE 'first_seen'");
 
 	api_plugin_db_add_column('hmib', 'plugin_hmib_hrSWRun', ['name' => 'first_seen', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP', 'after' => 'perfMemory']);
+
+	// An epoch, as core cannot add a nullable timestamp on every server.
+	api_plugin_db_add_column('hmib', 'plugin_hmib_hrSWRun', ['name' => 'cpu_percent', 'type' => 'float', 'NULL' => true, 'after' => 'first_seen']);
+	api_plugin_db_add_column('hmib', 'plugin_hmib_hrSWRun', ['name' => 'perf_time', 'type' => 'int(10) unsigned', 'NULL' => true, 'after' => 'cpu_percent']);
 
 	// Otherwise every process would start at the upgrade. The state is kept by
 	// name, so each process id of a name gets the oldest one's time.
@@ -518,6 +527,16 @@ function hmib_type_frequency_setup(): void {
 	foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
 		api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystemTypes', ['name' => $collector . '_freq', 'type' => 'int(10)', 'NULL' => true]);
 	}
+}
+
+/**
+ * Adds the RAM size the agent reports (hrMemorySize, in KB) when it is missing.
+ * 0 means the agent did not answer it.
+ *
+ * @return void
+ */
+function hmib_hrsystem_setup(): void {
+	api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystem', ['name' => 'hrMemorySize', 'type' => 'int(10) unsigned', 'NULL' => false, 'default' => '0', 'after' => 'memSize']);
 }
 
 /**
