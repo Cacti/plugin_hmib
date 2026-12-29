@@ -538,8 +538,9 @@ then marked failed and logged; an event it rejects as invalid fails at once.
 While Alarm Manager is not enabled, alarms are emailed to 'Alert Email
 Addresses' with Cacti's mail settings, one mail per address, and retried the
 same way until one address is accepted.  Left blank, alarms still show in hmib
-and nothing is sent.  An alarm that was emailed also recovers by email, and one
-that Alarm Manager has open waits up to 24 hours for it to be enabled again.
+and nothing is sent.  An alarm that was emailed also recovers by email, to the
+addresses it was first sent to, and one that Alarm Manager has open waits up to
+24 hours for it to be enabled again.
 
 **Maintenance.**  With the maint plugin enabled, alerts of a Device in a
 maintenance window are not sent and the Alarms view shows them as Suppressed.
@@ -616,7 +617,7 @@ checks have links for them in the Alarms view:
 
 * *Clear* closes the rapid growth and baseline alarms of that rule on that Device.
   The baseline stays, and a new alarm needs as much of a climb again from where
-  memory was when you cleared.
+  memory was when you cleared, until the process restarts.
 * *Rebaseline* does the same and learns the baseline again, for example after an
   application change that uses more memory.  It is also on the rule's page, for
   chosen Devices, and in the actions of Watch Lists, for all Devices of a rule.  Who

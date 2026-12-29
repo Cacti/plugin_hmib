@@ -66,9 +66,9 @@ function hmib_test_local_rows(string $sql): array {
 	return $GLOBALS['local_db_cnn_id']->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** Makes the local alarm outbox one from before the event ids. */
+/** Makes the local alarm outbox one from before the event ids, and so before the addresses. */
 function hmib_test_drop_event_ids(): void {
-	$GLOBALS['local_db_cnn_id']->exec('ALTER TABLE plugin_hmib_alarm_outbox DROP INDEX event_id, DROP COLUMN event_id');
+	$GLOBALS['local_db_cnn_id']->exec('ALTER TABLE plugin_hmib_alarm_outbox DROP INDEX event_id, DROP COLUMN event_id, DROP COLUMN email');
 }
 
 it('stores each event id once', function () {

@@ -48,7 +48,7 @@ function hmib_test_raise_state(string $state): void {
 	hmib_test_mock_db('db_fetch_row_prepared', "transition = 'raised'", array('id' => 0, 'state' => $state));
 }
 
-/** @return array<int, array> Outbox outcome writes: state, attempts, last_error, id. */
+/** @return array<int, array> Outbox outcome writes: state, attempts, last_error, email, id. */
 function hmib_test_outcomes(): array {
 	$out = array();
 
@@ -180,9 +180,9 @@ it('retries failures and gives up after 24 hours with one log line', function ()
 	expect($result['retry'])->toBe(2);
 	expect($result['failed'])->toBe(1);
 	expect(hmib_test_outcomes())->toBe(array(
-		array('pending', 5, 'storage_failure', 1),
-		array('failed', 1, 'storage_failure', 2),
-		array('pending', 1, 'hook blew up', 3),
+		array('pending', 5, 'storage_failure', '', 1),
+		array('failed', 1, 'storage_failure', '', 2),
+		array('pending', 1, 'hook blew up', '', 3),
 	));
 	expect(hmib_test_row_logs())->toHaveCount(1);
 	expect($GLOBALS['__test_cacti_log'][0])->toStartWith('HMIB: alarm delivery failed');
@@ -319,10 +319,10 @@ it('holds a recovery for 24 hours while Alarm Manager is off, after a delivered 
 	}, $no_maint);
 
 	expect(hmib_test_outcomes())->toBe(array(
-		array('pending', 2, '', 1),
-		array('skipped', 0, '', 2),
-		array('skipped', 0, '', 3),
-		array('skipped', 0, '', 4),
+		array('pending', 2, '', '', 1),
+		array('skipped', 0, '', '', 2),
+		array('skipped', 0, '', '', 3),
+		array('skipped', 0, '', '', 4),
 	));
 	expect($result['retry'])->toBe(1);
 });

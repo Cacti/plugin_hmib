@@ -291,6 +291,21 @@ it('recovers when the process stops, and an open alarm outlasts a lost history',
 	expect(hmib_test_memory_count('plugin_hmib_watch_memory'))->toBe(0);
 });
 
+it('takes a process that matches again after a stop as a new one, even with the same id', function () {
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 300));
+	hmib_test_memory_replay(0, 300, 60, fn () => 150);
+	hmib_test_memory_collect(360, array());
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+
+	// its time over the limit starts again with it
+	hmib_test_memory_replay(420, 660, 60, fn () => 150);
+	expect(hmib_test_memory_transitions())->toHaveCount(2);
+	expect((int) hmib_test_sql('SELECT since FROM plugin_hmib_watch_memory')->fetchColumn())->toBe(HMIB_T0 + 420);
+
+	hmib_test_memory_collect(720, array(10 => 150));
+	expect(hmib_test_memory_transitions())->toHaveCount(3);
+});
+
 it('takes a reading of 0 as no reading', function () {
 	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 60));
 	hmib_test_memory_replay(0, 60, 60, fn () => 150);
@@ -614,6 +629,48 @@ it('does not raise a cleared baseline alarm again until memory climbs as much ag
 	hmib_test_memory_replay(6780, 7380, 60, fn () => 700);
 	expect(array_slice(hmib_test_memory_transitions(), 3))->toBe(array('memory_baseline:recovered', 'memory_baseline:raised'));
 	expect((int) hmib_test_baseline_row()['kb'])->toBe(500 * 1024);
+});
+
+it('needs a rapid climb above where it was cleared, until the process restarts', function () {
+	hmib_test_rapid_insert();
+	hmib_test_memory_replay(0, 3600, 300, fn () => 500);
+	hmib_test_memory_replay(3900, 4800, 300, fn () => 600);
+	hmib_baseline_clear(hmib_test_baseline_rule(), 9001, 'sean');
+	expect(hmib_test_memory_transitions())->toBe(array('memory_rapid:raised', 'memory_rapid:recovered'));
+
+	// down to 540 MB for an hour, then back to where it was cleared
+	hmib_test_memory_replay(5100, 8700, 300, fn () => 540);
+	hmib_test_memory_replay(9000, 9900, 300, fn () => 600);
+	expect(hmib_test_memory_transitions())->toHaveCount(2);
+
+	// 10% and 50 MB above that
+	hmib_test_memory_replay(10200, 11100, 300, fn () => 670);
+	expect(array_slice(hmib_test_memory_transitions(), 2))->toBe(array('memory_rapid:raised'));
+
+	// a new process climbs from where it starts
+	hmib_baseline_clear(hmib_test_baseline_rule(), 9001, 'sean');
+	hmib_test_memory_replay(11400, 15000, 300, fn () => 500, 77);
+	hmib_test_memory_replay(15300, 16200, 300, fn () => 600, 77);
+	expect(array_slice(hmib_test_memory_transitions(), 3))->toBe(array('memory_rapid:recovered', 'memory_rapid:raised'));
+});
+
+it('starts the time above the baseline again when its limit changes', function () {
+	hmib_test_baseline_insert();
+	hmib_test_memory_replay(0, 3600, 60, fn () => 500);
+
+	// 8 minutes over the limit of 600 MB, and under the next one of 750 MB
+	hmib_test_memory_replay(3660, 4140, 60, fn () => 700);
+	$old      = hmib_test_baseline_rule();
+	$revision = (int) hmib_test_baseline_row()['revision'];
+
+	hmib_test_sql('UPDATE plugin_hmib_watch SET baseline_percent = 50');
+	hmib_watch_memory_rule_changed($old, hmib_test_baseline_rule());
+	expect(array_map('intval', array_intersect_key(hmib_test_baseline_row(), array('over_since' => 0, 'revision' => 0))))->toBe(array('revision' => $revision + 1, 'over_since' => 0));
+
+	hmib_test_memory_replay(4200, 4740, 60, fn () => 800);
+	expect(hmib_test_memory_transitions())->toBe(array());
+	hmib_test_memory_collect(4800, array(10 => 800));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_baseline:raised'));
 });
 
 it('learns again when asked to, keeping who asked and the value before', function () {

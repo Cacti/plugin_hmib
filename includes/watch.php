@@ -672,7 +672,9 @@ function hmib_watch_memory_judge(array $rule, int $host_id, array $seen, ?array 
 	$kinds   = array_diff(hmib_watch_memory_kinds($rule), HMIB_BASELINE_KINDS);
 
 	if (!cacti_sizeof($seen['pids'])) {
-		// The row stays, to tell a restart when the process is back.
+		// The row stays without its processes, so the next one to match counts as a restart.
+		db_execute_prepared("UPDATE plugin_hmib_watch_memory SET pids = '', over_since = 0 WHERE rule_id = ? AND host_id = ?", [$rule_id, $host_id]);
+
 		return hmib_watch_memory_ended($kinds, __('%s is not running', $rule['name'], 'hmib'));
 	}
 
@@ -860,6 +862,11 @@ function hmib_watch_memory_rule_changed(array $old, array $new): void {
 
 	if ($changed('sustained_mb')) {
 		db_execute_prepared('UPDATE plugin_hmib_watch_memory SET over_since = 0 WHERE rule_id = ?', [$rule_id]);
+	}
+
+	// The revision keeps a collection under way from storing the old timer.
+	if ($changed('baseline_percent', 'baseline_min_mb')) {
+		db_execute_prepared('UPDATE plugin_hmib_watch_baseline SET over_since = 0, revision = revision + 1 WHERE rule_id = ?', [$rule_id]);
 	}
 
 	if ($changed('repeated_mb')) {

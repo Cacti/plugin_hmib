@@ -278,16 +278,20 @@ function hmib_baseline_forecast(int $host_id, float $rate): string {
  * @param int        $host_id The Cacti host id.
  * @param array      $seen   As hmib_watch_memory_seen().
  * @param array|null $climb  As hmib_baseline_climb().
- * @param array|null $normal The baseline row; null when there is none to compare with.
- * @param bool       $raised Whether its alarm is open.
+ * @param array|null $normal  The baseline row; null when there is none to compare with.
+ * @param bool       $raised  Whether its alarm is open.
+ * @param int        $cleared The memory (KB) an administrator cleared it at; 0 when none.
  *
  * @return array|null The verdict; null when it cannot be judged.
  */
-function hmib_baseline_rapid_verdict(array $rule, int $host_id, array $seen, ?array $climb, ?array $normal, bool $raised): ?array {
+function hmib_baseline_rapid_verdict(array $rule, int $host_id, array $seen, ?array $climb, ?array $normal, bool $raised, int $cleared): ?array {
 	$kb      = $seen['kb'];
 	$latched = $raised && $rule['rapid_manual'] === 'on';
 	$share   = $raised ? hmib_watch_memory_clear_share() : 1;
-	$met     = $climb !== null && $climb['percent'] >= $rule['rapid_percent'] * $share && $climb['to'] - $climb['from'] >= $rule['rapid_min_mb'] * 1024 * $share
+
+	// After Clear the climb counts from where memory was cleared, when that is higher.
+	$from = $climb === null ? 0 : max($climb['from'], $cleared);
+	$met  = $climb !== null && ($climb['to'] - $from) / $from * 100 >= $rule['rapid_percent'] * $share && $climb['to'] - $from >= $rule['rapid_min_mb'] * 1024 * $share
 		&& ($normal === null || $kb > $normal['high']);
 
 	if ($climb === null && !$latched) {
@@ -426,8 +430,10 @@ function hmib_baseline_judge(array $rule, int $host_id, array $seen, ?array $row
 		$row['over_since'] = 0;
 		$verdicts          = hmib_watch_memory_ended(array_keys($ends), __('%s is not running', $rule['name'], 'hmib'));
 	} elseif ($seen['kb'] > 0) {
+		// A new process starts over, also from a Clear.
 		if ($seen['restart']) {
 			$row['over_since'] = 0;
+			$row['cleared_kb'] = 0;
 		}
 
 		$row['last_kb'] = $seen['kb'];
@@ -439,7 +445,7 @@ function hmib_baseline_judge(array $rule, int $host_id, array $seen, ?array $row
 
 			$verdicts = array_filter([
 				'memory_baseline' => $normal,
-				'memory_rapid'    => isset($kinds['memory_rapid']) ? hmib_baseline_rapid_verdict($rule, $host_id, $seen, $climb, $normal === null ? null : $row, isset($raised['memory_rapid'])) : null,
+				'memory_rapid'    => isset($kinds['memory_rapid']) ? hmib_baseline_rapid_verdict($rule, $host_id, $seen, $climb, $normal === null ? null : $row, isset($raised['memory_rapid']), $row['cleared_kb']) : null,
 			]);
 
 			$row['last_seen'] = $now;
