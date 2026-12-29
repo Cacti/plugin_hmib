@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:12+0000\n"
+"POT-Creation-Date: 2026-12-29 21:48+0000\n"
 "PO-Revision-Date: 2026-11-25 06:55+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Ukrainian\n"
@@ -89,7 +89,8 @@ msgstr "Всі"
 msgid "OS Type"
 msgstr "Тип ОС"
 
-#: hmib.php hmib_watch.php includes/intropage.php includes/summary.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
+#: includes/summary.php
 msgid "Device"
 msgstr "Пристрій"
 
@@ -116,6 +117,12 @@ msgstr ""
 #| msgid "Processes"
 msgid "Process Events"
 msgstr "Процеси"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "Software Inventory"
+msgid "Software Changes"
+msgstr "Інвентаризація програмного забезпечення"
 
 #: hmib.php
 msgid "View"
@@ -179,8 +186,20 @@ msgstr ""
 msgid "Last Event"
 msgstr "Востаннє виявлено"
 
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Time"
+msgstr ""
+
+#: hmib.php includes/events.php
+msgid "Package"
+msgstr "Пакет"
+
+#: hmib.php
+msgid "Before"
+msgstr ""
+
+#: hmib.php
+msgid "The package an upgrade replaced."
 msgstr ""
 
 #: hmib.php
@@ -212,14 +231,24 @@ msgid "Edit Device"
 msgstr "Редагувати пристрій"
 
 #: hmib.php
+msgid "Changes are recorded from the second installed-software collection of a Device."
+msgstr ""
+
+#: hmib.php
 #, fuzzy
-#| msgid "No Process History Found"
-msgid "No Process Events Found"
-msgstr "Історії процесів не знайдено"
+#| msgid "No Software Packages Found"
+msgid "No Software Changes Found"
+msgstr "Пакетів програмного забезпечення не знайдено"
 
 #: hmib.php
 msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
 msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "Історії процесів не знайдено"
 
 #: hmib.php includes/health.php
 msgid "Pending"
@@ -607,14 +636,22 @@ msgid "Software Inventory"
 msgstr "Інвентаризація програмного забезпечення"
 
 #: hmib.php
+#, fuzzy
+#| msgid "System Time"
+msgid "Any Time"
+msgstr "Системний час"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Changed"
+msgstr "Востаннє виявлено"
+
+#: hmib.php
 msgid "Applications"
 msgstr "Програми"
 
-#: hmib.php
-msgid "Package"
-msgstr "Пакет"
-
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Installed"
 msgstr "Встановлена"
 
@@ -2231,6 +2268,24 @@ msgstr ""
 
 #: includes/events.php
 msgid "Reboot"
+msgstr ""
+
+#: includes/events.php
+msgid "Upgraded"
+msgstr ""
+
+#: includes/events.php
+msgid "Removed"
+msgstr ""
+
+#: includes/events.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Change"
+msgstr "Востаннє виявлено"
+
+#: includes/events.php
+msgid "No software was installed, upgraded or removed."
 msgstr ""
 
 #: includes/health.php
