@@ -104,7 +104,7 @@ function merge_changed_lines($base_ref) {
  * Line numbers a source file marks as coverage-exempt via the standard PHPUnit
  * block markers @codeCoverageIgnoreStart / @codeCoverageIgnoreEnd.
  *
- * The dumps this script merges are raw Xdebug data, so no driver applies these
+ * The dumps this script merges are raw pcov data, so no driver applies these
  * annotations for us. Honor them here for the narrow case of lines that cannot
  * be exercised by the CI run at all, such as the bundled-asset fallbacks that
  * only execute on a Cacti older than the one the end-to-end run installs.

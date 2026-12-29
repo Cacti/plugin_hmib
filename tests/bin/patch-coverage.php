@@ -104,7 +104,7 @@ function changed_lines($base_ref) {
  * Line numbers a source file marks as coverage-exempt.
  *
  * Honors the standard PHPUnit block markers @codeCoverageIgnoreStart and
- * @codeCoverageIgnoreEnd. The end-to-end Clover is assembled from raw Xdebug
+ * @codeCoverageIgnoreEnd. The end-to-end Clover is assembled from raw pcov
  * data (tests/bin/merge-coverage.php), so no driver applies these annotations
  * for us; this script therefore honors them itself.
  *

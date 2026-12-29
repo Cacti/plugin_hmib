@@ -76,6 +76,8 @@ beforeAll(function () {
 	hmib_test_define_function('hmib_types.php', 'rescan_types');
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
+	// The unit tests define it too, but the coverage job runs this directory on its own.
+	hmib_test_define_function('poller_hmib.php', 'hmib_host_lock_renew');
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_request_failed');
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_date');

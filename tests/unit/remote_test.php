@@ -250,10 +250,10 @@ PHP);
 	$environment = array('HMIB_TEST_HARNESS' => json_encode($harness + array('released_core' => !empty($GLOBALS['__test_released_core']))), 'HMIB_TEST_LOG' => $log);
 	$coverage    = hmib_e2e_php_options();
 
-	// The copy's lines count as the plugin's. -n leaves Xdebug out, and no setting names its file.
-	if ($coverage !== array() && preg_match('~/\S*xdebug\S*\.so~', (string) file_get_contents('/proc/self/maps'), $xdebug)) {
+	// The copy's lines count as the plugin's. -n leaves pcov out, and no setting names its file.
+	if ($coverage !== array() && preg_match('~/\S*pcov\.so~', (string) file_get_contents('/proc/self/maps'), $pcov)) {
 		hmib_e2e_tag(test()->name());
-		array_push($options, '-d', 'zend_extension=' . $xdebug[0], ...$coverage);
+		array_push($options, '-d', 'extension=' . $pcov[0], ...$coverage);
 		$environment += array('HMIB_COVERAGE_DIR' => getenv('HMIB_COVERAGE_DIR'), 'HMIB_COVERAGE_PREFIXES' => $hmib);
 	}
 
