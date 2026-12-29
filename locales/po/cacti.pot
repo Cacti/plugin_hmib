@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-28 05:47+0000\n"
+"POT-Creation-Date: 2026-12-29 00:52+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1265,7 +1265,7 @@ msgid "Therefore, if you attempt to import duplicate device types, the existing 
 msgstr ""
 
 #: hmib_types.php
-msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  The first match that is found in the database is used aggregate Host data.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
+msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  When several Host Types match, the last one in the database is used.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
 msgstr ""
 
 #: hmib_types.php

@@ -357,9 +357,8 @@ type's 'Vendor snmp Object ID'.
   so with overlapping patterns the type that comes last in the table wins.
   `php plugins/hmib/associate_os_type.php` does the same on demand.
 
-* 'Rescan' tries the stored types in table order against the Devices that have
-  no type, comparing sysObjectID and sysDescr as LIKE substrings, so such a
-  Device takes the first type that matches.  It then adds a placeholder type
+* 'Rescan' gives the Devices that have no type the one the poller would: the
+  last type in the table that matches.  It then adds a placeholder type
   named 'New Type' with version 'Unknown' for the sysDescr and sysObjectID of
   the Devices that still have none.  Rename those types and give them real
   patterns.  Rescan does not change a Device that already has a type.

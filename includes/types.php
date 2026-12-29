@@ -23,12 +23,12 @@
 */
 
 /**
- * Assigns a host type to the devices that have none. The stored host types
- * are tried in id order, one UPDATE each, and a device takes the first type
- * whose sysObjectID and sysDescr patterns it matches as LIKE substrings.
- * Only devices whose host_type is 0 are
- * touched, so a device that has a type keeps it and a type that comes later
- * cannot take over a device an earlier type has claimed.
+ * Assigns a host type to the devices that have none, the one the poller would
+ * give them: the last type in id order whose sysObjectID pattern starts the
+ * device's sysObjectID and whose sysDescr pattern it contains (LIKE). The
+ * stored host types are tried from the highest id down, one UPDATE each, and
+ * only devices whose host_type is 0 are touched, so a device that has a type
+ * keeps it and the first match from the top, the last in id order, sticks.
  *
  * Called from rescan_types() when at least one device with a reported
  * sysObjectID and sysDescr has no host type.
@@ -38,7 +38,7 @@
 function hmib_assign_host_types(): void {
 	$known_types = db_fetch_assoc('SELECT id, sysDescrMatch, sysObjectID
 		FROM plugin_hmib_hrSystemTypes
-		ORDER BY id');
+		ORDER BY id DESC');
 
 	if (!cacti_sizeof($known_types)) {
 		return;
@@ -52,7 +52,7 @@ function hmib_assign_host_types(): void {
 			AND sysDescr LIKE ?',
 			[
 				$known['id'],
-				'%' . $known['sysObjectID'] . '%',
+				$known['sysObjectID'] . '%',
 				'%' . $known['sysDescrMatch'] . '%'
 			]);
 	}
