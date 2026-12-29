@@ -364,6 +364,69 @@ function hmib_filter_type_device_template(bool $device = true): void {
 }
 
 /**
+ * Keeps a requested process name as the agent reported it: names such as
+ * (sd-pam) or c++ hold characters that sanitize_search_string() drops or
+ * replaces. The name is only bound, compared or escaped, so only control
+ * characters go, and it is cut to the 64 characters of hrSWRunName.
+ *
+ * @param string $name The requested name.
+ *
+ * @return string The name to filter on.
+ */
+function hmib_sanitize_process_name(string $name): string {
+	return mb_substr((string) preg_replace('/[\x00-\x1f\x7f]/', '', $name), 0, 64);
+}
+
+/**
+ * Returns the request filters the Host MIB list views share: the rows and page,
+ * and the Template, Device, OS type and Process filters.
+ *
+ * @param bool $device Whether the view filters on one Device.
+ *
+ * @return array The filters, as validate_store_request_vars() takes them.
+ */
+function hmib_view_filters(bool $device = true): array {
+	$filters = [
+		'rows' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'page' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'default' => '1'
+		],
+		'template' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'device' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'ostype' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'process' => [
+			'filter'  => FILTER_CALLBACK,
+			'pageset' => true,
+			'default' => '-1',
+			'options' => ['options' => 'hmib_sanitize_process_name']
+		]
+	];
+
+	if (!$device) {
+		unset($filters['device']);
+	}
+
+	return $filters;
+}
+
+/**
  * Renders the Process Events tab: the start, stop, restart and reboot events
  * of long-running processes (see includes/events.php), either one row per
  * event or, in the Stability view, one row per Device and process with its
@@ -380,37 +443,7 @@ function hmib_events(): void {
 	global $config, $item_rows;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
-		],
+	$filters = hmib_view_filters() + [
 		'event' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
 			'options' => ['options' => ['regexp' => '/^(-1|start|stop|restart|reboot)$/']],
@@ -924,37 +957,7 @@ function hmib_history(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
-		],
+	$filters = hmib_view_filters() + [
 		'filter' => [
 			'filter'  => FILTER_DEFAULT,
 			'pageset' => true,
@@ -1009,7 +1012,7 @@ function hmib_history(): void {
 				strURL += '&filter='   + $('#filter').val();
 				strURL += '&rows='     + $('#rows').val();
 				strURL += '&device='   + $('#device').val();
-				strURL += '&process='  + $('#process').val();
+				strURL += '&process='  + encodeURIComponent($('#process').val());
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
@@ -1207,76 +1210,83 @@ function hmib_get_runtime(int $time): string {
 }
 
 /**
+ * The SQL of a process's CPU % of its Device: NULL when it was never
+ * measured, when its last measure is older than three performance
+ * collections (the collector fails, or the Device is down) or when the
+ * collector is disabled. Reads hrswr (plugin_hmib_hrSWRun), hrs
+ * (plugin_hmib_hrSystem) and hrst (plugin_hmib_hrSystemTypes), and binds one
+ * value, the global frequency: hmib_running_cpu_param().
+ *
+ * @return string An SQL expression.
+ */
+function hmib_running_cpu_sql(): string {
+	// A frequency of 0 or less, disabled, leaves no time at all.
+	return 'IF(hrswr.perf_time + 3 * COALESCE(hrst.hrSWRunPerf_freq, ?) > UNIX_TIMESTAMP(), '
+		. 'hrswr.cpu_percent / GREATEST(COALESCE(hrs.numCpus, 0), 1), NULL)';
+}
+
+/**
+ * The value hmib_running_cpu_sql() binds: the global frequency of the
+ * performance collector, which an OS type without its own uses.
+ *
+ * @return int Seconds; 0 or less means disabled.
+ */
+function hmib_running_cpu_param(): int {
+	return (int) read_config_option('hmib_hrSWRunPerf_freq');
+}
+
+/**
  * Renders the Running Processes view: validates/stores this view's
  * filter request variables (rows, page, template, device, ostype,
- * process, text filter, sort), renders the filter box, then queries and
- * displays a sortable/paginated table of currently running processes
- * across devices matching the selected filters. Called from this
- * script's main request-dispatch switch when action=running.
+ * process, status, kernel threads, text filter, sort), renders the filter
+ * box, then queries and displays a sortable/paginated table of currently
+ * running processes, busiest first, across devices matching the selected
+ * filters, with the health line under it. Called from this script's main
+ * request-dispatch switch when action=running.
  *
  * @return void
  *
  * @global array $config              Cacti global configuration array;
- *                                    used to build device edit links.
+ *                                    used to build device and process
+ *                                    event links.
  * @global array $item_rows           Cacti's standard row-count option
  *                                    list, used to populate the rows
  *                                    dropdown.
- * @global array $hmib_hrSWTypes      Reserved/declared for parity with
- *                                    other functions in this file; not
- *                                    used directly here.
- * @global array $hmib_hrSWRunStatus  Reserved/declared for parity with
- *                                    other functions in this file; not
- *                                    used directly here.
+ * @global array $hmib_hrSWTypes      Map of process type => label, for
+ *                                    the Type column.
+ * @global array $hmib_hrSWRunStatus  Map of process status => label, for
+ *                                    the Status column and filter.
  */
 function hmib_running(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters() + [
 		'filter' => [
 			'filter'  => FILTER_CALLBACK,
 			'pageset' => true,
 			'default' => '',
 			'options' => ['options' => 'sanitize_search_string']
 		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
+		'status' => [
+			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
+			'default' => '-1'
+		],
+		'kernel' => [
+			'filter'  => FILTER_VALIDATE_REGEXP,
+			'options' => ['options' => ['regexp' => '/^(-1|1)$/']],
+			'pageset' => true,
+			'default' => '-1'
 		],
 		'sort_column' => [
 			'filter'  => FILTER_CALLBACK,
-			'default' => 'name',
+			'default' => 'cpu_pct',
 			'options' => ['options' => 'sanitize_search_string']
 		],
 		'sort_direction' => [
 			'filter'  => FILTER_CALLBACK,
-			'default' => 'ASC',
+			'default' => 'DESC',
 			'options' => ['options' => 'sanitize_search_string']
 		]
 	];
@@ -1306,6 +1316,8 @@ function hmib_running(): void {
 		ORDER BY name');
 
 	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
+	hmib_filter_select('status', __('Status', 'hmib'), $hmib_hrSWRunStatus);
+	hmib_filter_select('kernel', __('Kernel Threads', 'hmib'), ['1' => __('Show', 'hmib')], __('Hide', 'hmib'));
 	?>
 						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
@@ -1318,7 +1330,9 @@ function hmib_running(): void {
 				strURL += '&filter='   + $('#filter').val();
 				strURL += '&rows='     + $('#rows').val();
 				strURL += '&device='   + $('#device').val();
-				strURL += '&process='  + $('#process').val();
+				strURL += '&process='  + encodeURIComponent($('#process').val());
+				strURL += '&status='   + $('#status').val();
+				strURL += '&kernel='   + $('#kernel').val();
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
@@ -1330,7 +1344,7 @@ function hmib_running(): void {
 			}
 
 			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #rows').change(function() {
+				$('#ostype, #device, #template, #process, #status, #kernel, #rows').change(function() {
 					applyFilter();
 				});
 
@@ -1363,7 +1377,8 @@ function hmib_running(): void {
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'" . hmib_host_filter_sql('hrswr.host_id');
 	$sql_params = [];
-	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'perfCpu', 'perfMemory', 'run_time', 'type', 'status'], 'name');
+	// Ties, such as processes not measured yet, in one order, so pages neither repeat nor skip a row.
+	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'cpu_pct', 'perfCpu', 'perfMemory', 'mem_pct', 'run_time', 'restarts', 'type', 'status'], 'cpu_pct') . ', hrswr.host_id, hrswr.`index`';
 
 	if (get_request_var('template') != '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
@@ -1382,9 +1397,18 @@ function hmib_running(): void {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
 	}
 
-	if (get_request_var('process') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.name = ?';
-		$sql_params[] = get_request_var('process');
+	foreach (['process' => 'hrswr.name', 'status' => 'hrswr.status'] as $var => $column) {
+		if (get_request_var($var) != '-1') {
+			$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . " $column = ?";
+			$sql_params[] = get_request_var($var);
+		}
+	}
+
+	// The agents report kernel threads as the operating system or a driver, and
+	// Net-SNMP a zombie too, its command line being empty: a chosen status or
+	// process shows them.
+	if (get_request_var('kernel') != '1' && get_request_var('status') == '-1' && get_request_var('process') == '-1') {
+		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.type NOT IN (2, 3)';
 	}
 
 	if (get_request_var('filter') != '') {
@@ -1405,20 +1429,44 @@ function hmib_running(): void {
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
 		ON hrst.id=hrs.host_type";
 
+	// The restarts are counted once per Device and name, so the join adds no rows,
+	// and of the chosen Device only, as its index then skips the rest of the fleet.
+	$ev_where  = get_request_var('device') != '-1' ? 'AND host_id = ?' : '';
+	$ev_params = $ev_where !== '' ? [get_request_var('device')] : [];
+
 	$rows = db_fetch_assoc_prepared("SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
+		" . hmib_running_cpu_sql() . " AS cpu_pct,
+		IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, NULL) AS mem_pct,
+		IFNULL(ev.restarts, 0) AS restarts,
 		host.hostname, host.description, host.disabled
 		$sql_from
+		LEFT JOIN (
+			SELECT host_id, name, COUNT(*) AS restarts
+			FROM plugin_hmib_hrSWRun_events
+			WHERE event IN ('restart', 'stop')
+			AND time > NOW() - INTERVAL 7 DAY
+			$ev_where
+			GROUP BY host_id, name
+		) AS ev
+		ON ev.host_id = hrswr.host_id
+		AND ev.name = hrswr.name
 		$sql_where
 		$sql_order
-		$sql_limit", $sql_params);
+		$sql_limit", array_merge([hmib_running_cpu_param()], $ev_params, $sql_params));
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 
 	$totals = db_fetch_row_prepared("SELECT
-		ROUND(SUM(perfCPU),2) as cpu,
-		ROUND(SUM(perfMemory),2) as memory
+		SUM(hrswr.perfMemory) AS memory,
+		SUM(hrswr.status = 3) AS not_runnable,
+		SUM(hrswr.status = 4) AS invalid,
+		SUM(" . hmib_running_cpu_sql() . ") AS cpu_pct,
+		SUM(IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, NULL)) AS mem_pct
 		$sql_from
-		$sql_where", $sql_params);
+		$sql_where", array_merge([hmib_running_cpu_param()], $sql_params));
+
+	// The figures sort largest first and align right.
+	$figure = fn (string $display, ?string $tip = null): array => ['display' => $display, 'sort' => 'DESC', 'align' => 'right'] + ($tip === null ? [] : ['tip' => $tip]);
 
 	$display_text = [
 		'description' => [
@@ -1441,22 +1489,12 @@ function hmib_running(): void {
 			'sort'    => 'ASC',
 			'align'   => 'left'
 		],
-		'perfCpu' => [
-			'display' => __('CPU (Hrs)', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right'
-		],
-		'perfMemory' => [
-			'display' => __('Memory (MB)', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right'
-		],
-		'run_time' => [
-			'display' => __('Running Time (d:h:m)', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right',
-			'tip'     => __('How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then.', 'hmib')
-		],
+		'cpu_pct'    => $figure(__('CPU %', 'hmib'), __('Average CPU between the last two performance collections, as a share of all of the Device\'s processors.', 'hmib')),
+		'perfCpu'    => $figure(__('CPU (Hrs)', 'hmib')),
+		'perfMemory' => $figure(__('Memory (MB)', 'hmib')),
+		'mem_pct'    => $figure(__('Mem %', 'hmib')),
+		'run_time'   => $figure(__('Running Time (d:h:m)', 'hmib'), __('How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then.', 'hmib')),
+		'restarts'   => $figure(__('Restarts (7d)', 'hmib'), __('Restarts and stops of this process in the last 7 days.', 'hmib')),
 		'type' => [
 			'display' => __('Type', 'hmib'),
 			'sort'    => 'ASC',
@@ -1465,7 +1503,8 @@ function hmib_running(): void {
 		'status' => [
 			'display' => __('Status', 'hmib'),
 			'sort'    => 'DESC',
-			'align'   => 'right'
+			'align'   => 'right',
+			'tip'     => __('On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows.', 'hmib')
 		]
 	];
 
@@ -1494,12 +1533,24 @@ function hmib_running(): void {
 			}
 
 			form_selectable_cell(filter_value($row['name'], get_request_var('filter')) . ' ' . hmib_get_graph_url($app_dq, 0, (int) $row['host_id'], $row['name']), $id);
-			form_selectable_cell(filter_value($row['path'], get_request_var('filter')) , $id);
-			form_selectable_cell(filter_value($row['parameters'], get_request_var('filter')), $id);
+			// Cut to fit; the whole text is in the tooltip, which core escapes.
+			form_selectable_cell(filter_value($row['path'], get_request_var('filter')), $id, '', 'hmibEllipsis', $row['path']);
+			form_selectable_cell(filter_value($row['parameters'], get_request_var('filter')), $id, '', 'hmibEllipsis', $row['parameters']);
+			form_selectable_cell($row['cpu_pct'] === null ? '—' : number_format_i18n((float) $row['cpu_pct'], 1), $id, '', 'right');
 			// hrSWRunPerfCPU counts centiseconds: 360000 to the hour.
 			form_selectable_cell(number_format_i18n($row['perfCPU'] / 360000, 2), $id, '', 'right');
 			form_selectable_cell(number_format_i18n($row['perfMemory'] / 1024,2), $id, '', 'right');
+			form_selectable_cell($row['mem_pct'] === null ? '—' : number_format_i18n((float) $row['mem_pct'], 1), $id, '', 'right');
 			form_selectable_cell(hmib_get_runtime((int) $row['run_time']), $id, '', 'right');
+
+			if ($row['restarts'] > 0) {
+				$events_url = $config['url_path'] . 'plugins/hmib/hmib.php?action=events&reset=1&device=' . $row['host_id'] . '&process=' . urlencode($row['name']) . '&range=7&view=events';
+
+				form_selectable_cell("<a class='linkEditMain' href='" . html_escape($events_url) . "'>" . number_format_i18n((int) $row['restarts'], 0) . '</a>', $id, '', 'right');
+			} else {
+				form_selectable_cell('0', $id, '', 'right');
+			}
+
 			form_selectable_cell((isset($hmib_hrSWTypes[$row['type']]) ? $hmib_hrSWTypes[$row['type']] : __('Unknown', 'hmib')), $id, '', 'right');
 			form_selectable_cell((isset($hmib_hrSWRunStatus[$row['status']]) ? $hmib_hrSWRunStatus[$row['status']] : __('Unknown', 'hmib')), $id, '', 'right');
 
@@ -1508,7 +1559,7 @@ function hmib_running(): void {
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), 9, ['hrSWRun']);
+		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), cacti_sizeof($display_text), ['hrSWRun']);
 	}
 
 	html_end_box(false);
@@ -1517,32 +1568,39 @@ function hmib_running(): void {
 		print $nav;
 	}
 
-	running_legend(is_array($totals) ? $totals : [], $total_rows);
+	running_legend(is_array($totals) ? $totals : [], (int) $total_rows, get_request_var('device') > 0);
 }
 
 /**
- * Renders a small summary box showing total and average CPU time and
- * memory usage across the currently displayed running-process rows.
- * Called from hmib_running() after the process table has been built.
+ * Renders the health line under the Running Processes table: how many
+ * processes match the filters, how many of them are not runnable or invalid,
+ * and their memory, plus their share of the CPU and memory when one Device is
+ * shown. Called from hmib_running() after the process table has been built.
  *
- * @param array $totals     Associative array with 'cpu' (total seconds)
- *                          and 'memory' (total KB) sums across the
- *                          displayed rows.
- * @param int   $total_rows The number of rows the totals were computed
- *                          over, used to compute averages.
+ * @param array $totals     Sums over the matching rows: 'memory' (KB),
+ *                          'not_runnable', 'invalid', 'cpu_pct' and 'mem_pct'
+ *                          (null when none of the rows was measured).
+ * @param int   $total_rows The number of matching rows.
+ * @param bool  $one_device Whether the rows are of one Device, for which the
+ *                          CPU and memory shares add up.
  *
  * @return void
  */
-function running_legend(array $totals, int $total_rows): void {
+function running_legend(array $totals, int $total_rows, bool $one_device): void {
 	html_start_box('', '100%', false, 3, 'center', '');
 	print '<tr>';
-	print '<td><b>' . __('Total CPU [h]:', 'hmib') . '</b> ' . number_format_i18n($totals['cpu'] / 360000, 2) . '</td>';
-	print '<td><b>' . __('Total Size [MB]:', 'hmib') . '</b> ' . number_format_i18n($totals['memory'] / 1024,2) . '</td>';
-	print '</tr>';
+	print '<td><b>' . __('Processes:', 'hmib') . '</b> ' . number_format_i18n($total_rows, 0) . '</td>';
+	print '<td><b>' . __('Not Runnable:', 'hmib') . '</b> ' . number_format_i18n((int) ($totals['not_runnable'] ?? 0), 0) . '</td>';
+	print '<td><b>' . __('Invalid:', 'hmib') . '</b> ' . number_format_i18n((int) ($totals['invalid'] ?? 0), 0) . '</td>';
+	print '<td><b>' . __('Memory [MB]:', 'hmib') . '</b> ' . number_format_i18n((float) ($totals['memory'] ?? 0) / 1024, 2) . '</td>';
 
-	print '<tr>';
-	print '<td><b>' . __('Avg. CPU [h]:', 'hmib') . '</b> ' . ($total_rows ? number_format_i18n($totals['cpu'] / (360000 * $total_rows), 2) : 0) . '</td>';
-	print '<td><b>' . __('Avg. Size [MB]:', 'hmib') . '</b> ' . ($total_rows ? number_format_i18n($totals['memory'] / (1024 * $total_rows),2) : 0) . '</td>';
+	if ($one_device) {
+		// A sum of nothing measured is NULL, shown as a dash, not as 0.
+		foreach (['cpu_pct' => __('CPU %:', 'hmib'), 'mem_pct' => __('Mem %:', 'hmib')] as $key => $label) {
+			print '<td><b>' . $label . '</b> ' . (isset($totals[$key]) ? number_format_i18n((float) $totals[$key], 1) : '—') . '</td>';
+		}
+	}
+
 	print '</tr>';
 	html_end_box(false);
 }
@@ -1576,41 +1634,11 @@ function hmib_hardware(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrDeviceStatus, $hmib_types;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters() + [
 		'type' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
 			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
 		],
 		'filter' => [
 			'filter'  => FILTER_CALLBACK,
@@ -1973,41 +2001,11 @@ function hmib_storage(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_types;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters() + [
 		'type' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
 			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
 		],
 		'filter' => [
 			'filter'  => FILTER_CALLBACK,
@@ -2272,33 +2270,8 @@ function hmib_devices(): void {
 	global $config, $item_rows;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'options' => ['options' => 'sanitize_search_string'],
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters(false) + [
 		'status' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
 			'default' => '-1',
@@ -2381,7 +2354,7 @@ function hmib_devices(): void {
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&status='   + $('#status').val();
 				strURL += '&site='     + $('#device_site').val();
-				strURL += '&process='  + $('#process').val();
+				strURL += '&process='  + encodeURIComponent($('#process').val());
 				strURL += '&template=' + $('#template').val();
 				strURL += '&filter='   + $('#filter').val();
 				strURL += '&rows='     + $('#rows').val();
@@ -3725,10 +3698,10 @@ function hmib_summary(): void {
 
 			form_alternate_row();
 
-			$furl = "<a class='pic' href='" . html_escape("$url?reset=1&action=devices&process=" . $row['name']) . "'>
+			$furl = "<a class='pic' href='" . html_escape("$url?reset=1&action=devices&process=" . rawurlencode($row['name'])) . "'>
 				<i class='fas fa-server deviceUp' title='" . __('View Devices', 'hmib') . "'></i>
 			</a>" .
-			"<a class='pic' href='" . html_escape("$url?reset=1&action=running&process=" . $row['name']) . "'>
+			"<a class='pic' href='" . html_escape("$url?reset=1&action=running&process=" . rawurlencode($row['name'])) . "'>
 				<i class='fas fa-cog hmibProcess' title='" . __('View Processes', 'hmib') . "'></i>
 			</a>" . $graph_url;
 
@@ -4685,29 +4658,35 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 
 			break;
 		case 'processes':
-			$processes = db_fetch_assoc_prepared("SELECT name, perfCPU, perfMemory, status
-				FROM plugin_hmib_hrSWRun
-				WHERE host_id = ? AND name != '' AND name != 'System Idle Process'
-				ORDER BY perfCPU DESC
+			// Busiest now first, as the Running Processes view; kernel threads left out.
+			$processes = db_fetch_assoc_prepared("SELECT hrswr.name, hrswr.perfMemory, hrswr.status,
+				" . hmib_running_cpu_sql() . " AS cpu_pct
+				FROM plugin_hmib_hrSWRun AS hrswr
+				LEFT JOIN plugin_hmib_hrSystem AS hrs
+				ON hrs.host_id = hrswr.host_id
+				LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
+				ON hrst.id = hrs.host_type
+				WHERE hrswr.host_id = ? AND hrswr.name != '' AND hrswr.name != 'System Idle Process'
+				AND hrswr.type NOT IN (2, 3)
+				ORDER BY cpu_pct DESC, hrswr.perfMemory DESC
 				LIMIT 30",
-				[$host_id]);
+				[hmib_running_cpu_param(), $host_id]);
 
 			print '<table class="hmibDashTable"><thead><tr>'
 				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
-				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('CPU (s)', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('CPU %', 'hmib') . '</th>'
 				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('Memory', 'hmib') . '</th>'
 				. '</tr></thead><tbody>';
 
 			if (cacti_sizeof($processes)) {
 				foreach ($processes as $process) {
-					// hrSWRunPerfCPU is centiseconds of CPU consumed; convert to seconds.
-					$cpu_seconds = (int) round((float) $process['perfCPU'] / 100);
+					$cpu_pct = $process['cpu_pct'] === null ? null : (float) $process['cpu_pct'];
 					// hrSWRunPerfMem is reported in KBytes.
 					$mem_bytes = (float) $process['perfMemory'] * 1024;
 
 					print '<tr>'
 						. '<td>' . html_escape($process['name']) . '</td>'
-						. '<td class="hmibDashNum" data-sort-value="' . $cpu_seconds . '">' . number_format_i18n($cpu_seconds, 0) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . ($cpu_pct ?? -1) . '">' . ($cpu_pct === null ? '—' : number_format_i18n($cpu_pct, 1)) . '</td>'
 						. '<td class="hmibDashNum" data-sort-value="' . $mem_bytes . '">' . hmib_memory($mem_bytes) . '</td>'
 						. '</tr>';
 				}

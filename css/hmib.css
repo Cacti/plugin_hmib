@@ -864,3 +864,13 @@ a.hmibDashTileLink:focus-visible {
 	gap: 24px;
 	margin-bottom: 6px;
 }
+
+/* Running Processes: long paths and parameters are cut, the whole text is in the tooltip. */
+.hmibEllipsis .cactiTooltipHint {
+	display: inline-block;
+	max-width: 30ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: bottom;
+}

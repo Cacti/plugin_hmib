@@ -29,6 +29,7 @@ const HMIB_E2E_DEVICE_TABLES = array(
 	'plugin_hmib_hrSWInstalled',
 	'plugin_hmib_hrDevices',
 	'plugin_hmib_hrStorage',
+	'plugin_hmib_hrSWRun_events',
 );
 
 beforeAll(fn () => hmib_e2e_suite_open());
@@ -98,6 +99,217 @@ it('lists the running processes of all devices and of one device', function () {
 	expect($all['text'])->toContain('betad');
 	expect($one['text'])->toContain('betad');
 	expect($one['text'])->not->toContain('alphad');
+});
+
+/** The Running Processes page of one device, its stored filters cleared first. */
+function hmib_e2e_running($query = '') {
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=running&header=false&clear=true');
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=running&header=false&device=9001' . $query);
+
+	hmib_e2e_assert_clean($page);
+
+	return $page + array('html' => html_entity_decode($page['body'], ENT_QUOTES | ENT_HTML5));
+}
+
+it('shows each process\'s share of the host CPU and memory', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET numCpus = 4, memSize = 1073741824 WHERE host_id = 9001');
+	// 202% of one core of 4, and 267387 KB of 1 GB.
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 202, perf_time = UNIX_TIMESTAMP(), perfMemory = 267387 WHERE host_id = 9001');
+
+	$page = hmib_e2e_running();
+
+	expect($page['text'])->toContain('50.5');
+	expect($page['text'])->toContain('25.5');
+});
+
+it('shows a dash where CPU or memory could not be measured', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET numCpus = 0, memSize = 0 WHERE host_id = 9001');
+	hmib_fx_process(9001, 2, 'gammad');
+
+	$page = hmib_e2e_running();
+
+	expect($page['text'])->toContain('gammad');
+	expect($page['text'])->toContain('—');
+});
+
+it('shows the CPU % of one processor for a Device that reports no processors', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET numCpus = 0 WHERE host_id = 9001');
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 42.5, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9001');
+
+	expect(hmib_e2e_running()['text'])->toContain('42.5');
+});
+
+it('shows a dash for a CPU % measured more than three performance collections ago', function () {
+	// The performance collection runs every 300 seconds by default.
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 73.3, perf_time = UNIX_TIMESTAMP() - 960 WHERE host_id = 9001');
+
+	$page = hmib_e2e_running();
+
+	expect($page['text'])->not->toContain('73.3');
+	expect($page['text'])->toContain('—');
+});
+
+it('shows a dash for CPU % while the performance collector of the OS type is disabled', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSystemTypes SET hrSWRunPerf_freq = -1 WHERE id = 1');
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 73.3, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9001');
+
+	expect(hmib_e2e_running()['text'])->not->toContain('73.3');
+});
+
+it('shows a dash in the health line for what was not measured', function () {
+	$page = hmib_e2e_running();
+
+	expect($page['text'])->toContain('CPU %: —');
+	expect($page['text'])->toContain('Mem %: —');
+});
+
+it('sorts the busiest process first by default', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 10, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9001');
+	hmib_fx_process(9001, 2, 'busyd', array('cpu_percent' => 90));
+
+	$page = hmib_e2e_running();
+
+	expect(strpos($page['text'], 'busyd'))->toBeLessThan(strpos($page['text'], 'alphad'));
+});
+
+it('pages through processes of the same CPU % without repeating or skipping one', function () {
+	// None measured yet, as just after the upgrade.
+	hmib_fx_bulk_processes(9001, 39);
+
+	// A change of the rows starts again at page 1, so they are set first.
+	hmib_e2e_running('&rows=10');
+
+	$seen = array();
+
+	foreach (array(1, 2, 3, 4) as $page) {
+		$response = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=running&header=false&device=9001&rows=10&page=' . $page);
+
+		hmib_e2e_assert_clean($response);
+		preg_match_all('/\b(?:proc\d+|alphad)\b/', $response['text'], $names);
+		$seen = array_merge($seen, array_unique($names[0]));
+	}
+
+	sort($seen);
+
+	expect($seen)->toBe(array_values(array_unique($seen)));
+	expect($seen)->toHaveCount(40);
+});
+
+it('filters on a process name with punctuation', function () {
+	hmib_fx_process(9001, 5, '(sd-pam)');
+
+	$page = hmib_e2e_running('&process=' . rawurlencode('(sd-pam)'));
+
+	expect($page['text'])->toContain('(sd-pam)');
+	expect($page['text'])->toContain('Processes: 1');
+});
+
+it('counts the restarts and stops of the last 7 days and links them to the process events', function () {
+	hmib_fx_event(9001, 'alphad', 'restart', 60);
+	hmib_fx_event(9001, 'alphad', 'stop', 120);
+	hmib_fx_event(9001, 'alphad', 'start', 60);
+	hmib_fx_event(9001, 'alphad', 'restart', 8 * 86400);
+
+	$page = hmib_e2e_running();
+
+	expect($page['html'])->toMatch("/action=events&reset=1&device=9001&process=alphad&range=7&view=events'>2<\/a>/");
+});
+
+it('counts the restarts of the chosen Device only, also when the list shows every Device', function () {
+	hmib_fx_event(9001, 'alphad', 'restart', 60);
+	hmib_fx_event(9002, 'alphad', 'restart', 60);
+	hmib_fx_event(9002, 'alphad', 'stop', 120);
+
+	$link = "/action=events&reset=1&device=9001&process=alphad&range=7&view=events'>1<\\/a>/";
+
+	expect(hmib_e2e_running()['html'])->toMatch($link);
+	expect(hmib_e2e_running('&device=-1')['html'])->toMatch($link);
+});
+
+it('escapes the process name in the restarts link', function () {
+	hmib_fx_process(9001, 3, "a'b&c<d>");
+	hmib_fx_event(9001, "a'b&c<d>", 'restart', 60);
+
+	$page = hmib_e2e_running();
+
+	expect($page['html'])->toContain('process=a%27b%26c%3Cd%3E&range=7');
+	expect($page['body'])->not->toContain('<d>');
+});
+
+it('keeps the full path and parameters in the cell\'s tooltip', function () {
+	$parameters = str_repeat('x', 100) . "'q";
+
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET parameters = ? WHERE host_id = 9001', array($parameters));
+
+	$page = hmib_e2e_running();
+
+	expect($page['body'])->toContain('hmibEllipsis');
+	expect($page['body'])->toContain("title='" . html_escape($parameters) . "'");
+});
+
+it('sorts by every new column', function (string $column) {
+	$page = hmib_e2e_running('&sort_column=' . $column . '&sort_direction=DESC');
+
+	expect($page['text'])->toContain('alphad');
+})->with(array('cpu_pct', 'mem_pct', 'restarts', 'perfCpu', 'run_time'));
+
+it('hides kernel threads unless asked', function () {
+	hmib_fx_process(9001, 2, 'kworker', array('type' => 2));
+	hmib_fx_process(9001, 3, 'geom', array('type' => 3));
+
+	$hidden = hmib_e2e_running();
+	$shown  = hmib_e2e_running('&kernel=1');
+
+	expect($hidden['text'])->toContain('alphad');
+	expect($hidden['text'])->not->toContain('kworker');
+	expect($hidden['text'])->not->toContain('geom');
+	expect($shown['text'])->toContain('alphad');
+	expect($shown['text'])->toContain('kworker');
+	expect($shown['text'])->toContain('geom');
+});
+
+it('shows the kernel threads of a chosen status, as Linux types its zombies as kernel threads', function () {
+	// Net-SNMP gives a zombie, whose command line is empty, the operating system type.
+	hmib_fx_process(9001, 2, 'defunctd', array('type' => 2, 'status' => 4));
+
+	expect(hmib_e2e_running('&status=4')['text'])->toContain('defunctd');
+});
+
+it('shows the kernel threads of a chosen process', function () {
+	hmib_fx_process(9001, 2, 'kworker', array('type' => 2));
+
+	expect(hmib_e2e_running('&process=kworker')['text'])->toContain('kworker');
+});
+
+it('narrows the list to one status', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET status = 2 WHERE host_id = 9001');
+	hmib_fx_process(9001, 2, 'zombied', array('status' => 4));
+
+	$page = hmib_e2e_running('&status=4');
+
+	expect($page['text'])->toContain('zombied');
+	expect($page['text'])->not->toContain('alphad');
+});
+
+it('sums the processes, the not runnable and the invalid ones in the health line', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET status = 3 WHERE host_id = 9001');
+	hmib_fx_process(9001, 2, 'zombie1', array('status' => 4));
+	hmib_fx_process(9001, 3, 'zombie2', array('status' => 4));
+
+	// Events must not multiply the process they are counted for.
+	hmib_fx_event(9001, 'alphad', 'restart', 60);
+	hmib_fx_event(9001, 'alphad', 'restart', 120);
+	hmib_fx_event(9001, 'alphad', 'stop', 180);
+
+	$one = hmib_e2e_running();
+	$all = hmib_e2e_running('&device=-1');
+
+	expect($one['text'])->toContain('Processes: 3');
+	expect($one['text'])->toContain('Not Runnable: 1');
+	expect($one['text'])->toContain('Invalid: 2');
+	expect($one['text'])->toContain('CPU %:');
+	expect($all['text'])->not->toContain('CPU %:');
 });
 
 it('lists only the rows of the Device chosen by the Device, template or OS type filter', function (string $action, string $row, string $filter) {
