@@ -50,7 +50,7 @@ if (!function_exists('array_rekey')) {
 // As in tests/unit/poller_hmib_indexed_oid_test.php, which defines it first in a full run.
 if (!function_exists('db_get_table_column_types')) {
 	function db_get_table_column_types($table) {
-		return array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'));
+		return array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'), 'perfCPU' => array('type' => 'int(10) unsigned'), 'perfMemory' => array('type' => 'int(10) unsigned'));
 	}
 }
 
@@ -267,6 +267,37 @@ it('keeps when a process id was first seen until another process takes the id', 
 			array('index' => 11, 'name' => 'sshd', 'reset' => 0),
 			array('index' => 12, 'name' => 'cron', 'reset' => 1),
 		));
+	} finally {
+		$GLOBALS['__walks'] = array();
+	}
+})->with('sql modes');
+
+it('measures the CPU of each process id between two performance collections', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$host = array('id' => 9001, 'description' => 'one') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+	$tree = array('baseOID' => '.1.3.6.1.2.1.25.5.1.1', 'perfCPU' => '.1.3.6.1.2.1.25.5.1.1.1', 'perfMemory' => '.1.3.6.1.2.1.25.5.1.1.2');
+
+	$walk = fn (string $oid, array $values) => array_map(fn ($i) => array('oid' => $oid . '.' . $i, 'value' => (string) $values[$i]), array_keys($values));
+
+	// 11 was measured 100 seconds ago, the counter of 12 went down, 13 was never measured.
+	$GLOBALS['__walks'][$tree['perfCPU']]    = $walk($tree['perfCPU'], array(11 => 6000, 12 => 4000, 13 => 300));
+	$GLOBALS['__walks'][$tree['perfMemory']] = $walk($tree['perfMemory'], array(11 => 10, 12 => 10, 13 => 10));
+
+	try {
+		hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name, perfCPU, perf_time) VALUES
+			(9001, 11, 'busy', 1000, UNIX_TIMESTAMP() - 100), (9001, 12, 'reused', 5000, UNIX_TIMESTAMP() - 100), (9001, 13, 'fresh', 0, NULL)");
+
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRunPerf'))->toBe('ok');
+
+		$rows = hmib_test_sql('SELECT `index`, cpu_percent, perf_time > UNIX_TIMESTAMP() - 60 AS stamped FROM plugin_hmib_hrSWRun WHERE host_id = 9001 ORDER BY `index`')->fetchAll(PDO::FETCH_ASSOC);
+
+		// 5000 centiseconds over 100 or 101 seconds.
+		expect((float) $rows[0]['cpu_percent'])->toBeGreaterThanOrEqual(49.0)->toBeLessThanOrEqual(50.0);
+		expect($rows[1]['cpu_percent'])->toBeNull();
+		expect($rows[2]['cpu_percent'])->toBeNull();
+		expect(array_map('intval', array_column($rows, 'stamped')))->toBe(array(1, 1, 1));
 	} finally {
 		$GLOBALS['__walks'] = array();
 	}

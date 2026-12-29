@@ -1767,11 +1767,17 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		// comes before the name is updated, as MySQL applies the updates in order.
 		$first_seen = $table == 'plugin_hmib_hrSWRun' && isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), ' : '';
 
+		// Centiseconds of CPU per second are the percent of one core. Before perfCPU
+		// is updated too, and signed, as an unsigned subtraction below 0 is an error.
+		// shortcut: a pid reused by a process with a higher counter gives one wrong sample; key on the name too if users report spikes.
+		$cpu_percent = $table == 'plugin_hmib_hrSWRun' && isset($tree['perfCPU']) ? 'cpu_percent=IF(perf_time IS NOT NULL AND VALUES(perfCPU) >= perfCPU AND UNIX_TIMESTAMP() > perf_time, '
+			. '(CAST(VALUES(perfCPU) AS SIGNED) - CAST(perfCPU AS SIGNED)) / (UNIX_TIMESTAMP() - CAST(perf_time AS SIGNED)), NULL), perf_time=UNIX_TIMESTAMP(), ' : '';
+
 		if (cacti_sizeof($tree)) {
 			foreach ($tree as $bname => $oid) {
 				if ($bname != 'baseOID' && $bname != 'index') {
 					$values .= (strlen($values) ? '`, `' : '`') . $bname;
-					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE ' . $first_seen . '`index`=VALUES(`index`), `' : ', `') . $bname . '`=VALUES(`' . $bname . '`)';
+					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE ' . $first_seen . $cpu_percent . '`index`=VALUES(`index`), `' : ', `') . $bname . '`=VALUES(`' . $bname . '`)';
 				}
 			}
 		}
