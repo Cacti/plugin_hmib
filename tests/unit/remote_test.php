@@ -224,6 +224,7 @@ function set_config_option($name, $value) {
 function exec_background($filename, $args = '') { hmib_harness_lost($args); hmib_harness_log(array('fn' => 'exec_background', 'args' => $args)); }
 // Only the system group answers.
 function cacti_snmp_walk(...$args) { return $args[2] === '.1.3.6.1.2.1.25.1' ? array(array('oid' => '.1.3.6.1.2.1.25.1.5.0', 'value' => '2')) : false; }
+function cacti_snmp_get(...$args) { return 'U'; }
 function db_get_table_column_types($table) { return array(); }
 function array_rekey($array, $key, $values) { return array(); }
 function api_plugin_is_enabled($plugin) { return $plugin === 'hmib'; }
