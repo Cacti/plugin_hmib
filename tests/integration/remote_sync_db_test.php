@@ -1578,10 +1578,11 @@ it('sends nothing of a batch when a statement fails', function (string $fn, stri
 		hmib_test_sample('memory', 'critical');
 		hmib_test_sample('cpu', null);
 		hmib_track_process_events(9002);
+		hmib_sync_note('mounts', 9002);
 	});
 
-	// Without the baseline, whose rows are deleted and inserted again: see hmib_test_local_server().
-	$alarms = fn (): array => array_diff_key(hmib_test_main_state($main), array('plugin_hmib_hrSWRun_state' => 0));
+	// Without the baseline and mounts, whose rows are deleted and inserted again: see hmib_test_local_server().
+	$alarms = fn (): array => array_diff_key(hmib_test_main_state($main), array('plugin_hmib_hrSWRun_state' => 0, 'plugin_hmib_hrFS' => 0));
 	$before = $alarms();
 	$notes  = hmib_test_notes($local);
 	$zones  = array(hmib_test_rows_on($main, 'SELECT @@session.time_zone'), hmib_test_rows_on($local, 'SELECT @@session.time_zone'));
@@ -1610,6 +1611,7 @@ it('sends nothing of a batch when a statement fails', function (string $fn, stri
 	'read of the deliveries'   => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_alarm_outbox', true),
 	'read of the events'       => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_events', true),
 	'read of the baseline'     => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_state', true),
+	'read of the mounts'       => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrFS', true),
 	'lock of main\'s alarm'    => array('db_fetch_assoc_prepared', 'FOR UPDATE'),
 	'new alarm'                => array('db_execute_prepared', 'INTO `plugin_hmib_alarms`'),
 	'known alarm'              => array('db_execute_prepared', 'UPDATE plugin_hmib_alarms'),
@@ -1618,6 +1620,7 @@ it('sends nothing of a batch when a statement fails', function (string $fn, stri
 	'event'                    => array('db_execute_prepared', 'INTO `plugin_hmib_hrSWRun_events`'),
 	'main\'s Devices'          => array('db_fetch_assoc_prepared', 'FROM host'),
 	'baseline'                 => array('db_execute_prepared', 'INTO `plugin_hmib_hrSWRun_state`'),
+	'mounts'                   => array('db_execute_prepared', 'INTO `plugin_hmib_hrFS`'),
 	'commit'                   => array('db_execute_prepared', 'COMMIT'),
 ));
 
@@ -1846,6 +1849,23 @@ it('sends every event main does not have, names compared exactly', function () {
 
 	expect(hmib_sync_send())->toBeTrue();
 	expect(hmib_test_rows_on($main, "SELECT $columns FROM plugin_hmib_hrSWRun_events ORDER BY id"))->toHaveCount(5)->toBe($events);
+});
+
+it('sends the mounts a cut-off run read, so that main keeps when one turned read-only', function () {
+	[$main, $local] = hmib_test_upload_servers();
+
+	hmib_test_cut_off(function () use ($local) {
+		$local->exec("UPDATE plugin_hmib_hrFS SET access = 2, ro_since = FROM_UNIXTIME(1700000300) WHERE host_id = 9002");
+		expect(hmib_sync_note('mounts', 9002))->toBeTrue();
+	});
+
+	expect(hmib_sync_send())->toBeTrue();
+	expect(hmib_test_rows_on($main, 'SELECT host_id, mountPoint, access, UNIX_TIMESTAMP(ro_since) AS ro_since FROM plugin_hmib_hrFS WHERE host_id IN (9002, 9003) ORDER BY host_id'))
+		->toEqual(array(
+			array('host_id' => 9002, 'mountPoint' => '/data', 'access' => 2, 'ro_since' => 1700000300),
+			array('host_id' => 9003, 'mountPoint' => '/data', 'access' => 1, 'ro_since' => null),
+		));
+	expect(hmib_test_notes($local))->toBe(array());
 });
 
 it('only acknowledges the baseline of a Device it no longer collects', function (Closure $arrange) {

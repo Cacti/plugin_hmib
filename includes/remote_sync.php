@@ -684,9 +684,9 @@ function hmib_sync_process_state(int $host_id, array $rows): void {
  * itself, on the same connection: one noted first could be sent without it.
  *
  * @param string $entity    What changed: alarm, delivery (a row of the alarm
- *                          outbox), event (a process event) or baseline (the
- *                          process state of a Device).
- * @param int    $entity_id Its local id; the host id for a baseline.
+ *                          outbox), event (a process event), baseline (the
+ *                          process state of a Device) or mounts (its filesystems).
+ * @param int    $entity_id Its local id; the host id for a baseline or mounts.
  *
  * @return bool False when it could not be noted; the caller logs that. True
  *              while connected, when there is nothing to note.
@@ -753,7 +753,7 @@ function hmib_sync_send_batch(PDO $local, PDO $main): bool {
 			WHERE ' . implode(' OR ', array_fill(0, cacti_sizeof($batch), '(entity = ? AND entity_id = ?)')) . '
 			FOR UPDATE', array_merge(...array_map('array_values', $batch)), false, $local);
 
-		$ids = ['alarm' => [], 'delivery' => [], 'event' => [], 'baseline' => []];
+		$ids = ['alarm' => [], 'delivery' => [], 'event' => [], 'baseline' => [], 'mounts' => []];
 
 		foreach ($notes as $note) {
 			$ids[$note['entity']][] = $note['entity_id'];
@@ -772,11 +772,13 @@ function hmib_sync_send_batch(PDO $local, PDO $main): bool {
 			WHERE id IN (%s)
 			ORDER BY id', $ids['event']);
 		$baseline   = hmib_remote_collection() ? $read('SELECT * FROM plugin_hmib_hrSWRun_state WHERE host_id IN (%s)', $ids['baseline']) : [];
+		$mounts     = hmib_remote_collection() ? $read('SELECT * FROM plugin_hmib_hrFS WHERE host_id IN (%s)', $ids['mounts']) : [];
 
 		hmib_sync_run('START TRANSACTION', [], $main);
 		hmib_sync_send_alarms($alarms, $deliveries, $main);
 		hmib_sync_send_events($events, $main);
 		hmib_sync_send_baseline($baseline, $main);
+		hmib_sync_send_baseline($mounts, $main, 'plugin_hmib_hrFS');
 		hmib_sync_run('COMMIT', [], $main);
 
 		foreach (['plugin_hmib_sync_outbox' => array_column($notes, 'id'), 'plugin_hmib_hrSWRun_events' => $ids['event']] as $table => $done) {
@@ -882,17 +884,19 @@ function hmib_sync_send_events(array $events, PDO $main): void {
 }
 
 /**
- * Replaces the process state of the Devices this remote still collects, so that
- * the next collection does not find the changes of the outage again.
+ * Replaces the process state, or the filesystems, of the Devices this remote
+ * still collects, so that the next collection does not find the changes of the
+ * outage again.
  *
- * @param array $rows Process state rows.
- * @param PDO   $main The main server, in a transaction.
+ * @param array  $rows  The rows, of all their Devices.
+ * @param PDO    $main  The main server, in a transaction.
+ * @param string $table Their table.
  *
  * @return void
  *
  * @throws RuntimeException When a statement fails.
  */
-function hmib_sync_send_baseline(array $rows, PDO $main): void {
+function hmib_sync_send_baseline(array $rows, PDO $main, string $table = 'plugin_hmib_hrSWRun_state'): void {
 	if (!cacti_sizeof($rows)) {
 		return;
 	}
@@ -903,7 +907,7 @@ function hmib_sync_send_baseline(array $rows, PDO $main): void {
 		[hmib_poller_id(), ...$hosts], false, $main), 'id', 'id');
 
 	if (cacti_sizeof($own)) {
-		hmib_sync_run('DELETE FROM plugin_hmib_hrSWRun_state WHERE host_id IN (' . $marks($own) . ')', array_values($own), $main);
-		hmib_sync_insert('INSERT', 'plugin_hmib_hrSWRun_state', array_filter($rows, fn (array $row): bool => isset($own[$row['host_id']])), $main);
+		hmib_sync_run("DELETE FROM $table WHERE host_id IN (" . $marks($own) . ')', array_values($own), $main);
+		hmib_sync_insert('INSERT', $table, array_filter($rows, fn (array $row): bool => isset($own[$row['host_id']])), $main);
 	}
 }

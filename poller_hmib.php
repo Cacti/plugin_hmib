@@ -2124,6 +2124,11 @@ function collect_hrStorage(array &$host): string {
 		$host['hmib_fs_outcome'] = collectHostIndexedOid($host, $hrFS, 'plugin_hmib_hrFS', 'hrFS', false);
 	}
 
+	// Main keeps when a mount turned read-only from the mounts a cut-off run sends it.
+	if ($host['hmib_fs_outcome'] !== 'failed' && !hmib_sync_note('mounts', (int) $host['id'])) {
+		cacti_log('WARNING: Device[' . $host['id'] . '] filesystems not noted to send to the main server: ' . db_error(), false, 'HMIB');
+	}
+
 	return $outcome;
 }
 

@@ -13,6 +13,9 @@
  * The SNMP walks answer from $GLOBALS['__walks'], keyed by OID.
  */
 
+// The collectors note what a cut-off run changed.
+require_once __DIR__ . '/../../includes/remote_sync.php';
+
 if (!function_exists('debug')) {
 	function debug($message) {
 	}
@@ -332,6 +335,46 @@ it('walks the filesystems after the storage, and leaves their outcome on the hos
 
 	expect(hmib_real_collect_hrStorage($host))->toBe('failed');
 	expect($host['hmib_fs_outcome'])->toBe('failed');
+});
+
+it('notes the mounts a cut-off run read, to send them to main, and not those of a failed read', function () {
+	global $hrStorage, $hrFS;
+
+	$host = hmib_test_storage_host();
+	$hrFS = array('index' => '.1.3.6.1.2.1.25.3.8.1.1', 'mountPoint' => '.1.3.6.1.2.1.25.3.8.1.2', 'access' => '.1.3.6.1.2.1.25.3.8.1.5');
+	$note = fn (): array => array_values(array_filter($GLOBALS['__test_db_calls'], fn (array $call): bool => str_contains($call['sql'], 'sync_outbox')));
+
+	$GLOBALS['hmib_cut_off'] = true;
+
+	try {
+		$hrStorage = hmib_test_storage_walks(array());
+
+		foreach ($hrFS as $oid) {
+			$GLOBALS['__walks'][$oid] = array(array('oid' => $oid . '.1', 'value' => '1'));
+		}
+
+		expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+		expect(array_column($note(), 'params'))->toBe(array(array('mounts', 7)));
+
+		$GLOBALS['__test_db_calls'] = array();
+		unset($GLOBALS['__walks'][$hrFS['access']]);
+
+		expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+		expect($host['hmib_fs_outcome'])->toBe('failed');
+		expect($note())->toBe(array());
+
+		// A note that cannot be written is logged: main then dates the mounts from its next read.
+		$GLOBALS['__walks'][$hrFS['access']] = array(array('oid' => $hrFS['access'] . '.1', 'value' => '1'));
+		$GLOBALS['__test_cacti_log']         = array();
+		$GLOBALS['__test_db_error']          = 'server has gone away';
+		hmib_test_mock_db('db_execute_prepared', 'INSERT IGNORE INTO plugin_hmib_sync_outbox', false);
+
+		expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+		expect($GLOBALS['__test_cacti_log'])->toBe(array('WARNING: Device[7] filesystems not noted to send to the main server: server has gone away'));
+	} finally {
+		$GLOBALS['hmib_cut_off'] = false;
+		unset($GLOBALS['__test_db_error']);
+	}
 });
 
 it('fails the filesystem collection when a mount lacks its access, though another has it', function () {
