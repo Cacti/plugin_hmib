@@ -1506,6 +1506,25 @@ it('converts a process state table with the names as text, and keeps its rows', 
 	expect(preg_grep('/^ALTER/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 });
 
+it('adds the RAM size column to a remote\'s own table and, on every run, to main\'s', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$has = fn (PDO $server): bool => cacti_sizeof(hmib_test_rows_on($server, "SHOW COLUMNS FROM plugin_hmib_hrSystem WHERE Field = 'hrMemorySize'")) > 0;
+
+	foreach (array($main, $local) as $server) {
+		$server->exec('ALTER TABLE plugin_hmib_hrSystem DROP COLUMN hrMemorySize');
+	}
+
+	// A remote's own tables, on every run while it collects.
+	hmib_remote_tables();
+	expect($has($local))->toBeTrue();
+	expect($has($main))->toBeFalse();
+
+	// Main's, on every run of any poller, whatever version is installed.
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+	hmib_test_connected_run($main);
+	expect($has($main))->toBeTrue();
+});
+
 it('sends the rest after a failure part way', function () {
 	[$main, $local] = hmib_test_upload_servers();
 	hmib_test_noted_events($local, 250);

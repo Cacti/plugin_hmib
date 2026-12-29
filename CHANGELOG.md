@@ -1,6 +1,7 @@
 ChangeLog
 
 --- develop ---
+* issue: The memory size of a Device is the RAM its agent reports (hrMemorySize), when it does. On bsnmpd agents (FreeBSD, pfSense, OPNsense), which also list kernel memory zones as RAM, the largest of those zones was taken as the RAM: the Devices view, the Device Dashboard and the Fleet Dashboard's memory total showed terabytes, and the estimate of when a growing process fills the memory was far off.
 * feature: Record when long-running processes start, stop or restart, and when a Device reboots, by comparing each running-process collection with the one before. Short-lived processes are left out: a process is only followed once one of its process ids was seen in two collections in a row. A new Process Events tab lists the events or, in its Stability view, ranks processes by restarts and stops with their average up time; the Device Dashboard has a Process Events card; 'Process Event Retention' (30 days by default) purges old events
 * feature: The Running Processes view shows how long each process has been running. SNMP does not report when a process started, so the time counts from the collection that first found its process id, and starts again when another process takes that id. On upgrade, the processes already running take their start from the process events of their name; others running when hmib first collected the Device count from then
 * feature: Alerts through the Alarm Manager plugin when a watched process is missing, SNMP collection keeps failing, a Device reboots, or CPU, memory or storage crosses a warning or critical level; a new Alarms view, a dashboard card and an Intropage panel show them
@@ -33,6 +34,7 @@ ChangeLog
 * issue: Memory use no longer counts buffers and cache, so Linux Devices show lower memory use than before
 * issue: Cacti/cacti#5282 Fall back to SNMP in the Host CPU and Disk scripts when Host MIB has no data for a Device
 * issue: The OS type Rescan gives a Device without a type the one the poller gives it, the last matching type in the table, with the sysObjectID matched from its start; before, it took the first match, so a Device could show a more generic type, such as Linux instead of Ubuntu, until the next collection
+* issue: Filtering the Hardware tab by Device now lists that Device's hardware; before, it showed No Hardware Found for every Device
 * note: Cacti 1.2.29 or later is required
 * note: Upgrading to 4.1.0 turns the 70% warning and 90% critical CPU, memory and storage levels on at once, so without thold the first collections can raise warnings across the fleet; set the levels blank before upgrading to start with them off (see README, Upgrade). With thold 2.0 or later enabled, hmib creates thresholds on every existing hmib graph, including Process Count at 500 and 1000 processes. The InnoDB conversion runs during the upgrade request: upgrade in a quiet period
 
