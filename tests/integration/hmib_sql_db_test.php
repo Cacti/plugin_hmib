@@ -52,7 +52,6 @@ const HMIB_SQL_TEST_TABLES = array(
 	'plugin_hmib_hrSWRun',
 	'plugin_hmib_hrSWRun_events',
 	'plugin_hmib_hrSWRun_last_seen',
-	'plugin_hmib_hrSWInstalled',
 	'plugin_hmib_hrSWInstalled_events',
 	'plugin_hmib_processes',
 );
