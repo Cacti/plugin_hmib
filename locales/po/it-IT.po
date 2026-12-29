@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:12+0000\n"
+"POT-Creation-Date: 2026-12-29 21:48+0000\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Italian <https://translate.cacti.net/projects/cacti/hmib/it/>\n"
@@ -90,7 +90,8 @@ msgstr "Tutti"
 msgid "OS Type"
 msgstr "Tipo SO"
 
-#: hmib.php hmib_watch.php includes/intropage.php includes/summary.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
+#: includes/summary.php
 msgid "Device"
 msgstr "Dispositivo"
 
@@ -117,6 +118,12 @@ msgstr ""
 #| msgid "Processes"
 msgid "Process Events"
 msgstr "Processi"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "Software Inventory"
+msgid "Software Changes"
+msgstr "Inventario del software"
 
 #: hmib.php
 msgid "View"
@@ -180,8 +187,20 @@ msgstr ""
 msgid "Last Event"
 msgstr "Ultimo accesso"
 
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Time"
+msgstr ""
+
+#: hmib.php includes/events.php
+msgid "Package"
+msgstr "Pacchetto"
+
+#: hmib.php
+msgid "Before"
+msgstr ""
+
+#: hmib.php
+msgid "The package an upgrade replaced."
 msgstr ""
 
 #: hmib.php
@@ -213,14 +232,24 @@ msgid "Edit Device"
 msgstr "Modifica apparecchio"
 
 #: hmib.php
+msgid "Changes are recorded from the second installed-software collection of a Device."
+msgstr ""
+
+#: hmib.php
 #, fuzzy
-#| msgid "No Process History Found"
-msgid "No Process Events Found"
-msgstr "Nessuna storia di processo trovata"
+#| msgid "No Software Packages Found"
+msgid "No Software Changes Found"
+msgstr "Nessun pacchetto software trovato"
 
 #: hmib.php
 msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
 msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "Nessuna storia di processo trovata"
 
 #: hmib.php includes/health.php
 msgid "Pending"
@@ -608,14 +637,22 @@ msgid "Software Inventory"
 msgstr "Inventario del software"
 
 #: hmib.php
+#, fuzzy
+#| msgid "System Time"
+msgid "Any Time"
+msgstr "Ora di sistema"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Changed"
+msgstr "Ultimo accesso"
+
+#: hmib.php
 msgid "Applications"
 msgstr "Candidature"
 
-#: hmib.php
-msgid "Package"
-msgstr "Pacchetto"
-
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Installed"
 msgstr "Installato"
 
@@ -2232,6 +2269,24 @@ msgstr ""
 
 #: includes/events.php
 msgid "Reboot"
+msgstr ""
+
+#: includes/events.php
+msgid "Upgraded"
+msgstr ""
+
+#: includes/events.php
+msgid "Removed"
+msgstr ""
+
+#: includes/events.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Change"
+msgstr "Ultimo accesso"
+
+#: includes/events.php
+msgid "No software was installed, upgraded or removed."
 msgstr ""
 
 #: includes/health.php
