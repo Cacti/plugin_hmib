@@ -28,6 +28,7 @@ ChangeLog
 * issue: When the database refuses the rows of a collection, the Device's stored rows of that table and their alarms are kept and Collection Health shows Failed; before, the stored rows were deleted and the collection counted as OK
 * issue: On the current Cacti 1.2.x the link from a Host MIB row to its Device lost the Device id; it opens the Device again
 * issue: Collecting running processes no longer reads and locks the whole running-process table for each Device: it is now indexed by Device
+* issue: Clicking a column header of the Processes tab did nothing but put the cursor in the search box; it sorts the table again
 * issue: Memory use no longer counts buffers and cache, so Linux Devices show lower memory use than before
 * issue: Cacti/cacti#5282 Fall back to SNMP in the Host CPU and Disk scripts when Host MIB has no data for a Device
 * issue: The OS type Rescan gives a Device without a type the one the poller gives it, the last matching type in the table, with the sysObjectID matched from its start; before, it took the first match, so a Device could show a more generic type, such as Linux instead of Ubuntu, until the next collection

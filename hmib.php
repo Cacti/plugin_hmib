@@ -1475,7 +1475,7 @@ function hmib_running(): void {
 
 	html_start_box('', '100%', false, 3, 'center', '');
 
-	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=running', 'page');
+	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=running');
 
 	$app_dq = hmib_app_data_query();
 
