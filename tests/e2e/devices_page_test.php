@@ -166,6 +166,29 @@ it('sorts the busiest process first by default', function () {
 	expect(strpos($page['text'], 'busyd'))->toBeLessThan(strpos($page['text'], 'alphad'));
 });
 
+it('pages through processes of the same CPU % without repeating or skipping one', function () {
+	// None measured yet, as just after the upgrade.
+	hmib_fx_bulk_processes(9001, 39);
+
+	// A change of the rows starts again at page 1, so they are set first.
+	hmib_e2e_running('&rows=10');
+
+	$seen = array();
+
+	foreach (array(1, 2, 3, 4) as $page) {
+		$response = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=running&header=false&device=9001&rows=10&page=' . $page);
+
+		hmib_e2e_assert_clean($response);
+		preg_match_all('/\b(?:proc\d+|alphad)\b/', $response['text'], $names);
+		$seen = array_merge($seen, array_unique($names[0]));
+	}
+
+	sort($seen);
+
+	expect($seen)->toBe(array_values(array_unique($seen)));
+	expect($seen)->toHaveCount(40);
+});
+
 it('counts the restarts and stops of the last 7 days and links them to the process events', function () {
 	hmib_fx_event(9001, 'alphad', 'restart', 60);
 	hmib_fx_event(9001, 'alphad', 'stop', 120);

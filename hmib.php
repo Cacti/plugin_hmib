@@ -1404,7 +1404,8 @@ function hmib_running(): void {
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'" . hmib_host_filter_sql('hrswr.host_id');
 	$sql_params = [];
-	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'cpu_pct', 'perfCpu', 'perfMemory', 'mem_pct', 'run_time', 'restarts', 'type', 'status'], 'cpu_pct');
+	// Ties, such as processes not measured yet, in one order, so pages neither repeat nor skip a row.
+	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'cpu_pct', 'perfCpu', 'perfMemory', 'mem_pct', 'run_time', 'restarts', 'type', 'status'], 'cpu_pct') . ', hrswr.host_id, hrswr.`index`';
 
 	if (get_request_var('template') != '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
