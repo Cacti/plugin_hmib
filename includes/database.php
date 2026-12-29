@@ -179,6 +179,7 @@ function hmib_tables_create(): void {
 		COMMENT='The process names that we are interested in tracking at the host level';");
 
 	hmib_type_frequency_setup();
+	hmib_hrsystem_setup();
 	// A remote's local tables come from here, not from the upgrade.
 	hmib_hrswrun_index_setup();
 }
@@ -500,6 +501,16 @@ function hmib_type_frequency_setup(): void {
 	foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
 		api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystemTypes', ['name' => $collector . '_freq', 'type' => 'int(10)', 'NULL' => true]);
 	}
+}
+
+/**
+ * Adds the RAM size the agent reports (hrMemorySize, in KB) when it is missing.
+ * 0 means the agent did not answer it.
+ *
+ * @return void
+ */
+function hmib_hrsystem_setup(): void {
+	api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystem', ['name' => 'hrMemorySize', 'type' => 'int(10) unsigned', 'NULL' => false, 'default' => '0', 'after' => 'memSize']);
 }
 
 /**

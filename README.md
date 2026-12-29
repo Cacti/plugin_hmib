@@ -822,9 +822,13 @@ sysContact, sysName, sysLocation):
 | Devices | .1.3.6.1.2.1.25.3.2.1 (hrDeviceTable), with .1.3.6.1.2.1.25.3.4.1.1 (hrNetworkIfIndex) and .1.3.6.1.2.1.25.3.6.1 (hrDiskStorageTable) |
 | Processors | .1.3.6.1.2.1.25.3.3.1 (hrProcessorTable) |
 
-Memory and swap use are computed from the hrStorage rows of type RAM and
-virtual memory.  Memory use leaves out the 'Memory buffers' and 'Cached memory'
-rows, when the agent reports them.
+The memory size is the agent's hrMemorySize when it answers, and otherwise the
+largest hrStorage row of type RAM.  bsnmpd (FreeBSD, pfSense, OPNsense) also
+lists its kernel memory zones as RAM, some with sizes in terabytes, so only
+hrMemorySize gives its real size.  Memory and swap use are computed from the
+hrStorage rows of type RAM and virtual memory.  Memory use leaves out the
+'Memory buffers' and 'Cached memory' rows, when the agent reports them.  bsnmpd
+reports no row of all the RAM in use, so its memory use is not known.
 
 ### Configuring the SNMP agent
 

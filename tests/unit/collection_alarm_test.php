@@ -22,25 +22,7 @@ if (!function_exists('debug')) {
 	}
 }
 
-if (!function_exists('cacti_snmp_walk')) {
-	function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
-		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
-		$port = 161, $timeout_ms = 500, $retries = 0, $bulk_walk_size = 10, $environ = 'SNMP',
-		$engineid = '', $value_output_format = 1) {
-		$GLOBALS['snmp_error'] = $GLOBALS['__walk_error'] ?? '';
-
-		return $GLOBALS['__walks'][$oid] ?? array();
-	}
-}
-
-if (!function_exists('cacti_snmp_get')) {
-	function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
-		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
-		$port = 161, $timeout_ms = 500, $retries = 0, $environ = 'SNMP',
-		$engineid = '', $value_output_format = 1) {
-		return $GLOBALS['__gets'][$oid] ?? 'U';
-	}
-}
+require_once __DIR__ . '/../support/snmp.php';
 
 beforeAll(function () {
 	foreach (array('health', 'locks', 'events', 'thresholds', 'alarms', 'watch') as $file) {
@@ -442,7 +424,7 @@ it('raises when the real hrSystem walk times out on a Device that is up', functi
 	expect(hmib_test_coll_events())->toBe(array('raised hrSystem'));
 });
 
-it('records empty when the agent answers but has no Host Resources MIB', function () {
+it('records empty when the agent answers but has no Host Resources MIB, and stores the RAM size of one that has', function () {
 	$GLOBALS['__gets']['.1.3.6.1.2.1.1.3.0'] = '12345';
 	$GLOBALS['hrSystem']                    = array();
 
@@ -456,6 +438,14 @@ it('records empty when the agent answers but has no Host Resources MIB', functio
 	}));
 
 	expect($writes[0]['params'][2])->toBe('empty');
+
+	$GLOBALS['hrSystem']                         = array('processes' => '.1.3.6.1.2.1.25.1.6.0', 'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0');
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1']     = array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '120'));
+	$GLOBALS['__gets']['.1.3.6.1.2.1.25.2.2.0'] = '8160760';
+	$GLOBALS['__test_db_calls']                  = array();
+
+	expect(hmib_real_collect_hrSystem($host))->toBeTrue();
+	expect(array_merge(...array_column($GLOBALS['__test_db_calls'], 'params')))->toContain('8160760');
 });
 
 it('records no hrSystem outcome, without a warning, when the status cannot be read', function () {

@@ -262,6 +262,7 @@ function hmib_check_upgrade(): void {
 		hmib_convert_innodb();
 		hmib_hrswrun_index_setup();
 		hmib_type_frequency_setup();
+		hmib_hrsystem_setup();
 		hmib_processes_setup();
 		hmib_thold_templates_import();
 
@@ -780,7 +781,7 @@ function hmib_config_arrays(): void {
 		'users'          => '.1.3.6.1.2.1.25.1.5.0',
 		'processes'      => '.1.3.6.1.2.1.25.1.6.0',
 		'maxProcesses'   => '.1.3.6.1.2.1.25.1.7.0',
-		'memory'         => '.1.3.6.1.2.1.25.2.2.0',
+		'hrMemorySize'   => '.1.3.6.1.2.1.25.2.2.0',
 		'sysDescr'       => '.1.3.6.1.2.1.1.1.0',
 		'sysObjectID'    => '.1.3.6.1.2.1.1.2.0',
 		'sysUptime'      => '.1.3.6.1.2.1.1.3.0',
