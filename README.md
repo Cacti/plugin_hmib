@@ -338,15 +338,17 @@ The Host MIB tab has these pages:
   process started, so the time counts from the collection that first found its
   process id.
 
-* Storage, Hardware, Inventory (installed software).
+* Storage, Hardware, Inventory (installed software).  The Inventory's Changed
+  filter lists only the software installed or upgraded in the last day, 7 days
+  or 30 days (see 'Software changes').
 
 * Use History: for each Device and process name, when the process was last seen
   and for how long (days:hours:minutes) it has been seen running.  'Process
   History Retention' deletes the rows of processes not seen for that long.
 
 * Process Events: when long-running processes started, stopped or restarted,
-  and when a Device rebooted (see 'Process events'), and the Alarms view (see
-  'Alerting').
+  and when a Device rebooted (see 'Process events'), the Software Changes view
+  (see 'Software changes') and the Alarms view (see 'Alerting').
 
 * Graphs: Graphs of the Host MIB Devices.
 
@@ -509,6 +511,24 @@ restarting, most restarts first.  The Device Dashboard has a Process Events
 card with the restarts and stops of the last 7 days and the latest events; its
 header turns amber when a process stopped or restarted in the last day.
 'Process Event Retention' deletes older events.
+
+### Software changes
+
+Each installed-software collection is compared with the one before it, by
+package name: a name that appeared was installed and a name that went away was
+removed.  Debian and Ubuntu name a package with its version and architecture
+(`openssl_3.4.1-1ubuntu4_amd64`), so a removed and an installed name of the same
+package and architecture count as one upgrade, which also shows the name it
+replaced.  Other systems show installs and removals only, and a downgrade shows
+as an upgrade.  The first collection of a Device records nothing, and a failed
+collection is not compared.
+
+The Process Events tab's Software Changes view lists the changes, with the same
+Device, OS type, template, range and search filters, and an Event filter of
+Installed, Upgraded or Removed.  Both dashboards have a Software Changes card:
+the Device Dashboard's shows the Device's latest changes, and the Fleet
+Dashboard's those of the last 30 days across the Devices in scope.  'Process
+Event Retention' also deletes older software changes.
 
 ### Alerting
 
@@ -720,7 +740,8 @@ its local database until then.  The main server does not send again what the
 remote's Alarm Manager already accepted.
 What the remote collected during the outage (such as storage, processor and
 process figures, and installed software) stays on the remote and never appears
-on the main server.
+on the main server.  Software changes during the outage show on the main server
+from its first installed-software collection after the outage, at that time.
 
 Limits:
 
@@ -872,7 +893,7 @@ Created on install, dropped on uninstall: plugin_hmib_hrDevices,
 plugin_hmib_hrProcessor, plugin_hmib_hrSWInstalled, plugin_hmib_hrSWRun,
 plugin_hmib_hrSWRun_ignore, plugin_hmib_hrSWRun_last_seen,
 plugin_hmib_hrSWRun_events, plugin_hmib_hrSWRun_state, plugin_hmib_hrStorage,
-plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes, plugin_hmib_types,
+plugin_hmib_hrSWInstalled_events, plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes, plugin_hmib_types,
 plugin_hmib_collector_status, plugin_hmib_alarms, plugin_hmib_alarm_outbox and
 plugin_hmib_watch are InnoDB tables; plugin_hmib_processes, which tracks the
 collector processes, is a MEMORY table.

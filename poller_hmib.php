@@ -670,6 +670,7 @@ function process_hosts(): void {
 
 	hmib_collector_status_setup();
 	hmib_process_events_setup();
+	hmib_software_events_setup();
 	hmib_type_frequency_setup();
 	hmib_alarms_setup();
 	hmib_watch_setup();
@@ -822,7 +823,7 @@ function process_hosts(): void {
 			}
 
 			// one statement per table covers every removed device
-			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_watch_recent', 'plugin_hmib_watch_baseline', 'plugin_hmib_hrSystem'] as $table) {
+			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_hrSWInstalled_events', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_watch_recent', 'plugin_hmib_watch_baseline', 'plugin_hmib_hrSystem'] as $table) {
 				db_execute("DELETE hr FROM $table AS hr
 					LEFT JOIN host
 					ON host.id=hr.host_id
@@ -835,12 +836,13 @@ function process_hosts(): void {
 
 	// The main poller does this for every poller, a remote that is cut off for its own rows.
 	if (hmib_is_main() || hmib_is_cut_off()) {
-		// Process events are kept 30 days unless set otherwise; 0 keeps them all.
+		// Process and software events are kept 30 days unless set otherwise; 0 keeps them all.
 		$events_days = read_config_option('hmib_events_retention_days');
 		$events_days = $events_days === '' || $events_days === false || $events_days === null ? 30 : (int) $events_days;
 
 		if ($events_days > 0) {
 			db_execute_prepared('DELETE FROM plugin_hmib_hrSWRun_events WHERE time < NOW() - INTERVAL ? DAY', [$events_days]);
+			db_execute_prepared('DELETE FROM plugin_hmib_hrSWInstalled_events WHERE time < NOW() - INTERVAL ? DAY', [$events_days]);
 		}
 
 		hmib_alarms_prune($events_days);
@@ -2067,7 +2069,16 @@ function collect_hrSWRunPerf(array &$host): string {
  */
 function collect_hrSWInstalled(array &$host): string {
 	global $hrSWInstalled;
-	return collectHostIndexedOid($host, $hrSWInstalled, 'plugin_hmib_hrSWInstalled', 'hrSWInstalled');
+
+	$before  = db_fetch_assoc_prepared('SELECT name FROM plugin_hmib_hrSWInstalled WHERE host_id = ?', [$host['id']]);
+	$outcome = collectHostIndexedOid($host, $hrSWInstalled, 'plugin_hmib_hrSWInstalled', 'hrSWInstalled');
+
+	// The first collection of a Device only sets what later ones compare with.
+	if ($outcome === 'ok' && cacti_sizeof($before)) {
+		hmib_record_software_events((int) $host['id'], array_column($before, 'name'));
+	}
+
+	return $outcome;
 }
 
 /**

@@ -21,6 +21,7 @@ ChangeLog
 * feature: Remote Data Collectors can collect their own Devices ('Remote Data Collectors Collect Their Own Devices', off by default); a remote that cannot reach the main server keeps collecting and alerting through its own Alarm Manager, and sends its alarms and process events to the main server when it reconnects
 * feature: Set the collection frequencies per OS type
 * feature: Auto discovery checks Devices in parallel, newest first
+* feature: Record the software installed, upgraded or removed on each Device by comparing each installed-software collection with the one before; on Debian and Ubuntu a package replaced by a newer version of the same package counts as one upgrade. The first collection of a Device only sets what later ones compare with. A Software Changes view on the Process Events tab lists them, both dashboards have a Software Changes card, and the Inventory's new Changed filter lists only the software installed or upgraded in the last day, 7 days or 30 days. 'Process Event Retention' also deletes older software changes
 * feature: The plugin's tables are converted from MyISAM to InnoDB on upgrade
 * feature: A benchmark with simulated SNMP agents (tests/bench) to check collection time at scale
 * issue: The CPU hours of the Running Processes view, its totals and the Summary's process table were 100 times too high: hrSWRunPerfCPU counts centiseconds, not seconds. They are now shown with two decimals

@@ -318,13 +318,14 @@ function hmib_process_event_types(): array {
 /**
  * The pill HTML of an event type.
  *
- * @param string $event An event type.
+ * @param string     $event An event type.
+ * @param array|null $types The event types, as hmib_process_event_types() gives them; null for those.
  *
  * @return string
  */
-function hmib_process_event_pill(string $event): string {
-	$types = hmib_process_event_types();
-	$type  = $types[$event] ?? ['label' => $event, 'class' => 'ccPill--none'];
+function hmib_process_event_pill(string $event, ?array $types = null): string {
+	$types ??= hmib_process_event_types();
+	$type    = $types[$event] ?? ['label' => $event, 'class' => 'ccPill--none'];
 
 	return '<span class="ccPill ' . $type['class'] . '">' . html_escape($type['label']) . '</span>';
 }
@@ -355,4 +356,130 @@ function hmib_process_event_duration(?int $seconds): string {
 	}
 
 	return max(1, $minutes) . 'm';
+}
+
+/**
+ * Creates the table of the software installed, upgraded or removed on each
+ * Device, as found by comparing one installed-software collection with the one
+ * before it. Called on install, upgrade and every poller run.
+ *
+ * @return void
+ */
+function hmib_software_events_setup(): void {
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWInstalled_events` (
+		`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		`host_id` int(10) unsigned NOT NULL,
+		`name` varchar(255) NOT NULL default '',
+		`previous` varchar(255) NOT NULL default '',
+		`event` varchar(10) NOT NULL default '',
+		`time` timestamp NOT NULL default CURRENT_TIMESTAMP,
+		PRIMARY KEY (`id`),
+		INDEX `host_time` (`host_id`, `time`),
+		INDEX `time` (`time`))
+		ENGINE=InnoDB
+		COMMENT='Software installed, upgraded or removed on each Device';");
+}
+
+/**
+ * The software changes between two lists of installed names. A Debian package
+ * name carries its version and architecture (name_version_arch), so a removed
+ * and an installed name of one package and architecture are one upgrade. The
+ * installs and upgrades come in the order of the new list, then the removals.
+ *
+ * @param string[] $before The names installed before.
+ * @param string[] $after  The names installed now.
+ *
+ * @return array<int, array{event: string, name: string, previous: string}>
+ */
+function hmib_software_events_diff(array $before, array $after): array {
+	// shortcut: a downgrade also shows as an upgrade; compare the versions if users report it.
+	$package = fn (string $name): string => preg_match('/^([^_]+)_[^_]+_([^_]+)$/', $name, $match) ? $match[1] . '_' . $match[2] : "\0" . $name;
+	$removed = [];
+	$events  = [];
+
+	foreach (array_diff(array_unique($before), $after) as $name) {
+		$removed[$package($name)][] = $name;
+	}
+
+	foreach (array_diff(array_unique($after), $before) as $name) {
+		$key      = $package($name);
+		$previous = empty($removed[$key]) ? '' : array_shift($removed[$key]);
+		$events[] = ['event' => $previous !== '' ? 'upgraded' : 'installed', 'name' => $name, 'previous' => $previous];
+	}
+
+	foreach (array_merge([], ...array_values($removed)) as $name) {
+		$events[] = ['event' => 'removed', 'name' => $name, 'previous' => ''];
+	}
+
+	return $events;
+}
+
+/**
+ * Stores the software changes of a Device since the names it had installed
+ * before its latest installed-software collection.
+ *
+ * @param int      $host_id The Device.
+ * @param string[] $before  The names installed before that collection.
+ *
+ * @return void
+ */
+function hmib_record_software_events(int $host_id, array $before): void {
+	$after = db_fetch_assoc_prepared('SELECT name FROM plugin_hmib_hrSWInstalled WHERE host_id = ?', [$host_id]);
+
+	if (!is_array($after)) {
+		return;
+	}
+
+	$params = [];
+
+	foreach (hmib_software_events_diff($before, array_column($after, 'name')) as $event) {
+		array_push($params, $host_id, $event['name'], $event['previous'], $event['event']);
+	}
+
+	if (cacti_sizeof($params)) {
+		db_execute_prepared('INSERT INTO plugin_hmib_hrSWInstalled_events (host_id, name, previous, event) VALUES '
+			. implode(', ', array_fill(0, cacti_sizeof($params) / 4, '(?, ?, ?, ?)')), $params);
+	}
+}
+
+/**
+ * The software change types with their label and shared pill class, in
+ * display order, in the form of hmib_process_event_types().
+ *
+ * @return array<string, array{label: string, class: string}>
+ */
+function hmib_software_event_types(): array {
+	return [
+		'installed' => ['label' => __('Installed', 'hmib'), 'class' => 'ccPill--up'],
+		'upgraded'  => ['label' => __('Upgraded', 'hmib'),  'class' => 'ccPill--warn'],
+		'removed'   => ['label' => __('Removed', 'hmib'),   'class' => 'ccPill--down'],
+	];
+}
+
+/**
+ * The table of a Software Changes card, newest first. An upgraded package has
+ * the name it had before as its title.
+ *
+ * @param array $events  The changes: name, previous, event, time and, with $devices, description.
+ * @param bool  $devices Whether to show the Device of each change.
+ *
+ * @return string
+ */
+function hmib_software_changes_table(array $events, bool $devices): string {
+	$html = '<table class="hmibDashTable"><thead><tr><th class="hmibDashSortable">' . __esc('Time', 'hmib') . '</th>'
+		. ($devices ? '<th class="hmibDashSortable">' . __esc('Device', 'hmib') . '</th>' : '')
+		. '<th class="hmibDashSortable">' . __esc('Package', 'hmib') . '</th><th class="hmibDashSortable">' . __esc('Change', 'hmib') . '</th></tr></thead><tbody>';
+
+	foreach ($events as $event) {
+		$html .= '<tr><td>' . html_escape((string) $event['time']) . '</td>'
+			. ($devices ? '<td>' . html_escape((string) $event['description']) . '</td>' : '')
+			. '<td' . ($event['previous'] !== '' ? ' title="' . html_escape($event['previous']) . '"' : '') . '>' . html_escape($event['name']) . '</td>'
+			. '<td>' . hmib_process_event_pill($event['event'], hmib_software_event_types()) . '</td></tr>';
+	}
+
+	if (!cacti_sizeof($events)) {
+		$html .= '<tr class="hmibDashEmptyRow"><td colspan="' . ($devices ? 4 : 3) . '" class="ccEmpty">' . __esc('No software was installed, upgraded or removed.', 'hmib') . '</td></tr>';
+	}
+
+	return $html . '</tbody></table>';
 }

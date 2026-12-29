@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 00:52+0000\n"
+"POT-Creation-Date: 2026-12-29 07:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -89,7 +89,7 @@ msgstr ""
 msgid "OS Type"
 msgstr ""
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
 msgid "Device"
 msgstr ""
 
@@ -112,6 +112,10 @@ msgstr ""
 
 #: hmib.php
 msgid "Process Events"
+msgstr ""
+
+#: hmib.php includes/summary.php
+msgid "Software Changes"
 msgstr ""
 
 #: hmib.php
@@ -174,8 +178,20 @@ msgstr ""
 msgid "Last Event"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Time"
+msgstr ""
+
+#: hmib.php includes/events.php
+msgid "Package"
+msgstr ""
+
+#: hmib.php
+msgid "Before"
+msgstr ""
+
+#: hmib.php
+msgid "The package an upgrade replaced."
 msgstr ""
 
 #: hmib.php
@@ -203,11 +219,19 @@ msgid "Edit Device"
 msgstr ""
 
 #: hmib.php
-msgid "No Process Events Found"
+msgid "Changes are recorded from the second installed-software collection of a Device."
+msgstr ""
+
+#: hmib.php
+msgid "No Software Changes Found"
 msgstr ""
 
 #: hmib.php
 msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
+msgstr ""
+
+#: hmib.php
+msgid "No Process Events Found"
 msgstr ""
 
 #: hmib.php includes/health.php
@@ -525,14 +549,18 @@ msgid "Software Inventory"
 msgstr ""
 
 #: hmib.php
+msgid "Any Time"
+msgstr ""
+
+#: hmib.php
+msgid "Changed"
+msgstr ""
+
+#: hmib.php
 msgid "Applications"
 msgstr ""
 
-#: hmib.php
-msgid "Package"
-msgstr ""
-
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Installed"
 msgstr ""
 
@@ -2043,6 +2071,22 @@ msgstr ""
 
 #: includes/events.php
 msgid "Reboot"
+msgstr ""
+
+#: includes/events.php
+msgid "Upgraded"
+msgstr ""
+
+#: includes/events.php
+msgid "Removed"
+msgstr ""
+
+#: includes/events.php
+msgid "Change"
+msgstr ""
+
+#: includes/events.php
+msgid "No software was installed, upgraded or removed."
 msgstr ""
 
 #: includes/health.php

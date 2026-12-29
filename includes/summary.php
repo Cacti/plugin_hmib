@@ -30,6 +30,7 @@
  */
 
 require_once(__DIR__ . '/thresholds.php');
+require_once(__DIR__ . '/events.php');
 
 /**
  * Normalize a Site filter value to the list of Cacti site ids it selects.
@@ -362,6 +363,7 @@ function hmib_summary_card_meta(): array {
 		'ostypes'     => ['title' => __('OS Type Distribution', 'hmib'),      'span' => 4, 'expandable' => true],
 		'top_cpu'     => ['title' => __('Top Processes by CPU', 'hmib'),      'span' => 4, 'expandable' => true],
 		'top_memory'  => ['title' => __('Top Processes by Memory', 'hmib'),   'span' => 4, 'expandable' => true],
+		'software_changes' => ['title' => __('Software Changes', 'hmib'),    'span' => 4, 'expandable' => true],
 	];
 }
 
@@ -799,6 +801,24 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 			print '</tbody></table>';
 			print hmib_summary_more(cacti_sizeof($processes) - $shown);
+
+			break;
+		case 'software_changes':
+			$params = $ostype >= 0 ? [$ostype] : [];
+			$where  = ($ostype >= 0 ? ' AND hrs.host_type = ?' : '') . hmib_host_filter_sql('ev.host_id') . hmib_summary_site_sql($sites, 'ev.host_id', $params);
+
+			$events = (array) db_fetch_assoc_prepared("SELECT ev.name, ev.previous, ev.event, ev.time, host.description
+				FROM plugin_hmib_hrSWInstalled_events AS ev
+				INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = ev.host_id
+				INNER JOIN host ON host.id = ev.host_id
+				WHERE ev.time >= NOW() - INTERVAL 30 DAY $where
+				ORDER BY ev.time DESC, ev.id DESC
+				LIMIT 15", $params);
+
+			$shown = hmib_summary_fit(cacti_sizeof($events), $rows === null ? null : $rows - 1);
+
+			print hmib_software_changes_table(array_slice($events, 0, $shown), true);
+			print hmib_summary_more(cacti_sizeof($events) - $shown);
 
 			break;
 	}

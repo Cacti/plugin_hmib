@@ -61,6 +61,8 @@ const HMIB_SQL_TEST_TABLES = array(
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_hrSWRun',
 	'plugin_hmib_hrSWRun_last_seen',
+	'plugin_hmib_hrSWInstalled',
+	'plugin_hmib_hrSWInstalled_events',
 	'plugin_hmib_processes',
 );
 
@@ -89,6 +91,7 @@ beforeAll(function () {
 
 	// tests/unit/poller_hmib_check_host_test.php replaces collect_hrSystem() with a recorder.
 	hmib_test_define_function('poller_hmib.php', 'collect_hrSystem', 'hmib_test_collect_hrSystem');
+	hmib_test_define_function('poller_hmib.php', 'collect_hrSWInstalled', 'hmib_test_collect_hrSWInstalled');
 });
 
 beforeEach(function () {
@@ -132,6 +135,16 @@ dataset('sql modes', array(
 	'not strict'           => '',
 	'strict with full group by' => 'STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY',
 ));
+
+/**
+ * A Device for the collectors, with every SNMP setting they pass on.
+ *
+ * @return array
+ */
+function hmib_test_walk_host() {
+	return array('id' => 9001, 'description' => 'one') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+}
 
 function hmib_test_graph_ids($link) {
 	return preg_match('/graph_add=([0-9,]+)/', $link, $match) ? $match[1] : null;
@@ -249,8 +262,7 @@ it('adds the performance interval to the stored time seen only when it was colle
 it('keeps when a process id was first seen until another process takes the id', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
-	$host = array('id' => 9001, 'description' => 'one') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
-		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+	$host = hmib_test_walk_host();
 	$tree = array('baseOID' => '.1.3.6.1.2.1.25.4.2.1', 'index' => '.1.3.6.1.2.1.25.4.2.1.1', 'name' => '.1.3.6.1.2.1.25.4.2.1.2');
 
 	$GLOBALS['__walks'][$tree['index']] = array(array('oid' => $tree['index'] . '.11', 'value' => '11'), array('oid' => $tree['index'] . '.12', 'value' => '12'));
@@ -269,6 +281,46 @@ it('keeps when a process id was first seen until another process takes the id', 
 		));
 	} finally {
 		$GLOBALS['__walks'] = array();
+	}
+})->with('sql modes');
+
+it('records the software installed, upgraded or removed on a Device from its second collection', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$GLOBALS['hrSWInstalled'] = array('baseOID' => '.1.3.6.1.2.1.25.6.3.1', 'index' => '.1.3.6.1.2.1.25.6.3.1.1', 'name' => '.1.3.6.1.2.1.25.6.3.1.2');
+
+	// Net-SNMP numbers the packages anew after each change.
+	$collect = function (array $names, string $error = ''): string {
+		$GLOBALS['__walk_error'] = $error;
+
+		foreach (array('index', 'name') as $column) {
+			$GLOBALS['__walks'][$GLOBALS['hrSWInstalled'][$column]] = array();
+
+			foreach ($names as $i => $name) {
+				$GLOBALS['__walks'][$GLOBALS['hrSWInstalled'][$column]][] = array('oid' => $GLOBALS['hrSWInstalled'][$column] . '.' . ($i + 1), 'value' => $column == 'name' ? $name : (string) ($i + 1));
+			}
+		}
+
+		$host = hmib_test_walk_host();
+
+		return hmib_test_collect_hrSWInstalled($host);
+	};
+	$events = fn (): array => hmib_test_sql('SELECT event, name, previous FROM plugin_hmib_hrSWInstalled_events WHERE host_id = 9001 ORDER BY id')->fetchAll(PDO::FETCH_NUM);
+
+	try {
+		expect($collect(array('bash_5.2-1_amd64', 'vim_9.1_amd64')))->toBe('ok');
+		expect($events())->toBe(array());
+
+		expect($collect(array('curl_8.5.0-2_amd64', 'bash_5.2-2_amd64')))->toBe('ok');
+		expect($events())->toBe(array(array('installed', 'curl_8.5.0-2_amd64', ''), array('upgraded', 'bash_5.2-2_amd64', 'bash_5.2-1_amd64'), array('removed', 'vim_9.1_amd64', '')));
+
+		// A failed collection keeps the stored software and records nothing.
+		expect($collect(array('curl_8.5.0-2_amd64'), 'Timeout'))->toBe('failed');
+		expect($collect(array('curl_8.5.0-2_amd64', 'bash_5.2-2_amd64')))->toBe('ok');
+		expect($events())->toHaveCount(3);
+	} finally {
+		$GLOBALS['__walks']      = array();
+		$GLOBALS['__walk_error'] = '';
 	}
 })->with('sql modes');
 
