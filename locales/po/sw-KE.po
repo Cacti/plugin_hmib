@@ -334,6 +334,16 @@ msgid "Memory (MB)"
 msgstr "Kumbukumbu (MB)"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Use Time (d:h:m)"
+msgid "Running Time (d:h:m)"
+msgstr "Tumia Muda (d:h:m)"
+
+#: hmib.php
+msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
+msgstr ""
+
+#: hmib.php
 msgid "Type"
 msgstr "Aina"
 
