@@ -303,6 +303,31 @@ it('measures the CPU of each process id between two performance collections', fu
 	}
 })->with('sql modes');
 
+it('keeps the last CPU % of a process when the agent answers again within its 30 second cache', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$host = array('id' => 9001, 'description' => 'one') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+	$tree = array('baseOID' => '.1.3.6.1.2.1.25.5.1.1', 'perfCPU' => '.1.3.6.1.2.1.25.5.1.1.1', 'perfMemory' => '.1.3.6.1.2.1.25.5.1.1.2');
+
+	// A Poll Now 10 seconds after a collection: Net-SNMP answers from its cache.
+	$GLOBALS['__walks'][$tree['perfCPU']]    = array(array('oid' => $tree['perfCPU'] . '.11', 'value' => '6000'));
+	$GLOBALS['__walks'][$tree['perfMemory']] = array(array('oid' => $tree['perfMemory'] . '.11', 'value' => '10'));
+
+	try {
+		hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name, perfCPU, cpu_percent, perf_time) VALUES (9001, 11, 'busy', 6000, 42.5, UNIX_TIMESTAMP() - 10)");
+
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRunPerf'))->toBe('ok');
+
+		$row = hmib_test_sql('SELECT cpu_percent, UNIX_TIMESTAMP() - perf_time AS age FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetch(PDO::FETCH_ASSOC);
+
+		expect((float) $row['cpu_percent'])->toBe(42.5);
+		expect((int) $row['age'])->toBeGreaterThanOrEqual(10);
+	} finally {
+		$GLOBALS['__walks'] = array();
+	}
+})->with('sql modes');
+
 it('keeps the last success of the system collection when the MIB-II system group comes back empty', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 

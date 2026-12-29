@@ -1769,9 +1769,14 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		// Centiseconds of CPU per second are the percent of one core. Before perfCPU
 		// is updated too, and signed, as an unsigned subtraction below 0 is an error.
+		// Net-SNMP answers from a 30 second cache, so a Poll Now right after a
+		// collection keeps the last measure rather than measuring 0.
 		// shortcut: a pid reused by a process with a higher counter gives one wrong sample; key on the name too if users report spikes.
-		$cpu_percent = $table == 'plugin_hmib_hrSWRun' && isset($tree['perfCPU']) ? 'cpu_percent=IF(perf_time IS NOT NULL AND VALUES(perfCPU) >= perfCPU AND UNIX_TIMESTAMP() > perf_time, '
-			. '(CAST(VALUES(perfCPU) AS SIGNED) - CAST(perfCPU AS SIGNED)) / (UNIX_TIMESTAMP() - CAST(perf_time AS SIGNED)), NULL), perf_time=UNIX_TIMESTAMP(), ' : '';
+		// shortcut: perfCPU still moves within the 30 seconds, which understates the next measure if the agent's cache was renewed; keep perfCPU too if that shows.
+		$recent      = 'perf_time IS NOT NULL AND UNIX_TIMESTAMP() < perf_time + 30';
+		$cpu_percent = $table == 'plugin_hmib_hrSWRun' && isset($tree['perfCPU']) ? "cpu_percent=IF($recent, cpu_percent, IF(perf_time IS NOT NULL AND VALUES(perfCPU) >= perfCPU, "
+			. '(CAST(VALUES(perfCPU) AS SIGNED) - CAST(perfCPU AS SIGNED)) / (UNIX_TIMESTAMP() - CAST(perf_time AS SIGNED)), NULL)), '
+			. "perf_time=IF($recent, perf_time, UNIX_TIMESTAMP()), " : '';
 
 		if (cacti_sizeof($tree)) {
 			foreach ($tree as $bname => $oid) {
