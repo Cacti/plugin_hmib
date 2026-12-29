@@ -388,6 +388,8 @@ if (!function_exists('api_plugin_db_add_column')) {
 
 if (!function_exists('api_plugin_db_table_create')) {
 	function api_plugin_db_table_create($plugin, $table, $data) {
+		$GLOBALS['__test_created_tables'][] = $table;
+
 		if (db_table_exists($table)) {
 			return;
 		}

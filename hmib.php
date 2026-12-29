@@ -446,7 +446,7 @@ function hmib_events(): void {
 	$filters = hmib_view_filters() + [
 		'event' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
-			'options' => ['options' => ['regexp' => '/^(-1|start|stop|restart|reboot)$/']],
+			'options' => ['options' => ['regexp' => '/^(-1|start|stop|restart|reboot|installed|upgraded|removed)$/']],
 			'pageset' => true,
 			'default' => '-1'
 		],
@@ -457,7 +457,7 @@ function hmib_events(): void {
 		],
 		'view' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
-			'options' => ['options' => ['regexp' => '/^(events|stability|alarms)$/']],
+			'options' => ['options' => ['regexp' => '/^(events|stability|alarms|software)$/']],
 			'pageset' => true,
 			'default' => 'events'
 		],
@@ -481,7 +481,7 @@ function hmib_events(): void {
 	validate_store_request_vars($filters, 'sess_hmib_evt');
 	// ================= input validation =================
 
-	$view   = in_array(get_request_var('view'), ['stability', 'alarms'], true) ? get_request_var('view') : 'events';
+	$view   = in_array(get_request_var('view'), ['stability', 'alarms', 'software'], true) ? get_request_var('view') : 'events';
 	$ranges = [
 		1   => __('Last 24 Hours', 'hmib'),
 		7   => __('Last %d Days', 7, 'hmib'),
@@ -490,9 +490,9 @@ function hmib_events(): void {
 		0   => __('All', 'hmib'),
 	];
 	$range  = array_key_exists((int) get_request_var('range'), $ranges) ? (int) get_request_var('range') : 7;
-	$types  = hmib_process_event_types();
+	$types  = $view == 'software' ? hmib_software_event_types() : hmib_process_event_types();
 
-	html_start_box($view == 'alarms' ? __('Alarms', 'hmib') : __('Process Events', 'hmib'), '100%', false, 3, 'center', '');
+	html_start_box(['alarms' => __('Alarms', 'hmib'), 'software' => __('Software Changes', 'hmib')][$view] ?? __('Process Events', 'hmib'), '100%', false, 3, 'center', '');
 
 	?>
 	<tr class='even'>
@@ -515,16 +515,19 @@ function hmib_events(): void {
 								<option value='events'<?php print $view == 'events' ? ' selected' : ''; ?>><?php print __('Events', 'hmib'); ?></option>
 								<option value='stability'<?php print $view == 'stability' ? ' selected' : ''; ?>><?php print __('Stability', 'hmib'); ?></option>
 								<option value='alarms'<?php print $view == 'alarms' ? ' selected' : ''; ?>><?php print __('Alarms', 'hmib'); ?></option>
+								<option value='software'<?php print $view == 'software' ? ' selected' : ''; ?>><?php print __('Software Changes', 'hmib'); ?></option>
 							</select>
 						</td>
 						<?php if ($view != 'alarms') { ?>
 						<?php
-	$procs = db_fetch_assoc("SELECT DISTINCT name
-		FROM plugin_hmib_hrSWRun_events
-		WHERE name != ''" . hmib_host_filter_sql('host_id') . '
-		ORDER BY name');
+	if ($view != 'software') {
+		$procs = db_fetch_assoc("SELECT DISTINCT name
+			FROM plugin_hmib_hrSWRun_events
+			WHERE name != ''" . hmib_host_filter_sql('host_id') . '
+			ORDER BY name');
 
-	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
+		hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
+	}
 	?>
 						<td>
 							<label for='event'><?php print __('Event', 'hmib'); ?></label>
@@ -637,12 +640,13 @@ function hmib_events(): void {
 		$sql_where .= ' AND hrst.id IS NULL';
 	}
 
-	if (get_request_var('process') != '-1') {
+	if ($view != 'software' && get_request_var('process') != '-1') {
 		$sql_where   .= ' AND ev.name = ?';
 		$sql_params[] = get_request_var('process');
 	}
 
-	if (get_request_var('event') != '-1') {
+	// The event kept from the other views is not one of this view's.
+	if (isset($types[get_request_var('event')])) {
 		$sql_where   .= ' AND ev.event = ?';
 		$sql_params[] = get_request_var('event');
 	}
@@ -654,7 +658,7 @@ function hmib_events(): void {
 		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
 
-	$sql_from = "FROM plugin_hmib_hrSWRun_events AS ev
+	$sql_from = 'FROM ' . ($view == 'software' ? 'plugin_hmib_hrSWInstalled_events' : 'plugin_hmib_hrSWRun_events') . " AS ev
 		INNER JOIN host
 		ON host.id = ev.host_id
 		INNER JOIN plugin_hmib_hrSystem AS hrs
@@ -694,7 +698,7 @@ function hmib_events(): void {
 			'last_event'  => ['display' => __('Last Event', 'hmib'),   'sort' => 'DESC', 'align' => 'right'],
 		];
 	} else {
-		$sql_order = hmib_summary_order_by('evt', ['time', 'description', 'ev.name', 'event', 'up_seconds'], 'time');
+		$sql_order = hmib_summary_order_by('evt', ['time', 'description', 'ev.name', 'event', $view == 'software' ? 'previous' : 'up_seconds'], 'time');
 
 		$rows = db_fetch_assoc_prepared("SELECT ev.*, host.description
 			$sql_from
@@ -709,11 +713,16 @@ function hmib_events(): void {
 		$display_text = [
 			'time'        => ['display' => __('Time', 'hmib'),     'sort' => 'DESC', 'align' => 'left'],
 			'description' => ['display' => __('Hostname', 'hmib'), 'sort' => 'ASC',  'align' => 'left'],
-			'ev.name'     => ['display' => __('Process', 'hmib'),  'sort' => 'ASC',  'align' => 'left'],
+			'ev.name'     => ['display' => $view == 'software' ? __('Package', 'hmib') : __('Process', 'hmib'), 'sort' => 'ASC', 'align' => 'left'],
 			'event'       => ['display' => __('Event', 'hmib'),    'sort' => 'ASC',  'align' => 'center'],
-			'up_seconds'  => ['display' => __('Was Up For', 'hmib'), 'sort' => 'ASC', 'align' => 'right', 'tip' => __('How long the process had been running when it stopped or restarted.', 'hmib')],
-			'nosort_inst' => ['display' => __('Instances', 'hmib'), 'align' => 'right', 'tip' => __('The number of processes of this name before and after the event.', 'hmib')],
 		];
+
+		if ($view == 'software') {
+			$display_text['previous'] = ['display' => __('Before', 'hmib'), 'sort' => 'ASC', 'align' => 'left', 'tip' => __('The package an upgrade replaced.', 'hmib')];
+		} else {
+			$display_text['up_seconds']  = ['display' => __('Was Up For', 'hmib'), 'sort' => 'ASC', 'align' => 'right', 'tip' => __('How long the process had been running when it stopped or restarted.', 'hmib')];
+			$display_text['nosort_inst'] = ['display' => __('Instances', 'hmib'), 'align' => 'right', 'tip' => __('The number of processes of this name before and after the event.', 'hmib')];
+		}
 	}
 
 	$nav = html_nav_bar('hmib.php?action=events', MAX_DISPLAY_PAGES, get_request_var('page'), $num_rows, (int) $total_rows, cacti_sizeof($display_text), __('Events', 'hmib'), 'page', 'main');
@@ -732,7 +741,7 @@ function hmib_events(): void {
 
 			$name = $row['name'] !== '' ? $row['name'] : __('(Device reboot)', 'hmib');
 
-			if ($view == 'events') {
+			if ($view != 'stability') {
 				form_selectable_cell(html_escape((string) $row['time']), $id);
 			}
 
@@ -752,6 +761,9 @@ function hmib_events(): void {
 				form_selectable_cell(number_format_i18n((int) $row['starts'], 0), $id, '', 'right');
 				form_selectable_cell(hmib_process_event_duration($row['avg_up'] !== null ? (int) round((float) $row['avg_up']) : null), $id, '', 'right');
 				form_selectable_cell(html_escape((string) $row['last_event']), $id, '', 'right');
+			} elseif ($view == 'software') {
+				form_selectable_cell(hmib_process_event_pill((string) $row['event'], $types), $id, '', 'center');
+				form_selectable_cell(filter_value($row['previous'], get_request_var('filter')), $id);
 			} else {
 				form_selectable_cell(hmib_process_event_pill((string) $row['event']), $id, '', 'center');
 				form_selectable_cell(hmib_process_event_duration($row['up_seconds'] !== null ? (int) $row['up_seconds'] : null), $id, '', 'right');
@@ -763,8 +775,11 @@ function hmib_events(): void {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td colspan="' . cacti_sizeof($display_text) . '"><em>' . __esc('No Process Events Found', 'hmib') . '</em><br>'
-			. '<span class="hmibCollectionReason">' . __esc('Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added.', 'hmib') . '</span></td></tr>';
+		[$none, $why] = $view == 'software'
+			? [__esc('No Software Changes Found', 'hmib'), __esc('Changes are recorded from the second installed-software collection of a Device.', 'hmib')]
+			: [__esc('No Process Events Found', 'hmib'), __esc('Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added.', 'hmib')];
+
+		print '<tr><td colspan="' . cacti_sizeof($display_text) . '"><em>' . $none . '</em><br><span class="hmibCollectionReason">' . $why . '</span></td></tr>';
 	}
 
 	html_end_box(false);
@@ -2784,6 +2799,9 @@ function hmib_software(): void {
 		]
 	];
 
+	// The days within which a package was installed or upgraded.
+	$filters['change_days'] = ['filter' => FILTER_VALIDATE_REGEXP, 'options' => ['options' => ['regexp' => '/^(-1|1|7|30)$/']], 'pageset' => true, 'default' => '-1'];
+
 	validate_store_request_vars($filters, 'sess_hmib_sw');
 	// ================= input validation =================
 
@@ -2810,6 +2828,7 @@ function hmib_software(): void {
 		FROM plugin_hmib_hrSWInstalled' . hmib_host_filter_sql('host_id', ' WHERE ') . '
 		ORDER BY type');
 
+	hmib_filter_select('change_days', __('Changed', 'hmib'), [1 => __('Last 24 Hours', 'hmib'), 7 => __('Last %d Days', 7, 'hmib'), 30 => __('Last %d Days', 30, 'hmib')], __('Any Time', 'hmib'));
 	hmib_filter_select('type', __('Type', 'hmib'), array_intersect_key($hmib_hrSWTypes, array_column((array) $types, 'type', 'type')));
 	?>
 						<?php hmib_filter_select('rows', __('Applications', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
@@ -2825,6 +2844,7 @@ function hmib_software(): void {
 				strURL += '&device='   + $('#device').val();
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&type='     + $('#type').val();
+				strURL += '&change_days=' + $('#change_days').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
 			}
@@ -2835,7 +2855,7 @@ function hmib_software(): void {
 			}
 
 			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #rows').change(function() {
+				$('#ostype, #device, #template, #process, #type, #change_days, #rows').change(function() {
 					applyFilter();
 				});
 
@@ -2890,6 +2910,15 @@ function hmib_software(): void {
 	if (get_request_var('type') != '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswi.type = ?';
 		$sql_params[] = get_request_var('type');
+	}
+
+	// Installed or upgraded within the days chosen.
+	$changed = (int) get_request_var('change_days');
+
+	if ($changed > 0) {
+		$sql_params[] = $changed;
+		$sql_where   .= ($sql_where != '' ? ' AND' : 'WHERE') . " EXISTS (SELECT 1 FROM plugin_hmib_hrSWInstalled_events AS sev
+			WHERE sev.host_id = hrswi.host_id AND sev.name = hrswi.name AND sev.event != 'removed' AND sev.time >= NOW() - INTERVAL ? DAY)";
 	}
 
 	if (get_request_var('filter') != '') {
@@ -4266,6 +4295,7 @@ function hmib_dashboard_card_meta(): array {
 		'restarts'       => ['title' => __('Recently Restarted Processes', 'hmib'), 'span' => 4, 'expandable' => true],
 		'hardware'   => ['title' => __('Hardware Devices', 'hmib'),    'span' => 2, 'expandable' => true],
 		'software'   => ['title' => __('Installed Software', 'hmib'),  'span' => 2, 'expandable' => true],
+		'software_changes' => ['title' => __('Software Changes', 'hmib'), 'span' => 4, 'expandable' => true],
 	];
 }
 
@@ -4707,6 +4737,14 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 			}
 
 			print '</tbody></table>';
+
+			break;
+		case 'software_changes':
+			print hmib_software_changes_table((array) db_fetch_assoc_prepared('SELECT name, previous, event, time
+				FROM plugin_hmib_hrSWInstalled_events
+				WHERE host_id = ?
+				ORDER BY time DESC, id DESC
+				LIMIT 20', [$host_id]), false);
 
 			break;
 		case 'hardware':

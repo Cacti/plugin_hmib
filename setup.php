@@ -126,6 +126,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 	db_execute("DELETE FROM settings WHERE name LIKE 'hmib\_remote\_sent\_%' OR name LIKE 'hmib\_remote\_asked\_%'");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWInstalled_events`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_state`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
@@ -255,6 +256,7 @@ function hmib_check_upgrade(): void {
 
 		hmib_collector_status_setup();
 		hmib_process_events_setup();
+		hmib_software_events_setup();
 		hmib_alarms_setup();
 		hmib_date_columns_setup();
 		hmib_watch_setup();
