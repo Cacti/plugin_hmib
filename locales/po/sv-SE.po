@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:48+0000\n"
+"POT-Creation-Date: 2026-12-29 22:35+0000\n"
 "PO-Revision-Date: 2026-12-26 12:23+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
@@ -463,6 +463,34 @@ msgid "Devices"
 msgstr "Enheter"
 
 #: hmib.php
+msgid "Floppy Disk"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Hardware Devices"
+msgid "Hard Disk"
+msgstr "Maskinvaruenheter"
+
+#: hmib.php
+msgid "Optical Disk"
+msgstr ""
+
+#: hmib.php
+msgid "RAM Disk"
+msgstr ""
+
+#: hmib.php
+msgid "Fixed"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "rule removed"
+msgid "Removable"
+msgstr "Regel borttagen"
+
+#: hmib.php
 msgid "No Hardware Found"
 msgstr "Ingen maskinvara funnen"
 
@@ -473,6 +501,20 @@ msgstr "Klicka för att filtrera efter denna status"
 #: hmib.php
 msgid "Storage Inventory"
 msgstr "Lagringsutrymme"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process"
+msgid "Access"
+msgstr "Process"
+
+#: hmib.php
+msgid "Read-only"
+msgstr ""
+
+#: hmib.php
+msgid "Read-write"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Volumes"
@@ -485,6 +527,12 @@ msgstr "Lagringsbeskrivning"
 #: hmib.php
 msgid "Storage Type"
 msgstr "Lagringstyp"
+
+#: hmib.php
+#, fuzzy
+#| msgid "System"
+msgid "Filesystem"
+msgstr "System"
 
 #: hmib.php
 msgid "Percent Used"
@@ -501,6 +549,11 @@ msgstr "Totalt (MB)"
 #: hmib.php
 msgid "Alloc (KB)"
 msgstr "Tilldelat (kB)"
+
+#: hmib.php
+#, php-format
+msgid "Read-only since %s"
+msgstr ""
 
 #: hmib.php
 msgid "No Storage Devices Found"
@@ -2109,6 +2162,22 @@ msgstr "Tid"
 
 #: includes/alarms.php
 #, php-format
+msgid "%s: %s is writable again"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: %s turned read-only"
+msgstr ""
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "no longer reported or monitored"
+msgid "no longer reported"
+msgstr "inte längre rapporterad eller övervakad"
+
+#: includes/alarms.php
+#, php-format
 msgid "Storage %s"
 msgstr "Lagring %s"
 
@@ -2462,6 +2531,10 @@ msgstr "Enhet omstart"
 #: includes/summary.php
 msgid "Collection Failed"
 msgstr "Samling misslyckades"
+
+#: includes/summary.php
+msgid "Read-only Filesystem"
+msgstr ""
 
 #: includes/summary.php
 msgid "Info"
