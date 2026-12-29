@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 02:09+0000\n"
+"POT-Creation-Date: 2026-12-29 20:29+0000\n"
 "PO-Revision-Date: 2026-12-26 12:11+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\n"
@@ -90,7 +90,7 @@ msgstr "ყველა"
 msgid "OS Type"
 msgstr "ოს-ის ტიპი"
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/summary.php
 msgid "Device"
 msgstr "მოწყობილობა"
 
@@ -154,7 +154,7 @@ msgstr "ჩანაწერები"
 msgid "Hostname"
 msgstr "ჰოსტის სახელი"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Restarts"
 msgstr ""
 
@@ -342,13 +342,13 @@ msgstr "ბილიკი"
 msgid "Parameters"
 msgstr "პარამეტრები"
 
-#: hmib.php includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
 #: hmib.php
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -363,14 +363,14 @@ msgid "Mem %"
 msgstr ""
 
 #: hmib.php
+msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
+msgstr ""
+
+#: hmib.php
 #, fuzzy
 #| msgid "Use Time (d:h:m)"
 msgid "Running Time (d:h:m)"
 msgstr "დროის გამოყენება (დ:სთ:წთ)"
-
-#: hmib.php
-msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
-msgstr ""
 
 #: hmib.php
 msgid "Restarts (7d)"
@@ -838,6 +838,10 @@ msgstr "პროცესების გამოყენების ის�
 msgid "Open Alarms"
 msgstr ""
 
+#: hmib.php includes/summary.php
+msgid "Recently Restarted Processes"
+msgstr ""
+
 #: hmib.php
 msgid "Hardware Devices"
 msgstr "აპარატურული მოწყობილობები"
@@ -863,6 +867,18 @@ msgstr ""
 #| msgid "No running processes recorded."
 msgid "No long-running process has started, stopped or restarted."
 msgstr "გაშვებული პროცესები ჩაწერილი არაა."
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Restart"
+msgstr "ბოლოს ნანახი"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "No process statistics recorded."
+msgid "No process restarted in the last 24 hours."
+msgstr "პროცესის სტატისტიკა ჩაწერილი არაა."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -2354,6 +2370,12 @@ msgstr "საერთო ტევადობა"
 #: includes/summary.php
 msgid "No OS types recorded."
 msgstr "ოს-ის ტიპები ჩაწერილი არაა."
+
+#: includes/summary.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types"
+msgid "Other (%s OS Types)"
+msgstr "Host MIB OS ტიპები"
 
 #: includes/summary.php
 msgid "Max CPU (s)"

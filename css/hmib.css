@@ -684,6 +684,55 @@
 	display: inline-block;
 }
 
+/* OS Type Distribution pie and its legend. */
+.hmibPie {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.hmibPieSvg {
+	flex: none;
+	width: 112px;
+	height: 112px;
+}
+
+/* The slices fill the circle: a stroke of r 25 as wide as the circle is across. */
+.hmibPieSvg .ccDonutSeg {
+	stroke-width: 50;
+}
+
+.hmibPieLegend {
+	flex: 1;
+	min-width: 0;
+	max-width: 360px;
+	font-size: 12px;
+}
+
+.hmibPieRow {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 4px 0;
+}
+
+.hmibPieRow .ccStackChip {
+	flex: none;
+}
+
+.hmibPieLabel {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hmibPieValue {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
 /* Horizontal distribution bars (OS type counts) and in-table mini bars. */
 .hmibDistRow {
 	display: grid;

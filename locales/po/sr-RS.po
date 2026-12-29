@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 02:09+0000\n"
+"POT-Creation-Date: 2026-12-29 20:29+0000\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Serbian <developers@cacti.net>\n"
@@ -88,7 +88,7 @@ msgstr "Све"
 msgid "OS Type"
 msgstr "Тип OS-а"
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/summary.php
 msgid "Device"
 msgstr "Уређај"
 
@@ -152,7 +152,7 @@ msgstr "Уноси"
 msgid "Hostname"
 msgstr "Име домаћина"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Restarts"
 msgstr ""
 
@@ -338,13 +338,13 @@ msgstr "Путања"
 msgid "Parameters"
 msgstr "Параметри"
 
-#: hmib.php includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
 #: hmib.php
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -359,14 +359,14 @@ msgid "Mem %"
 msgstr ""
 
 #: hmib.php
+msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
+msgstr ""
+
+#: hmib.php
 #, fuzzy
 #| msgid "Use Time (d:h:m)"
 msgid "Running Time (d:h:m)"
 msgstr "Време коришћења (д:ч:м)"
-
-#: hmib.php
-msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
-msgstr ""
 
 #: hmib.php
 msgid "Restarts (7d)"
@@ -837,6 +837,10 @@ msgstr "Историја коришћења процеса"
 msgid "Open Alarms"
 msgstr ""
 
+#: hmib.php includes/summary.php
+msgid "Recently Restarted Processes"
+msgstr ""
+
 #: hmib.php
 msgid "Hardware Devices"
 msgstr "Хардверски уређаји"
@@ -862,6 +866,18 @@ msgstr ""
 #| msgid "No running processes recorded."
 msgid "No long-running process has started, stopped or restarted."
 msgstr "Није забележен ниједан покренути процес."
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Restart"
+msgstr "Последњи пут виђено"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "No process statistics recorded."
+msgid "No process restarted in the last 24 hours."
+msgstr "Нема забележених статистика процеса."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -2370,6 +2386,12 @@ msgstr "Укупни капацитет"
 #: includes/summary.php
 msgid "No OS types recorded."
 msgstr "Нема забележених типова ОС-а."
+
+#: includes/summary.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types"
+msgid "Other (%s OS Types)"
+msgstr "Host MIB типови OS"
 
 #: includes/summary.php
 msgid "Max CPU (s)"
