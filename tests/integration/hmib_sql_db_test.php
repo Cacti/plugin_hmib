@@ -290,13 +290,13 @@ it('records the software installed, upgraded or removed on a Device from its sec
 	$GLOBALS['hrSWInstalled'] = array('baseOID' => '.1.3.6.1.2.1.25.6.3.1', 'index' => '.1.3.6.1.2.1.25.6.3.1.1', 'name' => '.1.3.6.1.2.1.25.6.3.1.2');
 
 	// Net-SNMP numbers the packages anew after each change.
-	$collect = function (array $names, string $error = ''): string {
+	$collect = function (array $names, string $error = '', array $columns = array('index', 'name')): string {
 		$GLOBALS['__walk_error'] = $error;
 
 		foreach (array('index', 'name') as $column) {
 			$GLOBALS['__walks'][$GLOBALS['hrSWInstalled'][$column]] = array();
 
-			foreach ($names as $i => $name) {
+			foreach (in_array($column, $columns, true) ? $names : array() as $i => $name) {
 				$GLOBALS['__walks'][$GLOBALS['hrSWInstalled'][$column]][] = array('oid' => $GLOBALS['hrSWInstalled'][$column] . '.' . ($i + 1), 'value' => $column == 'name' ? $name : (string) ($i + 1));
 			}
 		}
@@ -316,6 +316,11 @@ it('records the software installed, upgraded or removed on a Device from its sec
 
 		// A failed collection keeps the stored software and records nothing.
 		expect($collect(array('curl_8.5.0-2_amd64'), 'Timeout'))->toBe('failed');
+		expect($collect(array('curl_8.5.0-2_amd64', 'bash_5.2-2_amd64')))->toBe('ok');
+		expect($events())->toHaveCount(3);
+
+		// So does one with the package numbers but not their names.
+		expect($collect(array('curl_8.5.0-2_amd64', 'bash_5.2-2_amd64'), '', array('index')))->toBe('failed');
 		expect($collect(array('curl_8.5.0-2_amd64', 'bash_5.2-2_amd64')))->toBe('ok');
 		expect($events())->toHaveCount(3);
 	} finally {

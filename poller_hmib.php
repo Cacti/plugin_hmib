@@ -1690,9 +1690,10 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		// Columns every agent has, without which rows would be stored wrong.
 		$required = [
-			'hrStorage'   => ['type', 'description', 'allocationUnits', 'size', 'used'],
-			'hrSWRun'     => ['name'],
-			'hrSWRunPerf' => ['perfMemory'],
+			'hrStorage'     => ['type', 'description', 'allocationUnits', 'size', 'used'],
+			'hrSWInstalled' => ['name'],
+			'hrSWRun'       => ['name'],
+			'hrSWRunPerf'   => ['perfMemory'],
 		];
 
 		foreach ($tree as $mname => $oid) {
