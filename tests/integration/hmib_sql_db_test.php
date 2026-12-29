@@ -41,12 +41,9 @@ if (!function_exists('cacti_snmp_walk')) {
 	}
 }
 
-// As in tests/unit/poller_hmib_indexed_oid_test.php: the GETs answer from $GLOBALS['__gets'].
+// The GETs answer from $GLOBALS['__gets'].
 if (!function_exists('cacti_snmp_get')) {
-	function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
-		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
-		$port = 161, $timeout_ms = 500, $retries = 0, $environ = 'SNMP',
-		$engineid = '', $value_output_format = 1) {
+	function cacti_snmp_get($hostname, $community, $oid, ...$rest) {
 		return $GLOBALS['__gets'][$oid] ?? 'U';
 	}
 }
@@ -294,9 +291,8 @@ it('stores the RAM size the agent reports, and keeps it when the agent does not 
 		'sysName'      => '.1.3.6.1.2.1.1.5.0',
 	);
 
-	$host = array('id' => 6, 'description' => 'host six', 'hostname' => 'h6', 'snmp_community' => 'public', 'snmp_version' => 2,
-		'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '', 'snmp_priv_passphrase' => '',
-		'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161, 'snmp_timeout' => 500, 'max_oids' => 10);
+	$host = array('id' => 6, 'description' => 'host six') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
 
 	$GLOBALS['__walk_error'] = '';
 	$GLOBALS['snmp_errors']  = 0;
