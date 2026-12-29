@@ -674,6 +674,7 @@ function process_hosts(): void {
 	hmib_alarms_setup();
 	hmib_watch_setup();
 	hmib_processes_setup();
+	hmib_hrswrun_index_setup();
 
 	if ($setup_locked) {
 		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_setup_', DATABASE()))");
