@@ -39,7 +39,8 @@ beforeAll(function () {
 
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_request_failed');
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
-	hmib_test_define_function('poller_hmib.php', 'hmib_dateParse');
+	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_date');
+	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_ticks');
 	hmib_test_define_function('poller_hmib.php', 'hmib_update_summaries');
 
 	// tests/unit/poller_hmib_check_host_test.php replaces collect_hrSystem() with a recorder.

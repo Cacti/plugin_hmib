@@ -48,6 +48,7 @@ const HMIB_SQL_TEST_TABLES = array(
 	'plugin_hmib_collector_status',
 	'plugin_hmib_hrSystem',
 	'plugin_hmib_hrSystemTypes',
+	'plugin_hmib_hrSWInstalled',
 	'plugin_hmib_hrSWRun',
 	'plugin_hmib_hrSWRun_events',
 	'plugin_hmib_hrSWRun_last_seen',
@@ -77,7 +78,8 @@ beforeAll(function () {
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_request_failed');
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
-	hmib_test_define_function('poller_hmib.php', 'hmib_dateParse');
+	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_date');
+	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_ticks');
 	hmib_test_define_function('poller_hmib.php', 'hmib_splitBaseIndex');
 	hmib_test_define_function('poller_hmib.php', 'collectHostIndexedOid');
 
@@ -519,6 +521,157 @@ it('keeps the last success of the system collection when the MIB-II system group
 	expect(hmib_collection_summary($statuses))->toBe('partial');
 	expect(hmib_collector_status_explanation('hrSystem', $second))->toContain('The other collectors still ran.');
 })->with('sql modes');
+
+it('stores the time and uptimes of a Device as a walk answers them, and keeps the time when the row is written again', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$host = array('id' => 7, 'description' => 'host seven') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+
+	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem (host_id) VALUES (7)');
+
+	// The part of the map hmib_config_arrays() sets; calling it would run the upgrade check.
+	$GLOBALS['hrSystem'] = array(
+		'uptime'       => '.1.3.6.1.2.1.25.1.1.0',
+		'date'         => '.1.3.6.1.2.1.25.1.2.0',
+		'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
+		'sysUptime'    => '.1.3.6.1.2.1.1.3.0',
+	);
+
+	$system = function () {
+		$row = hmib_test_sql('SELECT UNIX_TIMESTAMP(date) AS time, uptime, sysUptime FROM plugin_hmib_hrSystem WHERE host_id = 7')->fetch(PDO::FETCH_ASSOC);
+
+		return array($row['time'] === null ? null : (int) $row['time'], (int) $row['uptime'], (int) $row['sysUptime']);
+	};
+
+	// As Cacti walks a pfSense agent: 2026-12-28 22:56:15.8 at UTC-5, up 22 days, 5:24:36.65.
+	$GLOBALS['__walk_error'] = '';
+	$GLOBALS['__walks']      = array(
+		'.1.3.6.1.2.1.25.1' => array(
+			array('oid' => '.1.3.6.1.2.1.25.1.1.0', 'value' => '22:5:24:36.65'),
+			array('oid' => '.1.3.6.1.2.1.25.1.2.0', 'value' => '07 EA 0C 1C 16 38 0F 08 2D 05 00'),
+		),
+		'.1.3.6.1.2.1.1' => array(array('oid' => '.1.3.6.1.2.1.1.3.0', 'value' => '0:13:14:07.00')),
+	);
+
+	expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+	expect($system())->toBe(array(1798516575, 192027665, 4764700));
+
+	// The summaries write the row between collections.
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET cpuPercent = 5 WHERE host_id = 7');
+	expect($system())->toBe(array(1798516575, 192027665, 4764700));
+
+	// An agent that does not know its time answers zeros.
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'][0]['value'] = 'not ticks';
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'][1]['value'] = '00 00 00 00 00 00 00 00 00 00 00';
+
+	expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+	expect($system())->toBe(array(null, 0, 4764700));
+})->with('sql modes');
+
+/**
+ * Answers the walks of the installed software of Device 9003, one package per name.
+ *
+ * @param array<string, string> $packages Each name, with its DateAndTime as Cacti walks it.
+ *
+ * @return array The Device and the OID tree of the table.
+ */
+function hmib_test_package_walks(array $packages): array {
+	$tree = array('baseOID' => '.1.3.6.1.2.1.25.6.3.1', 'index' => '.1.3.6.1.2.1.25.6.3.1.1', 'name' => '.1.3.6.1.2.1.25.6.3.1.2', 'date' => '.1.3.6.1.2.1.25.6.3.1.5');
+	$rows = range(1, cacti_sizeof($packages));
+
+	foreach (array('index' => $rows, 'name' => array_keys($packages), 'date' => array_values($packages)) as $column => $values) {
+		$GLOBALS['__walks'][$tree[$column]] = array_map(fn ($value, int $row): array => array('oid' => $tree[$column] . '.' . $row, 'value' => (string) $value), $values, $rows);
+	}
+
+	return array(array('id' => 9003, 'description' => 'three') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1'), $tree);
+}
+
+it('stores when each package was installed, and keeps it when the rows are marked for the next collection', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	// As Cacti walks Net-SNMP on Debian: 2026-03-30 01:57:28 UTC, and a date the agent does not know.
+	[$host, $tree] = hmib_test_package_walks(array('openssl_3.5.4-1_amd64' => '07 EA 03 1E 01 39 1C 00 2B 00 00', 'firmware' => '00 00 01 01 00 00 00 00'));
+
+	$dates = function () {
+		$rows = hmib_test_sql('SELECT name, UNIX_TIMESTAMP(date) AS time FROM plugin_hmib_hrSWInstalled WHERE host_id = 9003 ORDER BY `index`')->fetchAll(PDO::FETCH_KEY_PAIR);
+
+		return array_map(fn ($time) => $time === null ? null : (int) $time, $rows);
+	};
+
+	try {
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWInstalled', 'hrSWInstalled'))->toBe('ok');
+		expect($dates())->toBe(array('openssl_3.5.4-1_amd64' => 1774835848, 'firmware' => null));
+
+		// Each collection first marks the rows it may remove.
+		hmib_test_sql('UPDATE plugin_hmib_hrSWInstalled SET present = 0 WHERE host_id = 9003');
+		expect($dates())->toBe(array('openssl_3.5.4-1_amd64' => 1774835848, 'firmware' => null));
+	} finally {
+		$GLOBALS['__walks'] = array();
+	}
+})->with('sql modes');
+
+it('stores the two times of the hour the clocks go back apart, in a session with summer time', function () {
+	if (hmib_test_sql("SELECT CONVERT_TZ('2026-01-01 00:00:00', '+00:00', 'America/Toronto')")->fetchColumn() === null) {
+		test()->markTestSkipped('The database has no named time zones.');
+	}
+
+	$zone = hmib_test_sql('SELECT @@session.time_zone')->fetchColumn();
+
+	// 2026-11-01 1:30 in Toronto, before (UTC-4) and after (UTC-5) the clocks go back.
+	[$host, $tree] = hmib_test_package_walks(array('before' => '07 EA 0B 01 01 1E 00 00 2D 04 00', 'after' => '07 EA 0B 01 01 1E 00 00 2D 05 00'));
+
+	$GLOBALS['hrSystem'] = array('date' => '.1.3.6.1.2.1.25.1.2.0', 'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0');
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'] = array(array('oid' => '.1.3.6.1.2.1.25.1.2.0', 'value' => '07 EA 0B 01 01 1E 00 00 2D 05 00'));
+
+	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem (host_id) VALUES (9003)');
+	hmib_test_sql("SET time_zone = 'America/Toronto'");
+
+	try {
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWInstalled', 'hrSWInstalled'))->toBe('ok');
+		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+
+		expect(array_map('intval', hmib_test_sql('SELECT name, UNIX_TIMESTAMP(date) FROM plugin_hmib_hrSWInstalled WHERE host_id = 9003 ORDER BY `index`')->fetchAll(PDO::FETCH_KEY_PAIR)))
+			->toBe(array('before' => 1793511000, 'after' => 1793514600));
+		expect((int) hmib_test_sql('SELECT UNIX_TIMESTAMP(date) FROM plugin_hmib_hrSystem WHERE host_id = 9003')->fetchColumn())->toBe(1793514600);
+		// The session is back in its own time zone.
+		expect(hmib_test_sql('SELECT @@session.time_zone')->fetchColumn())->toBe('America/Toronto');
+	} finally {
+		hmib_test_sql('SET time_zone = ?', array($zone));
+		$GLOBALS['__walks'] = array();
+	}
+});
+
+it('converts the time columns that reset on every write of their row, and keeps their times', function () {
+	$column = fn (string $table): array => hmib_test_sql("SHOW COLUMNS FROM $table WHERE Field = 'date'")->fetch(PDO::FETCH_ASSOC);
+	$tables = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWInstalled');
+
+	try {
+		foreach ($tables as $table) {
+			hmib_test_sql("ALTER TABLE $table MODIFY `date` timestamp NOT NULL default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP");
+		}
+
+		hmib_test_sql("INSERT INTO plugin_hmib_hrSystem (host_id, date) VALUES (8, '2026-03-30 01:57:28')");
+		hmib_test_sql("INSERT INTO plugin_hmib_hrSWInstalled (host_id, `index`, name, date) VALUES (8, 1, 'openssl', '2026-03-30 01:57:28')");
+
+		hmib_date_columns_setup();
+
+		foreach ($tables as $table) {
+			expect($column($table))->toMatchArray(array('Null' => 'YES', 'Default' => null, 'Extra' => ''));
+			expect(hmib_test_sql("SELECT date FROM $table WHERE host_id = 8")->fetchColumn())->toBe('2026-03-30 01:57:28');
+		}
+
+		// Once only.
+		$GLOBALS['__test_db_calls'] = array();
+		hmib_date_columns_setup();
+		expect(preg_grep('/^ALTER/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+	} finally {
+		foreach ($tables as $table) {
+			hmib_test_sql("ALTER TABLE $table MODIFY `date` timestamp NULL default NULL");
+		}
+	}
+});
 
 it('keeps a slow table on pace when its walk outlasts the slack', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));

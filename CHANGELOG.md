@@ -40,6 +40,9 @@ ChangeLog
 * issue: Filtering the Hardware tab by Device now lists that Device's hardware; before, it showed No Hardware Found for every Device
 * note: Cacti 1.2.29 or later is required
 * note: Upgrading to 4.1.0 turns the 70% warning and 90% critical CPU, memory and storage levels on at once, so without thold the first collections can raise warnings across the fleet; set the levels blank before upgrading to start with them off (see README, Upgrade). With thold 2.0 or later enabled, hmib creates thresholds on every existing hmib graph, including Process Count at 500 and 1000 processes. The InnoDB conversion runs during the upgrade request: upgrade in a quiet period
+* issue: A Device's time (hrSystemDate) and the install dates of its packages (hrSWInstalledDate) were stored as the time of the collection: an agent answers them as hex octets, which the plugin could not read. They are now read in every form an agent answers them, with their time zone, and a date the agent does not know is left empty (Unknown on the Device Dashboard), not set to the collection time. The upgrade lets these columns be empty and stops the database from setting them to the time each row is written
+* issue: The uptime of a Device kept only its days: a walk answers it as days:hours:minutes:seconds, and the plugin stored the first number. The views read that number as hundredths of a second, so the Devices view showed an uptime of 000:00:00. The uptime is now stored in hundredths of a second
+* feature: The Device Dashboard shows the boot parameters a Device reports, and how full its process table is when the Device has a process limit
 
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result
