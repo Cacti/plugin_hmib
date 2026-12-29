@@ -358,6 +358,34 @@ function hmib_date_columns_setup(): void {
 }
 
 /**
+ * Runs a statement that stores Unix times with FROM_UNIXTIME() in a UTC
+ * session. In a time zone with summer time, the hour the clocks go back gives
+ * one wall time to two Unix times, and MySQL and MariaDB before 11.8 store the
+ * first for both. The session gets its time zone back afterwards.
+ *
+ * @param string $sql    The statement.
+ * @param array  $params Its bound values.
+ *
+ * @return bool Whether it ran.
+ */
+function hmib_db_execute_utc(string $sql, array $params): bool {
+	$zone = db_fetch_cell('SELECT @@session.time_zone');
+
+	// Without the time zone to go back to, the session keeps its own.
+	if ($zone) {
+		db_execute("SET time_zone = '+00:00'");
+	}
+
+	try {
+		return (bool) db_execute_prepared($sql, $params);
+	} finally {
+		if ($zone) {
+			db_execute_prepared('SET time_zone = ?', [$zone]);
+		}
+	}
+}
+
+/**
  * Converts the plugin tables that older versions created as MyISAM to InnoDB.
  * Called on upgrade; the MEMORY process table is left alone.
  *

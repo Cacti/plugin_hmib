@@ -387,17 +387,30 @@ it('stores the time and uptimes of a Device as a walk answers them, and keeps th
 	expect($system())->toBe(array(null, 0, 4764700));
 })->with('sql modes');
 
+/**
+ * Answers the walks of the installed software of Device 9003, one package per name.
+ *
+ * @param array<string, string> $packages Each name, with its DateAndTime as Cacti walks it.
+ *
+ * @return array The Device and the OID tree of the table.
+ */
+function hmib_test_package_walks(array $packages): array {
+	$tree = array('baseOID' => '.1.3.6.1.2.1.25.6.3.1', 'index' => '.1.3.6.1.2.1.25.6.3.1.1', 'name' => '.1.3.6.1.2.1.25.6.3.1.2', 'date' => '.1.3.6.1.2.1.25.6.3.1.5');
+	$rows = range(1, cacti_sizeof($packages));
+
+	foreach (array('index' => $rows, 'name' => array_keys($packages), 'date' => array_values($packages)) as $column => $values) {
+		$GLOBALS['__walks'][$tree[$column]] = array_map(fn ($value, int $row): array => array('oid' => $tree[$column] . '.' . $row, 'value' => (string) $value), $values, $rows);
+	}
+
+	return array(array('id' => 9003, 'description' => 'three') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1'), $tree);
+}
+
 it('stores when each package was installed, and keeps it when the rows are marked for the next collection', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
-	$host = array('id' => 9003, 'description' => 'three') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
-		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
-	$tree = array('baseOID' => '.1.3.6.1.2.1.25.6.3.1', 'index' => '.1.3.6.1.2.1.25.6.3.1.1', 'name' => '.1.3.6.1.2.1.25.6.3.1.2', 'date' => '.1.3.6.1.2.1.25.6.3.1.5');
-
-	$GLOBALS['__walks'][$tree['index']] = array(array('oid' => $tree['index'] . '.1', 'value' => '1'), array('oid' => $tree['index'] . '.2', 'value' => '2'));
-	$GLOBALS['__walks'][$tree['name']]  = array(array('oid' => $tree['name'] . '.1', 'value' => 'openssl_3.5.4-1_amd64'), array('oid' => $tree['name'] . '.2', 'value' => 'firmware'));
 	// As Cacti walks Net-SNMP on Debian: 2026-03-30 01:57:28 UTC, and a date the agent does not know.
-	$GLOBALS['__walks'][$tree['date']]  = array(array('oid' => $tree['date'] . '.1', 'value' => '07 EA 03 1E 01 39 1C 00 2B 00 00'), array('oid' => $tree['date'] . '.2', 'value' => '00 00 01 01 00 00 00 00'));
+	[$host, $tree] = hmib_test_package_walks(array('openssl_3.5.4-1_amd64' => '07 EA 03 1E 01 39 1C 00 2B 00 00', 'firmware' => '00 00 01 01 00 00 00 00'));
 
 	$dates = function () {
 		$rows = hmib_test_sql('SELECT name, UNIX_TIMESTAMP(date) AS time FROM plugin_hmib_hrSWInstalled WHERE host_id = 9003 ORDER BY `index`')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -416,6 +429,37 @@ it('stores when each package was installed, and keeps it when the rows are marke
 		$GLOBALS['__walks'] = array();
 	}
 })->with('sql modes');
+
+it('stores the two times of the hour the clocks go back apart, in a session with summer time', function () {
+	if (hmib_test_sql("SELECT CONVERT_TZ('2026-01-01 00:00:00', '+00:00', 'America/Toronto')")->fetchColumn() === null) {
+		test()->markTestSkipped('The database has no named time zones.');
+	}
+
+	$zone = hmib_test_sql('SELECT @@session.time_zone')->fetchColumn();
+
+	// 2026-11-01 1:30 in Toronto, before (UTC-4) and after (UTC-5) the clocks go back.
+	[$host, $tree] = hmib_test_package_walks(array('before' => '07 EA 0B 01 01 1E 00 00 2D 04 00', 'after' => '07 EA 0B 01 01 1E 00 00 2D 05 00'));
+
+	$GLOBALS['hrSystem'] = array('date' => '.1.3.6.1.2.1.25.1.2.0');
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1'] = array(array('oid' => '.1.3.6.1.2.1.25.1.2.0', 'value' => '07 EA 0B 01 01 1E 00 00 2D 05 00'));
+
+	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem (host_id) VALUES (9003)');
+	hmib_test_sql("SET time_zone = 'America/Toronto'");
+
+	try {
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWInstalled', 'hrSWInstalled'))->toBe('ok');
+		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+
+		expect(array_map('intval', hmib_test_sql('SELECT name, UNIX_TIMESTAMP(date) FROM plugin_hmib_hrSWInstalled WHERE host_id = 9003 ORDER BY `index`')->fetchAll(PDO::FETCH_KEY_PAIR)))
+			->toBe(array('before' => 1793511000, 'after' => 1793514600));
+		expect((int) hmib_test_sql('SELECT UNIX_TIMESTAMP(date) FROM plugin_hmib_hrSystem WHERE host_id = 9003')->fetchColumn())->toBe(1793514600);
+		// The session is back in its own time zone.
+		expect(hmib_test_sql('SELECT @@session.time_zone')->fetchColumn())->toBe('America/Toronto');
+	} finally {
+		hmib_test_sql('SET time_zone = ?', array($zone));
+		$GLOBALS['__walks'] = array();
+	}
+});
 
 it('converts the time columns that reset on every write of their row, and keeps their times', function () {
 	$column = fn (string $table): array => hmib_test_sql("SHOW COLUMNS FROM $table WHERE Field = 'date'")->fetch(PDO::FETCH_ASSOC);

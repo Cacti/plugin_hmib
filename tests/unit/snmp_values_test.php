@@ -36,6 +36,9 @@ it('reads an SNMP DateAndTime as the time it names', function (string $value, ?s
 	'unknown, all zero'      => array('00 00 00 00 00 00 00 00 00 00 00', null),
 	'unknown, year zero'     => array('0-0-0,0:0:0.0', null),
 	'month 13'               => array('07 EA 0D 01 00 00 00 00 2B 00 00', null),
+	// mktime() would read years 0 to 100 as 1970 to 2069.
+	'year 1'                 => array('00 01 01 01 00 00 00 00 2B 00 00', null),
+	'year 100'               => array('100-1-1,0:0:0.0,+0:0', null),
 	'garbage'                => array('not a date', null),
 	'empty'                  => array('', null),
 	'an SNMP error'          => array('U', null),

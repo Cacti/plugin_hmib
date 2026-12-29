@@ -1583,7 +1583,7 @@ function collect_hrSystem(array &$host): bool {
 		if (strlen($set_string)) {
 			$set_params[] = $host['id'];
 
-			db_execute_prepared("UPDATE plugin_hmib_hrSystem SET $set_string WHERE host_id = ?", $set_params);
+			hmib_db_execute_utc("UPDATE plugin_hmib_hrSystem SET $set_string WHERE host_id = ?", $set_params);
 		}
 	}
 
@@ -1620,7 +1620,8 @@ function hmib_snmp_date(string $value): ?int {
 
 	[$year, $month, $day, $hour, $minute, $second] = $parts;
 
-	if (!checkdate($month, $day, $year) || $hour > 23 || $minute > 59 || $second > 60
+	// mktime() reads years 0 to 100 as 1970 to 2069, and no earlier year fits a TIMESTAMP.
+	if ($year < 1970 || !checkdate($month, $day, $year) || $hour > 23 || $minute > 59 || $second > 60
 		|| ($zone !== null && (!in_array($zone[0], ['+', '-'], true) || $zone[1] > 14 || $zone[2] > 59))) {
 		return null;
 	}
@@ -2053,7 +2054,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		}
 
 		// Core has logged the error. The rows stay marked, which only the DELETE below reads.
-		if ($sql_insert != '' && !db_execute_prepared($sql_prefix . $sql_insert . $sql_suffix, $sql_params)) {
+		if ($sql_insert != '' && !(isset($tree['date']) ? hmib_db_execute_utc($sql_prefix . $sql_insert . $sql_suffix, $sql_params) : db_execute_prepared($sql_prefix . $sql_insert . $sql_suffix, $sql_params))) {
 			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, __('Database error, see the Cacti log', 'hmib'), $host['hmib_attempt_start'] ?? null);
 
 			return 'failed';
