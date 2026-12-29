@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:12+0000\n"
+"POT-Creation-Date: 2026-12-29 21:48+0000\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hindi <https://translate.cacti.net/projects/cacti/hmib/hi/>\n"
@@ -90,7 +90,8 @@ msgstr "सभी"
 msgid "OS Type"
 msgstr "ओएस प्रकार"
 
-#: hmib.php hmib_watch.php includes/intropage.php includes/summary.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
+#: includes/summary.php
 msgid "Device"
 msgstr "डिवाइस"
 
@@ -117,6 +118,12 @@ msgstr ""
 #| msgid "Processes"
 msgid "Process Events"
 msgstr "प्रक्रम"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "Software Inventory"
+msgid "Software Changes"
+msgstr "सॉफ्टवेयर इन्वेंटरी"
 
 #: hmib.php
 msgid "View"
@@ -180,8 +187,20 @@ msgstr ""
 msgid "Last Event"
 msgstr "अंतिम बार देखा गया"
 
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Time"
+msgstr ""
+
+#: hmib.php includes/events.php
+msgid "Package"
+msgstr "पैकेज"
+
+#: hmib.php
+msgid "Before"
+msgstr ""
+
+#: hmib.php
+msgid "The package an upgrade replaced."
 msgstr ""
 
 #: hmib.php
@@ -213,14 +232,24 @@ msgid "Edit Device"
 msgstr "उपकरण संपादित करें"
 
 #: hmib.php
+msgid "Changes are recorded from the second installed-software collection of a Device."
+msgstr ""
+
+#: hmib.php
 #, fuzzy
-#| msgid "No Process History Found"
-msgid "No Process Events Found"
-msgstr "कोई प्रक्रिया इतिहास नहीं मिला"
+#| msgid "No Software Packages Found"
+msgid "No Software Changes Found"
+msgstr "कोई सॉफ्टवेयर पैकेज नहीं मिला"
 
 #: hmib.php
 msgid "Events are recorded for processes that run across at least two collections, from the second running-process collection after a Device is added."
 msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "No Process History Found"
+msgid "No Process Events Found"
+msgstr "कोई प्रक्रिया इतिहास नहीं मिला"
 
 #: hmib.php includes/health.php
 msgid "Pending"
@@ -608,14 +637,22 @@ msgid "Software Inventory"
 msgstr "सॉफ्टवेयर इन्वेंटरी"
 
 #: hmib.php
+#, fuzzy
+#| msgid "System Time"
+msgid "Any Time"
+msgstr "सिस्टम समय"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Changed"
+msgstr "अंतिम बार देखा गया"
+
+#: hmib.php
 msgid "Applications"
 msgstr "अनुप्रयोगों"
 
-#: hmib.php
-msgid "Package"
-msgstr "पैकेज"
-
-#: hmib.php
+#: hmib.php includes/events.php
 msgid "Installed"
 msgstr "इंस्‍टॉल हो गया"
 
@@ -2232,6 +2269,24 @@ msgstr ""
 
 #: includes/events.php
 msgid "Reboot"
+msgstr ""
+
+#: includes/events.php
+msgid "Upgraded"
+msgstr ""
+
+#: includes/events.php
+msgid "Removed"
+msgstr ""
+
+#: includes/events.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Change"
+msgstr "अंतिम बार देखा गया"
+
+#: includes/events.php
+msgid "No software was installed, upgraded or removed."
 msgstr ""
 
 #: includes/health.php
