@@ -150,11 +150,26 @@ it('renders every Fleet card body from the aggregates', function () {
 	expect(hmib_summary_card_body('unknown', 202, array(3)))->toBe('');
 });
 
+it('lists the latest software changes of the Devices in scope on the Fleet card', function () {
+	$bound = null;
+
+	hmib_summary_test_mock(hmib_summary_test_stats(array()));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWInstalled_events', function ($sql, $params) use (&$bound) {
+		$bound = $params;
+
+		return array(array('host_id' => '7', 'description' => '<b>web</b>', 'name' => 'bash_5.2-2_amd64', 'previous' => 'bash_5.2-1_amd64', 'event' => 'upgraded', 'time' => '2026-12-29 01:00:00'));
+	});
+
+	expect(hmib_summary_card_body('software_changes', 202, array(3)))->toContain('&lt;b&gt;web&lt;/b&gt;')->toContain('title="bash_5.2-1_amd64"')->toContain('ccPill ccPill--warn');
+	expect($bound)->toBe(array(202, 3));
+});
+
 it('renders the empty states of the Fleet cards', function () {
 	hmib_summary_test_mock(hmib_summary_test_stats(array('avgCpu' => null, 'avgMem' => null)), array('volumes' => '0'));
 
 	expect(hmib_summary_card_body('storage', 203))->toContain('No storage volumes detected in this scope.');
 	expect(hmib_summary_card_body('top_cpu', 203))->toContain('No process statistics recorded.');
+	expect(hmib_summary_card_body('software_changes', 203))->toContain('No software was installed, upgraded or removed.');
 	expect(hmib_summary_card_body('utilization', 203))->toContain('N/A')->not->toContain('Swap %');
 
 	hmib_test_reset_db_mocks();
@@ -333,7 +348,7 @@ it('folds the smallest OS types into one Other slice: six slices at most, fewer 
 it('adds a card newer than a saved Fleet layout once, and keeps it removed after that', function () {
 	$GLOBALS['__test_user_settings']['hmib_summary_layout'] = json_encode(array('order' => array('ostypes', 'overview'), 'expanded' => array()));
 
-	expect(hmib_summary_layout(-1)['order'])->toBe(array('ostypes', 'overview', 'restarts'));
+	expect(hmib_summary_layout(-1)['order'])->toBe(array('ostypes', 'overview', 'restarts', 'software_changes'));
 
 	$GLOBALS['__test_user_settings']['hmib_summary_layout'] = json_encode(array('order' => array('ostypes', 'overview'), 'expanded' => array(), 'seen' => array_keys(hmib_summary_card_meta())));
 

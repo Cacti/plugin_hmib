@@ -27,6 +27,7 @@ const HMIB_E2E_DEVICE_TABLES = array(
 	'plugin_hmib_hrSWRun',
 	'plugin_hmib_hrSWRun_last_seen',
 	'plugin_hmib_hrSWInstalled',
+	'plugin_hmib_hrSWInstalled_events',
 	'plugin_hmib_hrDevices',
 	'plugin_hmib_hrStorage',
 	'plugin_hmib_hrFS',
@@ -401,6 +402,28 @@ it('falls back to the default order for a sort column the tab does not show', fu
 	'software' => array('software', 'alpha-tools'),
 ));
 
+it('lists only the software installed or upgraded in the chosen days', function (string $changed, array $shown) {
+	foreach (array('old-tools', 'new-tools', 'same-tools') as $i => $name) {
+		hmib_fx_software(9001, $i + 1, $name);
+	}
+
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWInstalled_events (host_id, name, event, time) VALUES
+		(9001, 'old-tools', 'upgraded', NOW() - INTERVAL 10 DAY), (9001, 'new-tools', 'installed', NOW() - INTERVAL 1 HOUR),
+		(9001, 'same-tools', 'removed', NOW()), (9002, 'same-tools', 'installed', NOW())");
+
+	$page = hmib_e2e_page('software', '&reset=1&change_days=' . $changed);
+
+	hmib_e2e_assert_clean($page);
+
+	foreach (array('old-tools', 'new-tools', 'same-tools') as $name) {
+		expect(str_contains($page['text'], $name))->toBe(in_array($name, $shown, true), $name);
+	}
+})->with(array(
+	'any time'     => array('-1', array('old-tools', 'new-tools', 'same-tools')),
+	'last 7 days'  => array('7', array('new-tools')),
+	'last 30 days' => array('30', array('old-tools', 'new-tools')),
+));
+
 it('links a row to the Device only for a user who may edit Devices', function (string $action) {
 	hmib_fx_history(9001, 'alphad', 3600);
 	hmib_fx_software(9001, 1, 'alpha-tools');
@@ -498,7 +521,7 @@ it('labels each filter field once and keeps the chosen values', function (string
 	'history'  => array('history', array('process' => 'alphad')),
 	'hardware' => array('hardware', array('type' => '{type}', 'status' => '3')),
 	'storage'  => array('storage', array('type' => '{type}')),
-	'software' => array('software', array('type' => '4')),
+	'software' => array('software', array('type' => '4', 'change_days' => '7')),
 ));
 
 it('sorts the Use History tab by every column of a shift-click multi-column sort', function () {

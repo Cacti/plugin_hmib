@@ -229,3 +229,61 @@ it('labels every event type, in display order', function () {
 	expect(array_column($types, 'label'))->toBe(array('Restart', 'Stop', 'Start', 'Reboot'));
 	expect(array_column($types, 'class'))->toBe(array('ccPill--warn', 'ccPill--down', 'ccPill--up', 'ccPill--none'));
 });
+
+it('pairs a removed and an installed Debian package of the same name and architecture as an upgrade', function () {
+	$before = array('openssl_3.4.1-1ubuntu4_amd64', 'libc6_2.39-0ubuntu8_amd64', 'libc6_2.39-0ubuntu8_i386', 'zlib1g_1.3_amd64', 'vim_9.1_amd64', 'Linux 6.8', 'Linux 6.8');
+	$after  = array('openssl_3.4.1-1ubuntu4.1_amd64', 'libc6_2.39-0ubuntu8_amd64', 'libc6_2.39-0ubuntu9_i386', 'zlib1g_1.3_i386', 'curl_8.5.0-2_amd64', 'Linux 6.9', 'Linux 6.9');
+
+	expect(array_map(fn (array $change): string => trim(implode(' ', $change)), hmib_software_events_diff($before, $after)))->toBe(array(
+		'upgraded openssl_3.4.1-1ubuntu4.1_amd64 openssl_3.4.1-1ubuntu4_amd64',
+		'upgraded libc6_2.39-0ubuntu9_i386 libc6_2.39-0ubuntu8_i386',
+		'installed zlib1g_1.3_i386',
+		'installed curl_8.5.0-2_amd64',
+		'installed Linux 6.9',
+		'removed zlib1g_1.3_amd64',
+		'removed vim_9.1_amd64',
+		'removed Linux 6.8',
+	));
+	expect(hmib_software_events_diff(array('a_1_all'), array('a_2_all')))->toBe(array(array('event' => 'upgraded', 'name' => 'a_2_all', 'previous' => 'a_1_all')));
+	expect(hmib_software_events_diff($after, $after))->toBe(array());
+});
+
+it('stores the software changes of a Device in one statement', function () {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWInstalled WHERE', array(array('name' => 'curl_8.5.0-2_amd64'), array('name' => 'bash_5.2-2_amd64')));
+
+	hmib_record_software_events(49, array('bash_5.2-1_amd64', 'vim_9.1_amd64'));
+
+	$calls = $GLOBALS['__test_db_calls'];
+
+	expect($calls)->toHaveCount(1);
+	expect($calls[0]['sql'])->toContain('INSERT INTO plugin_hmib_hrSWInstalled_events (host_id, name, previous, event) VALUES (?, ?, ?, ?), (?, ?, ?, ?), (?, ?, ?, ?)');
+	expect($calls[0]['params'])->toBe(array(49, 'curl_8.5.0-2_amd64', '', 'installed', 49, 'bash_5.2-2_amd64', 'bash_5.2-1_amd64', 'upgraded', 49, 'vim_9.1_amd64', '', 'removed'));
+});
+
+it('stores no software change when nothing changed or the installed software cannot be read', function ($after) {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWInstalled WHERE', $after);
+
+	hmib_record_software_events(49, array('bash_5.2-1_amd64'));
+
+	expect($GLOBALS['__test_db_calls'])->toBe(array());
+})->with(array('unchanged' => array(array(array('name' => 'bash_5.2-1_amd64'))), 'unreadable' => array(false)));
+
+it('creates the software change table through the plugin API, and leaves it alone once it is there', function () {
+	$GLOBALS['__test_created_tables'] = array();
+
+	hmib_software_events_setup();
+	expect($GLOBALS['__test_created_tables'])->toBe(array('plugin_hmib_hrSWInstalled_events'));
+
+	// Core would compare its columns on every poller run.
+	$GLOBALS['__test_created_tables'] = array();
+	hmib_test_mock_db('db_fetch_cell_prepared', 'SHOW TABLES', 'plugin_hmib_hrSWInstalled_events');
+
+	hmib_software_events_setup();
+	expect($GLOBALS['__test_created_tables'])->toBe(array());
+});
+
+it('labels every software change, in display order', function () {
+	expect(array_map(fn (array $type): string => $type['label'], hmib_software_event_types()))->toBe(array('installed' => 'Installed', 'upgraded' => 'Upgraded', 'removed' => 'Removed'));
+	expect(hmib_process_event_pill('removed', hmib_software_event_types()) . hmib_process_event_pill('stop'))
+		->toBe('<span class="ccPill ccPill--down">Removed</span><span class="ccPill ccPill--down">Stop</span>');
+});
