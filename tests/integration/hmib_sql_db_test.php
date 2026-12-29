@@ -22,22 +22,10 @@
  */
 
 require_once __DIR__ . '/../support/db.php';
+require_once __DIR__ . '/../support/snmp.php';
 
 if (!function_exists('debug')) {
 	function debug($message) {
-	}
-}
-
-// Same parameters as Cacti core's lib/snmp.php. The walks answer from
-// $GLOBALS['__walks'], keyed by OID, as in tests/unit/poller_hmib_indexed_oid_test.php.
-if (!function_exists('cacti_snmp_walk')) {
-	function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
-		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
-		$port = 161, $timeout_ms = 500, $retries = 0, $bulk_walk_size = 10, $environ = 'SNMP',
-		$engineid = '', $value_output_format = 1) {
-		$GLOBALS['snmp_error'] = $GLOBALS['__walk_error'] ?? '';
-
-		return $GLOBALS['__walks'][$oid] ?? array();
 	}
 }
 
@@ -358,6 +346,50 @@ it('keeps the last CPU % of a process, and the counter it was measured to, when 
 	expect((float) hmib_test_sql('SELECT cpu_percent FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetchColumn())->toBeGreaterThanOrEqual(98.0)->toBeLessThanOrEqual(100.0);
 })->with('sql modes');
 
+it('stores the RAM size the agent reports, and keeps it when the agent does not answer it', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSystem (host_id, sysName) VALUES (6, 'six')");
+
+	// The part of the map hmib_config_arrays() sets; calling it would run the upgrade check.
+	$GLOBALS['hrSystem'] = array(
+		'processes'    => '.1.3.6.1.2.1.25.1.6.0',
+		'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
+		'sysName'      => '.1.3.6.1.2.1.1.5.0',
+	);
+
+	$host = array('id' => 6, 'description' => 'host six') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+
+	$GLOBALS['__walk_error'] = '';
+	$GLOBALS['snmp_errors']  = 0;
+	$GLOBALS['__walks']      = array(
+		'.1.3.6.1.2.1.25.1' => array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '120')),
+		'.1.3.6.1.2.1.1'    => array(array('oid' => '.1.3.6.1.2.1.1.5.0', 'value' => 'six')),
+	);
+
+	$memory = fn () => (int) hmib_test_sql('SELECT hrMemorySize FROM plugin_hmib_hrSystem WHERE host_id = 6')->fetchColumn();
+
+	try {
+		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => '8160760');
+
+		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+		expect($memory())->toBe(8160760);
+		// The collection status counts the two walks' rows, as before.
+		expect((int) hmib_test_sql("SELECT row_count FROM plugin_hmib_collector_status WHERE host_id = 6 AND collector = 'hrSystem'")->fetchColumn())->toBe(2);
+
+		foreach (array('U', '0', 'No Such Object available on this agent at this OID') as $answer) {
+			$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => $answer);
+
+			expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+			expect($memory())->toBe(8160760);
+		}
+	} finally {
+		$GLOBALS['__walks'] = array();
+		$GLOBALS['__gets']  = array();
+	}
+})->with('sql modes');
+
 it('keeps the last success of the system collection when the MIB-II system group comes back empty', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
@@ -365,8 +397,9 @@ it('keeps the last success of the system collection when the MIB-II system group
 
 	// The part of the map hmib_config_arrays() sets; calling it would run the upgrade check.
 	$GLOBALS['hrSystem'] = array(
-		'processes' => '.1.3.6.1.2.1.25.1.6.0',
-		'sysName'   => '.1.3.6.1.2.1.1.5.0',
+		'processes'    => '.1.3.6.1.2.1.25.1.6.0',
+		'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
+		'sysName'      => '.1.3.6.1.2.1.1.5.0',
 	);
 
 	$host = array('id' => 6, 'description' => 'host six', 'hostname' => 'h6', 'snmp_community' => 'public', 'snmp_version' => 2,

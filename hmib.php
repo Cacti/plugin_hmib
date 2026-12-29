@@ -1766,7 +1766,7 @@ function hmib_hardware(): void {
 
 	if (get_request_var('device') != '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.id = ?';
-		$sql_params[] = get_request_var('devices');
+		$sql_params[] = get_request_var('device');
 	}
 
 	if (get_request_var('ostype') > 0) {

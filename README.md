@@ -838,9 +838,13 @@ default 5 minute frequency, but up to half of a 1 minute one, where a busy
 single-threaded process can show well over 100% of one core.  Keep the
 performance frequency at 5 minutes or more when the figures must be exact.
 
-Memory and swap use are computed from the hrStorage rows of type RAM and
-virtual memory.  Memory use leaves out the 'Memory buffers' and 'Cached memory'
-rows, when the agent reports them.
+The memory size is the agent's hrMemorySize when it answers, and otherwise the
+largest hrStorage row of type RAM.  bsnmpd (FreeBSD, pfSense, OPNsense) also
+lists its kernel memory zones as RAM, some with sizes in terabytes, so only
+hrMemorySize gives its real size.  Memory and swap use are computed from the
+hrStorage rows of type RAM and virtual memory.  Memory use leaves out the
+'Memory buffers' and 'Cached memory' rows, when the agent reports them.  bsnmpd
+reports no row of all the RAM in use, so its memory use is not known.
 
 ### Configuring the SNMP agent
 

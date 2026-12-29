@@ -671,6 +671,7 @@ function process_hosts(): void {
 	hmib_collector_status_setup();
 	hmib_process_events_setup();
 	hmib_type_frequency_setup();
+	hmib_hrsystem_setup();
 	hmib_alarms_setup();
 	hmib_watch_setup();
 	hmib_processes_setup();
@@ -1150,6 +1151,9 @@ function hmib_update_summaries(int $host_id = 0): void {
 			swapUsed=VALUES(swapUsed)',
 		$host_params);
 
+	// The agent's own RAM size beats the largest RAM row: bsnmpd also lists kernel memory zones as RAM.
+	db_execute_prepared('UPDATE plugin_hmib_hrSystem SET memSize = hrMemorySize * 1024 WHERE hrMemorySize > 0' . ($host_id > 0 ? ' AND host_id = ?' : ''), $host_params);
+
 	$rows = db_fetch_assoc_prepared('SELECT host_id, type, description, size, used, allocationUnits
 		FROM plugin_hmib_hrStorage
 		WHERE (type IN(12,13) OR description IN (\'Memory buffers\', \'Cached memory\'))' . ($host_id > 0 ? ' AND host_id = ?' : ''),
@@ -1546,6 +1550,18 @@ function collect_hrSystem(array &$host): bool {
 		$error = $error !== '' ? $error : $mib2_error;
 
 		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error, $host['hmib_attempt_start'] ?? null);
+
+		// The RAM size sits outside the hrSystem group. An agent that does not
+		// answer it keeps the last size, and the summaries fall back to hrStorage.
+		$memory = cacti_snmp_get($host['hostname'], $host['snmp_community'], $hrSystem['hrMemorySize'], $host['snmp_version'],
+			$host['snmp_username'], $host['snmp_password'],
+			$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
+			$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
+			read_config_option('snmp_retries'));
+
+		if (is_numeric($memory) && $memory > 0) {
+			$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => $memory];
+		}
 
 		$set_string = '';
 		$set_params = [];

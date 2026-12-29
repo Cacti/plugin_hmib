@@ -89,8 +89,8 @@ it('drops every table it owns on uninstall', function () {
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarm_outbox');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch_memory')->toContain('plugin_hmib_watch_history')->toContain('plugin_hmib_watch_breaches')->toContain('plugin_hmib_watch_recent')->toContain('plugin_hmib_watch_baseline');
 
-	// Core would drop the added columns of these tables, which are gone.
-	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox', 'plugin_hmib_watch')");
+	// The tables are gone, so core must not drop the columns added to them; it still drops the tables it created.
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND method = 'addcolumn' AND `table` LIKE 'plugin\\_hmib\\_%'");
 
 	// A kept UUID with restarted sequences would be dropped as stale by Alarm Manager.
 	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM settings WHERE name = 'hmib_instance_uuid'")
@@ -159,7 +159,7 @@ it('adds the frequency columns and drops the global last run settings on upgrade
 	expect(array_column(array_column($deleted, 'params'), 0))->toBe(array_map(fn ($name) => 'hmib_' . $name . '_lastrun', $collectors));
 	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array('event_id', 'email', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
 		'sustained_severity', 'repeated_mb', 'repeated_count', 'repeated_window', 'repeated_severity', 'graph', 'notify', 'email',
-		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'first_seen', 'cpu_percent', 'perf_time'), array_map(fn ($name) => $name . '_freq', $collectors), array('poller_id')));
+		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'first_seen', 'cpu_percent', 'perf_time'), array_map(fn ($name) => $name . '_freq', $collectors), array('hrMemorySize', 'poller_id')));
 	expect(end($GLOBALS['__test_added_columns'])[0])->toBe('plugin_hmib_processes');
 });
 

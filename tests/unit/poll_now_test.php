@@ -283,14 +283,14 @@ it('limits every summary update to the Device after a manual poll', function () 
 	hmib_update_summaries(49);
 	ob_end_clean();
 
-	// CPU figures are read for the Device only; the memory, OS type and
-	// down-Device writes are limited to it too, with the id bound.
+	// CPU figures are read for the Device only; the memory, the reported
+	// memory size, OS type and down-Device writes are limited to it too, with the id bound.
 	expect($GLOBALS['__stats_sql'][0])->toMatch('/host_id = \?/');
 	expect($GLOBALS['__stats_sql'][1])->toBe(array(49));
 
 	$calls = $GLOBALS['__test_db_calls'];
 
-	expect($calls)->toHaveCount(3);
+	expect($calls)->toHaveCount(4);
 
 	foreach ($calls as $call) {
 		expect($call['fn'])->toBe('db_execute_prepared');
