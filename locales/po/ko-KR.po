@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 20:29+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Korean <https://translate.cacti.net/projects/cacti/hmib/ko/>\n"
@@ -914,6 +914,12 @@ msgid "System Time"
 msgstr "시스템 시간"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "매개변수"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "사용 가능한 프로세서 데이터가 없습니다."
 
@@ -942,6 +948,18 @@ msgstr "사용 가능한 세션 데이터가 없습니다."
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "로그인한 사용자"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s MB"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "프로세스 이름"
 
 #: hmib.php
 msgid "Maximum Processes"
