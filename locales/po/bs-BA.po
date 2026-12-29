@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:48+0000\n"
+"POT-Creation-Date: 2026-12-29 22:35+0000\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Bosnian <developers@cacti.net>\n"
@@ -476,6 +476,32 @@ msgid "Devices"
 msgstr "Uređaji"
 
 #: hmib.php
+msgid "Floppy Disk"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Hardware Devices"
+msgid "Hard Disk"
+msgstr "Hardverski uređaji"
+
+#: hmib.php
+msgid "Optical Disk"
+msgstr ""
+
+#: hmib.php
+msgid "RAM Disk"
+msgstr ""
+
+#: hmib.php
+msgid "Fixed"
+msgstr ""
+
+#: hmib.php
+msgid "Removable"
+msgstr ""
+
+#: hmib.php
 msgid "No Hardware Found"
 msgstr "Nije pronađen hardver"
 
@@ -486,6 +512,20 @@ msgstr "Kliknite za filtriranje po ovom statusu"
 #: hmib.php
 msgid "Storage Inventory"
 msgstr "Inventar pohrane"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process"
+msgid "Access"
+msgstr "Proces"
+
+#: hmib.php
+msgid "Read-only"
+msgstr ""
+
+#: hmib.php
+msgid "Read-write"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Volumes"
@@ -498,6 +538,12 @@ msgstr "Opis pohrane"
 #: hmib.php
 msgid "Storage Type"
 msgstr "Tip pohrane"
+
+#: hmib.php
+#, fuzzy
+#| msgid "System Name"
+msgid "Filesystem"
+msgstr "Naziv sistema"
 
 #: hmib.php
 msgid "Percent Used"
@@ -514,6 +560,11 @@ msgstr "Ukupno (MB)"
 #: hmib.php
 msgid "Alloc (KB)"
 msgstr "Alocirano (KB)"
+
+#: hmib.php
+#, php-format
+msgid "Read-only since %s"
+msgstr ""
 
 #: hmib.php
 msgid "No Storage Devices Found"
@@ -2152,6 +2203,20 @@ msgid "Time: %s"
 msgstr ""
 
 #: includes/alarms.php
+#, php-format
+msgid "%s: %s is writable again"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: %s turned read-only"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported"
+msgstr ""
+
+#: includes/alarms.php
 #, fuzzy, php-format
 #| msgid "Storage"
 msgid "Storage %s"
@@ -2525,6 +2590,10 @@ msgstr "Uređaj %d"
 #| msgid "Location"
 msgid "Collection Failed"
 msgstr "Lokacija"
+
+#: includes/summary.php
+msgid "Read-only Filesystem"
+msgstr ""
 
 #: includes/summary.php
 msgid "Info"
