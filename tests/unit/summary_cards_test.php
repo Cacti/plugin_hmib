@@ -144,7 +144,7 @@ it('renders every Fleet card body from the aggregates', function () {
 	expect(hmib_summary_card_body('status', 202, array(3)))->toContain('ccStackSeg ccStackSeg--down')->toContain('ccStackSeg--none');
 	expect(hmib_summary_card_body('storage', 202, array(3)))->toContain('1.00T')->toContain('1.00P');
 	expect(hmib_summary_card_body('uptime', 202, array(3)))->toContain('100:00:00');
-	expect(hmib_summary_card_body('ostypes', 202, array(3)))->toContain('&lt;b&gt;BSD&lt;/b&gt;')->toContain('width:25.00%');
+	expect(hmib_summary_card_body('ostypes', 202, array(3)))->toContain('&lt;b&gt;BSD&lt;/b&gt;')->toContain('stroke-dasharray="79.50 20.50"')->toContain('<span class="hmibPieValue">1 (20%)</span>');
 	expect(hmib_summary_card_body('top_cpu', 202, array(3)))->toContain('sshd')->toContain('data-sort-value="500"');
 	expect(hmib_summary_card_body('top_memory', 202, array(3)))->toContain('2.00M');
 	expect(hmib_summary_card_body('unknown', 202, array(3)))->toBe('');
@@ -282,11 +282,37 @@ it('cuts every Fleet card to a row budget and leaves the dashboard card whole', 
 	expect($storage)->toContain('+2 more');
 	expect(substr_count(hmib_summary_card_body('storage', 211), '<tr>'))->toBe(3);
 
-	$types = hmib_summary_card_body('ostypes', 211, array(), 1);
+	// A pie keeps two slices however small the panel.
+	expect(substr_count(hmib_summary_card_body('ostypes', 211, array(), 1), 'hmibPieRow'))->toBe(2);
+	expect(substr_count(hmib_summary_card_body('ostypes', 211), 'hmibPieRow'))->toBe(2);
+});
 
-	expect(substr_count($types, 'ccDistRow'))->toBe(1);
-	expect($types)->toContain('+1 more');
-	expect(substr_count(hmib_summary_card_body('ostypes', 211), 'ccDistRow'))->toBe(2);
+it('folds the smallest OS types into one Other slice: six slices at most, fewer in a panel', function () {
+	// OS 1 runs on 9 Devices, OS 2 on 8 and so on to OS 8 on 2: 44 in all.
+	$types = array_map(fn ($n) => array('name' => "OS $n", 'devices' => (string) (10 - $n)), range(1, 8));
+
+	hmib_summary_test_mock(hmib_summary_test_stats(), null, $types);
+
+	$GLOBALS['__test_format_i18n'] = true;
+
+	try {
+		$card = hmib_summary_card_body('ostypes', 212);
+
+		expect(substr_count($card, 'hmibPieRow'))->toBe(6);
+		expect($card)->toContain('OS 5')->not->toContain('OS 6')
+			->toContain('ccStackChip--s6')->not->toContain('ccStackChip--s7')
+			->toContain('Other (3 OS Types)</span><span class="hmibPieValue">9 (20%)</span>');
+
+		$panel = hmib_summary_card_body('ostypes', 212, array(), 3);
+
+		expect(substr_count($panel, 'hmibPieRow'))->toBe(3);
+		expect($panel)->toContain('Other (6 OS Types)</span><span class="hmibPieValue">27 (61%)</span>');
+	} finally {
+		unset($GLOBALS['__test_format_i18n']);
+	}
+
+	// One OS type fills the circle, with no gap.
+	expect(hmib_summary_pie(array(array('name' => 'Linux', 'devices' => 3))))->toContain('stroke-dasharray="100.00 0.00"')->toContain('3 (100%)');
 });
 
 it('adds a card newer than a saved Fleet layout once, and keeps it removed after that', function () {

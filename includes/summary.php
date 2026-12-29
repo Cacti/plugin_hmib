@@ -367,6 +367,55 @@ function hmib_summary_card_meta(): array {
 }
 
 /**
+ * Render a pie chart of Device counts beside a legend of each slice's name,
+ * count and share. The slices take the series colours in order, so pass six
+ * at most, largest first.
+ *
+ * @param array $slices The slices, each with a 'name' and a 'devices' count.
+ *
+ * @return string The pie HTML.
+ */
+function hmib_summary_pie(array $slices): string {
+	$total  = max(1, array_sum(array_column($slices, 'devices')));
+	// A gap between slices tells apart neighbours whose colours are close for colour-blind readers.
+	$gap    = cacti_sizeof($slices) > 1 ? 0.5 : 0.0;
+	$offset = 0.0;
+	$arcs   = '';
+	$legend = '';
+	$parts  = [];
+
+	foreach (array_values($slices) as $index => $slice) {
+		$count = (int) $slice['devices'];
+		$pct   = $count / $total * 100;
+		$tone  = 's' . ($index + 1);
+		$value = number_format_i18n($count, 0) . ' (' . number_format_i18n($pct, $pct < 10 ? 1 : 0) . '%)';
+		$dash  = max(0.0, $pct - $gap);
+
+		$parts[] = $slice['name'] . ': ' . $value;
+
+		// A stroke as wide as the circle is across fills it: r 25 and width 50, set in hmib.css.
+		$arcs .= '<circle class="ccDonutSeg ccDonutSeg--' . $tone . '" cx="50" cy="50" r="25" fill="none" pathLength="100"'
+			. ' stroke-dasharray="' . number_format($dash, 2, '.', '') . ' ' . number_format(100 - $dash, 2, '.', '') . '"'
+			. ' stroke-dashoffset="' . number_format(-$offset, 2, '.', '') . '">'
+			. '<title>' . html_escape($slice['name'] . ': ' . $value) . '</title></circle>';
+
+		$legend .= '<div class="hmibPieRow">'
+			. '<span class="ccStackChip ccStackChip--' . $tone . '"></span>'
+			. '<span class="hmibPieLabel" title="' . html_escape($slice['name']) . '">' . html_escape($slice['name']) . '</span>'
+			. '<span class="hmibPieValue">' . html_escape($value) . '</span>'
+			. '</div>';
+
+		$offset += $pct;
+	}
+
+	return '<div class="hmibPie">'
+		. '<svg class="hmibPieSvg" viewBox="0 0 100 100" role="img" aria-label="' . html_escape(implode(', ', $parts)) . '">'
+		. '<g transform="rotate(-90 50 50)">' . $arcs . '</g></svg>'
+		. '<div class="hmibPieLegend">' . $legend . '</div>'
+		. '</div>';
+}
+
+/**
  * Render a min/avg/max bullet chart: a 0..scale track, a translucent band from
  * min to max, and a strong marker at the average.
  *
@@ -719,23 +768,20 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 				// @codeCoverageIgnoreEnd
 			}
 
-			$peak = 1;
-			foreach ($types as $type) {
-				$peak = max($peak, (int) $type['devices']);
+			// A pie reads six slices at most, and each legend row is a row of the budget:
+			// the smallest OS types are folded into one Other slice.
+			$max    = $rows === null ? 6 : max(2, min(6, $rows));
+			$slices = array_slice($types, 0, cacti_sizeof($types) > $max ? $max - 1 : $max);
+			$rest   = array_slice($types, cacti_sizeof($slices));
+
+			if (cacti_sizeof($rest)) {
+				$slices[] = [
+					'name'    => __('Other (%s OS Types)', number_format_i18n(cacti_sizeof($rest), 0), 'hmib'),
+					'devices' => array_sum(array_column($rest, 'devices')),
+				];
 			}
 
-			$shown = hmib_summary_fit(cacti_sizeof($types), $rows);
-
-			foreach (array_slice($types, 0, $shown) as $type) {
-				$width = (int) $type['devices'] / $peak * 100;
-				print '<div class="ccDistRow">'
-					. '<span class="ccDistLabel" title="' . html_escape($type['name']) . '">' . html_escape($type['name']) . '</span>'
-					. '<span class="ccDistTrack"><span class="ccDistFill" style="width:' . number_format($width, 2, '.', '') . '%"></span></span>'
-					. '<span class="ccDistValue">' . number_format_i18n((int) $type['devices'], 0) . '</span>'
-					. '</div>';
-			}
-
-			print hmib_summary_more(cacti_sizeof($types) - $shown);
+			print hmib_summary_pie($slices);
 
 			break;
 		case 'top_cpu':

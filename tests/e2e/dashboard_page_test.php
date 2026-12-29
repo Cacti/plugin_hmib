@@ -117,7 +117,7 @@ it('renders a dashboard page with its expected markup', function (string $url, a
 	),
 	'fleet cards with data' => array(
 		'hmib.php?action=summary_dashboard&header=false&ostype=-1',
-		array('ccGrid', 'ccTile', 'ccBullet', 'ccStack', 'ccDistRow', 'ccMiniBar'),
+		array('ccGrid', 'ccTile', 'ccBullet', 'ccStack', 'hmibPie', 'ccMiniBar'),
 	),
 ));
 
