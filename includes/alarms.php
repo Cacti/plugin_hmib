@@ -898,19 +898,30 @@ function hmib_alarms_evaluate_filesystems(array $host, array $outcomes): void {
 	$seen = [];
 
 	foreach ($mounts as $mount) {
-		$subject        = hmib_alarm_subject($mount['mountPoint']);
-		$seen[$subject] = true;
+		// A mount without a path has no alarm of its own to raise.
+		if ($mount['mountPoint'] === '') {
+			continue;
+		}
+
+		$subject = hmib_alarm_subject($mount['mountPoint']);
 
 		// An open alarm stays while the mount is read-only, though another mount
 		// that took its index cleared the date.
 		$read_only = $mount['ro_since'] !== null || ((int) $mount['access'] === 2 && isset($open[$subject]));
 
-		if (!$read_only && !isset($open[$subject])) {
+		// One alarm per path: a path mounted twice is read-only while either mount is.
+		if (!isset($seen[$subject]) || ($read_only && !$seen[$subject]['read_only'])) {
+			$seen[$subject] = ['read_only' => $read_only] + $mount;
+		}
+	}
+
+	foreach ($seen as $subject => $mount) {
+		if (!$mount['read_only'] && !isset($open[$subject])) {
 			continue;
 		}
 
-		hmib_alarm_apply($host, 'filesystem_read_only', $mount['mountPoint'], $read_only ? 'major' : null, [
-			'summary' => $read_only ? __('%s: %s turned read-only', $host['description'], $mount['mountPoint'], 'hmib') : __('%s: %s is writable again', $host['description'], $mount['mountPoint'], 'hmib'),
+		hmib_alarm_apply($host, 'filesystem_read_only', $mount['mountPoint'], $mount['read_only'] ? 'major' : null, [
+			'summary' => $mount['read_only'] ? __('%s: %s turned read-only', $host['description'], $mount['mountPoint'], 'hmib') : __('%s: %s is writable again', $host['description'], $mount['mountPoint'], 'hmib'),
 			'metric'  => 'filesystem_access',
 			'value'   => (int) $mount['access'],
 		]);

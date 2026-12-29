@@ -1790,13 +1790,13 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		// the updates in order. A process id taken by another process starts its
 		// running time again, and its CPU is measured anew, unless the performance
 		// collection stored it first, unnamed. A mount seen writable that turns
-		// read-only is dated; one read-only from the start, or another mount or
-		// export on the index, is not.
+		// read-only is dated; one read-only from the start, one without a path,
+		// or another mount or export on the index, is not.
 		$named      = "`name` <=> VALUES(`name`) OR `name` = ''";
 		$first_seen = [
 			'plugin_hmib_hrSWRun' => isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), '
 				. "cpu_percent=IF($named, cpu_percent, NULL), perf_time=IF($named, perf_time, NULL), " : '',
-			'plugin_hmib_hrFS'    => 'ro_since=IF(VALUES(`access`) <> 2 OR NOT (mountPoint <=> VALUES(mountPoint) AND remoteMountPoint <=> VALUES(remoteMountPoint)), NULL, IF(`access` = 1, NOW(), ro_since)), ',
+			'plugin_hmib_hrFS'    => 'ro_since=IF(VALUES(`access`) <> 2 OR VALUES(mountPoint) = \'\' OR NOT (mountPoint <=> VALUES(mountPoint) AND remoteMountPoint <=> VALUES(remoteMountPoint)), NULL, IF(`access` = 1, NOW(), ro_since)), ',
 		][$table] ?? '';
 
 		// Centiseconds of CPU per second are the percent of one core. Before perfCPU

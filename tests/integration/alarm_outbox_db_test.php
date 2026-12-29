@@ -305,3 +305,35 @@ it('raises a read-only filesystem alarm for a mount that turned read-only, until
 		hmib_test_restore(array('plugin_hmib_hrFS'));
 	}
 });
+
+it('raises one read-only filesystem alarm for a path mounted twice, and none for a mount without a path', function () {
+	$host        = hmib_test_alarm_host() + array('status' => 3, 'hmib_fs_outcome' => 'ok');
+	$transitions = function (int $collections) use ($host): array {
+		for ($i = 0; $i < $collections; $i++) {
+			hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'ok'));
+		}
+
+		return array_column(hmib_test_outbox(), 'transition');
+	};
+
+	hmib_test_snapshot(array('plugin_hmib_hrFS'));
+
+	try {
+		// One of the two mounts on /data turned read-only, and one without a path was
+		// dated, as a read-only CD taking a removed volume's index was.
+		hmib_test_sql("INSERT INTO plugin_hmib_hrFS (host_id, `index`, mountPoint, access, storageIndex, ro_since) VALUES
+			(9001, 1, '/data', 1, 31, NULL), (9001, 2, '/data', 2, 32, NOW()), (9001, 3, '', 2, 33, NOW()), (9001, 4, '', 1, 34, NULL)");
+
+		expect($transitions(3))->toBe(array('raised'));
+		expect(hmib_test_sql("SELECT subject FROM plugin_hmib_alarms WHERE status = 'raised'")->fetchAll(PDO::FETCH_COLUMN))->toBe(array('/data'));
+
+		// Still read-only, though another mount on its index cleared the date.
+		hmib_test_sql('UPDATE plugin_hmib_hrFS SET ro_since = NULL WHERE host_id = 9001 AND `index` = 2');
+		expect($transitions(2))->toBe(array('raised'));
+
+		hmib_test_sql('UPDATE plugin_hmib_hrFS SET access = 1 WHERE host_id = 9001 AND `index` = 2');
+		expect($transitions(3))->toBe(array('raised', 'recovered'));
+	} finally {
+		hmib_test_restore(array('plugin_hmib_hrFS'));
+	}
+});

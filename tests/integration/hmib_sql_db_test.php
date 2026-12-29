@@ -659,6 +659,10 @@ it('dates when a mount seen writable turns read-only, and only then', function (
 		expect($collect(array(1 => array('/srv', 1, 'nas:/export'), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
 		expect($collect(array(1 => array('/srv', 2, 'backup:/export'), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
 
+		// Nor is a mount without a path, which cannot be told from another one on its index.
+		expect($collect(array(1 => array('', 1), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+		expect($collect(array(1 => array('', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+
 		// A read without the mount or the access of each one keeps the stored mounts and their dates.
 		expect($collect(array(1 => array('/data', 1), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
 		expect($collect(array(1 => array('/data', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => 'now', 2 => null));
