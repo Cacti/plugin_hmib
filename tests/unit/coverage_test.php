@@ -8,9 +8,9 @@
 */
 
 /*
- * The coverage tools: the per-test recorder (tests/support/coverage.php) and
- * tests/bin/merge-coverage.php, which must not report as not run a line that
- * no test can run.
+ * The coverage tools: the per-test recorder (tests/support/coverage.php), and
+ * tests/bin/merge-coverage.php and patch-coverage.php, which must not report as
+ * not run a line that no test can run.
  */
 
 it('maps a copied function to its first and last line in the real file', function () {
@@ -47,13 +47,19 @@ it('does not count the closing brace after exit as a line to cover', function ()
 	file_put_contents($repo . '/probe_exit.php', "<?php\n");
 	exec($git . 'init -q && ' . $git . 'add probe_exit.php && ' . $git . 'commit -qm base');
 	file_put_contents($repo . '/probe_exit.php', "<?php\nfunction probe_exit() {\n\tprint 'x';\n\n\texit;\n}\n");
+	exec($git . 'commit -qam change');
 
 	// What pcov reports once the function ran: the brace after exit, line 6, as not run.
 	file_put_contents($repo . '/dumps/probe.json', json_encode(array('probe_exit.php' => array('lines' => array(3 => 1, 5 => 1, 6 => -1)))));
 
-	exec('cd ' . escapeshellarg($repo) . ' && ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/merge-coverage.php') . ' dumps HEAD 2>&1', $output, $status);
+	// Both, as the workflow runs them: the second reads the Clover file of the first.
+	$run = 'cd ' . escapeshellarg($repo) . ' && ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin') . '/';
+	exec($run . 'merge-coverage.php dumps HEAD~1 --clover=merged.xml 2>&1', $merge, $merge_status);
+	exec($run . 'patch-coverage.php merged.xml HEAD~1 100 2>&1', $patch, $patch_status);
 	exec('rm -rf ' . escapeshellarg($repo));
 
-	expect(implode("\n", $output))->toContain('executable    2  covered    2')
-		->and($status)->toBe(0);
+	expect(implode("\n", $merge))->toContain('executable    2  covered    2')
+		->and($merge_status)->toBe(0)
+		->and(implode("\n", $patch))->toBe('Patch coverage: 100.00% (2/2 lines)')
+		->and($patch_status)->toBe(0);
 });

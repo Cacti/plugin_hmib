@@ -207,7 +207,8 @@ if (isset($options['clover']) && is_string($options['clover'])) {
 
 		ksort($numbers);
 
-		foreach ($numbers as $number => $detail) {
+		// Left out, as patch-coverage.php counts every line of the Clover file.
+		foreach (array_diff_key($numbers, merge_ignored_lines($file)) as $number => $detail) {
 			if ($detail['executable']) {
 				$line = $node->addChild('line');
 				$line->addAttribute('num', (string) $number);
