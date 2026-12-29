@@ -162,3 +162,18 @@ it('adds the frequency columns and drops the global last run settings on upgrade
 		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity'), array_map(fn ($name) => $name . '_freq', $collectors), array('poller_id')));
 	expect(end($GLOBALS['__test_added_columns'])[0])->toBe('plugin_hmib_processes');
 });
+
+it('adds the default OS types once, on the upgrade from a version before 4.1.0', function (string $old, int $inserts) {
+	hmib_test_mock_db('db_fetch_cell', 'plugin_config', $old);
+
+	hmib_check_upgrade();
+
+	$added = array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), function ($sql) {
+		return strpos($sql, 'INSERT IGNORE INTO `plugin_hmib_hrSystemTypes`') === 0;
+	});
+
+	expect($added)->toHaveCount($inserts);
+})->with(array(
+	'from 4.0.3' => array('4.0.3', 1),
+	'from 4.1.0' => array('4.1.0', 0),
+));

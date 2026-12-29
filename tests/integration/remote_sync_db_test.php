@@ -147,7 +147,7 @@ it('installs its default OS types into a table that has the frequency columns', 
 		'id' => 20, 'sysObjectID' => '.1.3.6.1.4.1.8072.3.2.10', 'sysDescrMatch' => 'Linux%ubuntu%', 'name' => 'Ubuntu', 'version' => 'ubuntu',
 		'hrDevices_freq' => null, 'hrSWRun_freq' => null, 'hrSWRunPerf_freq' => null, 'hrSWInstalled_freq' => null, 'hrStorage_freq' => null, 'hrProcessor_freq' => null,
 	)));
-	expect(hmib_test_local_rows('SELECT id FROM plugin_hmib_hrSystemTypes'))->toHaveCount(28);
+	expect(hmib_test_local_rows('SELECT id FROM plugin_hmib_hrSystemTypes'))->toHaveCount(52);
 	expect(hmib_test_local_rows('SELECT id FROM plugin_hmib_types'))->toHaveCount(51);
 });
 
