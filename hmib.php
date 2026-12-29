@@ -1397,42 +1397,27 @@ function hmib_running(): void {
 		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
 
-	$sql = "SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
-		host.hostname, host.description, host.disabled
-		FROM plugin_hmib_hrSWRun AS hrswr
+	$sql_from = "FROM plugin_hmib_hrSWRun AS hrswr
 		INNER JOIN host
 		ON host.id=hrswr.host_id
 		INNER JOIN plugin_hmib_hrSystem AS hrs
 		ON hrs.host_id=host.id
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrst.id=hrs.host_type
+		ON hrst.id=hrs.host_type";
+
+	$rows = db_fetch_assoc_prepared("SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
+		host.hostname, host.description, host.disabled
+		$sql_from
 		$sql_where
 		$sql_order
-		$sql_limit";
+		$sql_limit", $sql_params);
 
-	// print $sql;
-
-	$rows = db_fetch_assoc_prepared($sql, $sql_params);
-
-	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
-		FROM plugin_hmib_hrSWRun AS hrswr
-		INNER JOIN host
-		ON host.id=hrswr.host_id
-		INNER JOIN plugin_hmib_hrSystem AS hrs
-		ON hrs.host_id=host.id
-		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrst.id=hrs.host_type
-		$sql_where", $sql_params);
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 
 	$totals = db_fetch_row_prepared("SELECT
 		ROUND(SUM(perfCPU),2) as cpu,
 		ROUND(SUM(perfMemory),2) as memory
-		FROM plugin_hmib_hrSWRun AS hrswr
-		INNER JOIN host ON host.id=hrswr.host_id
-		INNER JOIN plugin_hmib_hrSystem AS hrs
-		ON hrs.host_id=host.id
-		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrst.id=hrs.host_type
+		$sql_from
 		$sql_where", $sql_params);
 
 	$display_text = [
