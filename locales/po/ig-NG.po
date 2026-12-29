@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:48+0000\n"
+"POT-Creation-Date: 2026-12-29 22:35+0000\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Igbo\n"
@@ -477,6 +477,32 @@ msgid "Devices"
 msgstr "Ngwaọrụ"
 
 #: hmib.php
+msgid "Floppy Disk"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Hardware Devices"
+msgid "Hard Disk"
+msgstr "Ngwaọrụ Ngwaike"
+
+#: hmib.php
+msgid "Optical Disk"
+msgstr ""
+
+#: hmib.php
+msgid "RAM Disk"
+msgstr ""
+
+#: hmib.php
+msgid "Fixed"
+msgstr ""
+
+#: hmib.php
+msgid "Removable"
+msgstr ""
+
+#: hmib.php
 msgid "No Hardware Found"
 msgstr "Ahụghị Ngwaike Ọ bụla"
 
@@ -487,6 +513,20 @@ msgstr "Pịa iji zaa site n'ọnọdụ a"
 #: hmib.php
 msgid "Storage Inventory"
 msgstr "Ndepụta Nchekwa"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process"
+msgid "Access"
+msgstr "Usoro ọrụ"
+
+#: hmib.php
+msgid "Read-only"
+msgstr ""
+
+#: hmib.php
+msgid "Read-write"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Volumes"
@@ -499,6 +539,12 @@ msgstr "Nkọwa Nchekwa"
 #: hmib.php
 msgid "Storage Type"
 msgstr "Ụdị Nchekwa"
+
+#: hmib.php
+#, fuzzy
+#| msgid "System Name"
+msgid "Filesystem"
+msgstr "Aha Sistemụ"
 
 #: hmib.php
 msgid "Percent Used"
@@ -515,6 +561,11 @@ msgstr "Mkpokọta (MB)"
 #: hmib.php
 msgid "Alloc (KB)"
 msgstr "Oke e kenyere (KB)"
+
+#: hmib.php
+#, php-format
+msgid "Read-only since %s"
+msgstr ""
 
 #: hmib.php
 msgid "No Storage Devices Found"
@@ -2153,6 +2204,20 @@ msgid "Time: %s"
 msgstr ""
 
 #: includes/alarms.php
+#, php-format
+msgid "%s: %s is writable again"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: %s turned read-only"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported"
+msgstr ""
+
+#: includes/alarms.php
 #, fuzzy, php-format
 #| msgid "Storage"
 msgid "Storage %s"
@@ -2526,6 +2591,10 @@ msgstr "Ngwaọrụ %d"
 #| msgid "Location"
 msgid "Collection Failed"
 msgstr "Ebe Ọ Nọ"
+
+#: includes/summary.php
+msgid "Read-only Filesystem"
+msgstr ""
 
 #: includes/summary.php
 msgid "Info"
