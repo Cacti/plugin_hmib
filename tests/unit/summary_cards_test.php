@@ -22,6 +22,8 @@ beforeAll(function () {
 	hmib_test_define_function('hmib.php', 'hmib_summary_site_options');
 	hmib_test_define_function('hmib.php', 'hmib_summary_render_card');
 	hmib_test_define_function('hmib.php', 'hmib_summary_site_filter');
+	hmib_test_define_function('hmib.php', 'hmib_summary_available_cards');
+	hmib_test_define_function('hmib.php', 'hmib_summary_layout');
 });
 
 beforeEach(function () {
@@ -285,6 +287,16 @@ it('cuts every Fleet card to a row budget and leaves the dashboard card whole', 
 	expect(substr_count($types, 'ccDistRow'))->toBe(1);
 	expect($types)->toContain('+1 more');
 	expect(substr_count(hmib_summary_card_body('ostypes', 211), 'ccDistRow'))->toBe(2);
+});
+
+it('adds a card newer than a saved Fleet layout once, and keeps it removed after that', function () {
+	$GLOBALS['__test_user_settings']['hmib_summary_layout'] = json_encode(array('order' => array('ostypes', 'overview'), 'expanded' => array()));
+
+	expect(hmib_summary_layout(-1)['order'])->toBe(array('ostypes', 'overview', 'restarts'));
+
+	$GLOBALS['__test_user_settings']['hmib_summary_layout'] = json_encode(array('order' => array('ostypes', 'overview'), 'expanded' => array(), 'seen' => array_keys(hmib_summary_card_meta())));
+
+	expect(hmib_summary_layout(-1)['order'])->toBe(array('ostypes', 'overview'));
 });
 
 it('fits items to a row budget, keeping a row for the more line', function (int $count, ?int $rows, int $per_row, int $shown) {

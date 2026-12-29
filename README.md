@@ -323,7 +323,8 @@ The Host MIB tab has these pages:
   and clearing every choice selects 'All Sites' again.  On Cacti releases that
   ship select2 the filter is Cacti's own 'N Selected' list, otherwise a
   jquery.multiselect list.  The OS Type and the sites are remembered
-  for each user.
+  for each user.  A card added in a later release joins a saved card layout
+  once, at the end; removing it keeps it removed.
 
 * Summary: statistics by OS Type, and by process name.
 
@@ -510,6 +511,8 @@ card with the restarts and stops of the last 7 days and the latest events; its
 header turns amber when a process stopped or restarted in the last day.
 The Recently Restarted Processes card lists each process that restarted in the
 last 24 hours, with its number of restarts and its last restart, latest first.
+The Fleet Dashboard has the same card for the Devices in its scope, with the
+Device of each process; it lists the 30 latest.
 'Process Event Retention' deletes older events.
 
 ### Alerting

@@ -362,6 +362,7 @@ function hmib_summary_card_meta(): array {
 		'ostypes'     => ['title' => __('OS Type Distribution', 'hmib'),      'span' => 4, 'expandable' => true],
 		'top_cpu'     => ['title' => __('Top Processes by CPU', 'hmib'),      'span' => 4, 'expandable' => true],
 		'top_memory'  => ['title' => __('Top Processes by Memory', 'hmib'),   'span' => 4, 'expandable' => true],
+		'restarts'    => ['title' => __('Recently Restarted Processes', 'hmib'), 'span' => 4, 'expandable' => true],
 	];
 }
 
@@ -799,6 +800,50 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 			print '</tbody></table>';
 			print hmib_summary_more(cacti_sizeof($processes) - $shown);
+
+			break;
+		case 'restarts':
+			$where  = ($ostype >= 0 ? 'AND hrs.host_type = ?' : '') . hmib_host_filter_sql('ev.host_id');
+			$params = $ostype >= 0 ? [$ostype] : [];
+			$where .= hmib_summary_site_sql($sites, 'ev.host_id', $params);
+
+			// MariaDB's ONLY_FULL_GROUP_BY wants the description grouped, though the host id fixes it.
+			$restarts = db_fetch_assoc_prepared("SELECT h.description, ev.name, COUNT(*) AS restarts, MAX(ev.time) AS last_restart
+				FROM plugin_hmib_hrSWRun_events AS ev
+				INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = ev.host_id
+				INNER JOIN host AS h ON h.id = ev.host_id
+				WHERE ev.event = 'restart' AND ev.time >= NOW() - INTERVAL 1 DAY $where
+				GROUP BY ev.host_id, h.description, ev.name
+				ORDER BY last_restart DESC, h.description, ev.name
+				LIMIT 30", $params);
+
+			print '<table class="hmibDashTable"><thead><tr>'
+				. '<th class="hmibDashSortable">' . __esc('Device', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('Restarts', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Last Restart', 'hmib') . '</th>'
+				. '</tr></thead><tbody>';
+
+			$shown = 0;
+
+			if (cacti_sizeof($restarts)) {
+				// The header row uses one row of the budget.
+				$shown = hmib_summary_fit(cacti_sizeof($restarts), $rows === null ? null : $rows - 1);
+
+				foreach (array_slice($restarts, 0, $shown) as $restart) {
+					print '<tr>'
+						. '<td>' . html_escape((string) $restart['description']) . '</td>'
+						. '<td>' . html_escape((string) $restart['name']) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . (int) $restart['restarts'] . '">' . number_format_i18n((int) $restart['restarts'], 0) . '</td>'
+						. '<td>' . html_escape((string) $restart['last_restart']) . '</td>'
+						. '</tr>';
+				}
+			} else {
+				print '<tr class="hmibDashEmptyRow"><td colspan="4" class="ccEmpty">' . __esc('No process restarted in the last 24 hours.', 'hmib') . '</td></tr>';
+			}
+
+			print '</tbody></table>';
+			print hmib_summary_more(cacti_sizeof($restarts) - $shown);
 
 			break;
 	}

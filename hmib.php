@@ -5646,7 +5646,8 @@ function hmib_summary_render_card(string $key, int $ostype, bool $expanded = fal
 
 /**
  * The current user's Fleet Dashboard layout (present cards in order + expanded
- * state); defaults to every card in registry order.
+ * state); defaults to every card in registry order. A card added in a later
+ * release joins a saved layout once, at the end, as on the Device Dashboard.
  *
  * @param int $ostype The host_type scope.
  *
@@ -5664,6 +5665,15 @@ function hmib_summary_layout(int $ostype): array {
 
 	foreach ($saved['order'] as $key) {
 		if (is_string($key) && in_array($key, $available, true) && !in_array($key, $order, true)) {
+			$order[] = $key;
+		}
+	}
+
+	// Layouts saved before 'seen' was stored knew these cards only.
+	$seen = isset($saved['seen']) && is_array($saved['seen']) ? $saved['seen'] : ['overview', 'utilization', 'status', 'storage', 'uptime', 'ostypes', 'top_cpu', 'top_memory'];
+
+	foreach ($available as $key) {
+		if (!in_array($key, $seen, true) && !in_array($key, $order, true)) {
 			$order[] = $key;
 		}
 	}
@@ -5715,7 +5725,7 @@ function hmib_summary_layout_save(): string {
 		}
 	}
 
-	set_user_setting('hmib_summary_layout', json_encode(['order' => $order, 'expanded' => $expanded]));
+	set_user_setting('hmib_summary_layout', json_encode(['order' => $order, 'expanded' => $expanded, 'seen' => $available]));
 
 	return (string) json_encode(['ok' => true]);
 }
