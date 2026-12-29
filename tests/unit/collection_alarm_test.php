@@ -442,7 +442,7 @@ it('raises when the real hrSystem walk times out on a Device that is up', functi
 	expect(hmib_test_coll_events())->toBe(array('raised hrSystem'));
 });
 
-it('records empty when the agent answers but has no Host Resources MIB', function () {
+it('records empty when the agent answers but has no Host Resources MIB, and stores the RAM size of one that has', function () {
 	$GLOBALS['__gets']['.1.3.6.1.2.1.1.3.0'] = '12345';
 	$GLOBALS['hrSystem']                    = array();
 
@@ -456,6 +456,14 @@ it('records empty when the agent answers but has no Host Resources MIB', functio
 	}));
 
 	expect($writes[0]['params'][2])->toBe('empty');
+
+	$GLOBALS['hrSystem']                         = array('processes' => '.1.3.6.1.2.1.25.1.6.0', 'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0');
+	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1']     = array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '120'));
+	$GLOBALS['__gets']['.1.3.6.1.2.1.25.2.2.0'] = '8160760';
+	$GLOBALS['__test_db_calls']                  = array();
+
+	expect(hmib_real_collect_hrSystem($host))->toBeTrue();
+	expect(array_merge(...array_column($GLOBALS['__test_db_calls'], 'params')))->toContain('8160760');
 });
 
 it('records no hrSystem outcome, without a warning, when the status cannot be read', function () {
