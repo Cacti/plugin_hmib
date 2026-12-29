@@ -815,6 +815,7 @@ function hmib_alarms_list(int $num_rows): void {
 	$states = [
 		'pending'    => __('Pending', 'hmib'),
 		'delivered'  => __('Delivered', 'hmib'),
+		'emailed'    => __('Emailed', 'hmib'),
 		'suppressed' => __('Suppressed', 'hmib'),
 		'skipped'    => __('Skipped', 'hmib'),
 		'failed'     => __('Failed', 'hmib'),
@@ -871,7 +872,7 @@ function hmib_alarms_list(int $num_rows): void {
 
 			$state = $delivery[$row['id']] ?? '';
 
-			form_selectable_cell(html_escape(hmib_alarm_kind_label($row['kind'])), $id);
+			form_selectable_cell(html_escape(hmib_alarm_kind_label($row['kind'])) . hmib_watch_graph_link($row), $id);
 			form_selectable_cell(hmib_alarm_subject_html($row), $id);
 			form_selectable_cell(hmib_alarm_severity_pill($row['severity']), $id, '', 'center');
 			form_selectable_cell($status, $id, '', 'center');
@@ -1484,6 +1485,8 @@ function hmib_running(): void {
 
 	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=running', 'page');
 
+	$app_dq = hmib_app_data_query();
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -1498,7 +1501,7 @@ function hmib_running(): void {
 				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
 			}
 
-			form_selectable_cell(filter_value($row['name'], get_request_var('filter')), $id);
+			form_selectable_cell(filter_value($row['name'], get_request_var('filter')) . ' ' . hmib_get_graph_url($app_dq, 0, (int) $row['host_id'], $row['name']), $id);
 			form_selectable_cell(filter_value($row['path'], get_request_var('filter')) , $id);
 			form_selectable_cell(filter_value($row['parameters'], get_request_var('filter')), $id);
 			form_selectable_cell(number_format_i18n($row['perfCPU'] / 3600,0), $id, '', 'right');
@@ -3954,6 +3957,39 @@ function hmib_get_graph_url(int $data_query, int $host_type, int $host_id, ?stri
 	}
 
 	return $title;
+}
+
+/**
+ * The data query of the per Device process graphs.
+ *
+ * @return int Its id; 0 when it is not installed.
+ */
+function hmib_app_data_query(): int {
+	return (int) db_fetch_cell("SELECT id
+		FROM snmp_query
+		WHERE hash='fbe8833aa1f246bdc868e0a6d524e209'");
+}
+
+/**
+ * The link from an alarm of a watch rule to the graphs of its process.
+ *
+ * @param array $alarm The alarm row: kind, subject (the rule id) and host_id.
+ *
+ * @return string Empty for another alarm, or when there are no graphs.
+ */
+function hmib_watch_graph_link(array $alarm): string {
+	if ($alarm['kind'] !== 'process_missing' && !isset(HMIB_WATCH_MEMORY_KINDS[$alarm['kind']])) {
+		return '';
+	}
+
+	$rule = db_fetch_row_prepared('SELECT name, match_type FROM plugin_hmib_watch WHERE id = ?', [$alarm['subject']]);
+
+	if (!cacti_sizeof($rule)) {
+		return '';
+	}
+
+	// A wildcard rule links to all process graphs of the Device.
+	return ' ' . hmib_get_graph_url(hmib_app_data_query(), 0, (int) $alarm['host_id'], $rule['match_type'] === 'exact' ? $rule['name'] : '');
 }
 
 /**

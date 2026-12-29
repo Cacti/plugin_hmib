@@ -19,6 +19,9 @@ const HMIB_E2E_WATCH_TABLES = array(
 	'host',
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_watch',
+	'plugin_hmib_watch_memory',
+	'plugin_hmib_watch_history',
+	'plugin_hmib_watch_breaches',
 	'plugin_hmib_alarms',
 	'plugin_hmib_alarm_outbox',
 );
@@ -69,8 +72,12 @@ function hmib_e2e_watch_rules(): array {
 }
 
 function hmib_e2e_watch_save(array $fields, string $role = 'admin', bool $token = true) {
+	// a test that fills in a memory field means to watch memory
+	$fields += array('memory' => array_intersect(array('memory_warmup', 'growth_percent', 'sustained_mb', 'repeated_mb'), array_keys($fields)) ? 'on' : '');
 	$fields += array('action' => 'save', 'save_component_watch' => '1', 'id' => '0', 'name' => 'nginx', 'match_type' => 'exact',
-		'host_type_id' => '0', 'host_id' => '0', 'min_count' => '1', 'severity' => 'major', 'enabled' => 'on', 'description' => '');
+		'host_type_id' => '0', 'host_id' => '0', 'min_count' => '1', 'severity' => 'major', 'enabled' => 'on', 'notify' => 'on', 'email' => '', 'description' => '',
+		'memory_measure' => 'largest', 'memory_warmup' => '', 'growth_percent' => '', 'growth_min_mb' => '', 'growth_period' => '', 'growth_severity' => 'warning',
+		'sustained_mb' => '', 'sustained_time' => '', 'sustained_severity' => 'major', 'repeated_mb' => '', 'repeated_count' => '', 'repeated_window' => '', 'repeated_severity' => 'minor');
 
 	return hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_watch.php', $fields, $role, array(), $token);
 }
@@ -177,9 +184,26 @@ it('rejects values outside their limits', function (array $fields) {
 })->with(array(
 	'long name'       => array(array('name' => str_repeat('n', 65))),
 	'match type'      => array(array('match_type' => 'regex')),
+	'growth %'        => array(array('growth_percent' => 'x', 'growth_period' => '14d')),
+	'no period'       => array(array('growth_percent' => '20', 'growth_period' => '')),
+	'short period'    => array(array('growth_percent' => '20', 'growth_period' => '1m')),
+	'long period'     => array(array('growth_percent' => '20', 'growth_period' => '367d')),
+	'period unit'     => array(array('growth_percent' => '20', 'growth_period' => '14')),
+	'big growth'      => array(array('growth_percent' => '10001', 'growth_period' => '14d')),
+	'minimum growth'  => array(array('growth_percent' => '20', 'growth_period' => '14d', 'growth_min_mb' => '-1')),
+	'no time'         => array(array('sustained_mb' => '100')),
+	'no count'        => array(array('repeated_mb' => '100', 'repeated_window' => '4h')),
+	'no window'       => array(array('repeated_mb' => '100', 'repeated_count' => '2')),
+	'warm-up'         => array(array('memory_warmup' => 'soon')),
+	'measure'         => array(array('memory_measure' => 'smallest')),
+	'growth severity' => array(array('growth_severity' => 'info')),
+	'sustained sev.'  => array(array('sustained_severity' => '')),
+	'repeated sev.'   => array(array('repeated_severity' => 'x')),
 	'zero minimum'    => array(array('min_count' => '0')),
 	'big minimum'     => array(array('min_count' => '1001')),
 	'severity'        => array(array('severity' => 'info')),
+	'email'           => array(array('email' => 'ops@example.com,nobody')),
+	'long email'      => array(array('email' => implode(',', array_fill(0, 20, 'someone@example.com')))),
 	'unknown device'  => array(array('host_id' => '9999')),
 	'unknown OS type' => array(array('host_type_id' => '9999')),
 	'long text'       => array(array('description' => str_repeat('d', 256))),
@@ -323,4 +347,144 @@ it('orders by name when asked for a column the list does not have', function () 
 
 	hmib_e2e_assert_clean($list);
 	expect($list['text'])->toMatch('/aaaproc.*bbbproc/');
+});
+
+it('stores the memory conditions of a rule and shows them again', function () {
+	hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('hmib_watch_graphs_lastrun', '1700000000')");
+	hmib_e2e_watch_save(array('min_count' => '0', 'memory_measure' => 'total', 'memory_warmup' => '24h', 'growth_percent' => '20', 'growth_min_mb' => '50', 'growth_period' => '14d', 'growth_severity' => 'minor',
+		'sustained_mb' => '2048', 'sustained_time' => '30m', 'sustained_severity' => 'critical', 'repeated_mb' => '1024', 'repeated_count' => '5', 'repeated_window' => '4h', 'repeated_severity' => 'warning', 'graph' => 'on'));
+
+	$rules = hmib_e2e_watch_rules();
+	expect($rules)->toHaveCount(1);
+
+	$id = $rules[0]['id'];
+	expect(array_map('strval', array_slice($rules[0], array_search('memory_measure', array_keys($rules[0]), true))))->toBe(array(
+		'memory_measure' => 'total', 'memory_warmup' => '86400', 'growth_percent' => '20', 'growth_min_mb' => '50', 'growth_period' => '1209600', 'growth_severity' => 'minor',
+		'sustained_mb' => '2048', 'sustained_time' => '1800', 'sustained_severity' => 'critical', 'repeated_mb' => '1024', 'repeated_count' => '5', 'repeated_window' => '14400', 'repeated_severity' => 'warning', 'graph' => 'on', 'notify' => 'on', 'email' => ''));
+	expect((int) $rules[0]['min_count'])->toBe(0);
+	// the graphs are looked at on the next run
+	expect(hmib_test_sql("SELECT value FROM settings WHERE name = 'hmib_watch_graphs_lastrun'")->fetchColumn())->toBe('0');
+
+	$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=' . $id);
+	hmib_e2e_assert_clean($edit);
+
+	foreach (array('memory_warmup' => '1d', 'growth_percent' => '20', 'growth_period' => '14d', 'sustained_time' => '30m', 'repeated_window' => '4h') as $field => $value) {
+		expect($edit['body'])->toMatch("/id='" . $field . "'[^>]*value='" . $value . "'/");
+	}
+
+	$list = hmib_e2e_watch_page();
+	hmib_e2e_assert_clean($list);
+	expect($list['text'])->toContain('Growth over 20% in 14d')->toContain('Over 2048 MB for 30m')->toContain('Over 1024 MB 5 times in 4h');
+});
+
+it('keeps a condition off when its first field is blank, whatever the others say', function () {
+	hmib_e2e_watch_save(array('growth_percent' => '', 'growth_period' => '14d', 'growth_min_mb' => '50', 'sustained_mb' => '100', 'sustained_time' => '30m'));
+
+	$rules = hmib_e2e_watch_rules();
+	expect($rules)->toHaveCount(1);
+	expect((int) $rules[0]['growth_percent'])->toBe(0);
+
+	// a blank stored value must not come back as the default for new rules
+	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=' . $rules[0]['id'])['body'])->toMatch("/id='growth_percent'[^>]*value=''/");
+});
+
+it('watches no memory unless asked to, and stops when it is turned off', function () {
+	$checked = "/id='memory'[^>]* checked/";
+	$growth  = array('growth_percent' => '20', 'growth_period' => '14d');
+
+	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false')['body'])->toContain("id='memory'")->not->toMatch($checked);
+
+	// what the form posts for a new rule left as it is: the hidden fields hold the defaults
+	hmib_e2e_watch_save(array('memory' => '', 'memory_warmup' => '24h', 'growth_min_mb' => '50') + $growth);
+	expect(array_map('intval', array_intersect_key(hmib_e2e_watch_rules()[0], array_flip(array('memory_warmup', 'growth_percent', 'growth_period')))))
+		->toBe(array('memory_warmup' => 0, 'growth_percent' => 0, 'growth_period' => 0));
+
+	$id   = hmib_e2e_watch_rules()[0]['id'];
+	$edit = 'hmib_watch.php?action=edit&header=false&id=' . $id;
+	expect(hmib_e2e_watch_page($edit)['body'])->not->toMatch($checked);
+
+	hmib_e2e_watch_save(array('id' => $id) + $growth);
+	expect((int) hmib_e2e_watch_rules()[0]['growth_percent'])->toBe(20);
+	expect(hmib_e2e_watch_page($edit)['body'])->toMatch($checked);
+
+	// a refused save keeps it off
+	hmib_e2e_watch_save(array('id' => $id, 'memory' => '', 'min_count' => '1001') + $growth);
+	expect(hmib_e2e_watch_page($edit)['body'])->not->toMatch($checked);
+
+	hmib_e2e_watch_save(array('id' => $id, 'memory' => '', 'growth_percent' => 'x'));
+	expect((int) hmib_e2e_watch_rules()[0]['growth_percent'])->toBe(0);
+});
+
+it('sends notifications unless turned off, and warns without Alarm Manager', function () {
+	$checked = "/id='notify'[^>]* checked/";
+	$new     = 'hmib_watch.php?action=edit&header=false';
+
+	expect(hmib_e2e_watch_page($new)['body'])->toMatch($checked)->toContain('Alerts are not sent anywhere');
+
+	hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('hmib_alert_email', 'ops@example.com')");
+	expect(hmib_e2e_watch_page($new)['body'])->toContain('emailed to ops@example.com')->not->toContain('Alerts are not sent anywhere');
+	hmib_test_sql("DELETE FROM settings WHERE name = 'hmib_alert_email'");
+
+	// a refused save keeps it off
+	hmib_e2e_watch_save(array('notify' => '', 'min_count' => '1001'));
+	expect(hmib_e2e_watch_page($new)['body'])->not->toMatch($checked);
+
+	hmib_e2e_watch_save(array('notify' => ''));
+	expect(hmib_e2e_watch_rules()[0]['notify'])->toBe('');
+	expect(hmib_e2e_watch_page($new . '&id=' . hmib_e2e_watch_rules()[0]['id'])['body'])->not->toMatch($checked);
+
+	$list = hmib_e2e_watch_page('hmib_watch.php?header=false&filter=&sort_column=notify&sort_direction=ASC');
+	hmib_e2e_assert_clean($list);
+	expect($list['text'])->toContain('Notifications');
+});
+
+it('stores the email addresses of a rule and says that they are used', function () {
+	hmib_e2e_watch_save(array('email' => ' web@example.com, dba@example.com '));
+	$rule = hmib_e2e_watch_rules()[0];
+	expect($rule['email'])->toBe('web@example.com,dba@example.com');
+
+	$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=' . $rule['id']);
+	hmib_e2e_assert_clean($edit);
+	expect($edit['body'])->toContain('emailed to web@example.com, dba@example.com')->toMatch("/id='email'[^>]*value='web@example.com,dba@example.com'/");
+});
+
+it('asks for a condition when memory is watched without one', function () {
+	hmib_e2e_watch_save(array('memory' => 'on'));
+
+	expect(hmib_e2e_watch_rules())->toBe(array());
+	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false')['body'])->toContain('turn off Watch Memory');
+});
+
+it('starts a new rule with the defaults of the settings', function () {
+	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false')['body'])
+		->toMatch("/id='growth_percent'[^>]*value='20'/")
+		->toMatch("/id='growth_min_mb'[^>]*value='50'/")
+		->toMatch("/id='growth_period'[^>]*value='14d'/")
+		->toMatch("/id='memory_warmup'[^>]*value='24h'/")
+		->toMatch("/id='sustained_mb'[^>]*value=''/");
+});
+
+it('starts a new rule with the defaults an administrator set', function () {
+	hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('hmib_alert_process_growth_percent', '35'), ('hmib_alert_process_warmup', '2h')");
+
+	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false')['body'])
+		->toMatch("/id='growth_percent'[^>]*value='35'/")
+		->toMatch("/id='memory_warmup'[^>]*value='2h'/");
+
+	hmib_test_sql("DELETE FROM settings WHERE name LIKE 'hmib\\_alert\\_process\\_%'");
+});
+
+it('shows what was typed after a refused save, and starts over what a changed rule measures', function () {
+	hmib_e2e_watch_save(array('growth_percent' => '20', 'growth_period' => 'two weeks'));
+	expect(hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false')['body'])->toMatch("/id='growth_period'[^>]*value='two weeks'/");
+
+	hmib_e2e_watch_save(array('sustained_mb' => '100', 'sustained_time' => '30m'));
+	$id = (int) hmib_e2e_watch_rules()[0]['id'];
+	hmib_test_sql('INSERT INTO plugin_hmib_watch_memory (rule_id, host_id, pids) VALUES (?, 9001, 1)', array($id));
+
+	hmib_e2e_watch_save(array('id' => (string) $id, 'sustained_mb' => '100', 'sustained_time' => '30m', 'description' => 'same'));
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_watch_memory')->fetchColumn())->toBe(1);
+
+	hmib_e2e_watch_save(array('id' => (string) $id, 'sustained_mb' => '100', 'sustained_time' => '30m', 'name' => 'java'));
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_watch_memory')->fetchColumn())->toBe(0);
 });

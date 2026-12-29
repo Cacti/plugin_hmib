@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-23 19:39-0500\n"
+"POT-Creation-Date: 2026-12-28 05:47+0000\n"
 "PO-Revision-Date: 2026-12-26 12:23+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
@@ -71,12 +71,24 @@ msgid "Down"
 msgstr "Nere"
 
 #: hmib.php hmib_types.php hmib_watch.php
-msgid "OS Type"
-msgstr "OS typ"
+msgid "Go"
+msgstr "Gå"
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Clear"
+msgstr "Rensa"
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Search"
+msgstr "Sök"
 
 #: hmib.php hmib_watch.php
 msgid "All"
 msgstr "Alla"
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "OS Type"
+msgstr "OS typ"
 
 #: hmib.php hmib_watch.php includes/intropage.php
 msgid "Device"
@@ -103,18 +115,6 @@ msgstr "Larm"
 msgid "Process Events"
 msgstr "Processhändelser"
 
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Go"
-msgstr "Gå"
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Clear"
-msgstr "Rensa"
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Search"
-msgstr "Sök"
-
 #: hmib.php
 msgid "View"
 msgstr "Visa"
@@ -139,13 +139,13 @@ msgstr "Händelse"
 msgid "Range"
 msgstr "Omfattning"
 
-#: hmib.php
-msgid "Entries"
-msgstr "Poster"
-
 #: hmib.php hmib_types.php hmib_watch.php
 msgid "Default"
 msgstr "Standard"
+
+#: hmib.php
+msgid "Entries"
+msgstr "Poster"
 
 #: hmib.php
 msgid "Hostname"
@@ -218,6 +218,12 @@ msgstr "Väntande"
 #: hmib.php
 msgid "Delivered"
 msgstr "Levererad"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Failed"
+msgid "Emailed"
+msgstr "Misslyckades"
 
 #: hmib.php
 msgid "Suppressed"
@@ -880,7 +886,7 @@ msgstr "Inga lagringsvolymer har identifierats."
 msgid "CPU (s)"
 msgstr "CPU (s)"
 
-#: hmib.php includes/alarms.php includes/summary.php
+#: hmib.php hmib_watch.php includes/alarms.php includes/summary.php
 msgid "Memory"
 msgstr "Minne"
 
@@ -1388,8 +1394,27 @@ msgid "Minor"
 msgstr "Mindre"
 
 #: hmib_watch.php
+#, php-format
+msgid "Growth over %d%% in %s"
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "Over %d MB for %s"
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "Over %d MB %d times in %s"
+msgstr ""
+
+#: hmib_watch.php
 msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
 msgstr "En processnamn kan inte innehålla \"/\": endast delen före första \"/\" i rapporterad namn sparas."
+
+#: hmib_watch.php
+msgid "Fill in at least one memory condition, or turn off Watch Memory."
+msgstr ""
 
 #: hmib_watch.php
 msgid "Click 'Continue' to Delete the following Watch Rule(s)"
@@ -1422,7 +1447,9 @@ msgid "Deleted Device (%d)"
 msgstr "Ta bort enhet (%d)"
 
 #: hmib_watch.php
-msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+#, fuzzy
+#| msgid "The process that must be running, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgid "The process to watch, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
 msgstr "Processen som måste köras, enligt vad enheten rapporterar (sensitiv för storlek). En maskinvarnregel kan använda * och ?. Endast delen före varje / i rapporterat namn sparas, så / är inte tillåtet."
 
 #: hmib_watch.php
@@ -1446,11 +1473,15 @@ msgid "Minimum Running"
 msgstr "Minsta körande antal"
 
 #: hmib_watch.php
-msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+#, fuzzy
+#| msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000."
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000. Use 0 for a rule that only watches memory or only adds graphs."
 msgstr "Larm utlöses när färre matchande processer än detta kör, 1 till 1000."
 
 #: hmib_watch.php
-msgid "The severity of the alarm."
+#, fuzzy
+#| msgid "The severity of the alarm."
+msgid "The severity of the alarm for too few processes."
 msgstr "Svårighetsgraden på larmet."
 
 #: hmib_watch.php
@@ -1462,8 +1493,174 @@ msgid "Disabling a rule recovers its open alarms."
 msgstr "Inaktivering av en regel återställer dess öppna larm."
 
 #: hmib_watch.php
+msgid "Send Notifications"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Send the alarms of this rule. When off, they still show in Host MIB. A change applies from the next alarm."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Notifications Go To"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Where the alarms of this rule are sent while Send Notifications is on."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Email Addresses"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Used only while the Alarm Manager plugin is not enabled: the alarms of this rule are emailed to these addresses, separated by commas. Leave blank to use Alert Email Addresses of the Host MIB settings."
+msgstr ""
+
+#: hmib_watch.php
 msgid "Sent with the alarm."
 msgstr "Skickas med larmet."
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Graphs"
+msgid "Graph"
+msgstr "Grafer"
+
+#: hmib_watch.php
+msgid "Add graphs of the total memory, the CPU time and the number of the matching processes on each Device. Needs the Host_Mib_Device_Level_Application_Stats package of the templates directory of this plugin. A wildcard adds graphs for every process it matches."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Process CPU and Memory"
+msgid "Process Memory"
+msgstr "Processer och minnesanvändning"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Max Memory"
+msgid "Watch Memory"
+msgstr "Max minne"
+
+#: hmib_watch.php
+msgid "Raise alarms on the memory of the matching processes. Turning this off clears the memory conditions of the rule."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Measure"
+msgstr ""
+
+#: hmib_watch.php
+msgid "What the memory conditions below look at when several matching processes run."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Largest single process"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Top Processes"
+msgid "Total of all processes"
+msgstr "Mest aktiva processer"
+
+#: hmib_watch.php
+msgid "Leave out the memory of a process for this long after it starts, and after each restart. Use m for minutes, h for hours or d for days, such as 30m, 24h or 2d. Leave blank for no warm-up. A process that already runs when its rule is added warms up from then."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Warm-up"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Memory %"
+msgid "Memory Growth"
+msgstr "Minne %"
+
+#: hmib_watch.php
+msgid "Growth (%)"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Raise an alarm when memory grew by more than this percentage over the period, as with a memory leak. Leave blank to turn this condition off."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Minimum Growth (MB)"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only when it also grew by at least this many MB. Leave blank for no minimum."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Period"
+msgstr ""
+
+#: hmib_watch.php
+msgid "The time over which growth is measured, such as 14d. It can only be judged once the process has run this long after its warm-up."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "The severity of the alarm."
+msgid "The severity of this alarm."
+msgstr "Svårighetsgraden på larmet."
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Max Memory"
+msgid "Sustained Memory"
+msgstr "Max minne"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Total (MB)"
+msgid "Limit (MB)"
+msgstr "Totalt (MB)"
+
+#: hmib_watch.php
+msgid "Raise an alarm when memory stays over this for the time below. Leave blank to turn this condition off."
+msgstr ""
+
+#: hmib_watch.php
+msgid "For"
+msgstr ""
+
+#: hmib_watch.php
+msgid "How long it must stay over the limit without a break, such as 30m."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Max Memory"
+msgid "Repeated Memory"
+msgstr "Max minne"
+
+#: hmib_watch.php
+msgid "Raise an alarm when collections find memory over this the number of times below. Leave blank to turn this condition off."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "How many collections in a row must fail before an alert is raised?"
+msgid "How many collections must find it over the limit."
+msgstr "Hur många samlingar i rad måste misslyckas innan ett larm aktiveras?"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Time"
+msgid "Times"
+msgstr "Tid"
+
+#: hmib_watch.php
+msgid "The time in which they are counted, such as 4h. It must be long enough for that many collections."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Within"
+msgstr ""
 
 #: hmib_watch.php
 #, php-format
@@ -1481,6 +1678,12 @@ msgstr "Filter för värd-MIB-operativsystemtyper"
 #: hmib_watch.php
 msgid "Minimum"
 msgstr "Minvärde"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Location"
+msgid "Notifications"
+msgstr "Placering"
 
 #: hmib_watch.php
 msgid "Watch Rules"
@@ -1509,6 +1712,42 @@ msgstr "Regler"
 #: includes/alarms.php
 msgid "device removed"
 msgstr "enhetsdrivrutin borttagen"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Host MIB"
+msgid "Host MIB %s: %s"
+msgstr "Värden MIB Grafer"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Host MIB Watch Rule [edit: %s]"
+msgid "Host MIB recovered: %s"
+msgstr "Värd MIB-vårdregel [redigera: %s]"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Device %d"
+msgid "Device: %s (%s)"
+msgstr "Enhet %d"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Severity"
+msgid "Severity: %s"
+msgstr "Allvarlighetsgrad"
+
+#: includes/alarms.php
+#, fuzzy
+#| msgid "Recovered"
+msgid "Status: recovered"
+msgstr "Återställd"
+
+#: includes/alarms.php
+#, fuzzy, php-format
+#| msgid "Time"
+msgid "Time: %s"
+msgstr "Tid"
 
 #: includes/alarms.php
 #, php-format
@@ -1752,6 +1991,24 @@ msgid "Process Missing"
 msgstr "Process saknas"
 
 #: includes/summary.php
+#, fuzzy
+#| msgid "Process CPU and Memory"
+msgid "Process Memory Growth"
+msgstr "Processer och minnesanvändning"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Process Summary Statistics"
+msgid "Process Memory Sustained"
+msgstr "Processöversiktstatistik"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Memory Repeated"
+msgstr "Bevarande av processhistorik"
+
+#: includes/summary.php
 msgid "Device Reboot"
 msgstr "Enhet omstart"
 
@@ -1771,6 +2028,75 @@ msgstr "Regel gäller inte längre"
 #, php-format
 msgid "%s: %d of %d required \"%s\" processes running"
 msgstr "%s: %d av %d krävda \"%s\" processer kör"
+
+#: includes/watch.php
+msgid "Alerts are sent to Alarm Manager. Its alarm rules choose who is notified."
+msgstr ""
+
+#: includes/watch.php
+#, fuzzy
+#| msgid "Open Alarms"
+msgid "Open Alarm Rules"
+msgstr "Öppna larm"
+
+#: includes/watch.php
+#, php-format
+msgid "Alerts are emailed to %s, as Alarm Manager is not enabled."
+msgstr ""
+
+#: includes/watch.php
+msgid "Alerts are not sent anywhere. Enable the Alarm Manager plugin, or enter email addresses below or in the Host MIB settings."
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s is not running"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s was restarted"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s (largest of %d)"
+msgstr ""
+
+#: includes/watch.php
+#, fuzzy, php-format
+#| msgid "%d Processes"
+msgid "all %d %s processes"
+msgstr "%d processer"
+
+#: includes/watch.php
+#, php-format
+msgid "Compares the average at the start of the period with the average at its end. The rate is %s MB a day."
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "At this rate it reaches the limit of %d MB in about %d days."
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "memory of %s changed by %s%% in %s, from %s MB to %s MB"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "memory of %s is %s MB, limit %d MB for %s"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "memory of %s was over %d MB %d times in %s, now %s MB"
+msgstr ""
+
+#: includes/watch.php
+msgid "rule changed"
+msgstr ""
 
 #: includes/watch.php
 msgid "rule removed"
@@ -1925,6 +2251,14 @@ msgid "Alerting"
 msgstr "Aviseringar"
 
 #: setup.php
+msgid "Alert Email Addresses"
+msgstr ""
+
+#: setup.php
+msgid "Used only while the Alarm Manager plugin is not enabled: alarms are emailed to these addresses, separated by commas, with the mail settings of Cacti. Leave blank to send no email."
+msgstr ""
+
+#: setup.php
 msgid "CPU Warning Level (%)"
 msgstr "CPU-varningnivå (%)"
 
@@ -1991,6 +2325,68 @@ msgstr "Antal samlingar i rad som måste misslyckas innan ett larm aktiveras"
 #: setup.php
 msgid "How many collections in a row must fail before an alert is raised?"
 msgstr "Hur många samlingar i rad måste misslyckas innan ett larm aktiveras?"
+
+#: setup.php
+msgid "New watch rules start with this. The growth of a process over the growth period that raises an alarm. Leave blank to start new rules without it."
+msgstr ""
+
+#: setup.php
+msgid "Process Memory Growth (%)"
+msgstr ""
+
+#: setup.php
+msgid "New watch rules start with this. Growth of fewer MB raises no alarm, whatever the percentage."
+msgstr ""
+
+#: setup.php
+msgid "Process Memory Minimum Growth (MB)"
+msgstr ""
+
+#: setup.php
+msgid "New watch rules start with this. The time over which growth is measured, such as 14d. Use m for minutes, h for hours or d for days."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Process History Retention"
+msgid "Process Memory Growth Period"
+msgstr "Bevarande av processhistorik"
+
+#: setup.php
+msgid "New watch rules start with this. The memory of a process is left out for this long after it starts, such as 24h."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Warm-up"
+msgstr "Process namn"
+
+#: setup.php
+msgid "Growth compares the average over this time at the start of the period with that at its end, such as 1d, which evens out a daily cycle. At most half the period is used."
+msgstr ""
+
+#: setup.php
+msgid "Process Memory Averaging Time"
+msgstr ""
+
+#: setup.php
+msgid "After more missed collections in a row than this, the time a process has been over its limit starts again."
+msgstr ""
+
+#: setup.php
+msgid "Missed Process Collections Allowed"
+msgstr ""
+
+#: setup.php
+msgid "An open growth or sustained memory alarm recovers when the value is at or below this percentage of its limit, so that a value near the limit does not raise it again and again."
+msgstr ""
+
+#: setup.php
+#, fuzzy
+#| msgid "Memory Warning Level (%)"
+msgid "Process Memory Recovery Level (%)"
+msgstr "Minnesvarningnivå (%)"
 
 #: setup.php
 msgid "Host Auto Discovery Frequency"
@@ -2155,9 +2551,6 @@ msgstr "Väntelistor för värdar (MIB)"
 
 #~ msgid "Top"
 #~ msgstr "Topp"
-
-#~ msgid "Process Summary Statistics"
-#~ msgstr "Processöversiktstatistik"
 
 #, fuzzy
 #~ msgid "You must select at least one Host Type."

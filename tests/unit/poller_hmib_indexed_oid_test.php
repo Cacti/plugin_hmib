@@ -346,6 +346,17 @@ it('fails the process collection when only the name column comes back empty', fu
 	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
 });
 
+it('fails the performance collection when the memory column comes back empty', function () {
+	$tree = array('perfCPU' => '.1.3.6.1.2.1.25.5.1.1.1', 'perfMemory' => '.1.3.6.1.2.1.25.5.1.1.2');
+	$host = hmib_test_storage_host();
+
+	$GLOBALS['__walks'][$tree['perfCPU']] = array(array('oid' => $tree['perfCPU'] . '.1', 'value' => '1'));
+
+	// stored, the missing column would read as processes that use no memory
+	expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRunPerf'))->toBe('failed');
+	expect(hmib_test_table_writes())->toBe(array());
+});
+
 it('collects processes as before with every name, or with no rows at all', function (array $without, string $outcome) {
 	$host = hmib_test_storage_host();
 

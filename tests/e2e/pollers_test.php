@@ -38,6 +38,10 @@ const HMIB_E2E_POLLER_TABLES = array(
 	'plugin_hmib_hrProcessor',
 	'plugin_hmib_processes',
 	'plugin_hmib_collector_status',
+	'plugin_hmib_watch',
+	'plugin_hmib_watch_memory',
+	'plugin_hmib_watch_history',
+	'plugin_hmib_watch_breaches',
 );
 
 beforeEach(function () {
@@ -129,6 +133,39 @@ it('adds no graph and no association when neither template exists', function () 
 	expect($out)->toContain('DEBUG: Users Graph Template Not Set');
 	expect($out)->toContain('DEBUG: Processes Graph Template Not Set');
 	expect(hmib_e2e_host_graphs())->toBe(array());
+});
+
+/** A Device that runs nginx, and a rule that asks for its graphs. */
+function hmib_e2e_graph_rule() {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 1, 'Linux', '.1.3.6');
+	hmib_fx_process(9001, 1, 'nginx');
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (name, graph) VALUES ('nginx', 'on')");
+	hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('hmib_automation_frequency', '0'), ('hmib_watch_graphs_lastrun', '0')");
+}
+
+it('looks for missing process graphs hourly, also when graph automation is off', function () {
+	hmib_e2e_graph_rule();
+	$query = hmib_fx_template_row('snmp_query', 'fbe8833aa1f246bdc868e0a6d524e209', 'device_apps_dq');
+	hmib_test_sql('INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name, graph_template_id) VALUES (900001, ?, ?, ?, 900001)', array('hmibtest', $query, 'memory'));
+
+	try {
+		$first  = hmib_e2e_graphs(array('--debug'));
+		$second = hmib_e2e_graphs(array('--debug'));
+	} finally {
+		hmib_test_sql('DELETE FROM snmp_query_graph WHERE id = 900001');
+	}
+
+	expect($first)->toContain('Processing Watched Processes of Host[9001]')->toContain('Graph Automation is Disabled');
+	expect($second)->not->toContain('Watched Processes');
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM host_snmp_query WHERE host_id = 9001 AND snmp_query_id = ?', array($query))->fetchColumn())->toBe(1);
+});
+
+it('says in the log which package the process graphs need', function () {
+	hmib_e2e_graph_rule();
+	hmib_e2e_graphs(array('--debug'));
+
+	expect(file_get_contents(hmib_e2e_root() . '/log/cacti.log', false, null, $GLOBALS['__hmib_e2e_log_length']))->toContain('Host_Mib_Device_Level_Application_Stats.xml.gz');
 });
 
 it('does not add a graph for a device that is down or disabled', function () {
@@ -574,11 +611,15 @@ it('purges the rows of removed devices and keeps process history by default', fu
 	hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, description) VALUES (9005, 1, ?)', array('/'));
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun_last_seen (host_id, name, total_time, last_seen) VALUES
 		(9001, ?, 0, NOW()), (9001, ?, 0, NOW() - INTERVAL 400 DAY), (9005, ?, 0, NOW())', array('sshd', 'oldd', 'gone'));
+	hmib_test_sql('INSERT INTO plugin_hmib_watch_memory (rule_id, host_id, pids) VALUES (900001, 9005, 1)');
+	hmib_test_sql('INSERT INTO plugin_hmib_watch_history (rule_id, host_id, start) VALUES (900001, 9005, 1)');
+	hmib_test_sql('INSERT INTO plugin_hmib_watch_breaches (rule_id, host_id, time) VALUES (900001, 9005, 1)');
 	hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_autopurge', 'on'));
 
 	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M', '--force'), 120);
 
 	expect($run['out'])->toContain("Purging Host with ID '9005'");
+	expect(hmib_test_sql('SELECT (SELECT COUNT(*) FROM plugin_hmib_watch_memory) + (SELECT COUNT(*) FROM plugin_hmib_watch_history) + (SELECT COUNT(*) FROM plugin_hmib_watch_breaches)')->fetchColumn())->toBe(0);
 	expect(hmib_test_sql('SELECT host_id FROM plugin_hmib_hrSystem ORDER BY host_id')->fetchAll(PDO::FETCH_COLUMN))->toBe(array(9001));
 	expect(hmib_test_sql('SELECT DISTINCT host_id FROM plugin_hmib_hrSWRun')->fetchAll(PDO::FETCH_COLUMN))->toBe(array(9001));
 	expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrStorage')->fetchColumn())->toBe(0);

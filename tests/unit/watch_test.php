@@ -237,7 +237,7 @@ it('recovers alarms of rules that no longer apply to the Device, and of removed 
 	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
 	hmib_watch_rule_removed(7);
 
-	expect($closed)->toBe(array(array('process_missing', 5, '9'), array('process_missing', '7')));
+	expect($closed)->toBe(array(array('process_missing', 5, '9'), array('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', '7')));
 });
 
 it('sends one reboot occurrence when the process events report a reboot', function () {
@@ -272,4 +272,19 @@ it('sends one reboot occurrence when the process events report a reboot', functi
 	expect($events[0]['transition'])->toBe('occurrence');
 	expect($events[0]['severity'])->toBe('warning');
 	expect($events[0]['summary'])->toContain('appears to have rebooted');
+});
+
+it('says that alerts go to Alarm Manager, by email or nowhere', function () {
+	try {
+		$GLOBALS['__test_disabled_plugins'] = array();
+		expect(hmib_watch_notify_text('ops@example.com'))->toContain('sent to Alarm Manager')->toContain('alarmmanager_admin.php?section=rules')->not->toContain('emailed');
+
+		$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
+		$GLOBALS['__test_format_i18n']      = true;
+		expect(hmib_watch_notify_text('"<b>"@example.com,b@example.com'))->toContain('emailed to')->toContain(', b@example.com')->not->toContain('<b>');
+		expect(hmib_watch_notify_text(''))->toContain('not sent anywhere');
+	} finally {
+		$GLOBALS['__test_disabled_plugins'] = array();
+		unset($GLOBALS['__test_format_i18n']);
+	}
 });
