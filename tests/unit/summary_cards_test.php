@@ -141,7 +141,7 @@ it('renders every Fleet card body from the aggregates', function () {
 
 	expect(hmib_summary_card_body('overview', 202, array(3)))->toContain('ccTile ccTile--up')->toContain('8.00G');
 	expect(hmib_summary_card_body('utilization', 202, array(3)))->toContain('Swap %')->toContain('ccBulletRange--down');
-	expect(hmib_summary_card_body('status', 202, array(3)))->toContain('ccStackSeg ccStackSeg--down')->toContain('ccStackSeg--none');
+	expect(hmib_summary_card_body('status', 202, array(3)))->toContain('ccDonutSeg ccDonutSeg--down')->toContain('ccDonutSeg--none')->toContain('Recovering</span><span class="hmibPieValue">1 (17%)</span>');
 	expect(hmib_summary_card_body('storage', 202, array(3)))->toContain('1.00T')->toContain('1.00P');
 	expect(hmib_summary_card_body('uptime', 202, array(3)))->toContain('100:00:00');
 	expect(hmib_summary_card_body('ostypes', 202, array(3)))->toContain('&lt;b&gt;BSD&lt;/b&gt;')->toContain('stroke-dasharray="79.50 20.50"')->toContain('<span class="hmibPieValue">1 (20%)</span>');
@@ -272,9 +272,9 @@ it('cuts every Fleet card to a row budget and leaves the dashboard card whole', 
 	expect($utilization)->toContain('+3 more');
 	expect(substr_count(hmib_summary_card_body('utilization', 211, array(), 4), 'class="ccBullet"'))->toBe(4);
 
-	expect(hmib_summary_card_body('status', 211, array(), 1))->not->toContain('ccStackLegend');
-	expect(hmib_summary_card_body('status', 211, array(), 2))->toContain('ccStackLegend');
-	expect(hmib_summary_card_body('status', 211))->toContain('ccStackLegend');
+	// The pie needs its legend, so the four statuses stay however small the panel.
+	expect(substr_count(hmib_summary_card_body('status', 211, array(), 1), 'hmibPieRow'))->toBe(4);
+	expect(substr_count(hmib_summary_card_body('status', 211), 'hmibPieRow'))->toBe(4);
 
 	$storage = hmib_summary_card_body('storage', 211, array(), 3);
 
@@ -313,6 +313,13 @@ it('folds the smallest OS types into one Other slice: six slices at most, fewer 
 
 	// One OS type fills the circle, with no gap.
 	expect(hmib_summary_pie(array(array('name' => 'Linux', 'devices' => 3))))->toContain('stroke-dasharray="100.00 0.00"')->toContain('3 (100%)');
+
+	// So do all the Devices in one status: the empty ones are only in the legend.
+	$status = hmib_summary_pie(array(array('name' => 'Up', 'devices' => 3, 'tone' => 'up'), array('name' => 'Down', 'devices' => 0, 'tone' => 'down')));
+
+	expect($status)->toContain('class="ccDonutSeg ccDonutSeg--up"')->toContain('stroke-dasharray="100.00 0.00"')
+		->not->toContain('ccDonutSeg--down')
+		->toContain('ccStackChip ccStackChip--down')->toContain('Down</span><span class="hmibPieValue">0 (0%)</span>');
 });
 
 it('adds a card newer than a saved Fleet layout once, and keeps it removed after that', function () {
@@ -381,7 +388,7 @@ it('passes the selected sites to the card body and severity', function () {
 
 	$card = hmib_summary_render_card('status', 210, false, array(2));
 
-	expect($card)->toContain('data-severity="warn"')->toContain('ccStack');
+	expect($card)->toContain('data-severity="warn"')->toContain('hmibPie');
 	expect(hmib_summary_render_card('nope', 210))->toBe('');
 });
 

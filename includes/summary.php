@@ -368,17 +368,18 @@ function hmib_summary_card_meta(): array {
 
 /**
  * Render a pie chart of Device counts beside a legend of each slice's name,
- * count and share. The slices take the series colours in order, so pass six
- * at most, largest first.
+ * count and share. Slices take the series colours in order, so pass six at
+ * most, unless each has a severity 'tone' of its own ('up', 'warn', 'down'
+ * or 'none'). A slice of no Devices is only in the legend.
  *
- * @param array $slices The slices, each with a 'name' and a 'devices' count.
+ * @param array $slices The slices, each with a 'name', a 'devices' count and optionally a 'tone'.
  *
  * @return string The pie HTML.
  */
 function hmib_summary_pie(array $slices): string {
 	$total  = max(1, array_sum(array_column($slices, 'devices')));
 	// A gap between slices tells apart neighbours whose colours are close for colour-blind readers.
-	$gap    = cacti_sizeof($slices) > 1 ? 0.5 : 0.0;
+	$gap    = cacti_sizeof(array_filter(array_column($slices, 'devices'))) > 1 ? 0.5 : 0.0;
 	$offset = 0.0;
 	$arcs   = '';
 	$legend = '';
@@ -387,14 +388,14 @@ function hmib_summary_pie(array $slices): string {
 	foreach (array_values($slices) as $index => $slice) {
 		$count = (int) $slice['devices'];
 		$pct   = $count / $total * 100;
-		$tone  = 's' . ($index + 1);
-		$value = number_format_i18n($count, 0) . ' (' . number_format_i18n($pct, $pct < 10 ? 1 : 0) . '%)';
+		$tone  = $slice['tone'] ?? 's' . ($index + 1);
+		$value = number_format_i18n($count, 0) . ' (' . number_format_i18n($pct, $pct > 0 && $pct < 10 ? 1 : 0) . '%)';
 		$dash  = max(0.0, $pct - $gap);
 
 		$parts[] = $slice['name'] . ': ' . $value;
 
 		// A stroke as wide as the circle is across fills it: r 25 and width 50, set in hmib.css.
-		$arcs .= '<circle class="ccDonutSeg ccDonutSeg--' . $tone . '" cx="50" cy="50" r="25" fill="none" pathLength="100"'
+		$arcs .= $count === 0 ? '' : '<circle class="ccDonutSeg ccDonutSeg--' . $tone . '" cx="50" cy="50" r="25" fill="none" pathLength="100"'
 			. ' stroke-dasharray="' . number_format($dash, 2, '.', '') . ' ' . number_format(100 - $dash, 2, '.', '') . '"'
 			. ' stroke-dashoffset="' . number_format(-$offset, 2, '.', '') . '">'
 			. '<title>' . html_escape($slice['name'] . ': ' . $value) . '</title></circle>';
@@ -680,30 +681,13 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 			break;
 		case 'status':
-			$total = max(1, (int) $stats['devices']);
-			$segs  = [
-				['up', (int) $stats['up'], __('Up', 'hmib')],
-				['rec', (int) $stats['recovering'], __('Recovering', 'hmib')],
-				['down', (int) $stats['down'], __('Down', 'hmib')],
-				['dis', (int) $stats['disabled'], __('Disabled', 'hmib')]
-			];
-
-			print '<div class="ccStack">';
-			foreach ($segs as $seg) {
-				if ($seg[1] > 0) {
-					print '<div class="ccStackSeg ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '" style="width:' . number_format($seg[1] / $total * 100, 2, '.', '') . '%" title="' . html_escape($seg[2] . ': ' . $seg[1]) . '"></div>';
-				}
-			}
-			print '</div>';
-
-			// The legend is the first thing to go in a panel too short for it.
-			if ($rows === null || $rows >= 2) {
-				print '<div class="ccStackLegend">';
-				foreach ($segs as $seg) {
-					print '<span><span class="ccStackChip ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '"></span>' . html_escape($seg[2]) . ' ' . number_format_i18n($seg[1], 0) . '</span>';
-				}
-				print '</div>';
-			}
+			// Status colours, not series ones: the slices are states.
+			print hmib_summary_pie([
+				['name' => __('Up', 'hmib'),         'devices' => (int) $stats['up'],         'tone' => 'up'],
+				['name' => __('Recovering', 'hmib'), 'devices' => (int) $stats['recovering'], 'tone' => 'warn'],
+				['name' => __('Down', 'hmib'),       'devices' => (int) $stats['down'],       'tone' => 'down'],
+				['name' => __('Disabled', 'hmib'),   'devices' => (int) $stats['disabled'],   'tone' => 'none'],
+			]);
 
 			break;
 		case 'storage':

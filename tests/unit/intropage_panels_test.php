@@ -373,7 +373,7 @@ it('renders a panel\'s card for the user and the requested sites', function () {
 	expect($user_id)->toBe(7);
 	expect($panel['transient'])->toBeTrue();
 	expect($panel['alarm'])->toBe('red');
-	expect($panel['data'])->toContain('ccStack');
+	expect($panel['data'])->toContain('hmibPie');
 	expect($panel['data'])->not->toContain('ccCardHeader');
 	expect(strpos($panel['data'], hmib_intropage_css_link()))->toBe(0);
 	expect(substr_count($panel['data'], '<link '))->toBe(1);
