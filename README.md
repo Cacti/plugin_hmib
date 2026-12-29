@@ -833,6 +833,10 @@ after the process started.  It also shows '—' when it was measured more than
 three performance collections ago, as when the Device stopped answering, and
 while the performance collection is disabled.  A Poll Now within 30 seconds
 of the last measure keeps it, as Net-SNMP answers from a 30 second cache.
+That cache also makes a measure up to 30 seconds off: about 10% of the
+default 5 minute frequency, but up to half of a 1 minute one, where a busy
+single-threaded process can show well over 100% of one core.  Keep the
+performance frequency at 5 minutes or more when the figures must be exact.
 
 Memory and swap use are computed from the hrStorage rows of type RAM and
 virtual memory.  Memory use leaves out the 'Memory buffers' and 'Cached memory'
