@@ -124,9 +124,10 @@ it('stores system values with quotes and backslashes exactly as the device sent 
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem (host_id, sysName, sysDescr) VALUES (?, ?, ?)', array(9003, 'old', 'old'));
 
 	$GLOBALS['hrSystem'] = array(
-		'sysName'     => '.1.3.6.1.2.1.1.5.0',
-		'sysDescr'    => '.1.3.6.1.2.1.1.1.0',
-		'sysLocation' => '.1.3.6.1.2.1.1.6.0',
+		'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
+		'sysName'      => '.1.3.6.1.2.1.1.5.0',
+		'sysDescr'     => '.1.3.6.1.2.1.1.1.0',
+		'sysLocation'  => '.1.3.6.1.2.1.1.6.0',
 	);
 
 	$name     = "it's \\ a 'name'";

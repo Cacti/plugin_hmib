@@ -334,8 +334,9 @@ it('keeps the last success of the system collection when the MIB-II system group
 
 	// The part of the map hmib_config_arrays() sets; calling it would run the upgrade check.
 	$GLOBALS['hrSystem'] = array(
-		'processes' => '.1.3.6.1.2.1.25.1.6.0',
-		'sysName'   => '.1.3.6.1.2.1.1.5.0',
+		'processes'    => '.1.3.6.1.2.1.25.1.6.0',
+		'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
+		'sysName'      => '.1.3.6.1.2.1.1.5.0',
 	);
 
 	$host = array('id' => 6, 'description' => 'host six', 'hostname' => 'h6', 'snmp_community' => 'public', 'snmp_version' => 2,
