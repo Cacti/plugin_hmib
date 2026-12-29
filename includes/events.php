@@ -366,18 +366,28 @@ function hmib_process_event_duration(?int $seconds): string {
  * @return void
  */
 function hmib_software_events_setup(): void {
-	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWInstalled_events` (
-		`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-		`host_id` int(10) unsigned NOT NULL,
-		`name` varchar(255) NOT NULL default '',
-		`previous` varchar(255) NOT NULL default '',
-		`event` varchar(10) NOT NULL default '',
-		`time` timestamp NOT NULL default CURRENT_TIMESTAMP,
-		PRIMARY KEY (`id`),
-		INDEX `host_time` (`host_id`, `time`),
-		INDEX `time` (`time`))
-		ENGINE=InnoDB
-		COMMENT='Software installed, upgraded or removed on each Device';");
+	// Asked first, as api_plugin_db_table_create() compares the columns of an existing table on every call.
+	if (hmib_sync_table_exists('plugin_hmib_hrSWInstalled_events', false)) {
+		return;
+	}
+
+	api_plugin_db_table_create('hmib', 'plugin_hmib_hrSWInstalled_events', [
+		'columns' => [
+			['name' => 'id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'auto_increment' => true],
+			['name' => 'host_id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false],
+			['name' => 'name', 'type' => 'varchar(255)', 'NULL' => false, 'default' => ''],
+			['name' => 'previous', 'type' => 'varchar(255)', 'NULL' => false, 'default' => ''],
+			['name' => 'event', 'type' => 'varchar(10)', 'NULL' => false, 'default' => ''],
+			['name' => 'time', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP'],
+		],
+		'primary' => 'id',
+		'keys'    => [
+			['name' => 'host_time', 'columns' => ['host_id', 'time']],
+			['name' => 'time', 'columns' => ['time']],
+		],
+		'type'    => 'InnoDB',
+		'comment' => 'Software installed, upgraded or removed on each Device',
+	]);
 }
 
 /**

@@ -268,6 +268,20 @@ it('stores no software change when nothing changed or the installed software can
 	expect($GLOBALS['__test_db_calls'])->toBe(array());
 })->with(array('unchanged' => array(array(array('name' => 'bash_5.2-1_amd64'))), 'unreadable' => array(false)));
 
+it('creates the software change table through the plugin API, and leaves it alone once it is there', function () {
+	$GLOBALS['__test_created_tables'] = array();
+
+	hmib_software_events_setup();
+	expect($GLOBALS['__test_created_tables'])->toBe(array('plugin_hmib_hrSWInstalled_events'));
+
+	// Core would compare its columns on every poller run.
+	$GLOBALS['__test_created_tables'] = array();
+	hmib_test_mock_db('db_fetch_cell_prepared', 'SHOW TABLES', 'plugin_hmib_hrSWInstalled_events');
+
+	hmib_software_events_setup();
+	expect($GLOBALS['__test_created_tables'])->toBe(array());
+});
+
 it('labels every software change, in display order', function () {
 	expect(array_map(fn (array $type): string => $type['label'], hmib_software_event_types()))->toBe(array('installed' => 'Installed', 'upgraded' => 'Upgraded', 'removed' => 'Removed'));
 	expect(hmib_process_event_pill('removed', hmib_software_event_types()) . hmib_process_event_pill('stop'))
