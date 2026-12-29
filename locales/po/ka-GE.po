@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:48+0000\n"
+"POT-Creation-Date: 2026-12-29 22:35+0000\n"
 "PO-Revision-Date: 2026-12-26 12:11+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\n"
@@ -480,6 +480,32 @@ msgid "Devices"
 msgstr "მოწყობილობები"
 
 #: hmib.php
+msgid "Floppy Disk"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Hardware Devices"
+msgid "Hard Disk"
+msgstr "აპარატურული მოწყობილობები"
+
+#: hmib.php
+msgid "Optical Disk"
+msgstr ""
+
+#: hmib.php
+msgid "RAM Disk"
+msgstr ""
+
+#: hmib.php
+msgid "Fixed"
+msgstr ""
+
+#: hmib.php
+msgid "Removable"
+msgstr ""
+
+#: hmib.php
 msgid "No Hardware Found"
 msgstr "აპარატურა აღმოჩენილი არაა"
 
@@ -490,6 +516,20 @@ msgstr "დააწკაპუნეთ ამ სტატუსით გა
 #: hmib.php
 msgid "Storage Inventory"
 msgstr "საცავის ინვენტარი"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process"
+msgid "Access"
+msgstr "პროცესი"
+
+#: hmib.php
+msgid "Read-only"
+msgstr ""
+
+#: hmib.php
+msgid "Read-write"
+msgstr ""
 
 #: hmib.php includes/summary.php
 msgid "Volumes"
@@ -502,6 +542,12 @@ msgstr "საცავის აღწერა"
 #: hmib.php
 msgid "Storage Type"
 msgstr "საცავის ტიპი"
+
+#: hmib.php
+#, fuzzy
+#| msgid "System"
+msgid "Filesystem"
+msgstr "სისტემა"
 
 #: hmib.php
 msgid "Percent Used"
@@ -518,6 +564,11 @@ msgstr "სულ (მბ)"
 #: hmib.php
 msgid "Alloc (KB)"
 msgstr "გამოყ (კბ)"
+
+#: hmib.php
+#, php-format
+msgid "Read-only since %s"
+msgstr ""
 
 #: hmib.php
 msgid "No Storage Devices Found"
@@ -2144,6 +2195,20 @@ msgstr ""
 
 #: includes/alarms.php
 #, php-format
+msgid "%s: %s is writable again"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: %s turned read-only"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
 msgid "Storage %s"
 msgstr "საცავი %s"
 
@@ -2509,6 +2574,10 @@ msgstr "მოწყობილობა %d"
 #| msgid "Collection"
 msgid "Collection Failed"
 msgstr "კოლექცია"
+
+#: includes/summary.php
+msgid "Read-only Filesystem"
+msgstr ""
 
 #: includes/summary.php
 msgid "Info"
