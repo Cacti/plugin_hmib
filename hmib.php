@@ -1459,7 +1459,11 @@ function hmib_running(): void {
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
 		ON hrst.id=hrs.host_type";
 
-	// The restarts are counted once per Device and name, so the join adds no rows.
+	// The restarts are counted once per Device and name, so the join adds no rows,
+	// and of the chosen Device only, as its index then skips the rest of the fleet.
+	$ev_where  = get_request_var('device') != '-1' ? 'AND host_id = ?' : '';
+	$ev_params = $ev_where !== '' ? [get_request_var('device')] : [];
+
 	$rows = db_fetch_assoc_prepared("SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
 		" . hmib_running_cpu_sql() . " AS cpu_pct,
 		IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, NULL) AS mem_pct,
@@ -1471,13 +1475,14 @@ function hmib_running(): void {
 			FROM plugin_hmib_hrSWRun_events
 			WHERE event IN ('restart', 'stop')
 			AND time > NOW() - INTERVAL 7 DAY
+			$ev_where
 			GROUP BY host_id, name
 		) AS ev
 		ON ev.host_id = hrswr.host_id
 		AND ev.name = hrswr.name
 		$sql_where
 		$sql_order
-		$sql_limit", array_merge([hmib_running_cpu_param()], $sql_params));
+		$sql_limit", array_merge([hmib_running_cpu_param()], $ev_params, $sql_params));
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 

@@ -200,6 +200,17 @@ it('counts the restarts and stops of the last 7 days and links them to the proce
 	expect($page['html'])->toMatch("/action=events&reset=1&device=9001&process=alphad&range=7&view=events'>2<\/a>/");
 });
 
+it('counts the restarts of the chosen Device only, also when the list shows every Device', function () {
+	hmib_fx_event(9001, 'alphad', 'restart', 60);
+	hmib_fx_event(9002, 'alphad', 'restart', 60);
+	hmib_fx_event(9002, 'alphad', 'stop', 120);
+
+	$link = "/action=events&reset=1&device=9001&process=alphad&range=7&view=events'>1<\\/a>/";
+
+	expect(hmib_e2e_running()['html'])->toMatch($link);
+	expect(hmib_e2e_running('&device=-1')['html'])->toMatch($link);
+});
+
 it('escapes the process name in the restarts link', function () {
 	hmib_fx_process(9001, 3, "a'b&c<d>");
 	hmib_fx_event(9001, "a'b&c<d>", 'restart', 60);
