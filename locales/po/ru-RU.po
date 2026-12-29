@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 02:09+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Russian <https://translate.cacti.net/projects/cacti/hmib/ru/>\n"
@@ -90,7 +90,7 @@ msgstr "Все"
 msgid "OS Type"
 msgstr "Тип ОС"
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/summary.php
 msgid "Device"
 msgstr "Устройство"
 
@@ -154,7 +154,7 @@ msgstr "Записи"
 msgid "Hostname"
 msgstr "Имя хоста"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Restarts"
 msgstr ""
 
@@ -340,13 +340,13 @@ msgstr "Путь"
 msgid "Parameters"
 msgstr "Параметры"
 
-#: hmib.php includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
 #: hmib.php
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -361,14 +361,14 @@ msgid "Mem %"
 msgstr ""
 
 #: hmib.php
+msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
+msgstr ""
+
+#: hmib.php
 #, fuzzy
 #| msgid "Use Time (d:h:m)"
 msgid "Running Time (d:h:m)"
 msgstr "Использовать время (d:h:m)"
-
-#: hmib.php
-msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
-msgstr ""
 
 #: hmib.php
 msgid "Restarts (7d)"
@@ -839,6 +839,10 @@ msgstr "История использования процессов"
 msgid "Open Alarms"
 msgstr ""
 
+#: hmib.php includes/summary.php
+msgid "Recently Restarted Processes"
+msgstr ""
+
 #: hmib.php
 msgid "Hardware Devices"
 msgstr "Аппаратные устройства"
@@ -864,6 +868,18 @@ msgstr ""
 #| msgid "No running processes recorded."
 msgid "No long-running process has started, stopped or restarted."
 msgstr "Запущенные процессы не записаны."
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Restart"
+msgstr "Последнее посещение"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "No process statistics recorded."
+msgid "No process restarted in the last 24 hours."
+msgstr "Статистика процессов не записана."
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -898,6 +914,12 @@ msgid "System Time"
 msgstr "Системное время"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "Параметры"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "Нет данных о процессоре."
 
@@ -926,6 +948,18 @@ msgstr "Нет данных о сеансах."
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "Пользователи в системе"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s Мб"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "Название процесса"
 
 #: hmib.php
 msgid "Maximum Processes"
@@ -2372,6 +2406,12 @@ msgstr "Общая емкость"
 #: includes/summary.php
 msgid "No OS types recorded."
 msgstr "Типы ОС не записаны."
+
+#: includes/summary.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types"
+msgid "Other (%s OS Types)"
+msgstr "Типы ОС MIB хоста"
 
 #: includes/summary.php
 msgid "Max CPU (s)"

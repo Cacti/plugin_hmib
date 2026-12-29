@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: hmib on cacti 1.1.34\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 02:09+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-26 01:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://translate.cacti.net/projects/cacti/hmib/zh_Hans/>\n"
@@ -90,7 +90,7 @@ msgstr "所有"
 msgid "OS Type"
 msgstr "OS类型"
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/summary.php
 msgid "Device"
 msgstr "设备"
 
@@ -154,7 +154,7 @@ msgstr "条目"
 msgid "Hostname"
 msgstr "主机名"
 
-#: hmib.php
+#: hmib.php includes/summary.php
 msgid "Restarts"
 msgstr ""
 
@@ -340,13 +340,13 @@ msgstr "路径"
 msgid "Parameters"
 msgstr "参数"
 
-#: hmib.php includes/summary.php
-msgid "CPU %"
-msgstr "CPU %"
-
 #: hmib.php
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
+
+#: hmib.php includes/summary.php
+msgid "CPU %"
+msgstr "CPU %"
 
 #: hmib.php
 msgid "CPU (Hrs)"
@@ -361,14 +361,14 @@ msgid "Mem %"
 msgstr ""
 
 #: hmib.php
+msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
+msgstr ""
+
+#: hmib.php
 #, fuzzy
 #| msgid "Use Time (d:h:m)"
 msgid "Running Time (d:h:m)"
 msgstr "使用时间 (d:h:m)"
-
-#: hmib.php
-msgid "How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then."
-msgstr ""
 
 #: hmib.php
 msgid "Restarts (7d)"
@@ -839,6 +839,10 @@ msgstr "进程使用历史"
 msgid "Open Alarms"
 msgstr ""
 
+#: hmib.php includes/summary.php
+msgid "Recently Restarted Processes"
+msgstr ""
+
 #: hmib.php
 msgid "Hardware Devices"
 msgstr "硬件设备"
@@ -864,6 +868,18 @@ msgstr ""
 #| msgid "No running processes recorded."
 msgid "No long-running process has started, stopped or restarted."
 msgstr "未记录正在运行的进程。"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Restart"
+msgstr "最后一次露面"
+
+#: hmib.php includes/summary.php
+#, fuzzy
+#| msgid "No process statistics recorded."
+msgid "No process restarted in the last 24 hours."
+msgstr "未记录进程统计信息。"
 
 #: hmib.php
 msgid "No system information has been collected for this device yet."
@@ -898,6 +914,12 @@ msgid "System Time"
 msgstr "系统时间"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "参数"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "无可用处理器数据。"
 
@@ -926,6 +948,18 @@ msgstr "没有可用的会话数据。"
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "已登录用户"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s MB"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "进程名称"
 
 #: hmib.php
 msgid "Maximum Processes"
@@ -2372,6 +2406,12 @@ msgstr "总容量"
 #: includes/summary.php
 msgid "No OS types recorded."
 msgstr "未记录操作系统类型。"
+
+#: includes/summary.php
+#, fuzzy, php-format
+#| msgid "Host MIB OS Types"
+msgid "Other (%s OS Types)"
+msgstr "主机MIB OS类型"
 
 #: includes/summary.php
 msgid "Max CPU (s)"

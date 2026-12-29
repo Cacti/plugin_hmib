@@ -117,9 +117,28 @@ it('renders a dashboard page with its expected markup', function (string $url, a
 	),
 	'fleet cards with data' => array(
 		'hmib.php?action=summary_dashboard&header=false&ostype=-1',
-		array('ccGrid', 'ccTile', 'ccBullet', 'ccStack', 'ccDistRow', 'ccMiniBar'),
+		array('ccGrid', 'ccTile', 'ccBullet', 'ccStack', 'hmibPie', 'ccMiniBar'),
 	),
 ));
+
+it('shows the time, boot parameters and process table use a Device reports, and Unknown for a time it does not', function () {
+	hmib_test_sql("UPDATE plugin_hmib_hrSystem SET date = '2026-03-30 01:57:28', initLoadParams = 'BOOT_IMAGE=/vmlinuz quiet <b>' WHERE host_id = 9101");
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=dashboard&header=false&device=9101');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain('<tr><th>System Time</th><td>2026-03-30 01:57:28</td></tr>');
+	expect($page['body'])->toContain('<tr><th>Boot Parameters</th><td>BOOT_IMAGE=/vmlinuz quiet &lt;b&gt;</td></tr>');
+	expect($page['body'])->toContain('<tr><th>Process Table</th><td>120 of 512 (23.4%)</td></tr>');
+
+	// No time, no boot parameters and no process limit.
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=dashboard&header=false&device=9102');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain('<tr><th>System Time</th><td>Unknown</td></tr>');
+	expect($page['body'])->not->toContain('Boot Parameters');
+	expect($page['body'])->not->toContain('Process Table');
+});
 
 it('renders a single card expanded over AJAX', function (string $path, array $fields, string $card) {
 	$json = hmib_dash_card($path, $fields);
@@ -131,6 +150,26 @@ it('renders a single card expanded over AJAX', function (string $path, array $fi
 	'device card' => array('hmib.php?action=dashboard_card', array('device' => 9101, 'card' => 'processors', 'expanded' => '1'), 'processors'),
 	'fleet card'  => array('hmib.php?action=summary_card', array('ostype' => -1, 'card' => 'top_memory', 'expanded' => '1'), 'top_memory'),
 ));
+
+it('adds a Fleet card released since the layout was saved once, and keeps it removed after that', function () {
+	$user   = (int) hmib_test_sql('SELECT id FROM user_auth WHERE username = ?', array('hmibe2eadmin'))->fetchColumn();
+	$layout = json_encode(array('order' => array('overview', 'ostypes'), 'expanded' => array()));
+	$page   = fn () => hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_dashboard&header=false&ostype=-1')['body'];
+
+	// A layout saved before Fleet layouts recorded the cards the user had seen.
+	hmib_test_sql('REPLACE INTO settings_user (user_id, name, value) VALUES (?, ?, ?)', array($user, 'hmib_summary_layout', $layout));
+
+	try {
+		expect($page())->toContain('data-card="restarts"');
+
+		$saved = hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_layout', array('layout' => $layout));
+
+		expect(json_decode($saved['body'], true))->toBe(array('ok' => true));
+		expect($page())->not->toContain('data-card="restarts"');
+	} finally {
+		hmib_test_sql('DELETE FROM settings_user WHERE user_id = ? AND name = ?', array($user, 'hmib_summary_layout'));
+	}
+});
 
 it('ranks the Top Processes card by current CPU and leaves out kernel threads', function () {
 	// rich-host has 2 processors: 151% of one core is 75.5% of the host.

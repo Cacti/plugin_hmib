@@ -189,7 +189,7 @@ it('leaves the hidden Device out of the Fleet aggregates', function () {
 	expect($overview['html'])->toMatch('/<span class="ccTileValue">1<\/span><span class="ccTileLabel">Devices<\/span>/');
 	expect($top['html'])->toContain('shownproc');
 	expect($top['html'])->not->toContain('hiddenproc');
-	expect($types['html'])->toContain('<span class="ccDistValue">1</span>');
+	expect($types['html'])->toContain('<span class="hmibPieValue">1 (100%)</span>');
 	expect($storage['html'])->toMatch('/Volumes<\/th><td>1</');
 });
 

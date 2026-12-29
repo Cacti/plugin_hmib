@@ -48,7 +48,7 @@ function hmib_tables_create(): void {
 		`index` int(10) unsigned NOT NULL,
 		`name` varchar(255) NOT NULL default '',
 		`type` int(10) unsigned NOT NULL default '1',
-		`date` timestamp NOT NULL default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP,
+		`date` timestamp NULL default NULL,
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `name` (`name`),
@@ -120,7 +120,7 @@ function hmib_tables_create(): void {
 		`host_type` int(10) unsigned NOT NULL default '0',
 		`host_status` int(10) unsigned NOT NULL default '0',
 		`uptime` int(10) unsigned NOT NULL default '0',
-		`date` timestamp NOT NULL default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP,
+		`date` timestamp NULL default NULL,
 		`initLoadDevice` int(10) unsigned NOT NULL default '0',
 		`initLoadParams` varchar(255) NOT NULL default '',
 		`users` int(10) unsigned NOT NULL default '0',
@@ -184,6 +184,7 @@ function hmib_tables_create(): void {
 	hmib_hrsystem_setup();
 	// A remote's local tables come from here, not from the upgrade.
 	hmib_hrswrun_index_setup();
+	hmib_date_columns_setup();
 }
 
 /**
@@ -373,6 +374,53 @@ function hmib_filesystems_setup(): void {
 
 	foreach (['ifIndex' => 'int(10) unsigned', 'diskMedia' => 'tinyint(3) unsigned', 'diskRemovable' => 'tinyint(3) unsigned', 'diskCapacity' => 'int(10) unsigned'] as $column => $type) {
 		api_plugin_db_add_column('hmib', 'plugin_hmib_hrDevices', ['name' => $column, 'type' => $type, 'NULL' => false, 'default' => '0']);
+	}
+}
+
+/**
+ * Lets the times an agent reports be unknown, and keeps them when their row is
+ * written again. Older versions gave them CURRENT_TIMESTAMP, so every write of
+ * a row, and a time the agent did not know, replaced them with the time of the
+ * write. Called on install, upgrade and every collection.
+ *
+ * @return void
+ */
+function hmib_date_columns_setup(): void {
+	foreach (['plugin_hmib_hrSystem', 'plugin_hmib_hrSWInstalled'] as $table) {
+		// Asked directly, as core caches what it knows of a table's columns.
+		$column = db_fetch_row("SHOW COLUMNS FROM `$table` WHERE Field = 'date'");
+
+		if (($column['Null'] ?? '') === 'NO') {
+			db_execute("ALTER TABLE `$table` MODIFY `date` timestamp NULL default NULL");
+		}
+	}
+}
+
+/**
+ * Runs a statement that stores Unix times with FROM_UNIXTIME() in a UTC
+ * session. In a time zone with summer time, the hour the clocks go back gives
+ * one wall time to two Unix times, and MySQL and MariaDB before 11.8 store the
+ * first for both. The session gets its time zone back afterwards.
+ *
+ * @param string $sql    The statement.
+ * @param array  $params Its bound values.
+ *
+ * @return bool Whether it ran.
+ */
+function hmib_db_execute_utc(string $sql, array $params): bool {
+	$zone = db_fetch_cell('SELECT @@session.time_zone');
+
+	// Without the time zone to go back to, the session keeps its own.
+	if ($zone) {
+		db_execute("SET time_zone = '+00:00'");
+	}
+
+	try {
+		return (bool) db_execute_prepared($sql, $params);
+	} finally {
+		if ($zone) {
+			db_execute_prepared('SET time_zone = ?', [$zone]);
+		}
 	}
 }
 

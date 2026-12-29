@@ -1478,6 +1478,25 @@ it('tells process names apart that the database takes for one', function (string
 	'the same 64 bytes' => array('x' . str_repeat('é', 32) . 'A', 'x' . str_repeat('é', 32) . 'B', array(substr('x' . str_repeat('é', 32), 0, 64))),
 ))->with(array('connected' => false, 'cut off' => true));
 
+it('converts a remote\'s own time column and, on every run, main\'s', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$null = fn (PDO $server): string => hmib_test_rows_on($server, "SHOW COLUMNS FROM plugin_hmib_hrSystem WHERE Field = 'date'")[0]['Null'];
+
+	foreach (array($main, $local) as $server) {
+		$server->exec('ALTER TABLE plugin_hmib_hrSystem MODIFY `date` timestamp NOT NULL default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP');
+	}
+
+	// A remote's own tables, on every run while it collects.
+	hmib_remote_tables();
+	expect($null($local))->toBe('YES');
+	expect($null($main))->toBe('NO');
+
+	// Main's, on every run of any poller, whatever version is installed.
+	$GLOBALS['__test_disabled_plugins'] = array('thold');
+	hmib_test_connected_run($main);
+	expect($null($main))->toBe('YES');
+});
+
 it('converts a process state table with the names as text, and keeps its rows', function () {
 	[$main, $local] = hmib_test_state_servers();
 	$type = fn (PDO $server): string => hmib_test_rows_on($server, "SHOW COLUMNS FROM plugin_hmib_hrSWRun_state WHERE Field = 'name'")[0]['Type'];
