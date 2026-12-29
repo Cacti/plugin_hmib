@@ -370,7 +370,8 @@ function hmib_summary_card_meta(): array {
  * Render a pie chart of Device counts beside a legend of each slice's name,
  * count and share. Slices take the series colours in order, so pass six at
  * most, unless each has a severity 'tone' of its own ('up', 'warn', 'down'
- * or 'none'). A slice of no Devices is only in the legend.
+ * or 'none'). A slice of no Devices is only in the legend; any other is drawn
+ * at 1% of the circle or more, taken from the largest slice.
  *
  * @param array $slices The slices, each with a 'name', a 'devices' count and optionally a 'tone'.
  *
@@ -380,6 +381,13 @@ function hmib_summary_pie(array $slices): string {
 	$total  = max(1, array_sum(array_column($slices, 'devices')));
 	// A gap between slices tells apart neighbours whose colours are close for colour-blind readers.
 	$gap    = cacti_sizeof(array_filter(array_column($slices, 'devices'))) > 1 ? 0.5 : 0.0;
+	// Each slice of a Device or more shows, at 1% of the circle or more, taken from the largest.
+	$shares = array_map(fn ($devices): float => (int) $devices > 0 ? max((int) $devices / $total * 100, 1.0) : 0.0, array_column(array_values($slices), 'devices'));
+
+	if (cacti_sizeof($shares)) {
+		$shares[array_search(max($shares), $shares, true)] -= max(0.0, array_sum($shares) - 100);
+	}
+
 	$offset = 0.0;
 	$arcs   = '';
 	$legend = '';
@@ -390,7 +398,7 @@ function hmib_summary_pie(array $slices): string {
 		$pct   = $count / $total * 100;
 		$tone  = $slice['tone'] ?? 's' . ($index + 1);
 		$value = number_format_i18n($count, 0) . ' (' . number_format_i18n($pct, $pct > 0 && $pct < 10 ? 1 : 0) . '%)';
-		$dash  = max(0.0, $pct - $gap);
+		$dash  = $shares[$index] - min($gap, $shares[$index] / 2);
 
 		$parts[] = $slice['name'] . ': ' . $value;
 
@@ -406,7 +414,7 @@ function hmib_summary_pie(array $slices): string {
 			. '<span class="hmibPieValue">' . html_escape($value) . '</span>'
 			. '</div>';
 
-		$offset += $pct;
+		$offset += $shares[$index];
 	}
 
 	return '<div class="hmibPie">'
@@ -838,13 +846,14 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 			$where .= hmib_summary_site_sql($sites, 'ev.host_id', $params);
 
 			// MariaDB's ONLY_FULL_GROUP_BY wants the description grouped, though the host id fixes it.
-			$restarts = db_fetch_assoc_prepared("SELECT h.description, ev.name, COUNT(*) AS restarts, MAX(ev.time) AS last_restart
+			// The name is grouped by its bytes: the collation would merge names that differ only in case.
+			$restarts = db_fetch_assoc_prepared("SELECT h.description, MIN(ev.name) AS name, COUNT(*) AS restarts, MAX(ev.time) AS last_restart
 				FROM plugin_hmib_hrSWRun_events AS ev
 				INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = ev.host_id
 				INNER JOIN host AS h ON h.id = ev.host_id
 				WHERE ev.event = 'restart' AND ev.time >= NOW() - INTERVAL 1 DAY $where
-				GROUP BY ev.host_id, h.description, ev.name
-				ORDER BY last_restart DESC, h.description, ev.name
+				GROUP BY ev.host_id, h.description, BINARY ev.name
+				ORDER BY last_restart DESC, h.description, name
 				LIMIT 30", $params);
 
 			print '<table class="hmibDashTable"><thead><tr>'

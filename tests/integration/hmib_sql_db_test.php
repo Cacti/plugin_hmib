@@ -286,12 +286,15 @@ it('lists only the restarts of the last 24 hours of the Device on the Recently R
 	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun_events (host_id, name, event, time) VALUES
 		(9001, 'sshd', 'restart', NOW() - INTERVAL 3 HOUR),
 		(9001, 'sshd', 'restart', NOW() - INTERVAL 1 HOUR),
+		(9001, 'SSHD', 'restart', NOW() - INTERVAL 2 HOUR),
 		(9001, 'cron', 'restart', NOW() - INTERVAL 2 DAY),
 		(9001, 'httpd', 'stop', NOW() - INTERVAL 1 HOUR),
 		(9002, 'nginx', 'restart', NOW() - INTERVAL 1 HOUR)");
 
+	// Names that differ only in case are two processes, though the collation compares them equal.
 	expect(hmib_dashboard_card_body('restarts', 9001))
 		->toContain('<td>sshd</td><td class="hmibDashNum" data-sort-value="2">2</td>')
+		->toContain('<td>SSHD</td><td class="hmibDashNum" data-sort-value="1">1</td>')
 		->not->toContain('cron')
 		->not->toContain('httpd')
 		->not->toContain('nginx');
@@ -309,6 +312,7 @@ it('lists the restarts of the last 24 hours of the Devices of the OS type on the
 	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun_events (host_id, name, event, time) VALUES
 		(9001, 'sshd', 'restart', NOW() - INTERVAL 3 HOUR),
 		(9001, 'sshd', 'restart', NOW() - INTERVAL 1 HOUR),
+		(9001, 'SSHD', 'restart', NOW() - INTERVAL 4 HOUR),
 		(9002, 'cron', 'restart', NOW() - INTERVAL 2 HOUR),
 		(9002, 'old', 'restart', NOW() - INTERVAL 2 DAY),
 		(9001, 'httpd', 'stop', NOW() - INTERVAL 1 HOUR),
@@ -317,6 +321,7 @@ it('lists the restarts of the last 24 hours of the Devices of the OS type on the
 	$html = hmib_summary_card_body('restarts', 9001);
 
 	expect($html)->toContain('<td>alpha</td><td>sshd</td><td class="hmibDashNum" data-sort-value="2">2</td>')
+		->toContain('<td>alpha</td><td>SSHD</td><td class="hmibDashNum" data-sort-value="1">1</td>')
 		->toContain('<td>beta</td><td>cron</td>')
 		->not->toContain('old')
 		->not->toContain('httpd')
@@ -326,7 +331,7 @@ it('lists the restarts of the last 24 hours of the Devices of the OS type on the
 	// An Intropage panel of two rows: the header and the more line leave none, so one row is kept.
 	$panel = hmib_summary_card_body('restarts', 9001, array(), 2);
 
-	expect($panel)->toContain('sshd')->not->toContain('cron')->toContain('+1 more');
+	expect($panel)->toContain('sshd')->not->toContain('cron')->toContain('+2 more');
 })->with('sql modes');
 
 it('keeps the last success of the system collection when the MIB-II system group comes back empty', function (string $mode) {

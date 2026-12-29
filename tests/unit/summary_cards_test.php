@@ -314,6 +314,14 @@ it('folds the smallest OS types into one Other slice: six slices at most, fewer 
 	// One OS type fills the circle, with no gap.
 	expect(hmib_summary_pie(array(array('name' => 'Linux', 'devices' => 3))))->toContain('stroke-dasharray="100.00 0.00"')->toContain('3 (100%)');
 
+	// One Device Down in a thousand still shows, at 1% of the circle taken from
+	// the largest slice, with half of it for the gap. The legend keeps its share.
+	$down = hmib_summary_pie(array(array('name' => 'Up', 'devices' => 999, 'tone' => 'up'), array('name' => 'Down', 'devices' => 1, 'tone' => 'down')));
+
+	expect($down)->toContain('stroke-dasharray="98.50 1.50" stroke-dashoffset="0.00"')
+		->toContain('stroke-dasharray="0.50 99.50" stroke-dashoffset="-99.00"')
+		->toContain('Down</span><span class="hmibPieValue">1 (0.1%)</span>');
+
 	// So do all the Devices in one status: the empty ones are only in the legend.
 	$status = hmib_summary_pie(array(array('name' => 'Up', 'devices' => 3, 'tone' => 'up'), array('name' => 'Down', 'devices' => 0, 'tone' => 'down')));
 

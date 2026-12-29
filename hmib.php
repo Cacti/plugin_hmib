@@ -4507,12 +4507,13 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 
 			break;
 		case 'restarts':
-			$restarts = db_fetch_assoc_prepared("SELECT name, COUNT(*) AS restarts, MAX(time) AS last_restart
+			// Grouped by the bytes: the collation would merge names that differ only in case.
+			$restarts = db_fetch_assoc_prepared("SELECT MIN(name) AS name, COUNT(*) AS restarts, MAX(time) AS last_restart
 				FROM plugin_hmib_hrSWRun_events
 				WHERE host_id = ?
 				AND event = 'restart'
 				AND time >= NOW() - INTERVAL 1 DAY
-				GROUP BY name
+				GROUP BY BINARY name
 				ORDER BY last_restart DESC, name",
 				[$host_id]);
 
