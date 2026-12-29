@@ -4727,29 +4727,33 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 
 			break;
 		case 'processes':
-			$processes = db_fetch_assoc_prepared("SELECT name, perfCPU, perfMemory, status
-				FROM plugin_hmib_hrSWRun
-				WHERE host_id = ? AND name != '' AND name != 'System Idle Process'
-				ORDER BY perfCPU DESC
+			// Busiest now first, as the Running Processes view; kernel threads left out.
+			$processes = db_fetch_assoc_prepared("SELECT hrswr.name, hrswr.perfMemory, hrswr.status,
+				hrswr.cpu_percent / GREATEST(hrs.numCpus, 1) AS cpu_pct
+				FROM plugin_hmib_hrSWRun AS hrswr
+				LEFT JOIN plugin_hmib_hrSystem AS hrs
+				ON hrs.host_id = hrswr.host_id
+				WHERE hrswr.host_id = ? AND hrswr.name != '' AND hrswr.name != 'System Idle Process'
+				AND hrswr.type NOT IN (2, 3)
+				ORDER BY cpu_pct DESC, hrswr.perfMemory DESC
 				LIMIT 30",
 				[$host_id]);
 
 			print '<table class="hmibDashTable"><thead><tr>'
 				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
-				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('CPU (s)', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('CPU %', 'hmib') . '</th>'
 				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('Memory', 'hmib') . '</th>'
 				. '</tr></thead><tbody>';
 
 			if (cacti_sizeof($processes)) {
 				foreach ($processes as $process) {
-					// hrSWRunPerfCPU is centiseconds of CPU consumed; convert to seconds.
-					$cpu_seconds = (int) round((float) $process['perfCPU'] / 100);
+					$cpu_pct = $process['cpu_pct'] === null ? null : (float) $process['cpu_pct'];
 					// hrSWRunPerfMem is reported in KBytes.
 					$mem_bytes = (float) $process['perfMemory'] * 1024;
 
 					print '<tr>'
 						. '<td>' . html_escape($process['name']) . '</td>'
-						. '<td class="hmibDashNum" data-sort-value="' . $cpu_seconds . '">' . number_format_i18n($cpu_seconds, 0) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . ($cpu_pct ?? -1) . '">' . ($cpu_pct === null ? '—' : number_format_i18n($cpu_pct, 1)) . '</td>'
 						. '<td class="hmibDashNum" data-sort-value="' . $mem_bytes . '">' . hmib_memory($mem_bytes) . '</td>'
 						. '</tr>';
 				}
