@@ -41,6 +41,7 @@ it('creates every table the plugin owns', function () {
 		'plugin_hmib_hrSWInstalled',
 		'plugin_hmib_hrProcessor',
 		'plugin_hmib_hrStorage',
+		'plugin_hmib_hrFS',
 		'plugin_hmib_hrSWRun',
 		'plugin_hmib_hrSWRun_last_seen',
 		'plugin_hmib_hrSystem',
@@ -85,10 +86,10 @@ it('adds the event id and email of the alarm outbox, the poller of the process t
 	hmib_setup_table();
 
 	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))
-		->toBe(array('event_id', 'email', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
+		->toBe(array('ifIndex', 'diskMedia', 'diskRemovable', 'diskCapacity', 'event_id', 'email', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
 		'sustained_severity', 'repeated_mb', 'repeated_count', 'repeated_window', 'repeated_severity', 'graph', 'notify', 'email',
 		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'poller_id', 'hrDevices_freq', 'hrSWRun_freq', 'hrSWRunPerf_freq', 'hrSWInstalled_freq', 'hrStorage_freq', 'hrProcessor_freq', 'hrMemorySize', 'first_seen', 'cpu_percent', 'perf_time'));
-	expect(array_values(array_unique(array_slice(array_column($GLOBALS['__test_added_columns'], 0), 0, 29))))->toBe(array('plugin_hmib_alarm_outbox', 'plugin_hmib_watch', 'plugin_hmib_processes'));
+	expect(array_values(array_unique(array_slice(array_column($GLOBALS['__test_added_columns'], 0), 0, 33))))->toBe(array('plugin_hmib_hrDevices', 'plugin_hmib_alarm_outbox', 'plugin_hmib_watch', 'plugin_hmib_processes'));
 });
 
 /**

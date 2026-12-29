@@ -13,6 +13,9 @@
  * The SNMP walks answer from $GLOBALS['__walks'], keyed by OID.
  */
 
+// The collectors note what a cut-off run changed.
+require_once __DIR__ . '/../../includes/remote_sync.php';
+
 if (!function_exists('debug')) {
 	function debug($message) {
 	}
@@ -29,7 +32,8 @@ if (!function_exists('array_rekey')) {
 if (!function_exists('db_get_table_column_types')) {
 	function db_get_table_column_types($table) {
 		// The first file loaded defines it for all: tests/integration/hmib_sql_db_test.php needs name and the performance columns.
-		return array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'), 'perfCPU' => array('type' => 'int(10) unsigned'), 'perfMemory' => array('type' => 'int(10) unsigned'));
+		// A test that needs a table's own columns sets them in $GLOBALS['__test_column_types'].
+		return $GLOBALS['__test_column_types'][$table] ?? array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'), 'perfCPU' => array('type' => 'int(10) unsigned'), 'perfMemory' => array('type' => 'int(10) unsigned'));
 	}
 }
 
@@ -46,6 +50,7 @@ beforeAll(function () {
 	hmib_test_define_function('poller_hmib.php', 'hmib_snmp_error_text');
 	hmib_test_define_function('poller_hmib.php', 'hmib_splitBaseIndex');
 	hmib_test_define_function('poller_hmib.php', 'collectHostIndexedOid');
+	hmib_test_define_function('poller_hmib.php', 'collect_hrStorage', 'hmib_real_collect_hrStorage');
 });
 
 beforeEach(function () {
@@ -289,6 +294,85 @@ it('fails the collection when a column alerting needs comes back empty', functio
 	expect(hmib_test_table_writes())->toBe(array());
 	expect(hmib_test_status_writes()[0]['params'][2])->toBe('failed');
 })->with(array('type', 'description', 'allocationUnits', 'size', 'used'));
+
+it('walks the filesystems after the storage, and leaves their outcome on the host row', function () {
+	global $hrStorage, $hrFS;
+
+	$host = hmib_test_storage_host();
+	$hrFS = array('index' => '.1.3.6.1.2.1.25.3.8.1.1', 'mountPoint' => '.1.3.6.1.2.1.25.3.8.1.2', 'access' => '.1.3.6.1.2.1.25.3.8.1.5');
+
+	$hrStorage = hmib_test_storage_walks(array());
+
+	foreach ($hrFS as $oid) {
+		$GLOBALS['__walks'][$oid] = array(array('oid' => $oid . '.1', 'value' => '1'));
+	}
+
+	expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+	expect($host['hmib_fs_outcome'])->toBe('ok');
+
+	// Without the storage, the filesystems are not walked.
+	$GLOBALS['__walks'] = array();
+	$hrStorage          = hmib_test_storage_walks(array('used'));
+
+	expect(hmib_real_collect_hrStorage($host))->toBe('failed');
+	expect($host['hmib_fs_outcome'])->toBe('failed');
+});
+
+it('notes the mounts a cut-off run read, to send them to main, and not those of a failed read', function () {
+	global $hrStorage, $hrFS;
+
+	$host = hmib_test_storage_host();
+	$hrFS = array('index' => '.1.3.6.1.2.1.25.3.8.1.1', 'mountPoint' => '.1.3.6.1.2.1.25.3.8.1.2', 'access' => '.1.3.6.1.2.1.25.3.8.1.5');
+	$note = fn (): array => array_values(array_filter($GLOBALS['__test_db_calls'], fn (array $call): bool => str_contains($call['sql'], 'sync_outbox')));
+
+	$GLOBALS['hmib_cut_off'] = true;
+
+	try {
+		$hrStorage = hmib_test_storage_walks(array());
+
+		foreach ($hrFS as $oid) {
+			$GLOBALS['__walks'][$oid] = array(array('oid' => $oid . '.1', 'value' => '1'));
+		}
+
+		expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+		expect(array_column($note(), 'params'))->toBe(array(array('mounts', 7)));
+
+		$GLOBALS['__test_db_calls'] = array();
+		unset($GLOBALS['__walks'][$hrFS['access']]);
+
+		expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+		expect($host['hmib_fs_outcome'])->toBe('failed');
+		expect($note())->toBe(array());
+
+		// A note that cannot be written is logged: main then dates the mounts from its next read.
+		$GLOBALS['__walks'][$hrFS['access']] = array(array('oid' => $hrFS['access'] . '.1', 'value' => '1'));
+		$GLOBALS['__test_cacti_log']         = array();
+		$GLOBALS['__test_db_error']          = 'server has gone away';
+		hmib_test_mock_db('db_execute_prepared', 'INSERT IGNORE INTO plugin_hmib_sync_outbox', false);
+
+		expect(hmib_real_collect_hrStorage($host))->toBe('ok');
+		expect($GLOBALS['__test_cacti_log'])->toBe(array('WARNING: Device[7] filesystems not noted to send to the main server: server has gone away'));
+	} finally {
+		$GLOBALS['hmib_cut_off'] = false;
+		unset($GLOBALS['__test_db_error']);
+	}
+});
+
+it('fails the filesystem collection when a mount lacks its access, though another has it', function () {
+	$tree = array('index' => '.1.3.6.1.2.1.25.3.8.1.1', 'mountPoint' => '.1.3.6.1.2.1.25.3.8.1.2', 'access' => '.1.3.6.1.2.1.25.3.8.1.5');
+	$host = hmib_test_storage_host();
+
+	foreach ($tree as $column => $oid) {
+		$GLOBALS['__walks'][$oid] = array(array('oid' => $oid . '.1', 'value' => '1'));
+
+		if ($column != 'access') {
+			$GLOBALS['__walks'][$oid][] = array('oid' => $oid . '.2', 'value' => '2');
+		}
+	}
+
+	expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('failed');
+	expect(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn (string $sql): bool => str_contains($sql, 'INSERT INTO plugin_hmib_hrFS')))->toBe(array());
+});
 
 it('stores the table of an agent without the index or allocation failure columns', function () {
 	$host = hmib_test_storage_host();

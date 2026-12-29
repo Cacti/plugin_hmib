@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:48+0000\n"
+"POT-Creation-Date: 2026-12-29 22:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -440,6 +440,30 @@ msgid "Devices"
 msgstr ""
 
 #: hmib.php
+msgid "Floppy Disk"
+msgstr ""
+
+#: hmib.php
+msgid "Hard Disk"
+msgstr ""
+
+#: hmib.php
+msgid "Optical Disk"
+msgstr ""
+
+#: hmib.php
+msgid "RAM Disk"
+msgstr ""
+
+#: hmib.php
+msgid "Fixed"
+msgstr ""
+
+#: hmib.php
+msgid "Removable"
+msgstr ""
+
+#: hmib.php
 msgid "No Hardware Found"
 msgstr ""
 
@@ -449,6 +473,18 @@ msgstr ""
 
 #: hmib.php
 msgid "Storage Inventory"
+msgstr ""
+
+#: hmib.php
+msgid "Access"
+msgstr ""
+
+#: hmib.php
+msgid "Read-only"
+msgstr ""
+
+#: hmib.php
+msgid "Read-write"
 msgstr ""
 
 #: hmib.php includes/summary.php
@@ -461,6 +497,10 @@ msgstr ""
 
 #: hmib.php
 msgid "Storage Type"
+msgstr ""
+
+#: hmib.php
+msgid "Filesystem"
 msgstr ""
 
 #: hmib.php
@@ -477,6 +517,11 @@ msgstr ""
 
 #: hmib.php
 msgid "Alloc (KB)"
+msgstr ""
+
+#: hmib.php
+#, php-format
+msgid "Read-only since %s"
 msgstr ""
 
 #: hmib.php
@@ -2024,6 +2069,20 @@ msgstr ""
 
 #: includes/alarms.php
 #, php-format
+msgid "%s: %s is writable again"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
+msgid "%s: %s turned read-only"
+msgstr ""
+
+#: includes/alarms.php
+msgid "no longer reported"
+msgstr ""
+
+#: includes/alarms.php
+#, php-format
 msgid "Storage %s"
 msgstr ""
 
@@ -2361,6 +2420,10 @@ msgstr ""
 
 #: includes/summary.php
 msgid "Collection Failed"
+msgstr ""
+
+#: includes/summary.php
+msgid "Read-only Filesystem"
 msgstr ""
 
 #: includes/summary.php

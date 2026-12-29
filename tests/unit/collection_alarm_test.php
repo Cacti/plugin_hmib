@@ -76,7 +76,7 @@ beforeEach(function () {
 	});
 
 	// The alarms raised or with a streak, as evaluation reads them.
-	hmib_test_mock_db('db_fetch_assoc_prepared', 'SELECT subject', function () {
+	hmib_test_mock_db('db_fetch_assoc_prepared', "kind = 'collection_failed'", function () {
 		$rows = array();
 
 		foreach (array('hrSystem', 'hrSWRun', 'hrSWRunPerf', 'hrStorage', 'hrProcessor') as $subject) {

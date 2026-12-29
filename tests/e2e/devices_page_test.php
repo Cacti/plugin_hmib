@@ -30,6 +30,7 @@ const HMIB_E2E_DEVICE_TABLES = array(
 	'plugin_hmib_hrSWInstalled_events',
 	'plugin_hmib_hrDevices',
 	'plugin_hmib_hrStorage',
+	'plugin_hmib_hrFS',
 	'plugin_hmib_hrSWRun_events',
 );
 
@@ -552,4 +553,57 @@ it('shows an empty Devices tab when no device reports', function () {
 
 	hmib_e2e_assert_clean($page);
 	expect($page['text'])->toContain('No Devices Found');
+});
+
+it('marks a read-only filesystem on the Storage page, with its type and source escaped, and filters on access', function () {
+	$ext2  = (int) hmib_test_sql("SELECT id FROM plugin_hmib_types WHERE oid = '.1.3.6.1.2.1.25.3.9.23'")->fetchColumn();
+	$other = (int) hmib_test_sql("SELECT id FROM plugin_hmib_types WHERE oid = '.1.3.6.1.2.1.25.3.9.1'")->fetchColumn();
+
+	hmib_fx_storage(9001, 31, '/data-writable', 1000, 500);
+	hmib_fx_storage(9001, 32, '/data-readonly', 1000, 100);
+	hmib_fx_storage(9001, 1, 'Physical memory', 1000, 100);
+	hmib_test_sql("INSERT INTO plugin_hmib_hrFS (host_id, `index`, mountPoint, remoteMountPoint, type, access, storageIndex, ro_since) VALUES
+		(9001, 1, '/data-writable', '', ?, 1, 31, NULL), (9001, 2, '/data-readonly', 'nas:/<b>export</b>', ?, 2, 32, '2026-12-01 10:00:00')", array($ext2, $other));
+
+	$page = hmib_e2e_page('storage');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toMatch('/<td[^>]*>Ext2<\/td>/')->toMatch('/<td[^>]*>Other<\/td>/')->toMatch('/<th[^>]*>.*Filesystem/')->toContain('nas:/&lt;b&gt;export&lt;/b&gt;')->not->toContain('<b>export')->toContain('Physical memory');
+	expect(substr_count($page['body'], 'hmibStatusWarning'))->toBe(1);
+
+	$read_only = hmib_e2e_page('storage&access=2');
+
+	expect($read_only['body'])->toContain('/data-readonly')->not->toContain('/data-writable')->not->toContain('Physical memory');
+
+	$writable = hmib_e2e_page('storage&access=1');
+
+	expect($writable['body'])->toContain('/data-writable')->not->toContain('/data-readonly');
+
+	// Sorted on the Filesystem column, as a click on its header does, a volume without one comes first.
+	$sorted = hmib_e2e_page('storage&access=-1&add=reset&sort_column=fs_type&sort_direction=ASC');
+
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=storage&header=false&clear=true');
+
+	hmib_e2e_assert_clean($sorted);
+	expect(strpos($sorted['body'], 'Physical memory'))->toBeLessThan(strpos($sorted['body'], '/data-writable'));
+});
+
+it('shows the media, size and removability of a disk, and links a network device to its interface graphs', function () {
+	hmib_test_sql("INSERT IGNORE INTO snmp_query (hash, xml_path, name, description, data_input_id) VALUES ('d75e406fdeca4fcef45b8be3a9a63cbc', '<path_cacti>/resource/snmp_queries/interface.xml', 'SNMP - Interface Statistics', '', 2)");
+	$query = (int) hmib_test_sql("SELECT id FROM snmp_query WHERE hash = 'd75e406fdeca4fcef45b8be3a9a63cbc'")->fetchColumn();
+	hmib_test_sql('INSERT INTO graph_local (id, host_id, snmp_query_id, snmp_index, graph_template_id) VALUES (611, 9001, ?, ?, 0)', array($query, '1'));
+
+	hmib_fx_hw_device(9001, 124, 'ada0');
+	hmib_fx_hw_device(9001, 2, 'em0 <i>');
+	hmib_fx_hw_device(9001, 3, 'lo0');
+	hmib_test_sql('UPDATE plugin_hmib_hrDevices SET type = 10, diskMedia = 3, diskRemovable = 2, diskCapacity = 62522712 WHERE host_id = 9001 AND `index` = 124');
+	hmib_test_sql('UPDATE plugin_hmib_hrDevices SET type = 8, ifIndex = 1 WHERE host_id = 9001 AND `index` = 2');
+	hmib_test_sql('UPDATE plugin_hmib_hrDevices SET type = 8, ifIndex = 5 WHERE host_id = 9001 AND `index` = 3');
+
+	$page = hmib_e2e_page('hardware');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain('Hard Disk, 59.63G, Fixed')->toContain('em0 &lt;i&gt;</a>')->not->toContain('em0 <i>');
+	expect(substr_count($page['body'], 'graph_add=611&amp;'))->toBe(1);
+	expect(substr_count($page['body'], 'graph_add='))->toBe(1);
 });

@@ -554,7 +554,7 @@ it('sends the configuration without maint windows while maint is disabled', func
 	expect($GLOBALS['__test_cacti_log'])->toBe(array());
 });
 
-const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_collector_status', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
+const HMIB_STATE_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_hrFS', 'plugin_hmib_collector_status', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
 
 /**
  * Makes this remote 3, connected, with Devices of its own (9002, 9003), one
@@ -597,6 +597,8 @@ function hmib_test_state_servers(array $real_main = array(), array $real_local =
 function hmib_test_state_rows(PDO $server, int $host_id): void {
 	$server->exec("INSERT INTO plugin_hmib_hrSystem (host_id, host_type, date) VALUES ($host_id, 20, FROM_UNIXTIME(1700000000))");
 	$server->exec("INSERT INTO plugin_hmib_hrSWRun_state (host_id, name, pids, up, since) VALUES ($host_id, 'sshd', '7,8', 1, 1690000000), ($host_id, 'cron', '9', 0, 1)");
+	// A writable mount: cut off, the remote compares the next read with it.
+	$server->exec("INSERT INTO plugin_hmib_hrFS (host_id, `index`, mountPoint, access, storageIndex) VALUES ($host_id, 1, '/data', 1, 31)");
 	$server->exec("INSERT INTO plugin_hmib_collector_status (host_id, collector, last_attempt, last_success) VALUES ($host_id, 'hrSWRun', FROM_UNIXTIME(1700000060), FROM_UNIXTIME(1700000000)), ($host_id, 'hrStorage', FROM_UNIXTIME(1700000060), NULL)");
 }
 
@@ -1632,10 +1634,11 @@ it('sends nothing of a batch when a statement fails', function (string $fn, stri
 		hmib_test_sample('memory', 'critical');
 		hmib_test_sample('cpu', null);
 		hmib_track_process_events(9002);
+		hmib_sync_note('mounts', 9002);
 	});
 
-	// Without the baseline, whose rows are deleted and inserted again: see hmib_test_local_server().
-	$alarms = fn (): array => array_diff_key(hmib_test_main_state($main), array('plugin_hmib_hrSWRun_state' => 0));
+	// Without the baseline and mounts, whose rows are deleted and inserted again: see hmib_test_local_server().
+	$alarms = fn (): array => array_diff_key(hmib_test_main_state($main), array('plugin_hmib_hrSWRun_state' => 0, 'plugin_hmib_hrFS' => 0));
 	$before = $alarms();
 	$notes  = hmib_test_notes($local);
 	$zones  = array(hmib_test_rows_on($main, 'SELECT @@session.time_zone'), hmib_test_rows_on($local, 'SELECT @@session.time_zone'));
@@ -1664,6 +1667,7 @@ it('sends nothing of a batch when a statement fails', function (string $fn, stri
 	'read of the deliveries'   => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_alarm_outbox', true),
 	'read of the events'       => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_events', true),
 	'read of the baseline'     => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrSWRun_state', true),
+	'read of the mounts'       => array('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrFS', true),
 	'lock of main\'s alarm'    => array('db_fetch_assoc_prepared', 'FOR UPDATE'),
 	'new alarm'                => array('db_execute_prepared', 'INTO `plugin_hmib_alarms`'),
 	'known alarm'              => array('db_execute_prepared', 'UPDATE plugin_hmib_alarms'),
@@ -1672,6 +1676,7 @@ it('sends nothing of a batch when a statement fails', function (string $fn, stri
 	'event'                    => array('db_execute_prepared', 'INTO `plugin_hmib_hrSWRun_events`'),
 	'main\'s Devices'          => array('db_fetch_assoc_prepared', 'FROM host'),
 	'baseline'                 => array('db_execute_prepared', 'INTO `plugin_hmib_hrSWRun_state`'),
+	'mounts'                   => array('db_execute_prepared', 'INTO `plugin_hmib_hrFS`'),
 	'commit'                   => array('db_execute_prepared', 'COMMIT'),
 ));
 
@@ -1900,6 +1905,23 @@ it('sends every event main does not have, names compared exactly', function () {
 
 	expect(hmib_sync_send())->toBeTrue();
 	expect(hmib_test_rows_on($main, "SELECT $columns FROM plugin_hmib_hrSWRun_events ORDER BY id"))->toHaveCount(5)->toBe($events);
+});
+
+it('sends the mounts a cut-off run read, so that main keeps when one turned read-only', function () {
+	[$main, $local] = hmib_test_upload_servers();
+
+	hmib_test_cut_off(function () use ($local) {
+		$local->exec("UPDATE plugin_hmib_hrFS SET access = 2, ro_since = FROM_UNIXTIME(1700000300) WHERE host_id = 9002");
+		expect(hmib_sync_note('mounts', 9002))->toBeTrue();
+	});
+
+	expect(hmib_sync_send())->toBeTrue();
+	expect(hmib_test_rows_on($main, 'SELECT host_id, mountPoint, access, UNIX_TIMESTAMP(ro_since) AS ro_since FROM plugin_hmib_hrFS WHERE host_id IN (9002, 9003) ORDER BY host_id'))
+		->toEqual(array(
+			array('host_id' => 9002, 'mountPoint' => '/data', 'access' => 2, 'ro_since' => 1700000300),
+			array('host_id' => 9003, 'mountPoint' => '/data', 'access' => 1, 'ro_since' => null),
+		));
+	expect(hmib_test_notes($local))->toBe(array());
 });
 
 it('only acknowledges the baseline of a Device it no longer collects', function (Closure $arrange) {
@@ -2380,4 +2402,34 @@ it('cleans up after a Poll Now that lost the link, which has no main run', funct
 	hmib_test_connected_run($main);
 	expect(array_column($GLOBALS['__test_config_writes'], 0))->toContain('stats_hmib_3');
 	expect(preg_grep('/^(WARNING|ERROR)/', $GLOBALS['__test_cacti_log']))->toBe(array());
+});
+
+it('creates the filesystem table and the hardware columns in a remote\'s own database and, on every run, in main\'s', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$columns = fn (PDO $server): int => cacti_sizeof(hmib_test_rows_on($server, "SHOW COLUMNS FROM plugin_hmib_hrDevices WHERE Field IN ('ifIndex', 'diskMedia', 'diskRemovable', 'diskCapacity')"));
+	$table   = fn (): bool => hmib_test_sql("SHOW TABLES LIKE 'plugin\\_hmib\\_hrFS'")->fetchColumn() !== false;
+
+	// Each server gets a hardware table of its own. The filesystem table is one for both, so only its creation is seen.
+	foreach (array($main, $local) as $server) {
+		$server->exec(preg_replace('/^CREATE TABLE/', 'CREATE TEMPORARY TABLE', $server->query('SHOW CREATE TABLE plugin_hmib_hrDevices')->fetch(PDO::FETCH_NUM)[1]));
+		$server->exec('ALTER TABLE plugin_hmib_hrDevices DROP COLUMN ifIndex, DROP COLUMN diskMedia, DROP COLUMN diskRemovable, DROP COLUMN diskCapacity');
+	}
+
+	hmib_test_snapshot(array('plugin_hmib_hrFS'));
+
+	try {
+		hmib_test_sql('DROP TABLE plugin_hmib_hrFS');
+
+		hmib_remote_tables();
+		expect(array($table(), $columns($local), $columns($main)))->toBe(array(true, 4, 0));
+
+		hmib_test_sql('DROP TABLE plugin_hmib_hrFS');
+
+		$GLOBALS['__test_disabled_plugins'] = array('thold');
+		hmib_test_connected_run($main);
+		expect(array($table(), $columns($main)))->toBe(array(true, 4));
+	} finally {
+		hmib_test_create_plugin_tables();
+		hmib_test_restore(array('plugin_hmib_hrFS'));
+	}
 });

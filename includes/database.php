@@ -82,6 +82,8 @@ function hmib_tables_create(): void {
 		ENGINE=InnoDB
 		COMMENT='Stores the Storage Information';");
 
+	hmib_filesystems_setup();
+
 	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrSWRun` (
 		`host_id` int(10) unsigned NOT NULL,
 		`index` int(10) unsigned NOT NULL,
@@ -345,6 +347,34 @@ function hmib_hrswrun_index_setup(): void {
 			WHERE state.up = 1
 			AND state.since > 0
 			AND state.since < UNIX_TIMESTAMP(hrswr.first_seen)');
+	}
+}
+
+/**
+ * Creates the filesystem table, and adds the network and disk columns of the
+ * hardware, when they are missing. ro_since is when a mount seen writable
+ * turned read-only; it stays NULL for a mount read-only from the start.
+ *
+ * @return void
+ */
+function hmib_filesystems_setup(): void {
+	db_execute("CREATE TABLE IF NOT EXISTS `plugin_hmib_hrFS` (
+		`host_id` int(10) unsigned NOT NULL,
+		`index` int(10) unsigned NOT NULL,
+		`mountPoint` varchar(255) NOT NULL default '',
+		`remoteMountPoint` varchar(255) NOT NULL default '',
+		`type` int(10) unsigned NOT NULL default '0',
+		`access` tinyint(3) unsigned NOT NULL default '0',
+		`storageIndex` int(10) unsigned NOT NULL default '0',
+		`ro_since` timestamp NULL default NULL,
+		`present` tinyint(3) unsigned NOT NULL default '1',
+		PRIMARY KEY (`host_id`, `index`),
+		INDEX `storage` (`host_id`, `storageIndex`))
+		ENGINE=InnoDB
+		COMMENT='Filesystems mounted on each Device';");
+
+	foreach (['ifIndex' => 'int(10) unsigned', 'diskMedia' => 'tinyint(3) unsigned', 'diskRemovable' => 'tinyint(3) unsigned', 'diskCapacity' => 'int(10) unsigned'] as $column => $type) {
+		api_plugin_db_add_column('hmib', 'plugin_hmib_hrDevices', ['name' => $column, 'type' => $type, 'NULL' => false, 'default' => '0']);
 	}
 }
 

@@ -669,6 +669,7 @@ function process_hosts(): void {
 	$setup_locked = db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_setup_', DATABASE()), 60)") == 1;
 
 	hmib_collector_status_setup();
+	hmib_filesystems_setup();
 	hmib_process_events_setup();
 	hmib_software_events_setup();
 	hmib_type_frequency_setup();
@@ -826,7 +827,7 @@ function process_hosts(): void {
 			}
 
 			// one statement per table covers every removed device
-			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_hrSWInstalled_events', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_watch_recent', 'plugin_hmib_watch_baseline', 'plugin_hmib_hrSystem'] as $table) {
+			foreach (['plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_last_seen', 'plugin_hmib_hrDevices', 'plugin_hmib_hrStorage', 'plugin_hmib_hrFS', 'plugin_hmib_hrProcessor', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_hrSWInstalled_events', 'plugin_hmib_collector_status', 'plugin_hmib_hrSWRun_events', 'plugin_hmib_hrSWRun_state', 'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_watch_recent', 'plugin_hmib_watch_baseline', 'plugin_hmib_hrSystem'] as $table) {
 				db_execute("DELETE hr FROM $table AS hr
 					LEFT JOIN host
 					ON host.id=hr.host_id
@@ -1723,6 +1724,8 @@ function hmib_splitBaseIndex(string $oid): array {
  *                      collected rows into.
  * @param string $name  A display name for this table, used in debug/log
  *                      messages.
+ * @param bool   $record Whether to record the outcome for collection health;
+ *                       false for a table walked as part of another collector.
  *
  * @return string The outcome recorded for collection health: 'ok', 'empty'
  *                or 'failed'.
@@ -1731,7 +1734,7 @@ function hmib_splitBaseIndex(string $oid): array {
  *                       collector functions in this file; not used
  *                       directly here.
  */
-function collectHostIndexedOid(array &$host, array $tree, string $table, string $name): string {
+function collectHostIndexedOid(array &$host, array $tree, string $table, string $name, bool $record = true): string {
 	global $cnn_id, $snmp_errors;
 	static $types;
 
@@ -1752,6 +1755,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		// Columns every agent has, without which rows would be stored wrong.
 		$required = [
+			'hrFS'          => ['mountPoint', 'access'],
 			'hrStorage'     => ['type', 'description', 'allocationUnits', 'size', 'used'],
 			'hrSWInstalled' => ['name'],
 			'hrSWRun'       => ['name'],
@@ -1815,7 +1819,9 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		if ($walk_failed) {
 			debug("No $name data from '" . $host['description'] . "', keeping the stored rows");
 
-			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $walk_error, $host['hmib_attempt_start'] ?? null);
+			if ($record) {
+				hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $walk_error, $host['hmib_attempt_start'] ?? null);
+			}
 
 			return 'failed';
 		}
@@ -1828,12 +1834,18 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		$sql_suffix = '';
 		$sql_prefix = "INSERT INTO $table";
 
-		// A process id taken by another process starts its running time again, and
-		// its CPU is measured anew, unless the performance collection stored it first,
-		// unnamed. It comes before the name is updated, as MySQL applies the updates in order.
+		// These come before the columns they compare are updated, as MySQL applies
+		// the updates in order. A process id taken by another process starts its
+		// running time again, and its CPU is measured anew, unless the performance
+		// collection stored it first, unnamed. A mount seen writable that turns
+		// read-only is dated; one read-only from the start, one without a path,
+		// or another mount or export on the index, is not.
 		$named      = "`name` <=> VALUES(`name`) OR `name` = ''";
-		$first_seen = $table == 'plugin_hmib_hrSWRun' && isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), '
-			. "cpu_percent=IF($named, cpu_percent, NULL), perf_time=IF($named, perf_time, NULL), " : '';
+		$first_seen = [
+			'plugin_hmib_hrSWRun' => isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), '
+				. "cpu_percent=IF($named, cpu_percent, NULL), perf_time=IF($named, perf_time, NULL), " : '',
+			'plugin_hmib_hrFS'    => 'ro_since=IF(VALUES(`access`) <> 2 OR VALUES(mountPoint) = \'\' OR NOT (mountPoint <=> VALUES(mountPoint) AND remoteMountPoint <=> VALUES(remoteMountPoint)), NULL, IF(`access` = 1, NOW(), ro_since)), ',
+		][$table] ?? '';
 
 		// Centiseconds of CPU per second are the percent of one core. Before perfCPU
 		// is updated too, and signed, as an unsigned subtraction below 0 is an error.
@@ -2019,6 +2031,19 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			}
 		}
 
+		// Mounts seldom change during a walk, so one without its path or access is a
+		// partial walk, which would date, recover or close it falsely. Processes do
+		// come and go between the walks of their columns, so their rows are not checked.
+		if ($name == 'hrFS') {
+			foreach ($new_array as $item) {
+				if (cacti_sizeof(array_diff($required['hrFS'], array_keys($item)))) {
+					debug("Partial $name data from '" . $host['description'] . "', keeping the stored rows");
+
+					return 'failed';
+				}
+			}
+		}
+
 		// dump the output to the database
 		$sql_insert = '';
 		$sql_params = [];
@@ -2097,7 +2122,9 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		// Core has logged the error. The rows stay marked, which only the DELETE below reads.
 		if ($sql_insert != '' && !(isset($tree['date']) ? hmib_db_execute_utc($sql_prefix . $sql_insert . $sql_suffix, $sql_params) : db_execute_prepared($sql_prefix . $sql_insert . $sql_suffix, $sql_params))) {
-			hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, __('Database error, see the Cacti log', 'hmib'), $host['hmib_attempt_start'] ?? null);
+			if ($record) {
+				hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, __('Database error, see the Cacti log', 'hmib'), $host['hmib_attempt_start'] ?? null);
+			}
 
 			return 'failed';
 		}
@@ -2107,7 +2134,9 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		$status = cacti_sizeof($new_array) ? 'ok' : 'empty';
 
-		hmib_record_collector_status((int) $host['id'], $name, $status, cacti_sizeof($new_array), '', $host['hmib_attempt_start'] ?? null);
+		if ($record) {
+			hmib_record_collector_status((int) $host['id'], $name, $status, cacti_sizeof($new_array), '', $host['hmib_attempt_start'] ?? null);
+		}
 
 		return $status;
 	}
@@ -2175,19 +2204,37 @@ function collect_hrSWInstalled(array &$host): string {
 }
 
 /**
- * Collects a device's storage (hrStorage) table via
- * collectHostIndexedOid(). Called from checkHost() when this
+ * Collects a device's storage (hrStorage) table, then its filesystems
+ * (hrFSTable), via collectHostIndexedOid(). Called from checkHost() when this
  * collector's interval is due.
  *
- * @param array $host Reference, the Cacti host row to collect data for.
+ * @param array $host Reference, the Cacti host row to collect data for; gets
+ *                    hmib_fs_outcome, the filesystem outcome ('failed' when not walked).
  *
- * @return string The collection outcome, as collectHostIndexedOid().
+ * @return string The storage collection outcome, as collectHostIndexedOid().
  *
  * @global array $hrStorage The hrStorage SNMP tree map (column => OID).
+ * @global array $hrFS      The hrFSTable SNMP tree map (column => OID).
  */
 function collect_hrStorage(array &$host): string {
-	global $hrStorage;
-	return collectHostIndexedOid($host, $hrStorage, 'plugin_hmib_hrStorage', 'hrStorage');
+	global $hrStorage, $hrFS;
+
+	$outcome = collectHostIndexedOid($host, $hrStorage, 'plugin_hmib_hrStorage', 'hrStorage');
+
+	// Part of the storage collection, so not a collector of its own in Collection
+	// Health. Its outcome decides whether the read-only filesystem alarm is evaluated.
+	$host['hmib_fs_outcome'] = 'failed';
+
+	if ($outcome !== 'failed' && cacti_sizeof($hrFS)) {
+		$host['hmib_fs_outcome'] = collectHostIndexedOid($host, $hrFS, 'plugin_hmib_hrFS', 'hrFS', false);
+	}
+
+	// Main keeps when a mount turned read-only from the mounts a cut-off run sends it.
+	if ($host['hmib_fs_outcome'] !== 'failed' && !hmib_sync_note('mounts', (int) $host['id'])) {
+		cacti_log('WARNING: Device[' . $host['id'] . '] filesystems not noted to send to the main server: ' . db_error(), false, 'HMIB');
+	}
+
+	return $outcome;
 }
 
 /**

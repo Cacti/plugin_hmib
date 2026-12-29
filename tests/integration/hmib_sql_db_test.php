@@ -38,7 +38,8 @@ if (!function_exists('array_rekey')) {
 // As in tests/unit/poller_hmib_indexed_oid_test.php, which defines it first in a full run.
 if (!function_exists('db_get_table_column_types')) {
 	function db_get_table_column_types($table) {
-		return array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'), 'perfCPU' => array('type' => 'int(10) unsigned'), 'perfMemory' => array('type' => 'int(10) unsigned'));
+		// A test that needs a table's own columns sets them in $GLOBALS['__test_column_types'].
+		return $GLOBALS['__test_column_types'][$table] ?? array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'), 'perfCPU' => array('type' => 'int(10) unsigned'), 'perfMemory' => array('type' => 'int(10) unsigned'));
 	}
 }
 
@@ -86,6 +87,8 @@ beforeAll(function () {
 
 	// tests/unit/poller_hmib_check_host_test.php replaces collect_hrSystem() with a recorder.
 	hmib_test_define_function('poller_hmib.php', 'collect_hrSystem', 'hmib_test_collect_hrSystem');
+	// tests/support/collectors.php replaces collect_hrStorage() with a stub.
+	hmib_test_define_function('poller_hmib.php', 'collect_hrStorage', 'hmib_test_collect_hrStorage');
 	hmib_test_define_function('poller_hmib.php', 'collect_hrSWInstalled', 'hmib_test_collect_hrSWInstalled');
 });
 
@@ -798,3 +801,194 @@ it('keeps the stored volumes, and their open alarm, when the database refuses th
 		unset($GLOBALS['database_sessions']);
 	}
 });
+
+/** The column types of a table, as core's db_get_table_column_types() returns them. */
+function hmib_test_column_types(string $table): array {
+	$types = array();
+
+	foreach (hmib_test_sql("SHOW COLUMNS FROM `$table`")->fetchAll(PDO::FETCH_ASSOC) as $column) {
+		$types[$column['Field']] = array('type' => $column['Type']);
+	}
+
+	return $types;
+}
+
+/** Has each column of a table walk answer its rows: index => column => value. */
+function hmib_test_table_walks(array $tree, array $rows): void {
+	foreach ($tree as $column => $oid) {
+		$GLOBALS['__walks'][$oid] = array();
+
+		foreach ($rows as $index => $row) {
+			if (isset($row[$column])) {
+				$GLOBALS['__walks'][$oid][] = array('oid' => $oid . '.' . $index, 'value' => (string) $row[$column]);
+			}
+		}
+	}
+}
+
+/** The filesystem table's columns, as setup.php maps them. */
+const HMIB_TEST_FS_TREE = array(
+	'baseOID'          => '.1.3.6.1.2.1.25.3.8.1',
+	'index'            => '.1.3.6.1.2.1.25.3.8.1.1',
+	'mountPoint'       => '.1.3.6.1.2.1.25.3.8.1.2',
+	'remoteMountPoint' => '.1.3.6.1.2.1.25.3.8.1.3',
+	'type'             => '.1.3.6.1.2.1.25.3.8.1.4',
+	'access'           => '.1.3.6.1.2.1.25.3.8.1.5',
+	'storageIndex'     => '.1.3.6.1.2.1.25.3.8.1.7',
+);
+
+it('stores the filesystems with the storage, without a collection status of their own, and keeps them when storage fails', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$tables = array('plugin_hmib_hrStorage', 'plugin_hmib_hrFS');
+	$host   = array('id' => 9004, 'description' => 'four') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+
+	$GLOBALS['hrStorage'] = array('baseOID' => '.1.3.6.1.2.1.25.2.3', 'index' => '.1.3.6.1.2.1.25.2.3.1.1', 'type' => '.1.3.6.1.2.1.25.2.3.1.2',
+		'description' => '.1.3.6.1.2.1.25.2.3.1.3', 'allocationUnits' => '.1.3.6.1.2.1.25.2.3.1.4', 'size' => '.1.3.6.1.2.1.25.2.3.1.5', 'used' => '.1.3.6.1.2.1.25.2.3.1.6');
+	$GLOBALS['hrFS'] = HMIB_TEST_FS_TREE;
+	$GLOBALS['__test_column_types'] = array_combine($tables, array_map('hmib_test_column_types', $tables));
+	$filesystems = fn (): array => hmib_test_sql('SELECT `index`, mountPoint, remoteMountPoint, access, storageIndex, ro_since FROM plugin_hmib_hrFS WHERE host_id = 9004 ORDER BY `index`')->fetchAll(PDO::FETCH_ASSOC);
+
+	hmib_test_snapshot($tables);
+
+	try {
+		hmib_test_table_walks($GLOBALS['hrStorage'], array(
+			31 => array('index' => 31, 'type' => '.1.3.6.1.2.1.25.2.1.4', 'description' => '/', 'allocationUnits' => 4096, 'size' => 1000, 'used' => 500),
+		));
+		hmib_test_table_walks(HMIB_TEST_FS_TREE, array(
+			1 => array('index' => 1, 'mountPoint' => '/', 'remoteMountPoint' => '', 'type' => '.1.3.6.1.2.1.25.3.9.23', 'access' => 1, 'storageIndex' => 31),
+			2 => array('index' => 2, 'mountPoint' => '/srv', 'remoteMountPoint' => 'nas:/export', 'type' => '.1.3.6.1.2.1.25.3.9.14', 'access' => 2, 'storageIndex' => 0),
+		));
+
+		expect(hmib_test_collect_hrStorage($host))->toBe('ok');
+		expect($host['hmib_fs_outcome'])->toBe('ok');
+
+		$stored = array(
+			array('index' => 1, 'mountPoint' => '/', 'remoteMountPoint' => '', 'access' => 1, 'storageIndex' => 31, 'ro_since' => null),
+			array('index' => 2, 'mountPoint' => '/srv', 'remoteMountPoint' => 'nas:/export', 'access' => 2, 'storageIndex' => 0, 'ro_since' => null),
+		);
+
+		expect($filesystems())->toEqual($stored);
+		expect(hmib_test_sql('SELECT collector FROM plugin_hmib_collector_status WHERE host_id = 9004')->fetchAll(PDO::FETCH_COLUMN))->toBe(array('hrStorage'));
+
+		// No storage, no filesystem walk: the filesystems stay as they were.
+		$GLOBALS['__walks'][$GLOBALS['hrStorage']['used']] = array();
+		hmib_test_table_walks(HMIB_TEST_FS_TREE, array());
+
+		expect(hmib_test_collect_hrStorage($host))->toBe('failed');
+		expect($host['hmib_fs_outcome'])->toBe('failed');
+		expect($filesystems())->toEqual($stored);
+	} finally {
+		hmib_test_restore($tables);
+		$GLOBALS['__walks'] = $GLOBALS['__test_column_types'] = array();
+	}
+})->with('sql modes');
+
+it('dates when a mount seen writable turns read-only, and only then', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$host = array('id' => 9004, 'description' => 'four') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+
+	$GLOBALS['__test_column_types'] = array('plugin_hmib_hrFS' => hmib_test_column_types('plugin_hmib_hrFS'));
+
+	// index => [mount, access] per collection; returns index => ro_since (null, 'old' or 'now')
+	$collect = function (array $mounts): array {
+		$rows = array();
+
+		foreach ($mounts as $index => $mount) {
+			$rows[$index] = array('index' => $index, 'mountPoint' => $mount[0], 'access' => $mount[1], 'remoteMountPoint' => $mount[2] ?? null);
+		}
+
+		hmib_test_table_walks(HMIB_TEST_FS_TREE, $rows);
+
+		expect(collectHostIndexedOid($GLOBALS['__fs_host'], HMIB_TEST_FS_TREE, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('ok');
+
+		return hmib_test_sql("SELECT `index`, CASE WHEN ro_since IS NULL THEN NULL WHEN ro_since < NOW() - INTERVAL 1 DAY THEN 'old' ELSE 'now' END AS since
+			FROM plugin_hmib_hrFS WHERE host_id = 9004 ORDER BY `index`")->fetchAll(PDO::FETCH_KEY_PAIR);
+	};
+
+	$GLOBALS['__fs_host'] = $host;
+	hmib_test_snapshot(array('plugin_hmib_hrFS'));
+
+	try {
+		// Read-only from the start, as systemd's credential mounts are: never dated.
+		expect($collect(array(1 => array('/data', 1), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+		expect($collect(array(1 => array('/data', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => 'now', 2 => null));
+
+		// Kept while it stays read-only.
+		hmib_test_sql("UPDATE plugin_hmib_hrFS SET ro_since = NOW() - INTERVAL 3 DAY WHERE host_id = 9004 AND `index` = 1");
+		expect($collect(array(1 => array('/data', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => 'old', 2 => null));
+
+		expect($collect(array(1 => array('/data', 1), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+
+		// Another mount taking a writable mount's index is not a change to read-only.
+		expect($collect(array(1 => array('/mnt/cdrom', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+
+		// Nor is another export mounted on a writable one's path.
+		expect($collect(array(1 => array('/srv', 1, 'nas:/export'), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+		expect($collect(array(1 => array('/srv', 2, 'backup:/export'), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+
+		// Nor is a mount without a path, which cannot be told from another one on its index.
+		expect($collect(array(1 => array('', 1), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+		expect($collect(array(1 => array('', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+
+		// A read without the mount or the access of each one keeps the stored mounts and their dates.
+		expect($collect(array(1 => array('/data', 1), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+		expect($collect(array(1 => array('/data', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => 'now', 2 => null));
+
+		foreach (array('mountPoint', 'access') as $column) {
+			hmib_test_table_walks(HMIB_TEST_FS_TREE, array(1 => array('index' => 1, 'mountPoint' => '/data', 'access' => 1)));
+			$GLOBALS['__walks'][HMIB_TEST_FS_TREE[$column]] = array();
+
+			expect(collectHostIndexedOid($GLOBALS['__fs_host'], HMIB_TEST_FS_TREE, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('failed');
+		}
+
+		// So does one that has them for another mount only.
+		foreach (array('mountPoint', 'access') as $column) {
+			$rows = array(1 => array('index' => 1, 'mountPoint' => '/data', 'access' => 1), 2 => array('index' => 2, 'mountPoint' => '/run/credentials', 'access' => 2));
+			unset($rows[1][$column]);
+			hmib_test_table_walks(HMIB_TEST_FS_TREE, $rows);
+
+			expect(collectHostIndexedOid($GLOBALS['__fs_host'], HMIB_TEST_FS_TREE, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('failed');
+		}
+
+		expect(hmib_test_sql('SELECT mountPoint, access, ro_since IS NOT NULL FROM plugin_hmib_hrFS WHERE host_id = 9004 AND `index` = 1')->fetch(PDO::FETCH_NUM))->toEqual(array('/data', 2, 1));
+
+		expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_collector_status WHERE host_id = 9004')->fetchColumn())->toEqual(0);
+	} finally {
+		hmib_test_restore(array('plugin_hmib_hrFS'));
+		$GLOBALS['__walks'] = $GLOBALS['__test_column_types'] = array();
+		unset($GLOBALS['__fs_host']);
+	}
+})->with('sql modes');
+
+it('stores the media, size and removability of a disk and the interface of a network device', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$host = array('id' => 9004, 'description' => 'four') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
+	$tree = array('baseOID' => '.1.3.6.1.2.1.25.3.2.1', 'index' => '.1.3.6.1.2.1.25.3.2.1.1', 'description' => '.1.3.6.1.2.1.25.3.2.1.3',
+		'ifIndex' => '.1.3.6.1.2.1.25.3.4.1.1', 'diskMedia' => '.1.3.6.1.2.1.25.3.6.1.2', 'diskRemovable' => '.1.3.6.1.2.1.25.3.6.1.3', 'diskCapacity' => '.1.3.6.1.2.1.25.3.6.1.4');
+
+	$GLOBALS['__test_column_types'] = array('plugin_hmib_hrDevices' => hmib_test_column_types('plugin_hmib_hrDevices'));
+	hmib_test_snapshot(array('plugin_hmib_hrDevices'));
+
+	try {
+		// As pfSense answers: a 59.6 GB fixed hard disk, and em0 as interface 1.
+		hmib_test_table_walks($tree, array(
+			124 => array('index' => 124, 'description' => 'ada0', 'diskMedia' => 3, 'diskRemovable' => 2, 'diskCapacity' => 62522712),
+			2   => array('index' => 2, 'description' => 'em0', 'ifIndex' => 1),
+		));
+
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrDevices', 'hrDevices'))->toBe('ok');
+		expect(hmib_test_sql('SELECT `index`, description, ifIndex, diskMedia, diskRemovable, diskCapacity FROM plugin_hmib_hrDevices WHERE host_id = 9004 ORDER BY `index`')->fetchAll(PDO::FETCH_ASSOC))->toEqual(array(
+			array('index' => 2, 'description' => 'em0', 'ifIndex' => 1, 'diskMedia' => 0, 'diskRemovable' => 0, 'diskCapacity' => 0),
+			array('index' => 124, 'description' => 'ada0', 'ifIndex' => 0, 'diskMedia' => 3, 'diskRemovable' => 2, 'diskCapacity' => 62522712),
+		));
+	} finally {
+		hmib_test_restore(array('plugin_hmib_hrDevices'));
+		$GLOBALS['__walks'] = $GLOBALS['__test_column_types'] = array();
+	}
+})->with('sql modes');

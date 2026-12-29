@@ -111,6 +111,7 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWInstalled`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrProcessor`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrStorage`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrFS`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_ignore`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_collector_status`');
@@ -255,6 +256,7 @@ function hmib_check_upgrade(): void {
 		db_execute('DELETE FROM plugin_hooks WHERE name="hmib" AND hook="config_form"');
 
 		hmib_collector_status_setup();
+		hmib_filesystems_setup();
 		hmib_process_events_setup();
 		hmib_software_events_setup();
 		hmib_alarms_setup();
@@ -749,6 +751,8 @@ function hmib_config_settings(): void {
  *                                SNMP OID tree map.
  * @global array $hrStorage       Populated here with the hrStorage SNMP
  *                                OID tree map.
+ * @global array $hrFS            Populated here with the hrFSTable SNMP
+ *                                OID tree map.
  * @global array $hrDevices       Populated here with the hrDevices SNMP
  *                                OID tree map.
  * @global array $hrProcessor     Populated here with the hrProcessor
@@ -756,7 +760,7 @@ function hmib_config_settings(): void {
  */
 function hmib_config_arrays(): void {
 	global $menu, $menu_glyphs, $messages, $hmib_frequencies;
-	global $hrSystem, $hrSWRun, $hrSWRunPerf, $hrSWInstalled, $hrStorage, $hrDevices, $hrProcessor;
+	global $hrSystem, $hrSWRun, $hrSWRunPerf, $hrSWInstalled, $hrStorage, $hrFS, $hrDevices, $hrProcessor;
 
 	$hmib_frequencies = [
 		-1    => __('Disabled', 'hmib'),
@@ -824,6 +828,17 @@ function hmib_config_arrays(): void {
 		'failures'        => '.1.3.6.1.2.1.25.2.3.1.7'
 	];
 
+	// Walked with the storage. Bootable (.6) is left out: nothing shows it.
+	$hrFS = [
+		'baseOID'          => '.1.3.6.1.2.1.25.3.8.1',
+		'index'            => '.1.3.6.1.2.1.25.3.8.1.1',
+		'mountPoint'       => '.1.3.6.1.2.1.25.3.8.1.2',
+		'remoteMountPoint' => '.1.3.6.1.2.1.25.3.8.1.3',
+		'type'             => '.1.3.6.1.2.1.25.3.8.1.4',
+		'access'           => '.1.3.6.1.2.1.25.3.8.1.5',
+		'storageIndex'     => '.1.3.6.1.2.1.25.3.8.1.7',
+	];
+
 	$hrDevices = [
 		'baseOID'         => '.1.3.6.1.2.1.25.3.2.1',
 		'index'           => '.1.3.6.1.2.1.25.3.2.1.1',
@@ -831,6 +846,11 @@ function hmib_config_arrays(): void {
 		'description'     => '.1.3.6.1.2.1.25.3.2.1.3',
 		'status'          => '.1.3.6.1.2.1.25.3.2.1.5',
 		'errors'          => '.1.3.6.1.2.1.25.3.2.1.6',
+		// hrNetworkTable and hrDiskStorageTable, which share the device index
+		'ifIndex'         => '.1.3.6.1.2.1.25.3.4.1.1',
+		'diskMedia'       => '.1.3.6.1.2.1.25.3.6.1.2',
+		'diskRemovable'   => '.1.3.6.1.2.1.25.3.6.1.3',
+		'diskCapacity'    => '.1.3.6.1.2.1.25.3.6.1.4',
 	];
 
 	$hrProcessor = [

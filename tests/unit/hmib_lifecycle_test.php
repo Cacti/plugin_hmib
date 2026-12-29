@@ -80,14 +80,14 @@ it('drops every table it owns on uninstall', function () {
 		return $call['fn'] === 'db_execute' && stripos($call['sql'], 'DROP TABLE') !== false;
 	});
 
-	expect(count($drops))->toBe(23);
+	expect(count($drops))->toBe(24);
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_collector_status');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_events')->toContain('plugin_hmib_hrSWInstalled_events');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_hrSWRun_state');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarms');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarm_outbox');
-	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch_memory')->toContain('plugin_hmib_watch_history')->toContain('plugin_hmib_watch_breaches')->toContain('plugin_hmib_watch_recent')->toContain('plugin_hmib_watch_baseline');
+	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch_memory')->toContain('plugin_hmib_watch_history')->toContain('plugin_hmib_watch_breaches')->toContain('plugin_hmib_watch_recent')->toContain('plugin_hmib_watch_baseline')->toContain('plugin_hmib_hrFS');
 
 	// The tables are gone, so core must not drop the columns added to them; it still drops the tables it created.
 	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND method = 'addcolumn' AND `table` LIKE 'plugin\\_hmib\\_%'");
@@ -157,7 +157,7 @@ it('adds the frequency columns and drops the global last run settings on upgrade
 	}));
 
 	expect(array_column(array_column($deleted, 'params'), 0))->toBe(array_map(fn ($name) => 'hmib_' . $name . '_lastrun', $collectors));
-	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array('event_id', 'email', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
+	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array('ifIndex', 'diskMedia', 'diskRemovable', 'diskCapacity', 'event_id', 'email', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
 		'sustained_severity', 'repeated_mb', 'repeated_count', 'repeated_window', 'repeated_severity', 'graph', 'notify', 'email',
 		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'first_seen', 'cpu_percent', 'perf_time'), array_map(fn ($name) => $name . '_freq', $collectors), array('hrMemorySize', 'poller_id')));
 	expect(end($GLOBALS['__test_added_columns'])[0])->toBe('plugin_hmib_processes');
