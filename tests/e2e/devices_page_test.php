@@ -115,7 +115,7 @@ function hmib_e2e_running($query = '') {
 it('shows each process\'s share of the host CPU and memory', function () {
 	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET numCpus = 4, memSize = 1073741824 WHERE host_id = 9001');
 	// 202% of one core of 4, and 267387 KB of 1 GB.
-	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 202, perfMemory = 267387 WHERE host_id = 9001');
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 202, perf_time = UNIX_TIMESTAMP(), perfMemory = 267387 WHERE host_id = 9001');
 
 	$page = hmib_e2e_running();
 
@@ -133,8 +133,32 @@ it('shows a dash where CPU or memory could not be measured', function () {
 	expect($page['text'])->toContain('—');
 });
 
+it('shows a dash for a CPU % measured more than three performance collections ago', function () {
+	// The performance collection runs every 300 seconds by default.
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 73.3, perf_time = UNIX_TIMESTAMP() - 960 WHERE host_id = 9001');
+
+	$page = hmib_e2e_running();
+
+	expect($page['text'])->not->toContain('73.3');
+	expect($page['text'])->toContain('—');
+});
+
+it('shows a dash for CPU % while the performance collector of the OS type is disabled', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSystemTypes SET hrSWRunPerf_freq = -1 WHERE id = 1');
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 73.3, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9001');
+
+	expect(hmib_e2e_running()['text'])->not->toContain('73.3');
+});
+
+it('shows a dash in the health line for what was not measured', function () {
+	$page = hmib_e2e_running();
+
+	expect($page['text'])->toContain('CPU %: —');
+	expect($page['text'])->toContain('Mem %: —');
+});
+
 it('sorts the busiest process first by default', function () {
-	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 10 WHERE host_id = 9001');
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET cpu_percent = 10, perf_time = UNIX_TIMESTAMP() WHERE host_id = 9001');
 	hmib_fx_process(9001, 2, 'busyd', array('cpu_percent' => 90));
 
 	$page = hmib_e2e_running();

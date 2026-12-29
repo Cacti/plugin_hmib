@@ -80,16 +80,17 @@ function hmib_fx_system($host_id, $type, $descr, $oid, $extra = array()) {
  * @param int    $index   Process index.
  * @param string $name    Process name.
  * @param array  $extra   Overrides for path, parameters, cpu, memory, type, status
- *                        and cpu_percent (null: not measured).
+ *                        and cpu_percent (null: not measured; otherwise measured now).
  *
  * @return void
  */
 function hmib_fx_process($host_id, $index, $name, $extra = array()) {
 	$values = array_merge(array('path' => '', 'parameters' => '', 'cpu' => 0, 'memory' => 0, 'type' => 1, 'status' => 0, 'cpu_percent' => null), $extra);
 
+	// A CPU % is measured now unless the row says when.
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun
-		(host_id, `index`, name, path, parameters, perfCPU, perfMemory, type, status, cpu_percent)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($host_id, $index, $name, $values['path'], $values['parameters'], $values['cpu'], $values['memory'], $values['type'], $values['status'], $values['cpu_percent']));
+		(host_id, `index`, name, path, parameters, perfCPU, perfMemory, type, status, cpu_percent, perf_time)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, IF(? IS NULL, NULL, UNIX_TIMESTAMP()))', array($host_id, $index, $name, $values['path'], $values['parameters'], $values['cpu'], $values['memory'], $values['type'], $values['status'], $values['cpu_percent'], $values['cpu_percent']));
 }
 
 /**

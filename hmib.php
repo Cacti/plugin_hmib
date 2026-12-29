@@ -1207,6 +1207,32 @@ function hmib_get_runtime(int $time): string {
 }
 
 /**
+ * The SQL of a process's CPU % of its Device: NULL when it was never
+ * measured, when its last measure is older than three performance
+ * collections (the collector fails, or the Device is down) or when the
+ * collector is disabled. Reads hrswr (plugin_hmib_hrSWRun), hrs
+ * (plugin_hmib_hrSystem) and hrst (plugin_hmib_hrSystemTypes), and binds one
+ * value, the global frequency: hmib_running_cpu_param().
+ *
+ * @return string An SQL expression.
+ */
+function hmib_running_cpu_sql(): string {
+	// A frequency of 0 or less, disabled, leaves no time at all.
+	return 'IF(hrswr.perf_time + 3 * COALESCE(hrst.hrSWRunPerf_freq, ?) > UNIX_TIMESTAMP(), '
+		. 'hrswr.cpu_percent / GREATEST(COALESCE(hrs.numCpus, 0), 1), NULL)';
+}
+
+/**
+ * The value hmib_running_cpu_sql() binds: the global frequency of the
+ * performance collector, which an OS type without its own uses.
+ *
+ * @return int Seconds; 0 or less means disabled.
+ */
+function hmib_running_cpu_param(): int {
+	return (int) read_config_option('hmib_hrSWRunPerf_freq');
+}
+
+/**
  * Renders the Running Processes view: validates/stores this view's
  * filter request variables (rows, page, template, device, ostype,
  * process, status, kernel threads, text filter, sort), renders the filter
@@ -1434,7 +1460,7 @@ function hmib_running(): void {
 
 	// The restarts are counted once per Device and name, so the join adds no rows.
 	$rows = db_fetch_assoc_prepared("SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
-		hrswr.cpu_percent / GREATEST(hrs.numCpus, 1) AS cpu_pct,
+		" . hmib_running_cpu_sql() . " AS cpu_pct,
 		IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, NULL) AS mem_pct,
 		IFNULL(ev.restarts, 0) AS restarts,
 		host.hostname, host.description, host.disabled
@@ -1450,7 +1476,7 @@ function hmib_running(): void {
 		AND ev.name = hrswr.name
 		$sql_where
 		$sql_order
-		$sql_limit", $sql_params);
+		$sql_limit", array_merge([hmib_running_cpu_param()], $sql_params));
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 
@@ -1458,10 +1484,10 @@ function hmib_running(): void {
 		SUM(hrswr.perfMemory) AS memory,
 		SUM(hrswr.status = 3) AS not_runnable,
 		SUM(hrswr.status = 4) AS invalid,
-		SUM(hrswr.cpu_percent / GREATEST(hrs.numCpus, 1)) AS cpu_pct,
-		SUM(IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, 0)) AS mem_pct
+		SUM(" . hmib_running_cpu_sql() . ") AS cpu_pct,
+		SUM(IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, NULL)) AS mem_pct
 		$sql_from
-		$sql_where", $sql_params);
+		$sql_where", array_merge([hmib_running_cpu_param()], $sql_params));
 
 	$display_text = [
 		'description' => [
@@ -1600,7 +1626,8 @@ function hmib_running(): void {
  * shown. Called from hmib_running() after the process table has been built.
  *
  * @param array $totals     Sums over the matching rows: 'memory' (KB),
- *                          'not_runnable', 'invalid', 'cpu_pct' and 'mem_pct'.
+ *                          'not_runnable', 'invalid', 'cpu_pct' and 'mem_pct'
+ *                          (null when none of the rows was measured).
  * @param int   $total_rows The number of matching rows.
  * @param bool  $one_device Whether the rows are of one Device, for which the
  *                          CPU and memory shares add up.
@@ -1616,8 +1643,10 @@ function running_legend(array $totals, int $total_rows, bool $one_device): void 
 	print '<td><b>' . __('Memory [MB]:', 'hmib') . '</b> ' . number_format_i18n((float) ($totals['memory'] ?? 0) / 1024, 2) . '</td>';
 
 	if ($one_device) {
-		print '<td><b>' . __('CPU %:', 'hmib') . '</b> ' . number_format_i18n((float) ($totals['cpu_pct'] ?? 0), 1) . '</td>';
-		print '<td><b>' . __('Mem %:', 'hmib') . '</b> ' . number_format_i18n((float) ($totals['mem_pct'] ?? 0), 1) . '</td>';
+		// A sum of nothing measured is NULL, shown as a dash, not as 0.
+		foreach (['cpu_pct' => __('CPU %:', 'hmib'), 'mem_pct' => __('Mem %:', 'hmib')] as $key => $label) {
+			print '<td><b>' . $label . '</b> ' . (isset($totals[$key]) ? number_format_i18n((float) $totals[$key], 1) : '—') . '</td>';
+		}
 	}
 
 	print '</tr>';
@@ -4731,15 +4760,17 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 		case 'processes':
 			// Busiest now first, as the Running Processes view; kernel threads left out.
 			$processes = db_fetch_assoc_prepared("SELECT hrswr.name, hrswr.perfMemory, hrswr.status,
-				hrswr.cpu_percent / GREATEST(hrs.numCpus, 1) AS cpu_pct
+				" . hmib_running_cpu_sql() . " AS cpu_pct
 				FROM plugin_hmib_hrSWRun AS hrswr
 				LEFT JOIN plugin_hmib_hrSystem AS hrs
 				ON hrs.host_id = hrswr.host_id
+				LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
+				ON hrst.id = hrs.host_type
 				WHERE hrswr.host_id = ? AND hrswr.name != '' AND hrswr.name != 'System Idle Process'
 				AND hrswr.type NOT IN (2, 3)
 				ORDER BY cpu_pct DESC, hrswr.perfMemory DESC
 				LIMIT 30",
-				[$host_id]);
+				[hmib_running_cpu_param(), $host_id]);
 
 			print '<table class="hmibDashTable"><thead><tr>'
 				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
