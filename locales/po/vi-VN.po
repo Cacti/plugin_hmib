@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 20:29+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Vietnamese <https://translate.cacti.net/projects/cacti/hmib/vi/>\n"
@@ -914,6 +914,12 @@ msgid "System Time"
 msgstr "Thời gian hệ thống"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "Tham số"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "Không có dữ liệu bộ xử lý."
 
@@ -942,6 +948,18 @@ msgstr "Không có dữ liệu phiên."
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "Người dùng đang đăng nhập"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s MB"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "Tên tiến trình"
 
 #: hmib.php
 msgid "Maximum Processes"

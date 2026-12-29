@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 20:29+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Croatian <developers@cacti.net>\n"
@@ -912,6 +912,12 @@ msgid "System Time"
 msgstr "Vrijeme sustava"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "Parametri"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "Nema dostupnih podataka o procesoru."
 
@@ -940,6 +946,18 @@ msgstr "Nema dostupnih podataka o sesijama."
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "Prijavljeni korisnici"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s MB"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "Naziv procesa"
 
 #: hmib.php
 msgid "Maximum Processes"

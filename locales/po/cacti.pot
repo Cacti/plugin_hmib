@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 21:40+0000\n"
+"POT-Creation-Date: 2026-12-29 21:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -898,6 +898,10 @@ msgid "System Time"
 msgstr ""
 
 #: hmib.php
+msgid "Boot Parameters"
+msgstr ""
+
+#: hmib.php
 msgid "No processor data available."
 msgstr ""
 
@@ -925,6 +929,15 @@ msgstr ""
 
 #: hmib.php
 msgid "Logged-in Users"
+msgstr ""
+
+#: hmib.php
+#, php-format
+msgid "%s of %s (%s%%)"
+msgstr ""
+
+#: hmib.php
+msgid "Process Table"
 msgstr ""
 
 #: hmib.php

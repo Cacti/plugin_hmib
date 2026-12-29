@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 20:29+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-26 10:49+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: German <https://translate.cacti.net/projects/cacti/hmib/de/>\n"
@@ -914,6 +914,12 @@ msgid "System Time"
 msgstr "Systemzeit"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "Parameter"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "Keine Prozessordaten verfügbar."
 
@@ -942,6 +948,18 @@ msgstr "Keine Sitzungsdaten verfügbar."
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "Angemeldete Benutzer"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s MB"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "Prozess Name"
 
 #: hmib.php
 msgid "Maximum Processes"

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 20:29+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hausa\n"
@@ -913,6 +913,12 @@ msgid "System Time"
 msgstr "Lokacin Tsari"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "Sigogi"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "Babu bayanan na'urar sarrafawa da ke samuwa."
 
@@ -941,6 +947,18 @@ msgstr "Babu bayanan zama da ke samuwa."
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "Masu amfani da suka shiga"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s MB"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "Sunan Tsari"
 
 #: hmib.php
 msgid "Maximum Processes"
