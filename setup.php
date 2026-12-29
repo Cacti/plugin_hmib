@@ -130,7 +130,8 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_last_seen`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystem`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSystemTypes`');
-	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox', 'plugin_hmib_watch')");
+	// The tables are gone, so core must not drop the columns added to them; it still drops the tables it created.
+	db_execute("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND method = 'addcolumn' AND `table` LIKE 'plugin\\_hmib\\_%'");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_processes`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_types`');
 }

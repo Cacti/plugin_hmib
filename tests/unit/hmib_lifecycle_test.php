@@ -89,8 +89,8 @@ it('drops every table it owns on uninstall', function () {
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_alarm_outbox');
 	expect(implode("\n", array_column($drops, 'sql')))->toContain('plugin_hmib_watch_memory')->toContain('plugin_hmib_watch_history')->toContain('plugin_hmib_watch_breaches')->toContain('plugin_hmib_watch_recent')->toContain('plugin_hmib_watch_baseline');
 
-	// Core would drop the added columns of these tables, which are gone.
-	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND `table` IN ('plugin_hmib_hrSystemTypes', 'plugin_hmib_processes', 'plugin_hmib_alarm_outbox', 'plugin_hmib_watch')");
+	// The tables are gone, so core must not drop the columns added to them; it still drops the tables it created.
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM plugin_db_changes WHERE plugin = 'hmib' AND method = 'addcolumn' AND `table` LIKE 'plugin\\_hmib\\_%'");
 
 	// A kept UUID with restarted sequences would be dropped as stale by Alarm Manager.
 	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain("DELETE FROM settings WHERE name = 'hmib_instance_uuid'")
