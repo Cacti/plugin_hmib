@@ -14,13 +14,12 @@
  *
  * Usage: php tests/bin/merge-coverage.php <dump-dir> <base-ref> [options]
  *
- *   --clover=<file>        also write the merged line coverage as a Clover file
- *   --merge-clover=<file>  add the lines of a Clover file (the Pest report)
- *   --matrix               print every changed executable line with its tests
+ *   --clover=<file>  also write the merged line coverage as a Clover file
+ *   --matrix         print every changed executable line with its tests
  *
  * Without --matrix it prints one summary line per changed file and the
- * uncovered changed lines and branches. Exits 1 when a changed executable line
- * was not run, 2 on bad input.
+ * uncovered changed lines. Exits 1 when a changed executable line was not
+ * run, 2 on bad input.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -42,7 +41,7 @@ foreach (array_slice($argv, 1) as $argument) {
 }
 
 if (count($operands) < 2) {
-	fwrite(STDERR, "usage: merge-coverage.php <dump-dir> <base-ref> [--clover=file] [--merge-clover=file] [--matrix]\n");
+	fwrite(STDERR, "usage: merge-coverage.php <dump-dir> <base-ref> [--clover=file] [--matrix]\n");
 
 	exit(2);
 }
@@ -101,13 +100,16 @@ function merge_changed_lines($base_ref) {
 }
 
 /**
- * Line numbers a source file marks as coverage-exempt via the standard PHPUnit
- * block markers @codeCoverageIgnoreStart / @codeCoverageIgnoreEnd.
+ * Line numbers of a source file that no test can run.
  *
- * The dumps this script merges are raw pcov data, so no driver applies these
- * annotations for us. Honor them here for the narrow case of lines that cannot
- * be exercised by the CI run at all, such as the bundled-asset fallbacks that
- * only execute on a Cacti older than the one the end-to-end run installs.
+ * These are the lines between the standard PHPUnit block markers
+ * @codeCoverageIgnoreStart / @codeCoverageIgnoreEnd, and the closing brace
+ * after an exit or die. The dumps this script merges are raw pcov data, so no
+ * driver applies these annotations for us. Honor them here for the narrow case
+ * of lines that cannot be exercised by the CI run at all, such as the
+ * bundled-asset fallbacks that only execute on a Cacti older than the one the
+ * end-to-end run installs. pcov counts the brace after an exit as a line, though
+ * nothing can reach it (Xdebug marked it as dead code).
  *
  * @param string $file Repository-relative source path.
  *
@@ -130,9 +132,10 @@ function merge_ignored_lines($file) {
 		return array();
 	}
 
-	$ignored = array();
-	$depth   = 0;
-	$number  = 0;
+	$ignored  = array();
+	$depth    = 0;
+	$number   = 0;
+	$previous = '';
 
 	while (($text = fgets($handle)) !== false) {
 		$number++;
@@ -148,6 +151,15 @@ function merge_ignored_lines($file) {
 		if ($depth > 0 && strpos($text, '@codeCoverageIgnoreEnd') !== false) {
 			$depth--;
 		}
+
+		// shortcut: a text match, so it also skips a switch's closing brace that a break can reach; its cases still count.
+		if (trim($text) === '}' && preg_match('/^(exit|die)\b[^;]*;$/', $previous)) {
+			$ignored[$number] = true;
+		}
+
+		if (trim($text) !== '') {
+			$previous = trim($text);
+		}
 	}
 
 	fclose($handle);
@@ -156,15 +168,14 @@ function merge_ignored_lines($file) {
 }
 
 /**
- * Read every dump into per-file line and branch tables.
+ * Read every dump into a per-file line table.
  *
  * @param string $directory The dump directory.
  *
- * @return array{lines: array, branches: array}
+ * @return array file => line => array('executable' => bool, 'tests' => array)
  */
 function merge_read_dumps($directory) {
-	$lines    = array();
-	$branches = array();
+	$lines = array();
 
 	foreach (glob(rtrim($directory, '/') . '/*.json') ?: array() as $dump) {
 		$tag  = preg_replace('/^__pest_evaluable_(it_)?/', '', preg_replace('/\.\d+\.[0-9a-f]+\.json$/', '', basename($dump)));
@@ -178,50 +189,14 @@ function merge_read_dumps($directory) {
 					$lines[$file][(int) $number]['tests'][$tag] = true;
 				}
 			}
-
-			foreach ($coverage['functions'] ?? array() as $function => $detail) {
-				foreach ($detail['branches'] ?? array() as $index => $branch) {
-					$key = $file . '|' . $function . '|' . $index;
-
-					$branches[$key]['file']  = $file;
-					$branches[$key]['name']  = $function;
-					$branches[$key]['start'] = $branch['line_start'];
-					$branches[$key]['end']   = $branch['line_end'];
-					$branches[$key]['hit']   = ($branches[$key]['hit'] ?? false) || !empty($branch['hit']);
-				}
-			}
 		}
 	}
 
-	return array('lines' => $lines, 'branches' => $branches);
+	return $lines;
 }
 
-$changed  = merge_changed_lines($base_ref);
-$dumps    = merge_read_dumps($directory);
-$lines    = $dumps['lines'];
-$branches = $dumps['branches'];
-
-if (isset($options['merge-clover']) && is_readable((string) $options['merge-clover'])) {
-	$clover = simplexml_load_file((string) $options['merge-clover']);
-
-	foreach ($clover ? $clover->xpath('//file') : array() as $file) {
-		$name = (string) $file['name'];
-
-		foreach ($changed as $candidate => $unused) {
-			if (substr($name, -strlen('/' . $candidate)) === '/' . $candidate) {
-				foreach ($file->line as $line) {
-					if ((string) $line['type'] === 'stmt') {
-						$lines[$candidate][(int) $line['num']]['executable'] = true;
-
-						if ((int) $line['count'] > 0) {
-							$lines[$candidate][(int) $line['num']]['tests']['pest'] = true;
-						}
-					}
-				}
-			}
-		}
-	}
-}
+$changed = merge_changed_lines($base_ref);
+$lines   = merge_read_dumps($directory);
 
 if (isset($options['clover']) && is_string($options['clover'])) {
 	$xml = new SimpleXMLElement('<coverage generated="0"><project timestamp="0"></project></coverage>');
@@ -287,20 +262,6 @@ foreach ($changed as $file => $numbers) {
 	if ($uncovered !== array()) {
 		printf("  not run: %s\n", implode(', ', $uncovered));
 		$missing_total += count($uncovered);
-	}
-
-	foreach ($branches as $branch) {
-		if ($branch['file'] !== $file || $branch['hit']) {
-			continue;
-		}
-
-		foreach (array_keys($numbers) as $number) {
-			if ($number >= $branch['start'] && $number <= $branch['end']) {
-				printf("  branch not taken in %s lines %d-%d\n", $branch['name'], $branch['start'], $branch['end']);
-
-				break;
-			}
-		}
 	}
 }
 

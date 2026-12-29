@@ -51,6 +51,39 @@ function hmib_cov_start() {
 }
 
 /**
+ * Map the lines pcov collected to the plugin files they belong to.
+ *
+ * A function copy (see hmib_test_define_function()) reports its lines under
+ * the real file. Its other lines, such as the copy's own end of file, belong
+ * to no line of the function and are dropped.
+ *
+ * @param array  $collected pcov's lines, as file => line => 1 (run) or -1 (not run).
+ * @param string $plugin    The plugin directory, with a trailing slash.
+ *
+ * @return array file => array('lines' => line => 1 or -1)
+ */
+function hmib_cov_lines(array $collected, $plugin) {
+	$kept = array();
+
+	foreach ($collected as $file => $lines) {
+		$map                   = $GLOBALS['__hmib_function_map'][$file] ?? null;
+		[$real, $first, $last] = $map === null ? array(substr($file, strlen($plugin)), 1, PHP_INT_MAX) : $map;
+		$shift                 = $map === null ? 0 : $first - 2;
+
+		// A copy and the real file can both report a line: a run (1) beats a miss (-1).
+		foreach ($lines as $number => $state) {
+			$line = $number + $shift;
+
+			if ($line >= $first && $line <= $last) {
+				$kept[$real]['lines'][$line] = max($state, $kept[$real]['lines'][$line] ?? -1);
+			}
+		}
+	}
+
+	return $kept;
+}
+
+/**
  * Stop collecting and write the dump for one test.
  *
  * @param string $name The test name.
@@ -62,17 +95,7 @@ function hmib_cov_dump($name) {
 
 	$plugin = dirname(__DIR__, 2) . '/';
 	$files  = array_filter(\pcov\waiting(), fn ($file) => isset($GLOBALS['__hmib_function_map'][$file]) || (strncmp($file, $plugin, strlen($plugin)) === 0 && strncmp($file, $plugin . 'tests/', strlen($plugin) + 6) !== 0));
-	$kept   = array();
-
-	foreach ($files === array() ? array() : \pcov\collect(\pcov\inclusive, array_values($files)) as $file => $lines) {
-		$map            = $GLOBALS['__hmib_function_map'][$file] ?? null;
-		[$real, $shift] = $map === null ? array(substr($file, strlen($plugin)), 0) : array($map[0], $map[1] - 2);
-
-		// A copy and the real file can both report a line: a run (1) beats a miss (-1).
-		foreach ($lines as $number => $state) {
-			$kept[$real]['lines'][$number + $shift] = max($state, $kept[$real]['lines'][$number + $shift] ?? -1);
-		}
-	}
+	$kept   = hmib_cov_lines($files === array() ? array() : \pcov\collect(\pcov\inclusive, array_values($files)), $plugin);
 
 	\pcov\clear();
 
