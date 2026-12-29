@@ -117,7 +117,7 @@ it('renders a dashboard page with its expected markup', function (string $url, a
 	),
 	'fleet cards with data' => array(
 		'hmib.php?action=summary_dashboard&header=false&ostype=-1',
-		array('ccGrid', 'ccTile', 'ccBullet', 'ccStack', 'ccDistRow', 'ccMiniBar'),
+		array('ccGrid', 'ccTile', 'ccBullet', 'ccStack', 'hmibPie', 'ccMiniBar'),
 	),
 ));
 
@@ -131,6 +131,26 @@ it('renders a single card expanded over AJAX', function (string $path, array $fi
 	'device card' => array('hmib.php?action=dashboard_card', array('device' => 9101, 'card' => 'processors', 'expanded' => '1'), 'processors'),
 	'fleet card'  => array('hmib.php?action=summary_card', array('ostype' => -1, 'card' => 'top_memory', 'expanded' => '1'), 'top_memory'),
 ));
+
+it('adds a Fleet card released since the layout was saved once, and keeps it removed after that', function () {
+	$user   = (int) hmib_test_sql('SELECT id FROM user_auth WHERE username = ?', array('hmibe2eadmin'))->fetchColumn();
+	$layout = json_encode(array('order' => array('overview', 'ostypes'), 'expanded' => array()));
+	$page   = fn () => hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_dashboard&header=false&ostype=-1')['body'];
+
+	// A layout saved before Fleet layouts recorded the cards the user had seen.
+	hmib_test_sql('REPLACE INTO settings_user (user_id, name, value) VALUES (?, ?, ?)', array($user, 'hmib_summary_layout', $layout));
+
+	try {
+		expect($page())->toContain('data-card="restarts"');
+
+		$saved = hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib.php?action=summary_layout', array('layout' => $layout));
+
+		expect(json_decode($saved['body'], true))->toBe(array('ok' => true));
+		expect($page())->not->toContain('data-card="restarts"');
+	} finally {
+		hmib_test_sql('DELETE FROM settings_user WHERE user_id = ? AND name = ?', array($user, 'hmib_summary_layout'));
+	}
+});
 
 it('ranks the Top Processes card by current CPU and leaves out kernel threads', function () {
 	// rich-host has 2 processors: 151% of one core is 75.5% of the host.

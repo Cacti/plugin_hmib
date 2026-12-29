@@ -153,7 +153,7 @@ it('declares the site variable as numeric_list only when Intropage supports it',
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(10);
 	expect($GLOBALS['__test_config']['hmib_intropage_sync'])->not->toBe($old_hash);
 });
 
@@ -164,7 +164,7 @@ it('defines one panel per Fleet card within Intropage\'s limits', function () {
 	expect($ids)->toBe(array_merge(array_map(function ($key) {
 		return 'hmib_fleet_' . $key;
 	}, array_keys(hmib_summary_card_meta())), array('hmib_alarms')));
-	expect(array_unique($ids))->toHaveCount(9);
+	expect(array_unique($ids))->toHaveCount(10);
 
 	foreach ($panels as $panel) {
 		expect(preg_match('/^[a-z0-9_]{1,50}$/', $panel['panel_id']))->toBe(1);
@@ -201,7 +201,7 @@ it('registers every panel on a forced sync and withdraws panels of removed cards
 
 	hmib_intropage_sync(true);
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(10);
 	expect($GLOBALS['__test_intropage']['unregistered'])->toBe(array('hmib_fleet_gone'));
 	expect($GLOBALS['__test_config']['hmib_intropage_sync'])->toMatch('/^[0-9a-f]{64}$/');
 });
@@ -223,7 +223,7 @@ it('skips an unchanged sync and repeats one when Intropage lost a panel', functi
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(10);
 
 	$GLOBALS['__test_intropage']['registered']       = array();
 	$GLOBALS['__test_intropage']['existing']         = hmib_intropage_test_existing();
@@ -231,7 +231,7 @@ it('skips an unchanged sync and repeats one when Intropage lost a panel', functi
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(10);
 });
 
 it('syncs when a stale panel stands in for a lost one although the count matches', function () {
@@ -248,7 +248,7 @@ it('syncs when a stale panel stands in for a lost one although the count matches
 
 	hmib_intropage_sync();
 
-	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(9);
+	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount(10);
 	expect($GLOBALS['__test_intropage']['unregistered'])->toBe(array('hmib_fleet_gone'));
 });
 
@@ -308,7 +308,7 @@ it('starts the main run, and syncs the panels from the main poller only', functi
 
 	expect($GLOBALS['__test_intropage']['registered'])->toHaveCount($registered);
 	expect($GLOBALS['__exec_background'])->toBe(array(read_config_option('path_php_binary') . ' -q ' . $options . $base . '/plugins/hmib/poller_hmib.php -M'));
-})->with(array('main' => array(1, 9, ''), 'remote' => array(3, 0, '-d mysqlnd.net_read_timeout=120 ')));
+})->with(array('main' => array(1, 10, ''), 'remote' => array(3, 0, '-d mysqlnd.net_read_timeout=120 ')));
 
 it('maps a card severity to an Intropage alarm', function (string $state, string $alarm) {
 	expect(hmib_intropage_alarm($state))->toBe($alarm);
@@ -373,7 +373,7 @@ it('renders a panel\'s card for the user and the requested sites', function () {
 	expect($user_id)->toBe(7);
 	expect($panel['transient'])->toBeTrue();
 	expect($panel['alarm'])->toBe('red');
-	expect($panel['data'])->toContain('ccStack');
+	expect($panel['data'])->toContain('hmibPie');
 	expect($panel['data'])->not->toContain('ccCardHeader');
 	expect(strpos($panel['data'], hmib_intropage_css_link()))->toBe(0);
 	expect(substr_count($panel['data'], '<link '))->toBe(1);

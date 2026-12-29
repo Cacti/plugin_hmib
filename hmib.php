@@ -4263,6 +4263,7 @@ function hmib_dashboard_card_meta(): array {
 		'use_history' => ['title' => __('Process Use History', 'hmib'), 'span' => 4, 'expandable' => true],
 		'alarms'         => ['title' => __('Open Alarms', 'hmib'), 'span' => 4, 'expandable' => true],
 		'process_events' => ['title' => __('Process Events', 'hmib'), 'span' => 4, 'expandable' => true],
+		'restarts'       => ['title' => __('Recently Restarted Processes', 'hmib'), 'span' => 4, 'expandable' => true],
 		'hardware'   => ['title' => __('Hardware Devices', 'hmib'),    'span' => 2, 'expandable' => true],
 		'software'   => ['title' => __('Installed Software', 'hmib'),  'span' => 2, 'expandable' => true],
 	];
@@ -4473,6 +4474,38 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 				}
 			} else {
 				print '<tr class="hmibDashEmptyRow"><td colspan="4" class="ccEmpty">' . __esc('No long-running process has started, stopped or restarted.', 'hmib') . '</td></tr>';
+			}
+
+			print '</tbody></table>';
+
+			break;
+		case 'restarts':
+			// Grouped by the bytes: the collation would merge names that differ only in case.
+			$restarts = db_fetch_assoc_prepared("SELECT MIN(name) AS name, COUNT(*) AS restarts, MAX(time) AS last_restart
+				FROM plugin_hmib_hrSWRun_events
+				WHERE host_id = ?
+				AND event = 'restart'
+				AND time >= NOW() - INTERVAL 1 DAY
+				GROUP BY BINARY name
+				ORDER BY last_restart DESC, name",
+				[$host_id]);
+
+			print '<table class="hmibDashTable"><thead><tr>'
+				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('Restarts', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Last Restart', 'hmib') . '</th>'
+				. '</tr></thead><tbody>';
+
+			if (cacti_sizeof($restarts)) {
+				foreach ($restarts as $process) {
+					print '<tr>'
+						. '<td>' . html_escape((string) $process['name']) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . (int) $process['restarts'] . '">' . number_format_i18n((int) $process['restarts'], 0) . '</td>'
+						. '<td>' . html_escape((string) $process['last_restart']) . '</td>'
+						. '</tr>';
+				}
+			} else {
+				print '<tr class="hmibDashEmptyRow"><td colspan="3" class="ccEmpty">' . __esc('No process restarted in the last 24 hours.', 'hmib') . '</td></tr>';
 			}
 
 			print '</tbody></table>';
@@ -5593,7 +5626,8 @@ function hmib_summary_render_card(string $key, int $ostype, bool $expanded = fal
 
 /**
  * The current user's Fleet Dashboard layout (present cards in order + expanded
- * state); defaults to every card in registry order.
+ * state); defaults to every card in registry order. A card added in a later
+ * release joins a saved layout once, at the end, as on the Device Dashboard.
  *
  * @param int $ostype The host_type scope.
  *
@@ -5611,6 +5645,15 @@ function hmib_summary_layout(int $ostype): array {
 
 	foreach ($saved['order'] as $key) {
 		if (is_string($key) && in_array($key, $available, true) && !in_array($key, $order, true)) {
+			$order[] = $key;
+		}
+	}
+
+	// Layouts saved before 'seen' was stored knew these cards only.
+	$seen = isset($saved['seen']) && is_array($saved['seen']) ? $saved['seen'] : ['overview', 'utilization', 'status', 'storage', 'uptime', 'ostypes', 'top_cpu', 'top_memory'];
+
+	foreach ($available as $key) {
+		if (!in_array($key, $seen, true) && !in_array($key, $order, true)) {
 			$order[] = $key;
 		}
 	}
@@ -5662,7 +5705,7 @@ function hmib_summary_layout_save(): string {
 		}
 	}
 
-	set_user_setting('hmib_summary_layout', json_encode(['order' => $order, 'expanded' => $expanded]));
+	set_user_setting('hmib_summary_layout', json_encode(['order' => $order, 'expanded' => $expanded, 'seen' => $available]));
 
 	return (string) json_encode(['ok' => true]);
 }
