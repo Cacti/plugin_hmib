@@ -775,6 +775,7 @@ Intropage column wide (quarter-panel) and starts at the normal height:
 | hmib_fleet_ostypes | OS Type Distribution |
 | hmib_fleet_top_cpu | Top Processes by CPU |
 | hmib_fleet_top_memory | Top Processes by Memory |
+| hmib_fleet_restarts | Recently Restarted Processes |
 | hmib_alarms | Host MIB alarms |
 
 Like Intropage's own panels, a panel shows as many rows as the user's
