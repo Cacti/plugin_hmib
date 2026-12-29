@@ -472,6 +472,7 @@ it('stores the filesystems with the storage, without a collection status of thei
 		));
 
 		expect(hmib_test_collect_hrStorage($host))->toBe('ok');
+		expect($host['hmib_fs_outcome'])->toBe('ok');
 
 		$stored = array(
 			array('index' => 1, 'mountPoint' => '/', 'remoteMountPoint' => '', 'access' => 1, 'storageIndex' => 31, 'ro_since' => null),
@@ -486,6 +487,7 @@ it('stores the filesystems with the storage, without a collection status of thei
 		hmib_test_table_walks(HMIB_TEST_FS_TREE, array());
 
 		expect(hmib_test_collect_hrStorage($host))->toBe('failed');
+		expect($host['hmib_fs_outcome'])->toBe('failed');
 		expect($filesystems())->toEqual($stored);
 	} finally {
 		hmib_test_restore($tables);
@@ -506,7 +508,7 @@ it('dates when a mount seen writable turns read-only, and only then', function (
 		$rows = array();
 
 		foreach ($mounts as $index => $mount) {
-			$rows[$index] = array('index' => $index, 'mountPoint' => $mount[0], 'access' => $mount[1]);
+			$rows[$index] = array('index' => $index, 'mountPoint' => $mount[0], 'access' => $mount[1], 'remoteMountPoint' => $mount[2] ?? null);
 		}
 
 		hmib_test_table_walks(HMIB_TEST_FS_TREE, $rows);
@@ -533,6 +535,23 @@ it('dates when a mount seen writable turns read-only, and only then', function (
 
 		// Another mount taking a writable mount's index is not a change to read-only.
 		expect($collect(array(1 => array('/mnt/cdrom', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+
+		// Nor is another export mounted on a writable one's path.
+		expect($collect(array(1 => array('/srv', 1, 'nas:/export'), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+		expect($collect(array(1 => array('/srv', 2, 'backup:/export'), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+
+		// A read without the mount or the access of each one keeps the stored mounts and their dates.
+		expect($collect(array(1 => array('/data', 1), 2 => array('/run/credentials', 2))))->toBe(array(1 => null, 2 => null));
+		expect($collect(array(1 => array('/data', 2), 2 => array('/run/credentials', 2))))->toBe(array(1 => 'now', 2 => null));
+
+		foreach (array('mountPoint', 'access') as $column) {
+			hmib_test_table_walks(HMIB_TEST_FS_TREE, array(1 => array('index' => 1, 'mountPoint' => '/data', 'access' => 1)));
+			$GLOBALS['__walks'][HMIB_TEST_FS_TREE[$column]] = array();
+
+			expect(collectHostIndexedOid($GLOBALS['__fs_host'], HMIB_TEST_FS_TREE, 'plugin_hmib_hrFS', 'hrFS', false))->toBe('failed');
+		}
+
+		expect(hmib_test_sql('SELECT mountPoint, access, ro_since IS NOT NULL FROM plugin_hmib_hrFS WHERE host_id = 9004 AND `index` = 1')->fetch(PDO::FETCH_NUM))->toEqual(array('/data', 2, 1));
 
 		expect(hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_collector_status WHERE host_id = 9004')->fetchColumn())->toEqual(0);
 	} finally {

@@ -1691,6 +1691,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		// Columns every agent has, without which rows would be stored wrong.
 		$required = [
+			'hrFS'        => ['mountPoint', 'access'],
 			'hrStorage'   => ['type', 'description', 'allocationUnits', 'size', 'used'],
 			'hrSWRun'     => ['name'],
 			'hrSWRunPerf' => ['perfMemory'],
@@ -1771,10 +1772,10 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		// These come before the columns they compare are updated, as MySQL applies
 		// the updates in order. A process id taken by another process starts its
 		// running time again. A mount seen writable that turns read-only is dated;
-		// one read-only from the start, or another mount on the index, is not.
+		// one read-only from the start, or another mount or export on the index, is not.
 		$first_seen = [
 			'plugin_hmib_hrSWRun' => isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), ' : '',
-			'plugin_hmib_hrFS'    => 'ro_since=IF(VALUES(`access`) <> 2 OR NOT (mountPoint <=> VALUES(mountPoint)), NULL, IF(`access` = 1, NOW(), ro_since)), ',
+			'plugin_hmib_hrFS'    => 'ro_since=IF(VALUES(`access`) <> 2 OR NOT (mountPoint <=> VALUES(mountPoint) AND remoteMountPoint <=> VALUES(remoteMountPoint)), NULL, IF(`access` = 1, NOW(), ro_since)), ',
 		][$table] ?? '';
 
 		if (cacti_sizeof($tree)) {
@@ -2089,7 +2090,8 @@ function collect_hrSWInstalled(array &$host): string {
  * (hrFSTable), via collectHostIndexedOid(). Called from checkHost() when this
  * collector's interval is due.
  *
- * @param array $host Reference, the Cacti host row to collect data for.
+ * @param array $host Reference, the Cacti host row to collect data for; gets
+ *                    hmib_fs_outcome, the filesystem outcome ('failed' when not walked).
  *
  * @return string The storage collection outcome, as collectHostIndexedOid().
  *
@@ -2101,9 +2103,12 @@ function collect_hrStorage(array &$host): string {
 
 	$outcome = collectHostIndexedOid($host, $hrStorage, 'plugin_hmib_hrStorage', 'hrStorage');
 
-	// Part of the storage collection, so not a collector of its own in Collection Health.
+	// Part of the storage collection, so not a collector of its own in Collection
+	// Health. Its outcome decides whether the read-only filesystem alarm is evaluated.
+	$host['hmib_fs_outcome'] = 'failed';
+
 	if ($outcome !== 'failed' && cacti_sizeof($hrFS)) {
-		collectHostIndexedOid($host, $hrFS, 'plugin_hmib_hrFS', 'hrFS', false);
+		$host['hmib_fs_outcome'] = collectHostIndexedOid($host, $hrFS, 'plugin_hmib_hrFS', 'hrFS', false);
 	}
 
 	return $outcome;

@@ -248,7 +248,7 @@ it('raises threshold alarms from the stored rows and hands them over to thold', 
 });
 
 it('raises a read-only filesystem alarm for a mount that turned read-only, until it is writable again or gone', function () {
-	$host = hmib_test_alarm_host() + array('status' => 3);
+	$host = hmib_test_alarm_host() + array('status' => 3, 'hmib_fs_outcome' => 'ok');
 	$open = fn (): array => hmib_test_sql("SELECT subject, severity FROM plugin_hmib_alarms WHERE kind = 'filesystem_read_only' AND status = 'raised' ORDER BY subject")->fetchAll(PDO::FETCH_KEY_PAIR);
 	$set  = function (string $mount, int $access, bool $dated): void {
 		hmib_test_sql('UPDATE plugin_hmib_hrFS SET access = ?, ro_since = IF(?, NOW(), NULL) WHERE host_id = 9001 AND mountPoint = ?', array($access, (int) $dated, $mount));
@@ -271,10 +271,17 @@ it('raises a read-only filesystem alarm for a mount that turned read-only, until
 
 		// Still read-only, though another mount on its index cleared the date.
 		$set('/data', 2, false);
-		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'failed'));
+		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'ok'));
 		expect($open())->toBe(array('/data' => 'major'));
 
+		// Without a full read of the mounts, it recovers nothing, and says why.
 		$set('/data', 1, false);
+		$GLOBALS['__test_cacti_log'] = array();
+		hmib_alarms_evaluate_filesystems(array('hmib_fs_outcome' => 'failed') + $host, array('hrStorage' => 'ok'));
+		hmib_alarms_evaluate_filesystems(array('hmib_fs_outcome' => 'failed') + $host, array('hrStorage' => 'failed'));
+		expect($open())->toBe(array('/data' => 'major'));
+		expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('filesystems not evaluated: their collection failed');
+
 		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'ok'));
 		expect($open())->toBe(array());
 

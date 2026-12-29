@@ -864,7 +864,8 @@ function hmib_alarms_after_collection(array $host, array $outcomes): void {
  *
  * Must not be called inside a transaction.
  *
- * @param array                 $host     The host row: id, status, hostname, description, poller_id.
+ * @param array                 $host     The host row: id, status, hostname, description, poller_id,
+ *                                        and the hmib_fs_outcome collect_hrStorage() set.
  * @param array<string, string> $outcomes collector => 'ok'|'empty'|'failed', of the collectors run this cycle.
  *
  * @return void
@@ -875,6 +876,13 @@ function hmib_alarms_evaluate_filesystems(array $host, array $outcomes): void {
 	}
 
 	$host_id = (int) $host['id'];
+
+	// The stored mounts of a read that failed could recover or close an alarm falsely.
+	if (!in_array($host['hmib_fs_outcome'] ?? 'failed', ['ok', 'empty'], true)) {
+		cacti_log('WARNING: Device[' . $host_id . '] filesystems not evaluated: their collection failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+		return;
+	}
 
 	$mounts = db_fetch_assoc_prepared('SELECT mountPoint, access, ro_since FROM plugin_hmib_hrFS WHERE host_id = ?', [$host_id]);
 	$open   = db_fetch_assoc_prepared("SELECT subject FROM plugin_hmib_alarms WHERE host_id = ? AND kind = 'filesystem_read_only' AND status = 'raised'", [$host_id]);
