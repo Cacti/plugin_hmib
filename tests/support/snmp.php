@@ -8,10 +8,9 @@
 */
 
 /*
- * The SNMP calls of the integration tests, with the parameters of Cacti
- * core's lib/snmp.php. The walks answer from $GLOBALS['__walks'] and the GETs
- * from $GLOBALS['__gets'], both keyed by OID, as in
- * tests/unit/poller_hmib_indexed_oid_test.php.
+ * The SNMP calls of the tests, with the parameters of Cacti core's
+ * lib/snmp.php, so the calls under test match them. The walks answer from
+ * $GLOBALS['__walks'] and the GETs from $GLOBALS['__gets'], both keyed by OID.
  */
 
 if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
