@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-28 05:47+0000\n"
+"POT-Creation-Date: 2026-12-29 00:52+0000\n"
 "PO-Revision-Date: 2026-12-26 12:23+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
@@ -249,7 +249,7 @@ msgstr "Ämne"
 msgid "Severity"
 msgstr "Allvarlighetsgrad"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 msgid "Status"
 msgstr "Status"
 
@@ -686,7 +686,7 @@ msgstr "Sammanfattande statistik"
 msgid "%s Hrs"
 msgstr "%s timmar"
 
-#: hmib.php
+#: hmib.php hmib_watch.php
 #, php-format
 msgid "%s MB"
 msgstr "%s MB"
@@ -694,6 +694,10 @@ msgstr "%s MB"
 #: hmib.php
 msgid "No Processes"
 msgstr "Inga processer"
+
+#: hmib.php hmib_watch.php
+msgid "Rebaseline"
+msgstr ""
 
 #: hmib.php
 msgid "Custom Graph List Applied - Filtering from List"
@@ -1264,7 +1268,9 @@ msgid "Therefore, if you attempt to import duplicate device types, the existing 
 msgstr "Om du försöker importera dubbla enhetstyper uppdateras de befintliga uppgifterna med den nya informationen."
 
 #: hmib_types.php
-msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  The first match that is found in the database is used aggregate Host data.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
+#, fuzzy
+#| msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  The first match that is found in the database is used aggregate Host data.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
+msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  When several Host Types match, the last one in the database is used.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
 msgstr "Värdtypen avgörs genom att SNMP-agenten genomsöks efter sysObjectID och sysDescription och genom jämförelse med värden i databasen över värdtyper. Den första träffen i databasen används för att samla in värddata. Därför är det mycket viktigt att du väljer giltiga sysObjectID och sysDescrMatch för dina värdar."
 
 #: hmib_types.php
@@ -1374,6 +1380,16 @@ msgid "Disable"
 msgstr "Inaktivera"
 
 #: hmib_watch.php
+msgid "Accept Baseline"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Open Alarms"
+msgid "Clear Alarm"
+msgstr "Öppna larm"
+
+#: hmib_watch.php
 msgid "Exact"
 msgstr "Exakt"
 
@@ -1409,11 +1425,25 @@ msgid "Over %d MB %d times in %s"
 msgstr ""
 
 #: hmib_watch.php
+#, php-format
+msgid "Up %d%% in %s"
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "%d%% above baseline for %s"
+msgstr ""
+
+#: hmib_watch.php
 msgid "A process name cannot contain \"/\": only the part before the first \"/\" of a reported name is kept."
 msgstr "En processnamn kan inte innehålla \"/\": endast delen före första \"/\" i rapporterad namn sparas."
 
 #: hmib_watch.php
-msgid "Fill in at least one memory condition, or turn off Watch Memory."
+msgid "Turn on at least one memory check, or turn off Watch Memory."
+msgstr ""
+
+#: hmib_watch.php
+msgid "None of the selected Watch Rules has a baseline."
 msgstr ""
 
 #: hmib_watch.php
@@ -1427,6 +1457,113 @@ msgstr "Klicka på 'Fortsätt' för att aktivera följande värdtyp(er)"
 #: hmib_watch.php
 msgid "Click 'Continue' to Disable the following Watch Rule(s)"
 msgstr "Klicka på 'Fortsätt' för att inaktivera följande värdtyp(er)"
+
+#: hmib_watch.php
+msgid "Click 'Continue' to learn the baselines of the following Watch Rule(s) again on all their Devices. This also closes their open alarms about rapid growth and use above the baseline. Until the new baselines are learned, only rapid growth is watched. Make sure first that no Device has a memory leak, as that would become the new normal."
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "Click 'Continue' to learn the baseline of \"%s\" again on the following Device(s). This also closes their open alarms about rapid growth and use above the baseline. Until the new baseline is learned, in %s, only rapid growth is watched. If memory is still climbing because of a leak, the leak becomes the new normal."
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "Click 'Continue' to take the memory \"%s\" used while its baseline was learned as normal on the following Device(s), although it was still climbing."
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "Click 'Continue' to close the alarms about rapid growth and use above the baseline of \"%s\" on the following Device(s). The baseline stays as it is. A new alarm is raised only when memory climbs as much again from where it is now."
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "baseline %s MB, now %s MB"
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "no baseline yet, now %s MB"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Waiting for the first reading"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Learned"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Still climbing while learned: accept it or rebaseline"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Out of date, as the rule changed: rebaseline"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Baselines"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Memory Baselines"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Baseline"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Last Run"
+msgid "Last Change"
+msgstr "Sista körningen"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Nej"
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Range"
+msgid "Usual Range"
+msgstr "Omfattning"
+
+#: hmib_watch.php
+#, php-format
+msgid "%s by %s"
+msgstr ""
+
+#: hmib_watch.php
+#, php-format
+msgid "before %s MB"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "warning %.1f%%"
+msgid "Learning, %d%% done"
+msgstr "varning %.1f%%"
+
+#: hmib_watch.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s to %s MB"
+msgstr "%s MB"
+
+#: hmib_watch.php
+msgid "No baselines yet. The first one of a Device is learned by itself, from its next collection on."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Actions"
+msgid "Action"
+msgstr "Åtgärder"
 
 #: hmib_watch.php
 msgid "Watch Rule not found"
@@ -1543,7 +1680,7 @@ msgid "Watch Memory"
 msgstr "Max minne"
 
 #: hmib_watch.php
-msgid "Raise alarms on the memory of the matching processes. Turning this off clears the memory conditions of the rule."
+msgid "Raise alarms on the memory of the matching processes. Turning this off clears the memory checks of the rule."
 msgstr ""
 
 #: hmib_watch.php
@@ -1551,7 +1688,7 @@ msgid "Measure"
 msgstr ""
 
 #: hmib_watch.php
-msgid "What the memory conditions below look at when several matching processes run."
+msgid "What the memory checks below look at when several matching processes run."
 msgstr ""
 
 #: hmib_watch.php
@@ -1565,6 +1702,14 @@ msgid "Total of all processes"
 msgstr "Mest aktiva processer"
 
 #: hmib_watch.php
+msgid "Show Advanced Options"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Also show the warm-up, and the severity, the smallest increase and how the alarm closes of each check. They apply whether they are shown or not."
+msgstr ""
+
+#: hmib_watch.php
 msgid "Leave out the memory of a process for this long after it starts, and after each restart. Use m for minutes, h for hours or d for days, such as 30m, 24h or 2d. Leave blank for no warm-up. A process that already runs when its rule is added warms up from then."
 msgstr ""
 
@@ -1573,17 +1718,125 @@ msgid "Warm-up"
 msgstr ""
 
 #: hmib_watch.php
+msgid "Raise an alarm when memory stays over a fixed limit. Needs no baseline."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Static Limit"
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Total (MB)"
+msgid "Limit (MB)"
+msgstr "Totalt (MB)"
+
+#: hmib_watch.php
+msgid "Raise an alarm when memory stays over this for the time below."
+msgstr ""
+
+#: hmib_watch.php
+msgid "For"
+msgstr ""
+
+#: hmib_watch.php
+msgid "How long it must stay over the limit without a break, such as 30m."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "The severity of the alarm."
+msgid "The severity of this alarm."
+msgstr "Svårighetsgraden på larmet."
+
+#: hmib_watch.php
+msgid "Learn what the process normally uses on each Device, and raise an alarm when it stays above that. A baseline is learned once: restarts do not change it, and only an administrator can have it learned again. Turning this off keeps what was learned but does not use it."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Above Baseline (%)"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Raise an alarm when memory stays more than this percentage above the baseline of the Device."
+msgstr ""
+
+#: hmib_watch.php
+msgid "How long it must stay above without a break, such as 30m."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Minimum Increase (MB)"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only when it is also at least this many MB above. Leave blank for no minimum."
+msgstr ""
+
+#: hmib_watch.php
+msgid "How long a process is watched to learn its baseline, not counting its warm-up, from 1h to 90d. A week covers the difference between working days and weekends."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Learn Over"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Raise an alarm when memory climbs quickly. Where a baseline is learned, only when memory is also above its usual range."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Rapid Growth"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Climb (%)"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Raise an alarm when memory climbed by this percentage within the time below."
+msgstr ""
+
+#: hmib_watch.php
+msgid "The time over which the climb is measured, from 30m to 24h. It should span at least six collections."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Within"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Minimum Climb (MB)"
+msgstr ""
+
+#: hmib_watch.php
+msgid "Only when it also climbed by at least this many MB. Leave blank for no minimum."
+msgstr ""
+
+#: hmib_watch.php
+msgid "Keep Open Until Cleared"
+msgstr ""
+
+#: hmib_watch.php
+msgid "The alarm stays open, even when memory drops or the process restarts, until someone clears it or has the baseline learned again. When off, it recovers once memory no longer climbs."
+msgstr ""
+
+#: hmib_watch.php
 #, fuzzy
 #| msgid "Memory %"
-msgid "Memory Growth"
+msgid "Long-term Growth"
 msgstr "Minne %"
+
+#: hmib_watch.php
+msgid "Raise an alarm when memory grew over a long period, as with a slow memory leak."
+msgstr ""
 
 #: hmib_watch.php
 msgid "Growth (%)"
 msgstr ""
 
 #: hmib_watch.php
-msgid "Raise an alarm when memory grew by more than this percentage over the period, as with a memory leak. Leave blank to turn this condition off."
+msgid "Raise an alarm when memory grew by more than this percentage over the period."
 msgstr ""
 
 #: hmib_watch.php
@@ -1603,43 +1856,17 @@ msgid "The time over which growth is measured, such as 14d. It can only be judge
 msgstr ""
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "The severity of the alarm."
-msgid "The severity of this alarm."
-msgstr "Svårighetsgraden på larmet."
-
-#: hmib_watch.php
-#, fuzzy
-#| msgid "Max Memory"
-msgid "Sustained Memory"
-msgstr "Max minne"
-
-#: hmib_watch.php
-#, fuzzy
-#| msgid "Total (MB)"
-msgid "Limit (MB)"
-msgstr "Totalt (MB)"
-
-#: hmib_watch.php
-msgid "Raise an alarm when memory stays over this for the time below. Leave blank to turn this condition off."
-msgstr ""
-
-#: hmib_watch.php
-msgid "For"
-msgstr ""
-
-#: hmib_watch.php
-msgid "How long it must stay over the limit without a break, such as 30m."
+msgid "Raise an alarm when memory is over a limit again and again."
 msgstr ""
 
 #: hmib_watch.php
 #, fuzzy
 #| msgid "Max Memory"
-msgid "Repeated Memory"
+msgid "Repeated Use"
 msgstr "Max minne"
 
 #: hmib_watch.php
-msgid "Raise an alarm when collections find memory over this the number of times below. Leave blank to turn this condition off."
+msgid "Raise an alarm when collections find memory over this the number of times below."
 msgstr ""
 
 #: hmib_watch.php
@@ -1656,10 +1883,6 @@ msgstr "Tid"
 
 #: hmib_watch.php
 msgid "The time in which they are counted, such as 4h. It must be long enough for that many collections."
-msgstr ""
-
-#: hmib_watch.php
-msgid "Within"
 msgstr ""
 
 #: hmib_watch.php
@@ -1794,6 +2017,61 @@ msgstr "%s: SNMP-samling av %s misslyckas fortsatt"
 #, php-format
 msgid "%s: SNMP collection of %s succeeded"
 msgstr "%s: SNMP-samling av %s lyckades"
+
+#: includes/baseline.php
+#, php-format
+msgid "At this rate the Device runs out of memory in about %d days."
+msgstr ""
+
+#: includes/baseline.php
+#, php-format
+msgid "At this rate the Device runs out of memory in about %d hours."
+msgstr ""
+
+#: includes/baseline.php
+#, php-format
+msgid "memory of %s climbed quickly and is now %s MB. Open until someone clears it"
+msgstr ""
+
+#: includes/baseline.php includes/watch.php
+#, php-format
+msgid "memory of %s changed by %s%% in %s, from %s MB to %s MB"
+msgstr ""
+
+#: includes/baseline.php
+#, php-format
+msgid "Now %s%% below its baseline of %s MB (usually %s to %s MB)"
+msgstr ""
+
+#: includes/baseline.php
+#, php-format
+msgid "Now %s%% above its baseline of %s MB (usually %s to %s MB)"
+msgstr ""
+
+#: includes/baseline.php
+#, php-format
+msgid "memory of %s is %s MB"
+msgstr ""
+
+#: includes/baseline.php includes/watch.php
+#, php-format
+msgid "%s is not running"
+msgstr ""
+
+#: includes/baseline.php includes/watch.php
+#, php-format
+msgid "%s was restarted"
+msgstr ""
+
+#: includes/baseline.php
+#, php-format
+msgid "cleared by %s"
+msgstr ""
+
+#: includes/baseline.php
+#, php-format
+msgid "baseline learned again, asked for by %s"
+msgstr ""
 
 #: includes/events.php
 msgid "Restart"
@@ -1999,7 +2277,7 @@ msgstr "Processer och minnesanvändning"
 #: includes/summary.php
 #, fuzzy
 #| msgid "Process Summary Statistics"
-msgid "Process Memory Sustained"
+msgid "Process Memory Over Static Limit"
 msgstr "Processöversiktstatistik"
 
 #: includes/summary.php
@@ -2007,6 +2285,18 @@ msgstr "Processöversiktstatistik"
 #| msgid "Process History Retention"
 msgid "Process Memory Repeated"
 msgstr "Bevarande av processhistorik"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Process CPU and Memory"
+msgid "Process Memory Rapid Growth"
+msgstr "Processer och minnesanvändning"
+
+#: includes/summary.php
+#, fuzzy
+#| msgid "Process Summary Statistics"
+msgid "Process Memory Above Baseline"
+msgstr "Processöversiktstatistik"
 
 #: includes/summary.php
 msgid "Device Reboot"
@@ -2050,16 +2340,6 @@ msgstr ""
 
 #: includes/watch.php
 #, php-format
-msgid "%s is not running"
-msgstr ""
-
-#: includes/watch.php
-#, php-format
-msgid "%s was restarted"
-msgstr ""
-
-#: includes/watch.php
-#, php-format
 msgid "%s (largest of %d)"
 msgstr ""
 
@@ -2077,11 +2357,6 @@ msgstr ""
 #: includes/watch.php
 #, php-format
 msgid "At this rate it reaches the limit of %d MB in about %d days."
-msgstr ""
-
-#: includes/watch.php
-#, php-format
-msgid "memory of %s changed by %s%% in %s, from %s MB to %s MB"
 msgstr ""
 
 #: includes/watch.php
@@ -2327,7 +2602,7 @@ msgid "How many collections in a row must fail before an alert is raised?"
 msgstr "Hur många samlingar i rad måste misslyckas innan ett larm aktiveras?"
 
 #: setup.php
-msgid "New watch rules start with this. The growth of a process over the growth period that raises an alarm. Leave blank to start new rules without it."
+msgid "New watch rules start with this. The long-term growth of a process over the growth period that raises an alarm."
 msgstr ""
 
 #: setup.php
@@ -2542,6 +2817,11 @@ msgstr "(Redigera)"
 #: setup.php
 msgid "Host MIB Watch Lists"
 msgstr "Väntelistor för värdar (MIB)"
+
+#, fuzzy
+#~| msgid "Max Memory"
+#~ msgid "Sustained Memory"
+#~ msgstr "Max minne"
 
 #~ msgid "Management"
 #~ msgstr "Hantering"

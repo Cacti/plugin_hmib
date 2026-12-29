@@ -817,8 +817,10 @@ function hmib_alarm_kind_label(string $kind): string {
 	$labels = [
 		'process_missing'   => __('Process Missing', 'hmib'),
 		'memory_growth'     => __('Process Memory Growth', 'hmib'),
-		'memory_sustained'  => __('Process Memory Sustained', 'hmib'),
+		'memory_sustained'  => __('Process Memory Over Static Limit', 'hmib'),
 		'memory_repeated'   => __('Process Memory Repeated', 'hmib'),
+		'memory_rapid'      => __('Process Memory Rapid Growth', 'hmib'),
+		'memory_baseline'   => __('Process Memory Above Baseline', 'hmib'),
 		'device_reboot'     => __('Device Reboot', 'hmib'),
 		'collection_failed' => __('Collection Failed', 'hmib'),
 		'cpu'               => __('CPU', 'hmib'),

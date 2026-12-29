@@ -91,6 +91,27 @@ it('links the alarm of a watch rule to the graphs of its process', function () {
 	expect($links[1])->toBe(array('801', '801,802'));
 });
 
+it('offers to clear and rebaseline an open smart memory alarm to who may manage watch lists', function () {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, rapid_percent, rapid_time, baseline_percent, baseline_time, baseline_learn) VALUES (900001, 'nginx', 10, 3600, 20, 1800, 604800), (900002, 'java', 10, 3600, 0, 0, 0)");
+	hmib_fx_alarm(9311, '900001', array('kind' => 'memory_baseline'));
+	hmib_fx_alarm(9311, '900002', array('kind' => 'memory_rapid'));
+	hmib_fx_alarm(9313, '900001', array('kind' => 'memory_rapid', 'status' => 'cleared'));
+	hmib_fx_alarm(9313, '900009', array('kind' => 'memory_rapid'));
+	hmib_fx_alarm(9313, '900001', array('kind' => 'memory_growth'));
+
+	$links = function (string $role): array {
+		$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=events&view=alarms&reset=1&header=false', $role);
+		hmib_e2e_assert_clean($page);
+		preg_match_all('/drp_action=(\d)&amp;rule_id=(\d+)&amp;host_id=(\d+)/', $page['body'], $found);
+		sort($found[0]);
+
+		return $found[0];
+	};
+
+	expect($links('admin'))->toBe(array('drp_action=4&amp;rule_id=900001&amp;host_id=9311', 'drp_action=6&amp;rule_id=900001&amp;host_id=9311', 'drp_action=6&amp;rule_id=900002&amp;host_id=9311'));
+	expect($links('viewer'))->toBe(array());
+});
+
 it('hides alarms of devices the user cannot see', function () {
 	hmib_fx_alarm(9311, 'shownsubj');
 	hmib_fx_alarm(9312, 'hiddensubj');

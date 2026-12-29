@@ -32,7 +32,7 @@
 require_once(__DIR__ . '/remote.php');
 require_once(__DIR__ . '/remote_sync.php');
 
-const HMIB_ALARM_KINDS = ['process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage'];
+const HMIB_ALARM_KINDS = ['process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage'];
 
 const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
 
@@ -84,6 +84,7 @@ function hmib_alarms_setup(): void {
 		`created` timestamp NOT NULL default CURRENT_TIMESTAMP,
 		`updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
 		`event_id` char(64) default NULL,
+		`email` varchar(255) NOT NULL default '',
 		PRIMARY KEY (`id`),
 		UNIQUE KEY `event_id` (`event_id`),
 		INDEX `state_poller` (`state`, `poller_id`, `id`),
@@ -98,6 +99,9 @@ function hmib_alarms_setup(): void {
 
 	// The event's id, so that a delivery sent up twice is stored once.
 	api_plugin_db_add_column('hmib', 'plugin_hmib_alarm_outbox', ['name' => 'event_id', 'type' => 'char(64)', 'NULL' => true]);
+
+	// The addresses a row was emailed to, so the rest of its episode goes there too.
+	api_plugin_db_add_column('hmib', 'plugin_hmib_alarm_outbox', ['name' => 'email', 'type' => 'varchar(255)', 'NULL' => false, 'default' => '']);
 
 	// The index goes last: while it is missing, an interrupted fill is done again.
 	if (!db_index_exists('plugin_hmib_alarm_outbox', 'event_id')) {
@@ -547,7 +551,7 @@ function hmib_alarm_email(array $event, string $to): array {
  * off are not sent, except the recovery of one that was sent before. While Alarm
  * Manager is not enabled they are emailed instead, to the addresses of the watch rule
  * or else those of the settings, when there are any; the rest
- * of an emailed episode is emailed too.
+ * of an emailed episode is emailed too, to the addresses it was first emailed to.
  *
  * Alarm Manager refuses submissions made inside a transaction, so this must not
  * be called inside one.
@@ -620,7 +624,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		INNER JOIN plugin_hmib_alarms AS a
 		ON a.subject = w.id
 		WHERE (w.notify = '' OR w.email != '')
-		AND a.kind IN ('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated')") : [];
+		AND a.kind IN ('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline')") : [];
 
 	// unknown, so nothing is sent that should not be; the next run tries again
 	if (!is_array($rules)) {
@@ -652,7 +656,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 
 		// An update or recovery follows its raise: suppressed only if that was.
 		if ($row['transition'] === 'recovered' || $row['transition'] === 'updated') {
-			$raised = db_fetch_row_prepared("SELECT id, state FROM plugin_hmib_alarm_outbox
+			$raised = db_fetch_row_prepared("SELECT id, state, email FROM plugin_hmib_alarm_outbox
 				WHERE alarm_id = ? AND transition = 'raised' AND id < ?
 				ORDER BY id DESC
 				LIMIT 1", [$row['alarm_id'], $row['id']]);
@@ -662,18 +666,22 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 
 		$raise = $raised['state'] ?? '';
 
-		// How the alarm was first sent, 'delivered' or 'emailed': by its raise or by an update after it. Empty when it was not.
-		$channel = in_array($raise, ['delivered', 'emailed'], true) ? $raise : '';
+		// The row that first sent the alarm: its raise or an update after it. Empty when none did.
+		$first = in_array($raise, ['delivered', 'emailed'], true) ? $raised : [];
 
-		if ($raise !== '' && $raise !== 'suppressed' && $channel === '') {
-			$channel = (string) db_fetch_cell_prepared("SELECT state FROM plugin_hmib_alarm_outbox
+		if ($raise !== '' && $raise !== 'suppressed' && !$first) {
+			$first = db_fetch_row_prepared("SELECT state, email FROM plugin_hmib_alarm_outbox
 				WHERE alarm_id = ? AND transition = 'updated' AND state IN ('delivered', 'emailed') AND id > ? AND id < ?
 				ORDER BY id
-				LIMIT 1", [$row['alarm_id'], $raised['id'], $row['id']]);
+				LIMIT 1", [$row['alarm_id'], $raised['id'], $row['id']]) ?: [];
 		}
 
-		$quiet = ($rules[$row['alarm_id']]['notify'] ?? 'on') === '';
-		$email = ($rules[$row['alarm_id']]['email'] ?? '') ?: $default;
+		// How the alarm was first sent, 'delivered' or 'emailed'; empty when it was not.
+		$channel = (string) ($first['state'] ?? '');
+		$quiet   = ($rules[$row['alarm_id']]['notify'] ?? 'on') === '';
+
+		// An emailed episode stays with its addresses, also once its rule is deleted or has others.
+		$email = $channel === 'emailed' && ($first['email'] ?? '') !== '' ? $first['email'] : (($rules[$row['alarm_id']]['email'] ?? '') ?: $default);
 
 		// A recovery is sent only when the alarm was. Without its raise on record that is unknown, so it is sent.
 		if ($row['transition'] === 'recovered' && ($quiet || $raise !== '')) {
@@ -732,8 +740,8 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 
 		$counts[['pending' => 'retry', 'emailed' => 'delivered'][$state] ?? $state]++;
 
-		db_execute_prepared('UPDATE plugin_hmib_alarm_outbox SET state = ?, attempts = ?, last_error = ?, updated = NOW() WHERE id = ?',
-			[$state, $attempts, $error, $row['id']]);
+		db_execute_prepared('UPDATE plugin_hmib_alarm_outbox SET state = ?, attempts = ?, last_error = ?, email = ?, updated = NOW() WHERE id = ?',
+			[$state, $attempts, $error, $state === 'emailed' ? $email : '', $row['id']]);
 
 		if ($state !== 'pending') {
 			$note('delivery', $row['id']);

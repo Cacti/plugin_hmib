@@ -120,6 +120,8 @@ function plugin_hmib_uninstall(): void {
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_memory`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_history`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_breaches`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_recent`');
+	db_execute('DROP TABLE IF EXISTS `plugin_hmib_watch_baseline`');
 	// Sequences restart with new tables, so the next install needs a new identity.
 	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 	db_execute("DELETE FROM settings WHERE name LIKE 'hmib\_remote\_sent\_%' OR name LIKE 'hmib\_remote\_asked\_%'");
@@ -259,6 +261,11 @@ function hmib_check_upgrade(): void {
 		hmib_type_frequency_setup();
 		hmib_processes_setup();
 		hmib_thold_templates_import();
+
+		// Once only, so a default OS type an administrator deleted stays deleted.
+		if (version_compare((string) $old, '4.1.0', '<')) {
+			hmib_os_types_setup();
+		}
 
 		// Due checks use each Device's last attempt, so these are unused.
 		foreach (['hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor'] as $collector) {
@@ -624,7 +631,7 @@ function hmib_config_settings(): void {
 			'filter'        => FILTER_VALIDATE_INT,
 			'options'       => ['options' => ['min_range' => 1]]
 			],
-		'hmib_alert_process_growth_percent' => hmib_process_setting(__('Process Memory Growth (%)', 'hmib'), __('New watch rules start with this. The growth of a process over the growth period that raises an alarm. Leave blank to start new rules without it.', 'hmib'), '20', '5', FILTER_CALLBACK, 'hmib_filter_whole_number'),
+		'hmib_alert_process_growth_percent' => hmib_process_setting(__('Process Memory Growth (%)', 'hmib'), __('New watch rules start with this. The long-term growth of a process over the growth period that raises an alarm.', 'hmib'), '20', '5', FILTER_CALLBACK, 'hmib_filter_whole_number'),
 		'hmib_alert_process_growth_min_mb' => hmib_process_setting(__('Process Memory Minimum Growth (MB)', 'hmib'), __('New watch rules start with this. Growth of fewer MB raises no alarm, whatever the percentage.', 'hmib'), '50', '8', FILTER_CALLBACK, 'hmib_filter_whole_number'),
 		'hmib_alert_process_growth_period' => hmib_process_setting(__('Process Memory Growth Period', 'hmib'), __('New watch rules start with this. The time over which growth is measured, such as 14d. Use m for minutes, h for hours or d for days.', 'hmib'), '14d', '7', FILTER_CALLBACK, 'hmib_filter_duration'),
 		'hmib_alert_process_warmup' => hmib_process_setting(__('Process Warm-up', 'hmib'), __('New watch rules start with this. The memory of a process is left out for this long after it starts, such as 24h.', 'hmib'), '24h', '7', FILTER_CALLBACK, 'hmib_filter_duration'),

@@ -875,7 +875,7 @@ function hmib_alarms_list(int $num_rows): void {
 			form_selectable_cell(html_escape(hmib_alarm_kind_label($row['kind'])) . hmib_watch_graph_link($row), $id);
 			form_selectable_cell(hmib_alarm_subject_html($row), $id);
 			form_selectable_cell(hmib_alarm_severity_pill($row['severity']), $id, '', 'center');
-			form_selectable_cell($status, $id, '', 'center');
+			form_selectable_cell($status . ($open ? hmib_watch_alarm_links($row) : ''), $id, '', 'center');
 			form_selectable_cell(html_escape((string) ($open ? $row['first_raised'] : $row['last_changed'])), $id);
 			form_selectable_cell($row['value'] === null && $row['threshold'] === null ? '-' : $number($row['value']) . ' / ' . $number($row['threshold']), $id, '', 'right');
 			form_selectable_cell($row['suppressed'] ? '<span class="ccPill ccPill--none">' . __esc('Suppressed', 'hmib') . '</span>' : '-', $id, '', 'center');
@@ -3962,6 +3962,40 @@ function hmib_app_data_query(): int {
 	return (int) db_fetch_cell("SELECT id
 		FROM snmp_query
 		WHERE hash='fbe8833aa1f246bdc868e0a6d524e209'");
+}
+
+/**
+ * The links that clear an open alarm about rapid growth or use above a baseline, or
+ * have the baseline learned again.
+ *
+ * @param array $alarm The alarm row.
+ *
+ * @return string HTML; empty for other alarms and for a user who may not manage watch lists.
+ */
+function hmib_watch_alarm_links(array $alarm): string {
+	if (!in_array($alarm['kind'], HMIB_BASELINE_KINDS, true) || !api_user_realm_auth('hmib_watch.php')) {
+		return '';
+	}
+
+	$rule = db_fetch_row_prepared('SELECT * FROM plugin_hmib_watch WHERE id = ?', [$alarm['subject']]);
+
+	if (!cacti_sizeof($rule)) {
+		return '';
+	}
+
+	$links = [6 => __esc('Clear', 'hmib')];
+
+	if (in_array('memory_baseline', hmib_watch_memory_kinds($rule), true)) {
+		$links[4] = __esc('Rebaseline', 'hmib');
+	}
+
+	$html = '';
+
+	foreach ($links as $action => $label) {
+		$html .= ' <a class="linkEditMain" href="' . html_escape('hmib_watch.php?action=baseline&from=alarms&drp_action=' . $action . '&rule_id=' . $rule['id'] . '&host_id=' . $alarm['host_id']) . '">' . $label . '</a>';
+	}
+
+	return $html;
 }
 
 /**

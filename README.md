@@ -362,9 +362,8 @@ type's 'Vendor snmp Object ID'.
   so with overlapping patterns the type that comes last in the table wins.
   `php plugins/hmib/associate_os_type.php` does the same on demand.
 
-* 'Rescan' tries the stored types in table order against the Devices that have
-  no type, comparing sysObjectID and sysDescr as LIKE substrings, so such a
-  Device takes the first type that matches.  It then adds a placeholder type
+* 'Rescan' gives the Devices that have no type the one the poller would: the
+  last type in the table that matches.  It then adds a placeholder type
   named 'New Type' with version 'Unknown' for the sysDescr and sysObjectID of
   the Devices that still have none.  Rename those types and give them real
   patterns.  Rescan does not change a Device that already has a type.
@@ -521,6 +520,7 @@ hmib delivers alerts through the Alarm Manager plugin (event contract version
 |-------|-------------|----------|---------------|
 | process_missing | a watch rule's process count is too low two collections in a row; see 'Watch lists' | the rule's | the count is met again |
 | collection_failed | a collector fails (or a table comes back empty) 'Collection Failures Before Alerting' times in a row while Cacti shows the Device up | major | it succeeds |
+| memory_sustained, memory_baseline, memory_rapid, memory_growth, memory_repeated | a watch rule's memory check is met; see 'Process memory' | the rule's | see 'Process memory' |
 | device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
 | cpu, memory, storage | use reaches the warning or critical level (CPU two collections in a row), while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
 
@@ -542,8 +542,9 @@ then marked failed and logged; an event it rejects as invalid fails at once.
 While Alarm Manager is not enabled, alarms are emailed to 'Alert Email
 Addresses' with Cacti's mail settings, one mail per address, and retried the
 same way until one address is accepted.  Left blank, alarms still show in hmib
-and nothing is sent.  An alarm that was emailed also recovers by email, and one
-that Alarm Manager has open waits up to 24 hours for it to be enabled again.
+and nothing is sent.  An alarm that was emailed also recovers by email, to the
+addresses it was first sent to, and one that Alarm Manager has open waits up to
+24 hours for it to be enabled again.
 
 **Maintenance.**  With the maint plugin enabled, alerts of a Device in a
 maintenance window are not sent and the Alarms view shows them as Suppressed.
@@ -568,8 +569,9 @@ be running.  A rule has:
 * the minimum number running (default 1), a severity (default major), and a
   description that is sent with the alarm;
 * optionally 'Watch Memory', off by default, which raises alarms on the memory
-  of the matching processes: growth over a period, sustained use over a limit
-  and repeated use over a limit.  Turning it off clears those conditions;
+  of the matching processes: a static limit, a learned baseline, rapid growth,
+  long-term growth and repeated use over a limit; see 'Process memory'.  Turning
+  it off clears those conditions;
 * 'Send Notifications', on by default.  When off, the rule's alarms still open
   and close in hmib, with Skipped as their delivery, but are not sent.  The
   recovery of an alarm that was already sent still is.  Turned on again, it
@@ -584,6 +586,61 @@ when it has none.
 Rules are checked after each successful running-process collection.  A failed or
 empty one is never evaluated; a 'collection_failed' alarm covers that case.
 Deleting or disabling a rule recovers its open alarms.
+
+### Process memory
+
+With 'Watch Memory' on, a watch rule has these checks.  Each is off until it is
+turned on, and then shows its own fields.  Each has its own severity, which is
+among the options 'Show Advanced Options' adds:
+
+| Check | Raised when | Recovers when |
+|-------|-------------|---------------|
+| Static Limit | memory stays over a fixed number of MB for a time | it falls to the recovery level (90% of the limit) |
+| Baseline | memory stays a percentage (20%) above the baseline of the Device for a time (30m) | it is back near normal, or someone clears or rebaselines it |
+| Rapid Growth | memory climbs by a percentage (10%) within a time (1h) and, where a baseline is learned, is above its usual range | someone clears or rebaselines it |
+| Long-term Growth | memory grew by a percentage over a long period, as with a slow leak | growth falls to the recovery level |
+| Repeated Use | collections find it over a limit a number of times within a time | fewer do |
+
+A baseline is optional: use a static limit alone if one number suits all Devices.
+
+**Baselines.**  hmib learns what the process normally uses on each Device over
+'Learn Over' (7 days by default), without the warm-up, and stores the average and
+the usual range.  The first baseline of a Device is learned by itself, also when
+the Device is added later.  After that it stays as it is: restarts, failovers and
+upgrades do not change it.  While it is learned the Baseline check waits, and
+rapid growth alarms on the climb alone.  The rule's page lists the baseline of
+every Device and where it stands:
+
+* *Still climbing while learned*: memory did not settle, which may be a leak.  The
+  baseline is not used until you accept it or rebaseline.
+* *Out of date*: the process name, match or measure of the rule changed.  The
+  baseline is not used until you rebaseline.
+
+**Clear and Rebaseline** need the 'Host MIB Admin' realm.  Open alarms of these two
+checks have links for them in the Alarms view:
+
+* *Clear* closes the rapid growth and baseline alarms of that rule on that Device.
+  The baseline stays, and a new alarm needs as much of a climb again from where
+  memory was when you cleared, until the process restarts.
+* *Rebaseline* does the same and learns the baseline again, for example after an
+  application change that uses more memory.  It is also on the rule's page, for
+  chosen Devices, and in the actions of Watch Lists, for all Devices of a rule.  Who
+  asked for it, when, and the baseline before are kept.  Rebaselining during a
+  leak makes the leak the new normal.
+
+Rapid growth alarms stay open when memory drops or the process restarts, so that
+someone looks at them.  Untick 'Keep Open Until Cleared' to let them recover once
+memory no longer climbs.
+
+Things to know:
+
+* A wildcard rule has one baseline per Device for everything it matches.
+* 'Within' of rapid growth should span at least six collections: 30 minutes at the
+  default of 5 minutes.
+* For a Device of a Remote Data Collector, Clear and Rebaseline take effect at its
+  next collection.  A collector that is cut off from the main server learns its own
+  baselines until it is back.
+* Acknowledging an alarm in Alarm Manager does not clear it in hmib.
 
 ### thold mode
 

@@ -9,8 +9,9 @@
 
 /*
  * hmib_assign_host_types() classifies the devices that have no host type with
- * one UPDATE per stored type, in id order, instead of one per stored type and
- * per distinct reported pair. The statements run against MariaDB in
+ * one UPDATE per stored type, from the highest id down so the last matching
+ * type sticks, as in the poller, instead of one per stored type and per
+ * distinct reported pair. The statements run against MariaDB in
  * tests/integration/assign_host_types_db_test.php; these tests check how many are
  * issued and what is bound.
  */
@@ -30,7 +31,7 @@ function hmib_assign_updates() {
 	}));
 }
 
-it('reads the stored types in id order', function () {
+it('reads the stored types from the highest id down', function () {
 	$sql = null;
 
 	hmib_test_mock_db('db_fetch_assoc', function ($query) use (&$sql) {
@@ -42,7 +43,7 @@ it('reads the stored types in id order', function () {
 	hmib_assign_host_types();
 
 	expect($sql)->toContain('FROM plugin_hmib_hrSystemTypes');
-	expect($sql)->toContain('ORDER BY id');
+	expect($sql)->toContain('ORDER BY id DESC');
 });
 
 it('issues no statement when there are no stored types', function () {
@@ -72,7 +73,7 @@ it('binds the id and both patterns and limits the match to unclassified devices'
 
 	$updates = hmib_assign_updates();
 
-	expect($updates[0]['params'])->toBe(array('7', '%.1.3.6.1%', '%Linux%gentoo%'));
+	expect($updates[0]['params'])->toBe(array('7', '.1.3.6.1%', '%Linux%gentoo%'));
 	expect(preg_replace('/\s+/', ' ', $updates[0]['sql']))->toContain('WHERE host_type = 0 AND sysObjectID LIKE ? AND sysDescr LIKE ?');
 	expect($updates[0]['sql'])->not->toContain('RLIKE');
 });
@@ -89,7 +90,7 @@ it('never places a stored value in the SQL text and treats every value as a stri
 			expect($update['sql'])->not->toContain($value);
 		}
 	}
-	expect($update['params'][1])->toBe('%' . $oid . '%');
+	expect($update['params'][1])->toBe($oid . '%');
 	expect($update['params'][2])->toBe('%' . $descr . '%');
 	expect($update['params'])->toHaveCount(3);
 })->with(array(

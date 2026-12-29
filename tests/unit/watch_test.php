@@ -237,7 +237,7 @@ it('recovers alarms of rules that no longer apply to the Device, and of removed 
 	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
 	hmib_watch_rule_removed(7);
 
-	expect($closed)->toBe(array(array('process_missing', 5, '9'), array('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', '7')));
+	expect($closed)->toBe(array(array('process_missing', 5, '9'), array('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', '7')));
 });
 
 it('sends one reboot occurrence when the process events report a reboot', function () {
