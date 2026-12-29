@@ -348,7 +348,7 @@ it('folds the smallest OS types into one Other slice: six slices at most, fewer 
 it('adds a card newer than a saved Fleet layout once, and keeps it removed after that', function () {
 	$GLOBALS['__test_user_settings']['hmib_summary_layout'] = json_encode(array('order' => array('ostypes', 'overview'), 'expanded' => array()));
 
-	expect(hmib_summary_layout(-1)['order'])->toBe(array('ostypes', 'overview', 'restarts'));
+	expect(hmib_summary_layout(-1)['order'])->toBe(array('ostypes', 'overview', 'restarts', 'software_changes'));
 
 	$GLOBALS['__test_user_settings']['hmib_summary_layout'] = json_encode(array('order' => array('ostypes', 'overview'), 'expanded' => array(), 'seen' => array_keys(hmib_summary_card_meta())));
 

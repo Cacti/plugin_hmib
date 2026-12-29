@@ -363,8 +363,8 @@ function hmib_summary_card_meta(): array {
 		'ostypes'     => ['title' => __('OS Type Distribution', 'hmib'),      'span' => 4, 'expandable' => true],
 		'top_cpu'     => ['title' => __('Top Processes by CPU', 'hmib'),      'span' => 4, 'expandable' => true],
 		'top_memory'  => ['title' => __('Top Processes by Memory', 'hmib'),   'span' => 4, 'expandable' => true],
-		'software_changes' => ['title' => __('Software Changes', 'hmib'),    'span' => 4, 'expandable' => true],
 		'restarts'    => ['title' => __('Recently Restarted Processes', 'hmib'), 'span' => 4, 'expandable' => true],
+		'software_changes' => ['title' => __('Software Changes', 'hmib'),    'span' => 4, 'expandable' => true],
 	];
 }
 
