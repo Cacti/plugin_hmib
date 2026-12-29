@@ -124,6 +124,13 @@ it('renders the process table for every sortable column and direction', function
 	}
 });
 
+it('links each process to its Devices and its processes by its encoded name', function () {
+	$body = hmib_e2e_summary('area=processes')['body'];
+
+	expect($body)->toContain('action=devices&amp;process=quote%27d');
+	expect($body)->toContain('action=running&amp;process=quote%27d');
+});
+
 it('orders the processes by their highest CPU time', function () {
 	expect(hmib_e2e_position(hmib_e2e_summary('area=processes&sort_column=maxCpu&sort_direction=DESC')['text'], "quote'd", 'sshd'))->toBeTrue();
 	expect(hmib_e2e_position(hmib_e2e_summary('area=processes&sort_column=maxCpu&sort_direction=ASC')['text'], 'sshd', "quote'd"))->toBeTrue();

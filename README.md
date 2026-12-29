@@ -335,10 +335,18 @@ The Host MIB tab has these pages:
 * Dashboard: cards for one Device.  The tab appears after you open it from a
   Device row.
 
-* Processes: the processes running now, with their CPU time, memory and how
-  long each has been running (days:hours:minutes).  SNMP does not report when a
-  process started, so the time counts from the collection that first found its
-  process id.
+* Processes: the processes running now, busiest first, with their CPU % (as a
+  share of all of the Device's processors), CPU time, memory and its share of
+  the Device's RAM, how long each has been running (days:hours:minutes), and
+  its restarts and stops of the last 7 days, which link to its Process Events.
+  SNMP does not report when a process started, so the time counts from the
+  collection that first found its process id.  The Status filter finds the not
+  runnable processes (on Linux, waiting on disk or stopped) and the invalid
+  ones (zombies, and idle kernel threads); kernel threads are hidden unless
+  the Kernel Threads filter shows them, or a Status or Process is chosen, as
+  Net-SNMP reports a zombie as a kernel thread.  Under the table are the number of processes, how many are not
+  runnable or invalid, their memory and, for one Device, their CPU % and
+  memory %.
 
 * Storage, Hardware, Inventory (installed software).
 
@@ -821,6 +829,17 @@ sysContact, sysName, sysLocation):
 | Storage | .1.3.6.1.2.1.25.2.3 (hrStorageTable), then the filesystems from .1.3.6.1.2.1.25.3.8.1 (hrFSTable) |
 | Devices | .1.3.6.1.2.1.25.3.2.1 (hrDeviceTable), with .1.3.6.1.2.1.25.3.4.1.1 (hrNetworkIfIndex) and .1.3.6.1.2.1.25.3.6.1 (hrDiskStorageTable) |
 | Processors | .1.3.6.1.2.1.25.3.3.1 (hrProcessorTable) |
+
+A process's CPU % is computed from hrSWRunPerfCPU, the CPU time it used,
+between two performance collections, so it shows '—' until the second one
+after the process started.  It also shows '—' when it was measured more than
+three performance collections ago, as when the Device stopped answering, and
+while the performance collection is disabled.  A Poll Now within 30 seconds
+of the last measure keeps it, as Net-SNMP answers from a 30 second cache.
+That cache also makes a measure up to 30 seconds off: about 10% of the
+default 5 minute frequency, but up to half of a 1 minute one, where a busy
+single-threaded process can show well over 100% of one core.  Keep the
+performance frequency at 5 minutes or more when the figures must be exact.
 
 The memory size is the agent's hrMemorySize when it answers, and otherwise the
 largest hrStorage row of type RAM.  bsnmpd (FreeBSD, pfSense, OPNsense) also
