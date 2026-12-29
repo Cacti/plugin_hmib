@@ -100,14 +100,20 @@ it('lists the running processes of all devices and of one device', function () {
 	expect($one['text'])->not->toContain('alphad');
 });
 
-it('lists only the rows of the Device chosen in the Device filter', function (string $action, string $row) {
+it('lists only the rows of the Device chosen by the Device, template or OS type filter', function (string $action, string $row, string $filter) {
+	$template = hmib_fx_template_row('host_template', str_repeat('f', 32), 'Beta servers');
+
+	// beta alone has the template and an OS type Host MIB does not know.
+	hmib_test_sql('UPDATE host SET host_template_id = ? WHERE id = 9002', array($template));
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET host_type = 99 WHERE host_id = 9002');
+
 	foreach (array(9001 => 'alpha', 9002 => 'beta') as $id => $name) {
 		hmib_fx_hw_device($id, 1, $name . ' disk');
 		hmib_fx_storage($id, 1, '/' . $name, 1000, 500);
 		hmib_fx_software($id, 1, $name . '-tools');
 	}
 
-	$page = hmib_e2e_page($action, '&device=9002');
+	$page = hmib_e2e_page($action, str_replace('{template}', (string) $template, $filter));
 
 	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&clear=true');
 
@@ -117,6 +123,10 @@ it('lists only the rows of the Device chosen in the Device filter', function (st
 	'hardware' => array('hardware', '%s disk'),
 	'storage'  => array('storage', '/%s'),
 	'software' => array('software', '%s-tools'),
+))->with(array(
+	'device'          => '&device=9002',
+	'template'        => '&template={template}',
+	'unknown OS type' => '&ostype=0',
 ));
 
 it('links the device graph counts to that device only', function () {
