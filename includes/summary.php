@@ -364,7 +364,66 @@ function hmib_summary_card_meta(): array {
 		'top_cpu'     => ['title' => __('Top Processes by CPU', 'hmib'),      'span' => 4, 'expandable' => true],
 		'top_memory'  => ['title' => __('Top Processes by Memory', 'hmib'),   'span' => 4, 'expandable' => true],
 		'software_changes' => ['title' => __('Software Changes', 'hmib'),    'span' => 4, 'expandable' => true],
+		'restarts'    => ['title' => __('Recently Restarted Processes', 'hmib'), 'span' => 4, 'expandable' => true],
 	];
+}
+
+/**
+ * Render a pie chart of Device counts beside a legend of each slice's name,
+ * count and share. Slices take the series colours in order, so pass six at
+ * most, unless each has a severity 'tone' of its own ('up', 'warn', 'down'
+ * or 'none'). A slice of no Devices is only in the legend; any other is drawn
+ * at 1% of the circle or more, taken from the largest slice.
+ *
+ * @param array $slices The slices, each with a 'name', a 'devices' count and optionally a 'tone'.
+ *
+ * @return string The pie HTML.
+ */
+function hmib_summary_pie(array $slices): string {
+	$total  = max(1, array_sum(array_column($slices, 'devices')));
+	// A gap between slices tells apart neighbours whose colours are close for colour-blind readers.
+	$gap    = cacti_sizeof(array_filter(array_column($slices, 'devices'))) > 1 ? 0.5 : 0.0;
+	// Each slice of a Device or more shows, at 1% of the circle or more, taken from the largest.
+	$shares = array_map(fn ($devices): float => (int) $devices > 0 ? max((int) $devices / $total * 100, 1.0) : 0.0, array_column(array_values($slices), 'devices'));
+
+	if (cacti_sizeof($shares)) {
+		$shares[array_search(max($shares), $shares, true)] -= max(0.0, array_sum($shares) - 100);
+	}
+
+	$offset = 0.0;
+	$arcs   = '';
+	$legend = '';
+	$parts  = [];
+
+	foreach (array_values($slices) as $index => $slice) {
+		$count = (int) $slice['devices'];
+		$pct   = $count / $total * 100;
+		$tone  = $slice['tone'] ?? 's' . ($index + 1);
+		$value = number_format_i18n($count, 0) . ' (' . number_format_i18n($pct, $pct > 0 && $pct < 10 ? 1 : 0) . '%)';
+		$dash  = $shares[$index] - min($gap, $shares[$index] / 2);
+
+		$parts[] = $slice['name'] . ': ' . $value;
+
+		// A stroke as wide as the circle is across fills it: r 25 and width 50, set in hmib.css.
+		$arcs .= $count === 0 ? '' : '<circle class="ccDonutSeg ccDonutSeg--' . $tone . '" cx="50" cy="50" r="25" fill="none" pathLength="100"'
+			. ' stroke-dasharray="' . number_format($dash, 2, '.', '') . ' ' . number_format(100 - $dash, 2, '.', '') . '"'
+			. ' stroke-dashoffset="' . number_format(-$offset, 2, '.', '') . '">'
+			. '<title>' . html_escape($slice['name'] . ': ' . $value) . '</title></circle>';
+
+		$legend .= '<div class="hmibPieRow">'
+			. '<span class="ccStackChip ccStackChip--' . $tone . '"></span>'
+			. '<span class="hmibPieLabel" title="' . html_escape($slice['name']) . '">' . html_escape($slice['name']) . '</span>'
+			. '<span class="hmibPieValue">' . html_escape($value) . '</span>'
+			. '</div>';
+
+		$offset += $shares[$index];
+	}
+
+	return '<div class="hmibPie">'
+		. '<svg class="hmibPieSvg" viewBox="0 0 100 100" role="img" aria-label="' . html_escape(implode(', ', $parts)) . '">'
+		. '<g transform="rotate(-90 50 50)">' . $arcs . '</g></svg>'
+		. '<div class="hmibPieLegend">' . $legend . '</div>'
+		. '</div>';
 }
 
 /**
@@ -632,30 +691,13 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 			break;
 		case 'status':
-			$total = max(1, (int) $stats['devices']);
-			$segs  = [
-				['up', (int) $stats['up'], __('Up', 'hmib')],
-				['rec', (int) $stats['recovering'], __('Recovering', 'hmib')],
-				['down', (int) $stats['down'], __('Down', 'hmib')],
-				['dis', (int) $stats['disabled'], __('Disabled', 'hmib')]
-			];
-
-			print '<div class="ccStack">';
-			foreach ($segs as $seg) {
-				if ($seg[1] > 0) {
-					print '<div class="ccStackSeg ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '" style="width:' . number_format($seg[1] / $total * 100, 2, '.', '') . '%" title="' . html_escape($seg[2] . ': ' . $seg[1]) . '"></div>';
-				}
-			}
-			print '</div>';
-
-			// The legend is the first thing to go in a panel too short for it.
-			if ($rows === null || $rows >= 2) {
-				print '<div class="ccStackLegend">';
-				foreach ($segs as $seg) {
-					print '<span><span class="ccStackChip ccStackSeg--' . hmib_dashboard_severity_class($seg[0]) . '"></span>' . html_escape($seg[2]) . ' ' . number_format_i18n($seg[1], 0) . '</span>';
-				}
-				print '</div>';
-			}
+			// Status colours, not series ones: the slices are states.
+			print hmib_summary_pie([
+				['name' => __('Up', 'hmib'),         'devices' => (int) $stats['up'],         'tone' => 'up'],
+				['name' => __('Recovering', 'hmib'), 'devices' => (int) $stats['recovering'], 'tone' => 'warn'],
+				['name' => __('Down', 'hmib'),       'devices' => (int) $stats['down'],       'tone' => 'down'],
+				['name' => __('Disabled', 'hmib'),   'devices' => (int) $stats['disabled'],   'tone' => 'none'],
+			]);
 
 			break;
 		case 'storage':
@@ -720,23 +762,20 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 				// @codeCoverageIgnoreEnd
 			}
 
-			$peak = 1;
-			foreach ($types as $type) {
-				$peak = max($peak, (int) $type['devices']);
+			// A pie reads six slices at most, and each legend row is a row of the budget:
+			// the smallest OS types are folded into one Other slice.
+			$max    = $rows === null ? 6 : max(2, min(6, $rows));
+			$slices = array_slice($types, 0, cacti_sizeof($types) > $max ? $max - 1 : $max);
+			$rest   = array_slice($types, cacti_sizeof($slices));
+
+			if (cacti_sizeof($rest)) {
+				$slices[] = [
+					'name'    => __('Other (%s OS Types)', number_format_i18n(cacti_sizeof($rest), 0), 'hmib'),
+					'devices' => array_sum(array_column($rest, 'devices')),
+				];
 			}
 
-			$shown = hmib_summary_fit(cacti_sizeof($types), $rows);
-
-			foreach (array_slice($types, 0, $shown) as $type) {
-				$width = (int) $type['devices'] / $peak * 100;
-				print '<div class="ccDistRow">'
-					. '<span class="ccDistLabel" title="' . html_escape($type['name']) . '">' . html_escape($type['name']) . '</span>'
-					. '<span class="ccDistTrack"><span class="ccDistFill" style="width:' . number_format($width, 2, '.', '') . '%"></span></span>'
-					. '<span class="ccDistValue">' . number_format_i18n((int) $type['devices'], 0) . '</span>'
-					. '</div>';
-			}
-
-			print hmib_summary_more(cacti_sizeof($types) - $shown);
+			print hmib_summary_pie($slices);
 
 			break;
 		case 'top_cpu':
@@ -819,6 +858,51 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 
 			print hmib_software_changes_table(array_slice($events, 0, $shown), true);
 			print hmib_summary_more(cacti_sizeof($events) - $shown);
+
+			break;
+		case 'restarts':
+			$where  = ($ostype >= 0 ? 'AND hrs.host_type = ?' : '') . hmib_host_filter_sql('ev.host_id');
+			$params = $ostype >= 0 ? [$ostype] : [];
+			$where .= hmib_summary_site_sql($sites, 'ev.host_id', $params);
+
+			// MariaDB's ONLY_FULL_GROUP_BY wants the description grouped, though the host id fixes it.
+			// The name is grouped by its bytes: the collation would merge names that differ only in case.
+			$restarts = db_fetch_assoc_prepared("SELECT h.description, MIN(ev.name) AS name, COUNT(*) AS restarts, MAX(ev.time) AS last_restart
+				FROM plugin_hmib_hrSWRun_events AS ev
+				INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = ev.host_id
+				INNER JOIN host AS h ON h.id = ev.host_id
+				WHERE ev.event = 'restart' AND ev.time >= NOW() - INTERVAL 1 DAY $where
+				GROUP BY ev.host_id, h.description, BINARY ev.name
+				ORDER BY last_restart DESC, h.description, name
+				LIMIT 30", $params);
+
+			print '<table class="hmibDashTable"><thead><tr>'
+				. '<th class="hmibDashSortable">' . __esc('Device', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Process', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable hmibDashNum" data-sort="num">' . __esc('Restarts', 'hmib') . '</th>'
+				. '<th class="hmibDashSortable">' . __esc('Last Restart', 'hmib') . '</th>'
+				. '</tr></thead><tbody>';
+
+			$shown = 0;
+
+			if (cacti_sizeof($restarts)) {
+				// The header row uses one row of the budget.
+				$shown = hmib_summary_fit(cacti_sizeof($restarts), $rows === null ? null : $rows - 1);
+
+				foreach (array_slice($restarts, 0, $shown) as $restart) {
+					print '<tr>'
+						. '<td>' . html_escape((string) $restart['description']) . '</td>'
+						. '<td>' . html_escape((string) $restart['name']) . '</td>'
+						. '<td class="hmibDashNum" data-sort-value="' . (int) $restart['restarts'] . '">' . number_format_i18n((int) $restart['restarts'], 0) . '</td>'
+						. '<td>' . html_escape((string) $restart['last_restart']) . '</td>'
+						. '</tr>';
+				}
+			} else {
+				print '<tr class="hmibDashEmptyRow"><td colspan="4" class="ccEmpty">' . __esc('No process restarted in the last 24 hours.', 'hmib') . '</td></tr>';
+			}
+
+			print '</tbody></table>';
+			print hmib_summary_more(cacti_sizeof($restarts) - $shown);
 
 			break;
 	}

@@ -44,10 +44,12 @@ if (!function_exists('db_get_table_column_types')) {
 
 const HMIB_SQL_TEST_TABLES = array(
 	'graph_local',
+	'host',
 	'plugin_hmib_collector_status',
 	'plugin_hmib_hrSystem',
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_hrSWRun',
+	'plugin_hmib_hrSWRun_events',
 	'plugin_hmib_hrSWRun_last_seen',
 	'plugin_hmib_hrSWInstalled',
 	'plugin_hmib_hrSWInstalled_events',
@@ -56,6 +58,8 @@ const HMIB_SQL_TEST_TABLES = array(
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
+	require_once __DIR__ . '/../../includes/permissions.php';
+	require_once __DIR__ . '/../../includes/summary.php';
 
 	$stubLibraryPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hmib-test-lib-stub';
 
@@ -68,6 +72,8 @@ beforeAll(function () {
 	$GLOBALS['config']['library_path'] = $stubLibraryPath;
 
 	hmib_test_define_function('hmib.php', 'hmib_get_graph_url');
+	hmib_test_define_function('hmib.php', 'hmib_dashboard_system');
+	hmib_test_define_function('hmib.php', 'hmib_dashboard_card_body');
 	hmib_test_define_function('hmib_types.php', 'rescan_types');
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
@@ -322,6 +328,62 @@ it('records the software installed, upgraded or removed on a Device from its sec
 		$GLOBALS['__walks']      = array();
 		$GLOBALS['__walk_error'] = '';
 	}
+})->with('sql modes');
+
+it('lists only the restarts of the last 24 hours of the Device on the Recently Restarted card', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	expect(hmib_dashboard_card_body('restarts', 9001))->toContain('No process restarted in the last 24 hours.');
+
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun_events (host_id, name, event, time) VALUES
+		(9001, 'sshd', 'restart', NOW() - INTERVAL 3 HOUR),
+		(9001, 'sshd', 'restart', NOW() - INTERVAL 1 HOUR),
+		(9001, 'SSHD', 'restart', NOW() - INTERVAL 2 HOUR),
+		(9001, 'cron', 'restart', NOW() - INTERVAL 2 DAY),
+		(9001, 'httpd', 'stop', NOW() - INTERVAL 1 HOUR),
+		(9002, 'nginx', 'restart', NOW() - INTERVAL 1 HOUR)");
+
+	// Names that differ only in case are two processes, though the collation compares them equal.
+	expect(hmib_dashboard_card_body('restarts', 9001))
+		->toContain('<td>sshd</td><td class="hmibDashNum" data-sort-value="2">2</td>')
+		->toContain('<td>SSHD</td><td class="hmibDashNum" data-sort-value="1">1</td>')
+		->not->toContain('cron')
+		->not->toContain('httpd')
+		->not->toContain('nginx');
+})->with('sql modes');
+
+it('lists the restarts of the last 24 hours of the Devices of the OS type on the Fleet card', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	hmib_test_sql("INSERT INTO host (id, hostname, description) VALUES (9001, 'h1', 'alpha'), (9002, 'h2', 'beta'), (9003, 'h3', 'gamma')");
+	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem (host_id, host_type) VALUES (9001, 9001), (9002, 9001), (9003, 9002)');
+
+	// The OS type 9001 is this test's own, so no other test has memoized its aggregates.
+	expect(hmib_summary_card_body('restarts', 9001))->toContain('No process restarted in the last 24 hours.');
+
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun_events (host_id, name, event, time) VALUES
+		(9001, 'sshd', 'restart', NOW() - INTERVAL 3 HOUR),
+		(9001, 'sshd', 'restart', NOW() - INTERVAL 1 HOUR),
+		(9001, 'SSHD', 'restart', NOW() - INTERVAL 4 HOUR),
+		(9002, 'cron', 'restart', NOW() - INTERVAL 2 HOUR),
+		(9002, 'old', 'restart', NOW() - INTERVAL 2 DAY),
+		(9001, 'httpd', 'stop', NOW() - INTERVAL 1 HOUR),
+		(9003, 'nginx', 'restart', NOW() - INTERVAL 1 HOUR)");
+
+	$html = hmib_summary_card_body('restarts', 9001);
+
+	expect($html)->toContain('<td>alpha</td><td>sshd</td><td class="hmibDashNum" data-sort-value="2">2</td>')
+		->toContain('<td>alpha</td><td>SSHD</td><td class="hmibDashNum" data-sort-value="1">1</td>')
+		->toContain('<td>beta</td><td>cron</td>')
+		->not->toContain('old')
+		->not->toContain('httpd')
+		->not->toContain('nginx');
+	expect(strpos($html, 'sshd'))->toBeLessThan(strpos($html, 'cron'));
+
+	// An Intropage panel of two rows: the header and the more line leave none, so one row is kept.
+	$panel = hmib_summary_card_body('restarts', 9001, array(), 2);
+
+	expect($panel)->toContain('sshd')->not->toContain('cron')->toContain('+2 more');
 })->with('sql modes');
 
 /**
