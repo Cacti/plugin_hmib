@@ -1271,12 +1271,12 @@ function hmib_running(): void {
 		],
 		'sort_column' => [
 			'filter'  => FILTER_CALLBACK,
-			'default' => 'name',
+			'default' => 'cpu_pct',
 			'options' => ['options' => 'sanitize_search_string']
 		],
 		'sort_direction' => [
 			'filter'  => FILTER_CALLBACK,
-			'default' => 'ASC',
+			'default' => 'DESC',
 			'options' => ['options' => 'sanitize_search_string']
 		]
 	];
@@ -1363,7 +1363,7 @@ function hmib_running(): void {
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'" . hmib_host_filter_sql('hrswr.host_id');
 	$sql_params = [];
-	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'perfCpu', 'perfMemory', 'run_time', 'type', 'status'], 'name');
+	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'cpu_pct', 'perfCpu', 'perfMemory', 'mem_pct', 'run_time', 'restarts', 'type', 'status'], 'cpu_pct');
 
 	if (get_request_var('template') != '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
@@ -1405,9 +1405,22 @@ function hmib_running(): void {
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
 		ON hrst.id=hrs.host_type";
 
+	// The restarts are counted once per Device and name, so the join adds no rows.
 	$rows = db_fetch_assoc_prepared("SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
+		hrswr.cpu_percent / GREATEST(hrs.numCpus, 1) AS cpu_pct,
+		IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, NULL) AS mem_pct,
+		IFNULL(ev.restarts, 0) AS restarts,
 		host.hostname, host.description, host.disabled
 		$sql_from
+		LEFT JOIN (
+			SELECT host_id, name, COUNT(*) AS restarts
+			FROM plugin_hmib_hrSWRun_events
+			WHERE event IN ('restart', 'stop')
+			AND time > NOW() - INTERVAL 7 DAY
+			GROUP BY host_id, name
+		) AS ev
+		ON ev.host_id = hrswr.host_id
+		AND ev.name = hrswr.name
 		$sql_where
 		$sql_order
 		$sql_limit", $sql_params);
@@ -1441,6 +1454,12 @@ function hmib_running(): void {
 			'sort'    => 'ASC',
 			'align'   => 'left'
 		],
+		'cpu_pct' => [
+			'display' => __('CPU %', 'hmib'),
+			'sort'    => 'DESC',
+			'align'   => 'right',
+			'tip'     => __('Average CPU between the last two performance collections, as a share of all of the Device\'s processors.', 'hmib')
+		],
 		'perfCpu' => [
 			'display' => __('CPU (Hrs)', 'hmib'),
 			'sort'    => 'DESC',
@@ -1451,11 +1470,22 @@ function hmib_running(): void {
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
+		'mem_pct' => [
+			'display' => __('Mem %', 'hmib'),
+			'sort'    => 'DESC',
+			'align'   => 'right'
+		],
 		'run_time' => [
 			'display' => __('Running Time (d:h:m)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right',
 			'tip'     => __('How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then.', 'hmib')
+		],
+		'restarts' => [
+			'display' => __('Restarts (7d)', 'hmib'),
+			'sort'    => 'DESC',
+			'align'   => 'right',
+			'tip'     => __('Restarts and stops of this process in the last 7 days.', 'hmib')
 		],
 		'type' => [
 			'display' => __('Type', 'hmib'),
@@ -1465,7 +1495,8 @@ function hmib_running(): void {
 		'status' => [
 			'display' => __('Status', 'hmib'),
 			'sort'    => 'DESC',
-			'align'   => 'right'
+			'align'   => 'right',
+			'tip'     => __('On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z).', 'hmib')
 		]
 	];
 
@@ -1494,12 +1525,24 @@ function hmib_running(): void {
 			}
 
 			form_selectable_cell(filter_value($row['name'], get_request_var('filter')) . ' ' . hmib_get_graph_url($app_dq, 0, (int) $row['host_id'], $row['name']), $id);
-			form_selectable_cell(filter_value($row['path'], get_request_var('filter')) , $id);
-			form_selectable_cell(filter_value($row['parameters'], get_request_var('filter')), $id);
+			// Cut to fit; the whole text is in the tooltip, which core escapes.
+			form_selectable_cell(filter_value($row['path'], get_request_var('filter')), $id, '', 'hmibEllipsis', $row['path']);
+			form_selectable_cell(filter_value($row['parameters'], get_request_var('filter')), $id, '', 'hmibEllipsis', $row['parameters']);
+			form_selectable_cell($row['cpu_pct'] === null ? '—' : number_format_i18n((float) $row['cpu_pct'], 1), $id, '', 'right');
 			// hrSWRunPerfCPU counts centiseconds: 360000 to the hour.
 			form_selectable_cell(number_format_i18n($row['perfCPU'] / 360000, 2), $id, '', 'right');
 			form_selectable_cell(number_format_i18n($row['perfMemory'] / 1024,2), $id, '', 'right');
+			form_selectable_cell($row['mem_pct'] === null ? '—' : number_format_i18n((float) $row['mem_pct'], 1), $id, '', 'right');
 			form_selectable_cell(hmib_get_runtime((int) $row['run_time']), $id, '', 'right');
+
+			if ($row['restarts'] > 0) {
+				$events_url = $config['url_path'] . 'plugins/hmib/hmib.php?action=events&reset=1&device=' . $row['host_id'] . '&process=' . urlencode($row['name']) . '&range=7&view=events';
+
+				form_selectable_cell("<a class='linkEditMain' href='" . html_escape($events_url) . "'>" . number_format_i18n((int) $row['restarts'], 0) . '</a>', $id, '', 'right');
+			} else {
+				form_selectable_cell('0', $id, '', 'right');
+			}
+
 			form_selectable_cell((isset($hmib_hrSWTypes[$row['type']]) ? $hmib_hrSWTypes[$row['type']] : __('Unknown', 'hmib')), $id, '', 'right');
 			form_selectable_cell((isset($hmib_hrSWRunStatus[$row['status']]) ? $hmib_hrSWRunStatus[$row['status']] : __('Unknown', 'hmib')), $id, '', 'right');
 
@@ -1508,7 +1551,7 @@ function hmib_running(): void {
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), 9, ['hrSWRun']);
+		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), cacti_sizeof($display_text), ['hrSWRun']);
 	}
 
 	html_end_box(false);

@@ -61,16 +61,16 @@ function hmib_fx_site($id, $name, $hosts = array()) {
  * @param int    $type    plugin_hmib_hrSystemTypes id, 0 for unclassified.
  * @param string $descr   Reported sysDescr.
  * @param string $oid     Reported sysObjectID.
- * @param array  $extra   Overrides for status, users, cpu, cpus, processes and memory.
+ * @param array  $extra   Overrides for status, users, cpu, cpus, processes, memory (mem, the percent used) and memsize (bytes).
  *
  * @return void
  */
 function hmib_fx_system($host_id, $type, $descr, $oid, $extra = array()) {
-	$values = array_merge(array('status' => 3, 'users' => 0, 'cpu' => 0, 'cpus' => 1, 'processes' => 0, 'mem' => 0), $extra);
+	$values = array_merge(array('status' => 3, 'users' => 0, 'cpu' => 0, 'cpus' => 1, 'processes' => 0, 'mem' => 0, 'memsize' => 0), $extra);
 
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSystem
-		(host_id, host_type, host_status, sysDescr, sysObjectID, users, cpuPercent, numCpus, processes, memUsed)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($host_id, $type, $values['status'], $descr, $oid, $values['users'], $values['cpu'], $values['cpus'], $values['processes'], $values['mem']));
+		(host_id, host_type, host_status, sysDescr, sysObjectID, users, cpuPercent, numCpus, processes, memUsed, memSize)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($host_id, $type, $values['status'], $descr, $oid, $values['users'], $values['cpu'], $values['cpus'], $values['processes'], $values['mem'], $values['memsize']));
 }
 
 /**
@@ -79,16 +79,17 @@ function hmib_fx_system($host_id, $type, $descr, $oid, $extra = array()) {
  * @param int    $host_id Device id.
  * @param int    $index   Process index.
  * @param string $name    Process name.
- * @param array  $extra   Overrides for path, parameters, cpu and memory.
+ * @param array  $extra   Overrides for path, parameters, cpu, memory, type, status
+ *                        and cpu_percent (null: not measured).
  *
  * @return void
  */
 function hmib_fx_process($host_id, $index, $name, $extra = array()) {
-	$values = array_merge(array('path' => '', 'parameters' => '', 'cpu' => 0, 'memory' => 0), $extra);
+	$values = array_merge(array('path' => '', 'parameters' => '', 'cpu' => 0, 'memory' => 0, 'type' => 1, 'status' => 0, 'cpu_percent' => null), $extra);
 
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun
-		(host_id, `index`, name, path, parameters, perfCPU, perfMemory)
-		VALUES (?, ?, ?, ?, ?, ?, ?)', array($host_id, $index, $name, $values['path'], $values['parameters'], $values['cpu'], $values['memory']));
+		(host_id, `index`, name, path, parameters, perfCPU, perfMemory, type, status, cpu_percent)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($host_id, $index, $name, $values['path'], $values['parameters'], $values['cpu'], $values['memory'], $values['type'], $values['status'], $values['cpu_percent']));
 }
 
 /**
