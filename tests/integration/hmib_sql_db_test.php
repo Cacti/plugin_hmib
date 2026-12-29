@@ -272,60 +272,73 @@ it('keeps when a process id was first seen until another process takes the id', 
 	}
 })->with('sql modes');
 
-it('measures the CPU of each process id between two performance collections', function (string $mode) {
-	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
-
+/**
+ * Runs one performance collection of Device 9001, whose agent answers these
+ * CPU counters, by process index.
+ *
+ * @param array $counters Process index => hrSWRunPerfCPU.
+ *
+ * @return string The outcome, as collectHostIndexedOid().
+ */
+function hmib_test_perf_collect(array $counters): string {
 	$host = array('id' => 9001, 'description' => 'one') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
 		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
 	$tree = array('baseOID' => '.1.3.6.1.2.1.25.5.1.1', 'perfCPU' => '.1.3.6.1.2.1.25.5.1.1.1', 'perfMemory' => '.1.3.6.1.2.1.25.5.1.1.2');
-
 	$walk = fn (string $oid, array $values) => array_map(fn ($i) => array('oid' => $oid . '.' . $i, 'value' => (string) $values[$i]), array_keys($values));
 
-	// 11 was measured 100 seconds ago, the counter of 12 went down, 13 was never measured.
-	$GLOBALS['__walks'][$tree['perfCPU']]    = $walk($tree['perfCPU'], array(11 => 6000, 12 => 4000, 13 => 300));
-	$GLOBALS['__walks'][$tree['perfMemory']] = $walk($tree['perfMemory'], array(11 => 10, 12 => 10, 13 => 10));
+	$GLOBALS['__walks'][$tree['perfCPU']]    = $walk($tree['perfCPU'], $counters);
+	$GLOBALS['__walks'][$tree['perfMemory']] = $walk($tree['perfMemory'], array_fill_keys(array_keys($counters), 10));
 
 	try {
-		hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name, perfCPU, perf_time) VALUES
-			(9001, 11, 'busy', 1000, UNIX_TIMESTAMP() - 100), (9001, 12, 'reused', 5000, UNIX_TIMESTAMP() - 100), (9001, 13, 'fresh', 0, NULL)");
-
-		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRunPerf'))->toBe('ok');
-
-		$rows = hmib_test_sql('SELECT `index`, cpu_percent, perf_time > UNIX_TIMESTAMP() - 60 AS stamped FROM plugin_hmib_hrSWRun WHERE host_id = 9001 ORDER BY `index`')->fetchAll(PDO::FETCH_ASSOC);
-
-		// 5000 centiseconds over 100 or 101 seconds.
-		expect((float) $rows[0]['cpu_percent'])->toBeGreaterThanOrEqual(49.0)->toBeLessThanOrEqual(50.0);
-		expect($rows[1]['cpu_percent'])->toBeNull();
-		expect($rows[2]['cpu_percent'])->toBeNull();
-		expect(array_map('intval', array_column($rows, 'stamped')))->toBe(array(1, 1, 1));
+		return collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRunPerf');
 	} finally {
 		$GLOBALS['__walks'] = array();
 	}
+}
+
+it('measures the CPU of each process id between two performance collections', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	// 11 was measured 100 seconds ago, the counter of 12 went down, 13 was never measured.
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name, perfCPU, perf_time) VALUES
+		(9001, 11, 'busy', 1000, UNIX_TIMESTAMP() - 100), (9001, 12, 'reused', 5000, UNIX_TIMESTAMP() - 100), (9001, 13, 'fresh', 0, NULL)");
+
+	expect(hmib_test_perf_collect(array(11 => 6000, 12 => 4000, 13 => 300)))->toBe('ok');
+
+	$rows = hmib_test_sql('SELECT `index`, cpu_percent, perf_time > UNIX_TIMESTAMP() - 60 AS stamped FROM plugin_hmib_hrSWRun WHERE host_id = 9001 ORDER BY `index`')->fetchAll(PDO::FETCH_ASSOC);
+
+	// 5000 centiseconds over 100 or 101 seconds.
+	expect((float) $rows[0]['cpu_percent'])->toBeGreaterThanOrEqual(49.0)->toBeLessThanOrEqual(50.0);
+	expect($rows[1]['cpu_percent'])->toBeNull();
+	expect($rows[2]['cpu_percent'])->toBeNull();
+	expect(array_map('intval', array_column($rows, 'stamped')))->toBe(array(1, 1, 1));
+})->with('sql modes');
+
+it('measures a process the performance collection stored first at its next collection', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	// The process list collection has not stored 14 yet.
+	expect(hmib_test_perf_collect(array(14 => 1000)))->toBe('ok');
+	expect(hmib_test_sql('SELECT perf_time > UNIX_TIMESTAMP() - 60 FROM plugin_hmib_hrSWRun WHERE host_id = 9001 AND `index` = 14')->fetchColumn())->toEqual(1);
+
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET perf_time = perf_time - 100 WHERE host_id = 9001');
+
+	expect(hmib_test_perf_collect(array(14 => 6000)))->toBe('ok');
+	expect((float) hmib_test_sql('SELECT cpu_percent FROM plugin_hmib_hrSWRun WHERE host_id = 9001 AND `index` = 14')->fetchColumn())->toBeGreaterThanOrEqual(49.0)->toBeLessThanOrEqual(50.0);
 })->with('sql modes');
 
 it('keeps the last CPU % of a process when the agent answers again within its 30 second cache', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
-	$host = array('id' => 9001, 'description' => 'one') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
-		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
-	$tree = array('baseOID' => '.1.3.6.1.2.1.25.5.1.1', 'perfCPU' => '.1.3.6.1.2.1.25.5.1.1.1', 'perfMemory' => '.1.3.6.1.2.1.25.5.1.1.2');
-
 	// A Poll Now 10 seconds after a collection: Net-SNMP answers from its cache.
-	$GLOBALS['__walks'][$tree['perfCPU']]    = array(array('oid' => $tree['perfCPU'] . '.11', 'value' => '6000'));
-	$GLOBALS['__walks'][$tree['perfMemory']] = array(array('oid' => $tree['perfMemory'] . '.11', 'value' => '10'));
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name, perfCPU, cpu_percent, perf_time) VALUES (9001, 11, 'busy', 6000, 42.5, UNIX_TIMESTAMP() - 10)");
 
-	try {
-		hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name, perfCPU, cpu_percent, perf_time) VALUES (9001, 11, 'busy', 6000, 42.5, UNIX_TIMESTAMP() - 10)");
+	expect(hmib_test_perf_collect(array(11 => 6000)))->toBe('ok');
 
-		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRunPerf'))->toBe('ok');
+	$row = hmib_test_sql('SELECT cpu_percent, UNIX_TIMESTAMP() - perf_time AS age FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetch(PDO::FETCH_ASSOC);
 
-		$row = hmib_test_sql('SELECT cpu_percent, UNIX_TIMESTAMP() - perf_time AS age FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetch(PDO::FETCH_ASSOC);
-
-		expect((float) $row['cpu_percent'])->toBe(42.5);
-		expect((int) $row['age'])->toBeGreaterThanOrEqual(10);
-	} finally {
-		$GLOBALS['__walks'] = array();
-	}
+	expect((float) $row['cpu_percent'])->toBe(42.5);
+	expect((int) $row['age'])->toBeGreaterThanOrEqual(10);
 })->with('sql modes');
 
 it('keeps the last success of the system collection when the MIB-II system group comes back empty', function (string $mode) {

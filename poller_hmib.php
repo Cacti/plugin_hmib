@@ -1788,7 +1788,10 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			}
 		}
 
-		$sql_prefix .= ' (`host_id`, `index`, ' . $values . '`) VALUES ';
+		// A process the performance collection stores first is measured from now on.
+		$perf_time = $cpu_percent !== '' ? ', UNIX_TIMESTAMP()' : '';
+
+		$sql_prefix .= ' (`host_id`, `index`, ' . $values . '`' . ($perf_time !== '' ? ', `perf_time`' : '') . ') VALUES ';
 		$sql_suffix .= ', present=1';
 
 		// Locate the values names
@@ -1950,7 +1953,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 		if (cacti_sizeof($new_array)) {
 			foreach ($new_array as $index => $item) {
-				$sql_insert .= ($sql_insert != '' ? '), (' : '(') . '?, ?, ';
+				$sql_insert .= ($sql_insert != '' ? $perf_time . '), (' : '(') . '?, ?, ';
 
 				$sql_params[] = $host['id'];
 				$sql_params[] = $index;
@@ -2009,7 +2012,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 				}
 			}
 
-			$sql_insert .= ')';
+			$sql_insert .= $perf_time . ')';
 		}
 
 		// Core has logged the error. The rows stay marked, which only the DELETE below reads.
