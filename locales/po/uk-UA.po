@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 20:29+0000\n"
+"POT-Creation-Date: 2026-12-29 21:12+0000\n"
 "PO-Revision-Date: 2026-11-25 06:55+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Ukrainian\n"
@@ -913,6 +913,12 @@ msgid "System Time"
 msgstr "Системний час"
 
 #: hmib.php
+#, fuzzy
+#| msgid "Parameters"
+msgid "Boot Parameters"
+msgstr "Параметри"
+
+#: hmib.php
 msgid "No processor data available."
 msgstr "Дані про процесор недоступні."
 
@@ -941,6 +947,18 @@ msgstr "Дані про сеанси недоступні."
 #: hmib.php
 msgid "Logged-in Users"
 msgstr "Користувачі в системі"
+
+#: hmib.php
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s of %s (%s%%)"
+msgstr "%s МБ"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Process Name"
+msgid "Process Table"
+msgstr "Назва процесу"
 
 #: hmib.php
 msgid "Maximum Processes"
