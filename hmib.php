@@ -378,6 +378,55 @@ function hmib_sanitize_process_name(string $name): string {
 }
 
 /**
+ * Returns the request filters the Host MIB list views share: the rows and page,
+ * and the Template, Device, OS type and Process filters.
+ *
+ * @param bool $device Whether the view filters on one Device.
+ *
+ * @return array The filters, as validate_store_request_vars() takes them.
+ */
+function hmib_view_filters(bool $device = true): array {
+	$filters = [
+		'rows' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'page' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'default' => '1'
+		],
+		'template' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'device' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'ostype' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'process' => [
+			'filter'  => FILTER_CALLBACK,
+			'pageset' => true,
+			'default' => '-1',
+			'options' => ['options' => 'hmib_sanitize_process_name']
+		]
+	];
+
+	if (!$device) {
+		unset($filters['device']);
+	}
+
+	return $filters;
+}
+
+/**
  * Renders the Process Events tab: the start, stop, restart and reboot events
  * of long-running processes (see includes/events.php), either one row per
  * event or, in the Stability view, one row per Device and process with its
@@ -394,37 +443,7 @@ function hmib_events(): void {
 	global $config, $item_rows;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'hmib_sanitize_process_name']
-		],
+	$filters = hmib_view_filters() + [
 		'event' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
 			'options' => ['options' => ['regexp' => '/^(-1|start|stop|restart|reboot)$/']],
@@ -938,37 +957,7 @@ function hmib_history(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'hmib_sanitize_process_name']
-		],
+	$filters = hmib_view_filters() + [
 		'filter' => [
 			'filter'  => FILTER_DEFAULT,
 			'pageset' => true,
@@ -1272,42 +1261,12 @@ function hmib_running(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters() + [
 		'filter' => [
 			'filter'  => FILTER_CALLBACK,
 			'pageset' => true,
 			'default' => '',
 			'options' => ['options' => 'sanitize_search_string']
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'hmib_sanitize_process_name']
 		],
 		'status' => [
 			'filter'  => FILTER_VALIDATE_INT,
@@ -1438,14 +1397,11 @@ function hmib_running(): void {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
 	}
 
-	if (get_request_var('process') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.name = ?';
-		$sql_params[] = get_request_var('process');
-	}
-
-	if (get_request_var('status') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.status = ?';
-		$sql_params[] = get_request_var('status');
+	foreach (['process' => 'hrswr.name', 'status' => 'hrswr.status'] as $var => $column) {
+		if (get_request_var($var) != '-1') {
+			$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . " $column = ?";
+			$sql_params[] = get_request_var($var);
+		}
 	}
 
 	// The agents report kernel threads as the operating system or a driver, and
@@ -1509,6 +1465,9 @@ function hmib_running(): void {
 		$sql_from
 		$sql_where", array_merge([hmib_running_cpu_param()], $sql_params));
 
+	// The figures sort largest first and align right.
+	$figure = fn (string $display, ?string $tip = null): array => ['display' => $display, 'sort' => 'DESC', 'align' => 'right'] + ($tip === null ? [] : ['tip' => $tip]);
+
 	$display_text = [
 		'description' => [
 			'display' => __('Hostname', 'hmib'),
@@ -1530,39 +1489,12 @@ function hmib_running(): void {
 			'sort'    => 'ASC',
 			'align'   => 'left'
 		],
-		'cpu_pct' => [
-			'display' => __('CPU %', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right',
-			'tip'     => __('Average CPU between the last two performance collections, as a share of all of the Device\'s processors.', 'hmib')
-		],
-		'perfCpu' => [
-			'display' => __('CPU (Hrs)', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right'
-		],
-		'perfMemory' => [
-			'display' => __('Memory (MB)', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right'
-		],
-		'mem_pct' => [
-			'display' => __('Mem %', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right'
-		],
-		'run_time' => [
-			'display' => __('Running Time (d:h:m)', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right',
-			'tip'     => __('How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then.', 'hmib')
-		],
-		'restarts' => [
-			'display' => __('Restarts (7d)', 'hmib'),
-			'sort'    => 'DESC',
-			'align'   => 'right',
-			'tip'     => __('Restarts and stops of this process in the last 7 days.', 'hmib')
-		],
+		'cpu_pct'    => $figure(__('CPU %', 'hmib'), __('Average CPU between the last two performance collections, as a share of all of the Device\'s processors.', 'hmib')),
+		'perfCpu'    => $figure(__('CPU (Hrs)', 'hmib')),
+		'perfMemory' => $figure(__('Memory (MB)', 'hmib')),
+		'mem_pct'    => $figure(__('Mem %', 'hmib')),
+		'run_time'   => $figure(__('Running Time (d:h:m)', 'hmib'), __('How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then.', 'hmib')),
+		'restarts'   => $figure(__('Restarts (7d)', 'hmib'), __('Restarts and stops of this process in the last 7 days.', 'hmib')),
 		'type' => [
 			'display' => __('Type', 'hmib'),
 			'sort'    => 'ASC',
@@ -1702,41 +1634,11 @@ function hmib_hardware(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrDeviceStatus, $hmib_types;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters() + [
 		'type' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
 			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
 		],
 		'filter' => [
 			'filter'  => FILTER_CALLBACK,
@@ -2099,41 +2001,11 @@ function hmib_storage(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_types;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters() + [
 		'type' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
 			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
 		],
 		'filter' => [
 			'filter'  => FILTER_CALLBACK,
@@ -2398,33 +2270,8 @@ function hmib_devices(): void {
 	global $config, $item_rows;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'process' => [
-			'filter'  => FILTER_CALLBACK,
-			'options' => ['options' => 'hmib_sanitize_process_name'],
-			'pageset' => true,
-			'default' => '-1',
-		],
+	$filters = hmib_view_filters(false) + [
 		'status' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
 			'default' => '-1',
