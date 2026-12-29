@@ -303,7 +303,7 @@ it('marks a read-only filesystem on the Storage page, with its type and source e
 	$page = hmib_e2e_page('storage');
 
 	hmib_e2e_assert_clean($page);
-	expect($page['body'])->toContain('Ext2')->toContain('nas:/&lt;b&gt;export&lt;/b&gt;')->not->toContain('<b>export')->toContain('Physical memory');
+	expect($page['body'])->toMatch('/<td[^>]*>Ext2<\/td>/')->toMatch('/<th[^>]*>.*Filesystem/')->toContain('nas:/&lt;b&gt;export&lt;/b&gt;')->not->toContain('<b>export')->toContain('Physical memory');
 	expect(substr_count($page['body'], 'hmibStatusWarning'))->toBe(1);
 
 	$read_only = hmib_e2e_page('storage&access=2');
@@ -313,6 +313,14 @@ it('marks a read-only filesystem on the Storage page, with its type and source e
 	$writable = hmib_e2e_page('storage&access=1');
 
 	expect($writable['body'])->toContain('/data-writable')->not->toContain('/data-readonly');
+
+	// Sorted on the Filesystem column, as a click on its header does, a volume without one comes first.
+	$sorted = hmib_e2e_page('storage&access=-1&add=reset&sort_column=fs_type&sort_direction=ASC');
+
+	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=storage&header=false&clear=true');
+
+	hmib_e2e_assert_clean($sorted);
+	expect(strpos($sorted['body'], 'Physical memory'))->toBeLessThan(strpos($sorted['body'], '/data-writable'));
 });
 
 it('shows the media, size and removability of a disk, and links a network device to its interface graphs', function () {

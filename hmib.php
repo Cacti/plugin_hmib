@@ -2139,7 +2139,7 @@ function hmib_storage(): void {
 	$sql_where  = "WHERE (hrsto.description IS NOT NULL AND hrsto.description!='')" . hmib_host_filter_sql('hrsto.host_id');
 	$sql_params = [];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'failures', 'percent', 'used', 'size', 'allocationUnits'], 'hrsto.description');
+	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'fs_type', 'failures', 'percent', 'used', 'size', 'allocationUnits'], 'hrsto.description');
 
 	if (get_request_var('template') != '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
@@ -2218,6 +2218,11 @@ function hmib_storage(): void {
 			'sort'    => 'ASC',
 			'align'   => 'left'
 		],
+		'fs_type' => [
+			'display' => __('Filesystem', 'hmib'),
+			'sort'    => 'ASC',
+			'align'   => 'left'
+		],
 		'failures' => [
 			'display' => __('Errors', 'hmib'),
 			'sort'    => 'DESC',
@@ -2280,7 +2285,8 @@ function hmib_storage(): void {
 			}
 
 			form_selectable_cell($volume, $id);
-			form_selectable_cell(($hmib_types[$row['type']] ?? __('Unknown', 'hmib')) . ($row['fs_type'] !== null ? ', ' . html_escape($row['fs_type']) : ''), $id);
+			form_selectable_cell($hmib_types[$row['type']] ?? __('Unknown', 'hmib'), $id);
+			form_selectable_cell(html_escape($row['fs_type'] ?? ''), $id);
 
 			form_selectable_cell($row['failures'], $id, '', 'right');
 			form_selectable_cell(round($row['percent'] * 100, 2) . '%', $id, '', 'right');
@@ -2293,7 +2299,7 @@ function hmib_storage(): void {
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Storage Devices Found', 'hmib'), 8, ['hrStorage']);
+		print hmib_empty_list_row(__('No Storage Devices Found', 'hmib'), cacti_sizeof($display_text), ['hrStorage']);
 	}
 
 	html_end_box(false);
