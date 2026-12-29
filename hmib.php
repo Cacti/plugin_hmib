@@ -2179,8 +2179,7 @@ function hmib_storage(): void {
 		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
 
-	// The filesystem on each volume, one should the agent list two; its type
-	// unless the agent only says Other or Unknown.
+	// The filesystem on each volume, one should the agent list two.
 	$sql_from = "FROM plugin_hmib_hrStorage AS hrsto
 		INNER JOIN host ON host.id=hrsto.host_id
 		INNER JOIN plugin_hmib_hrSystem AS hrs ON host.id=hrs.host_id
@@ -2190,8 +2189,7 @@ function hmib_storage(): void {
 		ON hrfs.host_id = hrsto.host_id
 		AND hrfs.`index` = (SELECT MIN(f.`index`) FROM plugin_hmib_hrFS AS f WHERE f.host_id = hrsto.host_id AND f.storageIndex = hrsto.`index`)
 		LEFT JOIN plugin_hmib_types AS fst
-		ON fst.id = hrfs.type
-		AND fst.oid NOT IN ('.1.3.6.1.2.1.25.3.9.1', '.1.3.6.1.2.1.25.3.9.2')";
+		ON fst.id = hrfs.type";
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 

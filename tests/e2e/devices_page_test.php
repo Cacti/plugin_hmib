@@ -292,18 +292,19 @@ it('shows an empty Devices tab when no device reports', function () {
 });
 
 it('marks a read-only filesystem on the Storage page, with its type and source escaped, and filters on access', function () {
-	$ext2 = (int) hmib_test_sql("SELECT id FROM plugin_hmib_types WHERE oid = '.1.3.6.1.2.1.25.3.9.23'")->fetchColumn();
+	$ext2  = (int) hmib_test_sql("SELECT id FROM plugin_hmib_types WHERE oid = '.1.3.6.1.2.1.25.3.9.23'")->fetchColumn();
+	$other = (int) hmib_test_sql("SELECT id FROM plugin_hmib_types WHERE oid = '.1.3.6.1.2.1.25.3.9.1'")->fetchColumn();
 
 	hmib_fx_storage(9001, 31, '/data-writable', 1000, 500);
 	hmib_fx_storage(9001, 32, '/data-readonly', 1000, 100);
 	hmib_fx_storage(9001, 1, 'Physical memory', 1000, 100);
 	hmib_test_sql("INSERT INTO plugin_hmib_hrFS (host_id, `index`, mountPoint, remoteMountPoint, type, access, storageIndex, ro_since) VALUES
-		(9001, 1, '/data-writable', '', ?, 1, 31, NULL), (9001, 2, '/data-readonly', 'nas:/<b>export</b>', 0, 2, 32, '2026-12-01 10:00:00')", array($ext2));
+		(9001, 1, '/data-writable', '', ?, 1, 31, NULL), (9001, 2, '/data-readonly', 'nas:/<b>export</b>', ?, 2, 32, '2026-12-01 10:00:00')", array($ext2, $other));
 
 	$page = hmib_e2e_page('storage');
 
 	hmib_e2e_assert_clean($page);
-	expect($page['body'])->toMatch('/<td[^>]*>Ext2<\/td>/')->toMatch('/<th[^>]*>.*Filesystem/')->toContain('nas:/&lt;b&gt;export&lt;/b&gt;')->not->toContain('<b>export')->toContain('Physical memory');
+	expect($page['body'])->toMatch('/<td[^>]*>Ext2<\/td>/')->toMatch('/<td[^>]*>Other<\/td>/')->toMatch('/<th[^>]*>.*Filesystem/')->toContain('nas:/&lt;b&gt;export&lt;/b&gt;')->not->toContain('<b>export')->toContain('Physical memory');
 	expect(substr_count($page['body'], 'hmibStatusWarning'))->toBe(1);
 
 	$read_only = hmib_e2e_page('storage&access=2');
