@@ -48,7 +48,8 @@ if (!function_exists('array_rekey')) {
 if (!function_exists('db_get_table_column_types')) {
 	function db_get_table_column_types($table) {
 		// The first file loaded defines it for all: tests/integration/hmib_sql_db_test.php needs name.
-		return array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'));
+		// A test that needs a table's own columns sets them in $GLOBALS['__test_column_types'].
+		return $GLOBALS['__test_column_types'][$table] ?? array('description' => array('type' => 'varchar(128)'), 'load' => array('type' => 'int(10)'), 'name' => array('type' => 'varchar(64)'));
 	}
 }
 

@@ -1823,6 +1823,13 @@ function hmib_hardware(): void {
 
 	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=hardware');
 
+	// Cacti's interface data query, whose graphs a network device links to.
+	$interfaces = (int) db_fetch_cell("SELECT id FROM snmp_query WHERE hash = 'd75e406fdeca4fcef45b8be3a9a63cbc'");
+
+	// hrDiskStorageMedia, and hrDiskStorageRemoveble as a TruthValue.
+	$media     = [3 => __('Hard Disk', 'hmib'), 4 => __('Floppy Disk', 'hmib'), 5 => __('Optical Disk', 'hmib'), 6 => __('Optical Disk', 'hmib'), 7 => __('Optical Disk', 'hmib'), 8 => __('RAM Disk', 'hmib')];
+	$removable = [1 => __('Removable', 'hmib'), 2 => __('Fixed', 'hmib')];
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -1837,8 +1844,19 @@ function hmib_hardware(): void {
 				form_selectable_cell(filter_value($row['hd'], get_request_var('filter')), $id);
 			}
 
-			form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
-			form_selectable_cell((isset($hmib_types[$row['type']]) ? $hmib_types[$row['type']] : __('Unknown', 'hmib')), $id);
+			$text = filter_value($row['description'], get_request_var('filter'));
+			$kind = $hmib_types[$row['type']] ?? __('Unknown', 'hmib');
+
+			if ($row['ifIndex'] > 0) {
+				$text = hmib_get_graph_url($interfaces, 0, (int) $row['host_id'], (string) $row['ifIndex'], $text, false);
+			}
+
+			if ($row['diskMedia'] > 0) {
+				$kind = implode(', ', array_filter([$media[$row['diskMedia']] ?? $kind, $row['diskCapacity'] > 0 ? hmib_memory($row['diskCapacity'] * 1024.0) : '', $removable[$row['diskRemovable']] ?? '']));
+			}
+
+			form_selectable_cell($text, $id);
+			form_selectable_cell($kind, $id);
 			form_selectable_cell(hmib_device_status_pill((int) $row['status']), $id, '', 'center');
 			form_selectable_cell($row['errors'], $id, '', 'right');
 
@@ -2027,6 +2045,13 @@ function hmib_storage(): void {
 		]
 	];
 
+	// Of the filesystem on the volume: 1 read-write, 2 read-only.
+	$filters['access'] = [
+		'filter'  => FILTER_VALIDATE_INT,
+		'pageset' => true,
+		'default' => '-1',
+	];
+
 	validate_store_request_vars($filters, 'sess_hmib_st');
 	// ================= input validation =================
 
@@ -2055,6 +2080,7 @@ function hmib_storage(): void {
 		ORDER BY description');
 
 	hmib_filter_select('type', __('Type', 'hmib'), array_column((array) $types, 'description', 'id'));
+	hmib_filter_select('access', __('Access', 'hmib'), ['1' => __('Read-write', 'hmib'), '2' => __('Read-only', 'hmib')]);
 	?>
 						<?php hmib_filter_select('rows', __('Volumes', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
@@ -2069,6 +2095,7 @@ function hmib_storage(): void {
 				strURL += '&device='   + $('#device').val();
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&type='     + $('#type').val();
+				strURL += '&access='   + $('#access').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
 			}
@@ -2079,7 +2106,7 @@ function hmib_storage(): void {
 			}
 
 			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #rows').change(function() {
+				$('#ostype, #device, #template, #process, #type, #access, #rows').change(function() {
 					applyFilter();
 				});
 
@@ -2136,6 +2163,13 @@ function hmib_storage(): void {
 		$sql_params[] = get_request_var('type');
 	}
 
+	$access = (int) get_request_var('access');
+
+	if ($access > 0) {
+		$sql_where   .= ' AND hrfs.access = ?';
+		$sql_params[] = $access;
+	}
+
 	if (get_request_var('filter') != '') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
 			' (host.description LIKE ? OR hrsto.description LIKE ? OR host.hostname LIKE ?)';
@@ -2145,25 +2179,28 @@ function hmib_storage(): void {
 		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
 
-	$sql = "SELECT hrsto.*, hrsto.used/hrsto.size AS percent, host.hostname, host.description AS hd, host.disabled
-		FROM plugin_hmib_hrStorage AS hrsto
+	// The filesystem on each volume, one should the agent list two; its type
+	// unless the agent only says Other or Unknown.
+	$sql_from = "FROM plugin_hmib_hrStorage AS hrsto
 		INNER JOIN host ON host.id=hrsto.host_id
 		INNER JOIN plugin_hmib_hrSystem AS hrs ON host.id=hrs.host_id
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
 		ON hrs.host_type=hrst.id
+		LEFT JOIN plugin_hmib_hrFS AS hrfs
+		ON hrfs.host_id = hrsto.host_id
+		AND hrfs.`index` = (SELECT MIN(f.`index`) FROM plugin_hmib_hrFS AS f WHERE f.host_id = hrsto.host_id AND f.storageIndex = hrsto.`index`)
+		LEFT JOIN plugin_hmib_types AS fst
+		ON fst.id = hrfs.type
+		AND fst.oid NOT IN ('.1.3.6.1.2.1.25.3.9.1', '.1.3.6.1.2.1.25.3.9.2')";
+
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
+
+	$rows = db_fetch_assoc_prepared("SELECT hrsto.*, hrsto.used/hrsto.size AS percent, host.hostname, host.description AS hd, host.disabled,
+		hrfs.remoteMountPoint, hrfs.access, hrfs.ro_since, fst.description AS fs_type
+		$sql_from
 		$sql_where
 		$sql_order
-		$sql_limit";
-
-	$rows = db_fetch_assoc_prepared($sql, $sql_params);
-
-	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
-		FROM plugin_hmib_hrStorage AS hrsto
-		INNER JOIN host ON host.id=hrsto.host_id
-		INNER JOIN plugin_hmib_hrSystem AS hrs ON host.id=hrs.host_id
-		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrs.host_type=hrst.id
-		$sql_where", $sql_params);
+		$sql_limit", $sql_params);
 
 	$display_text = [
 		'host.description' => [
@@ -2230,8 +2267,20 @@ function hmib_storage(): void {
 				form_selectable_cell(filter_value($row['hd'], get_request_var('filter')), $id);
 			}
 
-			form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
-			form_selectable_cell((isset($hmib_types[$row['type']]) ? $hmib_types[$row['type']] : __('Unknown', 'hmib')), $id);
+			// The source of a mounted share, and a mark on a read-only filesystem.
+			$volume = filter_value($row['description'], get_request_var('filter'));
+
+			if ((string) $row['remoteMountPoint'] !== '') {
+				$volume .= ' (' . html_escape($row['remoteMountPoint']) . ')';
+			}
+
+			if ((int) $row['access'] === 2) {
+				$since   = $row['ro_since'] !== null ? " title='" . __esc('Read-only since %s', $row['ro_since'], 'hmib') . "'" : '';
+				$volume .= " <span class='hmibStatus hmibStatusWarning'$since>" . __('Read-only', 'hmib') . '</span>';
+			}
+
+			form_selectable_cell($volume, $id);
+			form_selectable_cell(($hmib_types[$row['type']] ?? __('Unknown', 'hmib')) . ($row['fs_type'] !== null ? ', ' . html_escape($row['fs_type']) : ''), $id);
 
 			form_selectable_cell($row['failures'], $id, '', 'right');
 			form_selectable_cell(round($row['percent'] * 100, 2) . '%', $id, '', 'right');

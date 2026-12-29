@@ -246,3 +246,55 @@ it('raises threshold alarms from the stored rows and hands them over to thold', 
 	expect($open)->toBe(array('hmib:9001:cpu', 'hmib:9001:storage:31'));
 	expect($left)->toBe(0);
 });
+
+it('raises a read-only filesystem alarm for a mount that turned read-only, until it is writable again or gone', function () {
+	$host = hmib_test_alarm_host() + array('status' => 3);
+	$open = fn (): array => hmib_test_sql("SELECT subject, severity FROM plugin_hmib_alarms WHERE kind = 'filesystem_read_only' AND status = 'raised' ORDER BY subject")->fetchAll(PDO::FETCH_KEY_PAIR);
+	$set  = function (string $mount, int $access, bool $dated): void {
+		hmib_test_sql('UPDATE plugin_hmib_hrFS SET access = ?, ro_since = IF(?, NOW(), NULL) WHERE host_id = 9001 AND mountPoint = ?', array($access, (int) $dated, $mount));
+	};
+
+	hmib_test_snapshot(array('plugin_hmib_hrFS'));
+
+	try {
+		hmib_test_sql("INSERT INTO plugin_hmib_hrFS (host_id, `index`, mountPoint, access, storageIndex, ro_since) VALUES
+			(9001, 1, '/data', 2, 31, NOW()), (9001, 2, '/run/credentials/getty@tty1.service', 2, 0, NULL), (9001, 3, '/home', 1, 32, NULL), (9002, 1, '/data', 2, 31, NOW())");
+
+		hmib_alarms_after_collection($host, array('hrStorage' => 'ok'));
+		expect($open())->toBe(array('/data' => 'major'));
+
+		// Only after a storage collection of a Device that is up.
+		$set('/data', 1, false);
+		hmib_alarms_evaluate_filesystems($host, array('hrProcessor' => 'ok'));
+		hmib_alarms_evaluate_filesystems(array('status' => 1) + $host, array('hrStorage' => 'ok'));
+		expect($open())->toBe(array('/data' => 'major'));
+
+		// Still read-only, though another mount on its index cleared the date.
+		$set('/data', 2, false);
+		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'failed'));
+		expect($open())->toBe(array('/data' => 'major'));
+
+		$set('/data', 1, false);
+		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'ok'));
+		expect($open())->toBe(array());
+
+		$set('/data', 2, true);
+		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'ok'));
+		expect($open())->toBe(array('/data' => 'major'));
+
+		// Unable to read the mounts, it closes nothing.
+		$GLOBALS['__test_cacti_log'] = array();
+		hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_hrFS', false);
+		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'ok'));
+		hmib_test_reset_db_mocks();
+		expect($open())->toBe(array('/data' => 'major'));
+		expect(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('filesystems not evaluated');
+
+		hmib_test_sql("DELETE FROM plugin_hmib_hrFS WHERE host_id = 9001 AND mountPoint = '/data'");
+		hmib_alarms_evaluate_filesystems($host, array('hrStorage' => 'ok'));
+		expect($open())->toBe(array());
+		expect(hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_alarms WHERE host_id = 9002")->fetchColumn())->toEqual(0);
+	} finally {
+		hmib_test_restore(array('plugin_hmib_hrFS'));
+	}
+});

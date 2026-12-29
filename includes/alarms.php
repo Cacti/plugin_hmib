@@ -32,7 +32,7 @@
 require_once(__DIR__ . '/remote.php');
 require_once(__DIR__ . '/remote_sync.php');
 
-const HMIB_ALARM_KINDS = ['process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage'];
+const HMIB_ALARM_KINDS = ['process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage', 'filesystem_read_only'];
 
 const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
 
@@ -851,7 +851,66 @@ function hmib_alarms_prune(int $days): void {
 function hmib_alarms_after_collection(array $host, array $outcomes): void {
 	hmib_alarms_evaluate_collection($host, $outcomes);
 	hmib_alarms_evaluate_thresholds($host, $outcomes);
+	hmib_alarms_evaluate_filesystems($host, $outcomes);
 	hmib_watch_memory_evaluate($host, $outcomes);
+}
+
+/**
+ * Raises 'filesystem_read_only' (major) for a mount that turned read-only after
+ * it was seen writable, as a disk error or a full journal makes the kernel do.
+ * It recovers when the mount is writable again and closes when the mount is
+ * gone. A mount read-only from the start never raises. Runs after a storage
+ * collection, which walks the filesystems, of a Device that is up.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @param array                 $host     The host row: id, status, hostname, description, poller_id.
+ * @param array<string, string> $outcomes collector => 'ok'|'empty'|'failed', of the collectors run this cycle.
+ *
+ * @return void
+ */
+function hmib_alarms_evaluate_filesystems(array $host, array $outcomes): void {
+	if ((int) ($host['status'] ?? 0) !== 3 || !isset($outcomes['hrStorage'])) {
+		return;
+	}
+
+	$host_id = (int) $host['id'];
+
+	$mounts = db_fetch_assoc_prepared('SELECT mountPoint, access, ro_since FROM plugin_hmib_hrFS WHERE host_id = ?', [$host_id]);
+	$open   = db_fetch_assoc_prepared("SELECT subject FROM plugin_hmib_alarms WHERE host_id = ? AND kind = 'filesystem_read_only' AND status = 'raised'", [$host_id]);
+
+	// Without both, a mount could be recovered or closed falsely.
+	if (!is_array($mounts) || !is_array($open)) {
+		cacti_log('WARNING: Device[' . $host_id . '] filesystems not evaluated: unable to read them or their open alarms', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+		return;
+	}
+
+	$open = array_flip(array_map('strval', array_column($open, 'subject')));
+	$seen = [];
+
+	foreach ($mounts as $mount) {
+		$subject        = hmib_alarm_subject($mount['mountPoint']);
+		$seen[$subject] = true;
+
+		// An open alarm stays while the mount is read-only, though another mount
+		// that took its index cleared the date.
+		$read_only = $mount['ro_since'] !== null || ((int) $mount['access'] === 2 && isset($open[$subject]));
+
+		if (!$read_only && !isset($open[$subject])) {
+			continue;
+		}
+
+		hmib_alarm_apply($host, 'filesystem_read_only', $mount['mountPoint'], $read_only ? 'major' : null, [
+			'summary' => $read_only ? __('%s: %s turned read-only', $host['description'], $mount['mountPoint'], 'hmib') : __('%s: %s is writable again', $host['description'], $mount['mountPoint'], 'hmib'),
+			'metric'  => 'filesystem_access',
+			'value'   => (int) $mount['access'],
+		]);
+	}
+
+	foreach (array_keys(array_diff_key($open, $seen)) as $subject) {
+		hmib_alarms_close(['filesystem_read_only'], __('no longer reported', 'hmib'), $host_id, (string) $subject);
+	}
 }
 
 /**

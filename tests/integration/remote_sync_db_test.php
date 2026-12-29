@@ -2325,3 +2325,33 @@ it('cleans up after a Poll Now that lost the link, which has no main run', funct
 	expect(array_column($GLOBALS['__test_config_writes'], 0))->toContain('stats_hmib_3');
 	expect(preg_grep('/^(WARNING|ERROR)/', $GLOBALS['__test_cacti_log']))->toBe(array());
 });
+
+it('creates the filesystem table and the hardware columns in a remote\'s own database and, on every run, in main\'s', function () {
+	[$main, $local] = hmib_test_state_servers();
+	$columns = fn (PDO $server): int => cacti_sizeof(hmib_test_rows_on($server, "SHOW COLUMNS FROM plugin_hmib_hrDevices WHERE Field IN ('ifIndex', 'diskMedia', 'diskRemovable', 'diskCapacity')"));
+	$table   = fn (): bool => hmib_test_sql("SHOW TABLES LIKE 'plugin\\_hmib\\_hrFS'")->fetchColumn() !== false;
+
+	// Each server gets a hardware table of its own. The filesystem table is one for both, so only its creation is seen.
+	foreach (array($main, $local) as $server) {
+		$server->exec(preg_replace('/^CREATE TABLE/', 'CREATE TEMPORARY TABLE', $server->query('SHOW CREATE TABLE plugin_hmib_hrDevices')->fetch(PDO::FETCH_NUM)[1]));
+		$server->exec('ALTER TABLE plugin_hmib_hrDevices DROP COLUMN ifIndex, DROP COLUMN diskMedia, DROP COLUMN diskRemovable, DROP COLUMN diskCapacity');
+	}
+
+	hmib_test_snapshot(array('plugin_hmib_hrFS'));
+
+	try {
+		hmib_test_sql('DROP TABLE plugin_hmib_hrFS');
+
+		hmib_remote_tables();
+		expect(array($table(), $columns($local), $columns($main)))->toBe(array(true, 4, 0));
+
+		hmib_test_sql('DROP TABLE plugin_hmib_hrFS');
+
+		$GLOBALS['__test_disabled_plugins'] = array('thold');
+		hmib_test_connected_run($main);
+		expect(array($table(), $columns($main)))->toBe(array(true, 4));
+	} finally {
+		hmib_test_create_plugin_tables();
+		hmib_test_restore(array('plugin_hmib_hrFS'));
+	}
+});

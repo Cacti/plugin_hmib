@@ -826,6 +826,7 @@ function hmib_alarm_kind_label(string $kind): string {
 		'cpu'               => __('CPU', 'hmib'),
 		'memory'            => __('Memory', 'hmib'),
 		'storage'           => __('Storage', 'hmib'),
+		'filesystem_read_only' => __('Read-only Filesystem', 'hmib'),
 	];
 
 	return $labels[$kind] ?? $kind;

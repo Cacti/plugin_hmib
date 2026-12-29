@@ -12,11 +12,13 @@ includes performance metrics like:
 
 * Physical and Virtual Memory utilization
 
-* Hardware details
+* Hardware details, with the size of each disk and a link from each network
+  device to its interface graphs
 
 * Device details
 
-* Storage details
+* Storage details, with the filesystem of each volume and whether it is
+  read-only
 
 * Installed software
 
@@ -523,6 +525,7 @@ hmib delivers alerts through the Alarm Manager plugin (event contract version
 | memory_sustained, memory_baseline, memory_rapid, memory_growth, memory_repeated | a watch rule's memory check is met; see 'Process memory' | the rule's | see 'Process memory' |
 | device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
 | cpu, memory, storage | use reaches the warning or critical level (CPU two collections in a row), while thold 2.0 or later is not enabled | warning, critical | use drops below the warning level |
+| filesystem_read_only | a mounted filesystem that was writable turns read-only, as Linux does after a disk error; a mount read-only since it was first seen never raises | major | it is writable again, or no longer mounted |
 
 Collection failures count for the system group on every Device, for running
 processes only when a watch rule applies to the Device, and for storage and
@@ -815,8 +818,8 @@ sysContact, sysName, sysLocation):
 | Running programs | .1.3.6.1.2.1.25.4.2.1 (hrSWRunTable) |
 | Running programs CPU and memory | .1.3.6.1.2.1.25.5.1.1 (hrSWRunPerfTable) |
 | Installed software | .1.3.6.1.2.1.25.6.3.1 (hrSWInstalledTable) |
-| Storage | .1.3.6.1.2.1.25.2.3 (hrStorageTable) |
-| Devices | .1.3.6.1.2.1.25.3.2.1 (hrDeviceTable) |
+| Storage | .1.3.6.1.2.1.25.2.3 (hrStorageTable), then the filesystems from .1.3.6.1.2.1.25.3.8.1 (hrFSTable) |
+| Devices | .1.3.6.1.2.1.25.3.2.1 (hrDeviceTable), with .1.3.6.1.2.1.25.3.4.1.1 (hrNetworkIfIndex) and .1.3.6.1.2.1.25.3.6.1 (hrDiskStorageTable) |
 | Processors | .1.3.6.1.2.1.25.3.3.1 (hrProcessorTable) |
 
 Memory and swap use are computed from the hrStorage rows of type RAM and
@@ -872,7 +875,7 @@ Created on install, dropped on uninstall: plugin_hmib_hrDevices,
 plugin_hmib_hrProcessor, plugin_hmib_hrSWInstalled, plugin_hmib_hrSWRun,
 plugin_hmib_hrSWRun_ignore, plugin_hmib_hrSWRun_last_seen,
 plugin_hmib_hrSWRun_events, plugin_hmib_hrSWRun_state, plugin_hmib_hrStorage,
-plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes, plugin_hmib_types,
+plugin_hmib_hrFS, plugin_hmib_hrSystem, plugin_hmib_hrSystemTypes, plugin_hmib_types,
 plugin_hmib_collector_status, plugin_hmib_alarms, plugin_hmib_alarm_outbox and
 plugin_hmib_watch are InnoDB tables; plugin_hmib_processes, which tracks the
 collector processes, is a MEMORY table.

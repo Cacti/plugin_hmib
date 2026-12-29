@@ -57,3 +57,25 @@ it('registers the HMIB menu section and populates the SNMP OID tables', function
 	expect($hrSWRun['baseOID'])->toBe('.1.3.6.1.2.1.25.4.2.1');
 	expect($hrStorage['size'])->toBe('.1.3.6.1.2.1.25.2.3.1.5');
 });
+
+it('maps the filesystem table, and the network and disk columns of the hardware', function () {
+	global $hrFS, $hrDevices;
+
+	hmib_config_arrays();
+
+	expect($hrFS)->toBe(array(
+		'baseOID'          => '.1.3.6.1.2.1.25.3.8.1',
+		'index'            => '.1.3.6.1.2.1.25.3.8.1.1',
+		'mountPoint'       => '.1.3.6.1.2.1.25.3.8.1.2',
+		'remoteMountPoint' => '.1.3.6.1.2.1.25.3.8.1.3',
+		'type'             => '.1.3.6.1.2.1.25.3.8.1.4',
+		'access'           => '.1.3.6.1.2.1.25.3.8.1.5',
+		'storageIndex'     => '.1.3.6.1.2.1.25.3.8.1.7',
+	));
+	expect(array_slice($hrDevices, -4))->toBe(array(
+		'ifIndex'       => '.1.3.6.1.2.1.25.3.4.1.1',
+		'diskMedia'     => '.1.3.6.1.2.1.25.3.6.1.2',
+		'diskRemovable' => '.1.3.6.1.2.1.25.3.6.1.3',
+		'diskCapacity'  => '.1.3.6.1.2.1.25.3.6.1.4',
+	));
+});
