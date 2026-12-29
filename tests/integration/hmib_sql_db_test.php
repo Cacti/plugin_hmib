@@ -353,9 +353,8 @@ it('stores the time and uptimes of a Device as a walk answers them, and keeps th
 		'sysUptime' => '.1.3.6.1.2.1.1.3.0',
 	);
 
-	$host = array('id' => 7, 'description' => 'host seven', 'hostname' => 'h7', 'snmp_community' => 'public', 'snmp_version' => 2,
-		'snmp_username' => '', 'snmp_password' => '', 'snmp_auth_protocol' => '', 'snmp_priv_passphrase' => '',
-		'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_port' => 161, 'snmp_timeout' => 500, 'max_oids' => 10);
+	$host = array('id' => 7, 'description' => 'host seven') + array_fill_keys(array('hostname', 'snmp_community', 'snmp_version', 'snmp_username',
+		'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), '1');
 
 	$system = function () {
 		$row = hmib_test_sql('SELECT UNIX_TIMESTAMP(date) AS time, uptime, sysUptime FROM plugin_hmib_hrSystem WHERE host_id = 7')->fetch(PDO::FETCH_ASSOC);
