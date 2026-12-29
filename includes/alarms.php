@@ -32,7 +32,7 @@
 require_once(__DIR__ . '/remote.php');
 require_once(__DIR__ . '/remote_sync.php');
 
-const HMIB_ALARM_KINDS = ['process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage', 'filesystem_read_only'];
+const HMIB_ALARM_KINDS = ['process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage', 'filesystem_read_only'];
 
 const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
 
@@ -624,7 +624,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		INNER JOIN plugin_hmib_alarms AS a
 		ON a.subject = w.id
 		WHERE (w.notify = '' OR w.email != '')
-		AND a.kind IN ('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline')") : [];
+		AND a.kind IN ('process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline')") : [];
 
 	// unknown, so nothing is sent that should not be; the next run tries again
 	if (!is_array($rules)) {

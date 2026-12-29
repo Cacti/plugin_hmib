@@ -143,7 +143,7 @@ it('takes the clear level and the missed collections from the settings', functio
 it('names the memory alarms', function () {
 	require_once __DIR__ . '/../../includes/summary.php';
 
-	foreach (array_keys(HMIB_WATCH_MEMORY_KINDS) as $kind) {
+	foreach (array('process_restart', ...array_keys(HMIB_WATCH_MEMORY_KINDS)) as $kind) {
 		expect(HMIB_ALARM_KINDS)->toContain($kind);
 		expect(strlen($kind))->toBeLessThanOrEqual(20);
 		expect(hmib_alarm_kind_label($kind))->not->toBe($kind);

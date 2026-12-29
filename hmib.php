@@ -4061,7 +4061,7 @@ function hmib_watch_alarm_links(array $alarm): string {
  * @return string Empty for another alarm, or when there are no graphs.
  */
 function hmib_watch_graph_link(array $alarm): string {
-	if ($alarm['kind'] !== 'process_missing' && !isset(HMIB_WATCH_MEMORY_KINDS[$alarm['kind']])) {
+	if (!in_array($alarm['kind'], ['process_missing', 'process_restart'], true) && !isset(HMIB_WATCH_MEMORY_KINDS[$alarm['kind']])) {
 		return '';
 	}
 

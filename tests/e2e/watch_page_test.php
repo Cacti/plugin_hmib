@@ -17,6 +17,8 @@ require_once __DIR__ . '/../support/e2e.php';
 
 const HMIB_E2E_WATCH_TABLES = array(
 	'host',
+	'plugin_hmib_hrSystem',
+	'plugin_hmib_hrSWRun',
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_watch',
 	'plugin_hmib_watch_memory',
@@ -87,7 +89,7 @@ function hmib_e2e_watch_save(array $fields, string $role = 'admin', bool $token 
 		'memory_measure' => 'largest', 'memory_warmup' => '', 'growth_percent' => '', 'growth_min_mb' => '', 'growth_period' => '', 'growth_severity' => 'warning',
 		'sustained_mb' => '', 'sustained_time' => '', 'sustained_severity' => 'major', 'repeated_mb' => '', 'repeated_count' => '', 'repeated_window' => '', 'repeated_severity' => 'minor',
 		'rapid_percent' => '', 'rapid_min_mb' => '', 'rapid_time' => '', 'rapid_severity' => 'warning', 'rapid_manual' => 'on',
-		'baseline_percent' => '', 'baseline_min_mb' => '', 'baseline_time' => '', 'baseline_learn' => '', 'baseline_severity' => 'warning');
+		'baseline_percent' => '', 'baseline_min_mb' => '', 'baseline_time' => '', 'baseline_learn' => '', 'baseline_severity' => 'warning', 'restart_uptime' => '', 'restart_severity' => 'warning');
 
 	return hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_watch.php', $fields, $role, array(), $token);
 }
@@ -217,6 +219,10 @@ it('rejects values outside their limits', function (array $fields) {
 	'no baseline %'   => array(array('baseline' => 'on', 'baseline_time' => '30m', 'baseline_learn' => '7d')),
 	'no learning'     => array(array('baseline' => 'on', 'baseline_percent' => '20', 'baseline_time' => '30m')),
 	'short learning'  => array(array('baseline' => 'on', 'baseline_percent' => '20', 'baseline_time' => '30m', 'baseline_learn' => '30m')),
+	'every process'   => array(array('name' => '*?', 'match_type' => 'wildcard', 'restart_uptime' => '15m')),
+	'uptime unit'     => array(array('restart_uptime' => '15')),
+	'long uptime'     => array(array('restart_uptime' => '25h')),
+	'restart sev.'    => array(array('restart_uptime' => '15m', 'restart_severity' => 'info')),
 	'zero minimum'    => array(array('min_count' => '0')),
 	'big minimum'     => array(array('min_count' => '1001')),
 	'severity'        => array(array('severity' => 'info')),
@@ -230,9 +236,11 @@ it('rejects values outside their limits', function (array $fields) {
 it('hides the rules of a Device the admin may not see and refuses changes to them', function () {
 	hmib_fx_host(9001, 'secret');
 	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, host_id) VALUES (50, 'hiddenproc', 9001)");
+	hmib_fx_process(9001, 1, 'hiddenrunning');
 	hmib_test_sql("UPDATE user_auth SET policy_hosts = 2, policy_graphs = 2, policy_graph_templates = 2, policy_trees = 2 WHERE username = 'hmibe2eadmin'");
 
 	try {
+		expect(hmib_e2e_watch_page('hmib_watch.php?action=ajax_processes&term=hidden&host_id=9001')['body'])->toBe('[]');
 		$list = hmib_e2e_watch_page();
 		$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=50');
 		hmib_e2e_watch_action(1, 50);
@@ -367,6 +375,54 @@ it('orders by name when asked for a column the list does not have', function () 
 	expect($list['text'])->toMatch('/aaaproc.*bbbproc/');
 });
 
+it('stores the minimum uptime of a rule, and closes its alarm when that is turned off', function () {
+	hmib_e2e_watch_save(array('min_count' => '0', 'restart_uptime' => '15m', 'restart_severity' => 'critical'));
+
+	$rule = hmib_e2e_watch_rules()[0];
+	expect(array((int) $rule['min_count'], (int) $rule['restart_uptime'], $rule['restart_severity']))->toBe(array(0, 900, 'critical'));
+
+	$edit = hmib_e2e_watch_page('hmib_watch.php?action=edit&header=false&id=' . $rule['id']);
+	$list = hmib_e2e_watch_page('hmib_watch.php?header=false&filter=&sort_column=restart_uptime');
+	hmib_e2e_assert_clean($edit);
+	hmib_e2e_assert_clean($list);
+	expect($edit['body'])->toMatch("/id='restart_uptime'[^>]*value='15m'/");
+	expect($list['text'])->toContain('15m');
+
+	hmib_e2e_watch_alarm((int) $rule['id']);
+	hmib_test_sql("UPDATE plugin_hmib_alarms SET kind = 'process_restart', alarm_key = 'hmib:9001:process_restart:" . (int) $rule['id'] . "'");
+	hmib_e2e_watch_save(array('id' => $rule['id'], 'restart_uptime' => '30m'));
+	expect(hmib_e2e_watch_alarm_status())->toBe('raised');
+
+	hmib_e2e_watch_save(array('id' => $rule['id']));
+	expect(hmib_e2e_watch_alarm_status())->toBe('cleared');
+	expect((int) hmib_e2e_watch_rules()[0]['restart_uptime'])->toBe(0);
+});
+
+it('offers the processes that run in the scope of the rule', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_fx_host(9002, 'two');
+	hmib_fx_system(9001, 3, 'Linux', '.1.3');
+	hmib_fx_system(9002, 4, 'Other', '.1.4');
+	hmib_fx_process(9001, 1, 'qa_nginx');
+	hmib_fx_process(9001, 2, 'qa_nginx');
+	hmib_fx_process(9001, 3, 'QA_nginx');
+	hmib_fx_process(9002, 1, '<i>qa_x</i>');
+	hmib_fx_process(9002, 2, 'qaXcron');
+
+	$names = function (string $query): array {
+		$names = json_decode(hmib_e2e_watch_page('hmib_watch.php?action=ajax_processes&' . $query)['body'], true);
+		sort($names);
+
+		return $names;
+	};
+
+	expect($names('term=qa_'))->toBe(array('<i>qa_x</i>', 'QA_nginx', 'qa_nginx'));
+	expect($names('term=qa&host_id=9002'))->toBe(array('<i>qa_x</i>', 'qaXcron'));
+	expect($names('term=qa&host_type_id=3&host_id=0'))->toBe(array('QA_nginx', 'qa_nginx'));
+	expect($names('term=nothing'))->toBe(array());
+	expect(hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_watch.php?action=ajax_processes&term=qa', 'viewer')['body'])->not->toContain('qa_nginx');
+});
+
 it('stores the memory conditions of a rule and shows them again', function () {
 	hmib_test_sql("REPLACE INTO settings (name, value) VALUES ('hmib_watch_graphs_lastrun', '1700000000')");
 	hmib_e2e_watch_save(array('min_count' => '0', 'memory_measure' => 'total', 'memory_warmup' => '24h', 'growth_percent' => '20', 'growth_min_mb' => '50', 'growth_period' => '14d', 'growth_severity' => 'minor',
@@ -380,7 +436,7 @@ it('stores the memory conditions of a rule and shows them again', function () {
 		'memory_measure' => 'total', 'memory_warmup' => '86400', 'growth_percent' => '20', 'growth_min_mb' => '50', 'growth_period' => '1209600', 'growth_severity' => 'minor',
 		'sustained_mb' => '2048', 'sustained_time' => '1800', 'sustained_severity' => 'critical', 'repeated_mb' => '1024', 'repeated_count' => '5', 'repeated_window' => '14400', 'repeated_severity' => 'warning', 'graph' => 'on', 'notify' => 'on', 'email' => '',
 		'rapid_percent' => '0', 'rapid_min_mb' => '0', 'rapid_time' => '0', 'rapid_severity' => 'warning', 'rapid_manual' => 'on',
-		'baseline_percent' => '0', 'baseline_min_mb' => '0', 'baseline_time' => '0', 'baseline_learn' => '0', 'baseline_severity' => 'warning'));
+		'baseline_percent' => '0', 'baseline_min_mb' => '0', 'baseline_time' => '0', 'baseline_learn' => '0', 'baseline_severity' => 'warning', 'restart_uptime' => '0', 'restart_severity' => 'warning'));
 	expect((int) $rules[0]['min_count'])->toBe(0);
 	// the graphs are looked at on the next run
 	expect(hmib_test_sql("SELECT value FROM settings WHERE name = 'hmib_watch_graphs_lastrun'")->fetchColumn())->toBe('0');
@@ -558,7 +614,7 @@ it('stores rapid growth and the baseline of a rule only when their boxes are tic
 		->toMatch("/id='baseline_percent'[^>]*value='20'/")->toMatch("/id='baseline_learn'[^>]*value='7d'/");
 
 	hmib_e2e_watch_save(array('id' => $rule['id'], 'rapid' => 'on', 'baseline' => 'on') + $fields);
-	expect(array_map('strval', array_slice(hmib_e2e_watch_rules()[0], -10)))->toBe(array('rapid_percent' => '15', 'rapid_min_mb' => '0', 'rapid_time' => '7200', 'rapid_severity' => 'major', 'rapid_manual' => '',
+	expect(array_map('strval', array_slice(hmib_e2e_watch_rules()[0], -12, 10)))->toBe(array('rapid_percent' => '15', 'rapid_min_mb' => '0', 'rapid_time' => '7200', 'rapid_severity' => 'major', 'rapid_manual' => '',
 		'baseline_percent' => '25', 'baseline_min_mb' => '100', 'baseline_time' => '2700', 'baseline_learn' => '1209600', 'baseline_severity' => 'minor'));
 
 	$edit = hmib_e2e_watch_page($path);

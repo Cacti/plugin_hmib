@@ -81,7 +81,7 @@ function hmib_watch_setup(): void {
 		COMMENT='Processes that must be running';");
 
 	// The last column stands for all of them, so that a run asks once.
-	if (!db_column_exists('plugin_hmib_watch', 'baseline_severity')) {
+	if (!db_column_exists('plugin_hmib_watch', 'restart_severity')) {
 		$columns = [
 			'memory_measure'     => 'largest',
 			'memory_warmup'      => 0,
@@ -109,6 +109,8 @@ function hmib_watch_setup(): void {
 			'baseline_time'      => 0,
 			'baseline_learn'     => 0,
 			'baseline_severity'  => 'warning',
+			'restart_uptime'     => 0,
+			'restart_severity'   => 'warning',
 		];
 
 		foreach ($columns as $name => $default) {
@@ -219,14 +221,14 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 
 	// A rule moved to another scope, or a Device to another OS type, would leave
 	// an alarm nothing evaluates again.
-	$orphans = is_array($system) ? db_fetch_assoc_prepared("SELECT a.subject
+	$orphans = is_array($system) ? db_fetch_assoc_prepared("SELECT a.kind, a.subject
 		FROM plugin_hmib_alarms AS a
 		LEFT JOIN plugin_hmib_watch AS w
 		ON w.id = a.subject AND w.enabled = 'on' AND w.host_id IN (0, ?) AND w.host_type_id IN (0, ?)
 		WHERE a.host_id = ?
-		AND a.kind = 'process_missing'
+		AND a.kind IN ('process_missing', 'process_restart')
 		AND a.status = 'raised'
-		AND w.id IS NULL",
+		AND (w.id IS NULL OR (a.kind = 'process_restart' AND w.restart_uptime = 0))",
 		[$host_id, $host_type, $host_id]) : false;
 
 	$rules     = is_array($orphans) ? hmib_watch_rules_for_host($host_id, $host_type) : false;
@@ -252,7 +254,7 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 	}
 
 	foreach ($orphans as $orphan) {
-		hmib_alarms_close(['process_missing'], __('rule no longer applies', 'hmib'), $host_id, $orphan['subject']);
+		hmib_alarms_close([$orphan['kind']], __('rule no longer applies', 'hmib'), $host_id, $orphan['subject']);
 	}
 
 	// An 'ok' walk has rows, so none here says nothing about missing processes.
@@ -286,6 +288,124 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 		];
 
 		hmib_alarm_apply($host, 'process_missing', (string) $rule['id'], $count < $min ? $rule['severity'] : null, $detail, 2);
+	}
+
+	hmib_watch_restart_evaluate($host, $rules);
+}
+
+/**
+ * Whether a process of a rule restarted, or started, less than the rule's
+ * restart_uptime ago. Processes that already ran when hmib first collected the
+ * Device have an unknown start, and count as up long enough.
+ *
+ * A reboot starts everything again, so a start within restart_uptime after one
+ * is not judged. Pure.
+ *
+ * shortcut: a wildcard rule recovers when the process that restarted is gone and
+ * another match is up; keep the process name with the alarm if that turns up.
+ *
+ * @param array $states   Rows of plugin_hmib_hrSWRun_state: name, up, since and is_new.
+ * @param array $rule     The rule: name, match_type and restart_uptime.
+ * @param int   $rebooted When the Device last rebooted; 0 when it is not known to have.
+ * @param int   $now      The time of this collection.
+ *
+ * @return array{low: bool, name: string, uptime: int}|null
+ *         Null when nothing can be said: no match runs, or only the reboot explains it.
+ */
+function hmib_watch_restart_judge(array $states, array $rule, int $rebooted, int $now): ?array {
+	$limit  = (int) $rule['restart_uptime'];
+	$held   = false;
+	$result = null;
+
+	foreach ($states as $state) {
+		if (!hmib_watch_matches((string) $state['name'], $rule)) {
+			continue;
+		}
+
+		// Not up yet: seen for the first time in this collection.
+		$since   = $state['up'] ? (int) $state['since'] : $now;
+		$uptime  = max(0, $now - $since);
+		$verdict = ['low' => $state['is_new'] && $uptime < $limit, 'name' => (string) $state['name'], 'uptime' => $uptime];
+
+		if ($verdict['low'] && $since >= $rebooted + $limit) {
+			return $verdict;
+		}
+
+		$held   = $held || $verdict['low'];
+		$result = $verdict;
+	}
+
+	return $held ? null : $result;
+}
+
+/**
+ * Raises or recovers the restart alarm of each rule that has one, from the
+ * process state that hmib_track_process_events() has just stored.
+ *
+ * Must not be called inside a transaction.
+ *
+ * @param array    $host  The host row.
+ * @param array    $rules The rules that apply to the Device.
+ * @param int|null $now   The time of the collection; now when omitted.
+ *
+ * @return void
+ */
+function hmib_watch_restart_evaluate(array $host, array $rules, ?int $now = null): void {
+	$rules = array_filter($rules, fn (array $rule): bool => (int) ($rule['restart_uptime'] ?? 0) > 0);
+
+	if (!cacti_sizeof($rules)) {
+		return;
+	}
+
+	$now     = $now ?? time();
+	$host_id = (int) $host['id'];
+
+	// As in hmib_watch_evaluate(), every read comes before the first write.
+	$states = db_fetch_assoc_prepared('SELECT name, up, since, is_new FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id]);
+	$reboot = db_fetch_row_prepared("SELECT UNIX_TIMESTAMP(MAX(time)) AS time FROM plugin_hmib_hrSWRun_events WHERE host_id = ? AND event = 'reboot'", [$host_id]);
+	$live   = db_fetch_assoc_prepared("SELECT subject FROM plugin_hmib_alarms WHERE host_id = ? AND kind = 'process_restart' AND status = 'raised'", [$host_id]);
+
+	if (!is_array($states) || !is_array($reboot) || !is_array($live)) {
+		cacti_log('WARNING: Restart alarms of Device[' . $host_id . '] not evaluated: a database read failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+		return;
+	}
+
+	$live = array_flip(array_column($live, 'subject'));
+
+	foreach ($rules as $rule) {
+		$verdict = hmib_watch_restart_judge($states, $rule, (int) ($reboot['time'] ?? 0), $now);
+
+		// Up long enough and no open alarm: no transaction needed.
+		if ($verdict === null || (!$verdict['low'] && !isset($live[$rule['id']]))) {
+			continue;
+		}
+
+		$limit = hmib_process_event_duration((int) $rule['restart_uptime']);
+
+		if ($verdict['low']) {
+			$ended = db_fetch_row_prepared("SELECT up_seconds
+				FROM plugin_hmib_hrSWRun_events
+				WHERE host_id = ? AND name = ? AND event IN ('stop', 'restart')
+				ORDER BY time DESC, id DESC
+				LIMIT 1",
+				[$host_id, $verdict['name']]);
+
+			$summary = isset($ended['up_seconds'])
+				? __('%s: "%s" restarted after running for %s', $host['description'], $verdict['name'], hmib_process_event_duration((int) $ended['up_seconds']), 'hmib')
+				: __('%s: "%s" started less than %s ago', $host['description'], $verdict['name'], $limit, 'hmib');
+		} else {
+			$summary = __('%s: "%s" has been running for at least %s', $host['description'], $rule['name'], $limit, 'hmib');
+		}
+
+		hmib_alarm_apply($host, 'process_restart', (string) $rule['id'], $verdict['low'] ? $rule['restart_severity'] : null, [
+			'summary'   => $summary,
+			'details'   => $rule['description'],
+			'metric'    => 'process_uptime',
+			'value'     => $verdict['uptime'],
+			'threshold' => (int) $rule['restart_uptime'],
+			'rule_name' => $rule['name'],
+		]);
 	}
 }
 
@@ -885,6 +1005,6 @@ function hmib_watch_memory_rule_changed(array $old, array $new): void {
  * @return void
  */
 function hmib_watch_rule_removed(int $rule_id): void {
-	hmib_alarms_close(array_merge(['process_missing'], array_keys(HMIB_WATCH_MEMORY_KINDS)), __('rule removed', 'hmib'), null, (string) $rule_id);
+	hmib_alarms_close(array_merge(['process_missing', 'process_restart'], array_keys(HMIB_WATCH_MEMORY_KINDS)), __('rule removed', 'hmib'), null, (string) $rule_id);
 	hmib_watch_memory_forget($rule_id, 0, true);
 }
