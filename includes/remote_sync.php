@@ -197,7 +197,8 @@ function hmib_remote_clear_lost(): void {
 
 /**
  * Creates the plugin's tables, and the sync outbox, in this remote's local
- * database, then points Cacti's default database back at the server it was on.
+ * database, adds the running-process columns an existing table lacks, then
+ * points Cacti's default database back at the server it was on.
  *
  * @return void
  */
@@ -210,6 +211,8 @@ function hmib_remote_tables(): void {
 
 	try {
 		hmib_tables_create();
+		// Its columns, which an existing table only gets from here.
+		hmib_hrswrun_index_setup();
 		hmib_sync_setup();
 	} finally {
 		hmib_remote_switch_db($was_main);
