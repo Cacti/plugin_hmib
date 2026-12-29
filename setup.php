@@ -255,6 +255,7 @@ function hmib_check_upgrade(): void {
 		hmib_collector_status_setup();
 		hmib_process_events_setup();
 		hmib_alarms_setup();
+		hmib_date_columns_setup();
 		hmib_watch_setup();
 		hmib_convert_innodb();
 		hmib_hrswrun_index_setup();

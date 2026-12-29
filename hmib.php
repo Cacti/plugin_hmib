@@ -2996,7 +2996,7 @@ function hmib_software(): void {
 
 			form_selectable_cell(filter_value($row['name'], get_request_var('filter')), $id);
 			form_selectable_cell((isset($hmib_hrSWTypes[$row['type']]) ? $hmib_hrSWTypes[$row['type']] : __('Unknown', 'hmib')), $id);
-			form_selectable_cell(filter_value($row['date'], get_request_var('filter')), $id, '', 'right');
+			form_selectable_cell(filter_value($row['date'] ?? '', get_request_var('filter')), $id, '', 'right');
 
 			$id++;
 
@@ -4525,7 +4525,12 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 			$kv(__('Location', 'hmib'), (string) $system['sysLocation']);
 			// hrSystemUptime (uptime) is often unreported by agents that still serve sysUpTime.
 			$kv(__('Uptime', 'hmib'), hmib_dashboard_format_uptime((int) $system['uptime'] > 0 ? (int) $system['uptime'] : (int) $system['sysUptime']));
-			$kv(__('System Time', 'hmib'), (string) $system['date']);
+			$kv(__('System Time', 'hmib'), $system['date'] ?? __('Unknown', 'hmib'));
+
+			if ($system['initLoadParams'] !== '') {
+				$kv(__('Boot Parameters', 'hmib'), (string) $system['initLoadParams']);
+			}
+
 			print '</tbody></table>';
 
 			break;
@@ -4578,7 +4583,14 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 			print '<div class="ccStat"><span class="ccStatValue">' . ($up ? number_format_i18n((int) $system['users'], 0) : __('N/A', 'hmib')) . '</span><span class="ccStatLabel">' . __esc('Logged-in Users', 'hmib') . '</span></div>';
 			print '<table class="hmibDashTable hmibDashKv"><tbody>';
 			$kv(__('Running Processes', 'hmib'), $up ? number_format_i18n((int) $system['processes'], 0) : __('N/A', 'hmib'));
-			$kv(__('Maximum Processes', 'hmib'), (int) $system['maxProcesses'] > 0 ? number_format_i18n((int) $system['maxProcesses'], 0) : __('Unlimited', 'hmib'));
+			$max = (int) $system['maxProcesses'];
+
+			// How full the process table is: a Device that cannot start a process is slow, or worse.
+			if ($up && $max > 0) {
+				$kv(__('Process Table', 'hmib'), __('%s of %s (%s%%)', number_format_i18n((int) $system['processes'], 0), number_format_i18n($max, 0), number_format_i18n(100 * (int) $system['processes'] / $max, 1), 'hmib'));
+			} else {
+				$kv(__('Maximum Processes', 'hmib'), $max > 0 ? number_format_i18n($max, 0) : __('Unlimited', 'hmib'));
+			}
 			print '</tbody></table>';
 
 			break;

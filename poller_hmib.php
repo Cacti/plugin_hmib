@@ -673,6 +673,7 @@ function process_hosts(): void {
 	hmib_type_frequency_setup();
 	hmib_alarms_setup();
 	hmib_watch_setup();
+	hmib_date_columns_setup();
 	hmib_processes_setup();
 
 	if ($setup_locked) {
@@ -1564,13 +1565,16 @@ function collect_hrSystem(array &$host): bool {
 				$key = array_search($mib['oid'], $hrSystem, true);
 
 				if ($key == 'date') {
-					$mib['value'] = hmib_dateParse($mib['value']);
+					$mib['value'] = hmib_snmp_date($mib['value']);
+				} elseif ($key == 'uptime' || $key == 'sysUptime') {
+					$mib['value'] = hmib_snmp_ticks($mib['value']) ?? 0;
 				}
 
-				// $key comes from the fixed $hrSystem column map, never from the device
+				// $key comes from the fixed $hrSystem column map, never from the device.
+				// A time is stored by its Unix time, as the session's time zone is Cacti's, not PHP's.
 				if (!empty($key)) {
-					$set_string .= (strlen($set_string) ? ', ' : '') . $key . ' = ?';
-					$set_params[] = trim($mib['value']);
+					$set_string .= (strlen($set_string) ? ', ' : '') . $key . ($key == 'date' ? ' = FROM_UNIXTIME(?)' : ' = ?');
+					$set_params[] = is_string($mib['value']) ? trim($mib['value']) : $mib['value'];
 				}
 			}
 		}
@@ -1587,33 +1591,73 @@ function collect_hrSystem(array &$host): bool {
 }
 
 /**
- * Parses a Host Resources hrSystemDate-style comma-separated date/time
- * string (dropping any sub-second fraction) into a MySQL-compatible
- * 'Y-m-d H:i:s' string, falling back to the current time if the value
- * can't be parsed. Called from collect_hrSystem() to normalize the
- * sysUptime/system date field.
+ * Reads an SNMP DateAndTime (hrSystemDate, hrSWInstalledDate) as Cacti answers
+ * it: hex octets from a walk, the raw octets, or the text form
+ * 'Y-M-D,h:m:s.d[,+h:m]'. A time without a zone is the poller's local time.
  *
- * @param string $value The raw date/time string returned by the device.
+ * @param string $value The value the agent answered.
  *
- * @return string The normalized 'Y-m-d H:i:s' date/time string.
+ * @return int|null The Unix time, or null when the value names no valid time a
+ *                  TIMESTAMP column can hold.
  */
-function hmib_dateParse(string $value): string {
-	$value = explode(',', $value);
+function hmib_snmp_date(string $value): ?int {
+	$text = trim($value, " \t\r\n\"");
 
-	if (isset($value[1]) && strpos($value[1], '.')) {
-		$value[1] = substr($value[1], 0, (int) strpos($value[1], '.'));
+	if (preg_match('/^[0-9a-f]{2}([ :][0-9a-f]{2}){7}(([ :][0-9a-f]{2}){3})?$/i', $text)) {
+		$value = hex2bin(str_replace([' ', ':'], '', $text));
 	}
 
-	$date1 = trim($value[0] . ' ' . ($value[1] ?? ''));
-	$time1 = strtotime($date1);
-
-	if ($time1 === false) {
-		$value = date('Y-m-d H:i:s');
+	if (preg_match('/^(\d+)-(\d+)-(\d+),(\d+):(\d+):(\d+)(?:\.\d+)?(?:,([+-])(\d+):(\d+))?$/', $text, $match)) {
+		$parts = array_map('intval', array_slice($match, 1, 6));
+		$zone  = isset($match[7]) ? [$match[7], (int) $match[8], (int) $match[9]] : null;
+	} elseif ((strlen($value) == 8 || strlen($value) == 11) && ord($value[0]) < 32) {
+		// The raw octets are not trimmed: a deci-second or zone byte can be a tab or newline.
+		$parts = array_values(unpack('n1y/C1m/C1d/C1h/C1i/C1s', $value));
+		$zone  = strlen($value) == 11 ? [$value[8], ord($value[9]), ord($value[10])] : null;
 	} else {
-		$value = date('Y-m-d H:i:s', $time1);
+		return null;
 	}
 
-	return $value;
+	[$year, $month, $day, $hour, $minute, $second] = $parts;
+
+	if (!checkdate($month, $day, $year) || $hour > 23 || $minute > 59 || $second > 60
+		|| ($zone !== null && (!in_array($zone[0], ['+', '-'], true) || $zone[1] > 14 || $zone[2] > 59))) {
+		return null;
+	}
+
+	if ($zone === null) {
+		$time = mktime($hour, $minute, $second, $month, $day, $year);
+	} else {
+		$time = gmmktime($hour, $minute, $second, $month, $day, $year) - ($zone[0] == '-' ? -1 : 1) * ($zone[1] * 3600 + $zone[2] * 60);
+	}
+
+	return $time >= 1 && $time <= 2147483647 ? $time : null;
+}
+
+/**
+ * Reads SNMP TimeTicks (hundredths of a second) as Cacti answers them: a number
+ * from a GET, 'D:H:MM:SS.cc' from a walk, or Net-SNMP's
+ * 'Timeticks: (N) D days, H:MM:SS.cc' and 'D days, H:MM:SS.cc'.
+ *
+ * @param string $value The value the agent answered.
+ *
+ * @return int|null The ticks, or null when the value is no TimeTicks.
+ */
+function hmib_snmp_ticks(string $value): ?int {
+	$value = trim($value);
+
+	if (preg_match('/^Timeticks: \((\d+)\)/', $value, $match)) {
+		$ticks = (float) $match[1];
+	} elseif (ctype_digit($value)) {
+		$ticks = (float) $value;
+	} elseif (preg_match('/^(?:(\d+)(?::| days?, ))?(\d+):(\d+):(\d+)(?:\.(\d+))?$/', $value, $match)) {
+		$hundredths = (int) substr(str_pad($match[5] ?? '', 2, '0'), 0, 2);
+		$ticks      = ((((float) $match[1] * 24 + (int) $match[2]) * 60 + (int) $match[3]) * 60 + (int) $match[4]) * 100 + $hundredths;
+	} else {
+		return null;
+	}
+
+	return $ticks <= 4294967295 ? (int) $ticks : null;
 }
 
 /**
@@ -1883,7 +1927,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 								}
 							}
 						} elseif ($key == 'date') {
-							$new_array[$index][$key] = hmib_dateParse($mib['value']);
+							$new_array[$index][$key] = hmib_snmp_date($mib['value']);
 						} elseif ($key == 'name' && $table == 'plugin_hmib_hrSWRun') {
 							if (!empty($mib['value']) && $mib['value'] != 'NULL') {
 								$parts                   = explode('/', $mib['value']);
@@ -1947,6 +1991,14 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 
 				foreach ($tree as $key => $oid) {
 					if ($key != 'baseOID' && $key != 'index') {
+						// A Unix time, or null for a date the agent does not know.
+						if ($key == 'date') {
+							$sql_insert  .= ($i++ > 0 ? ', ' : '') . 'FROM_UNIXTIME(?)';
+							$sql_params[] = $item[$key] ?? null;
+
+							continue;
+						}
+
 						if (isset($item[$key]) && $item[$key] != '') {
 							if (isset($cols[$key]['type'])) {
 								if (strstr($cols[$key]['type'], 'int') !== false ||

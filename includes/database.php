@@ -48,7 +48,7 @@ function hmib_tables_create(): void {
 		`index` int(10) unsigned NOT NULL,
 		`name` varchar(255) NOT NULL default '',
 		`type` int(10) unsigned NOT NULL default '1',
-		`date` timestamp NOT NULL default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP,
+		`date` timestamp NULL default NULL,
 		`present` tinyint(3) unsigned NOT NULL default '1',
 		PRIMARY KEY  (`host_id`,`index`),
 		INDEX `name` (`name`),
@@ -116,7 +116,7 @@ function hmib_tables_create(): void {
 		`host_type` int(10) unsigned NOT NULL default '0',
 		`host_status` int(10) unsigned NOT NULL default '0',
 		`uptime` int(10) unsigned NOT NULL default '0',
-		`date` timestamp NOT NULL default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP,
+		`date` timestamp NULL default NULL,
 		`initLoadDevice` int(10) unsigned NOT NULL default '0',
 		`initLoadParams` varchar(255) NOT NULL default '',
 		`users` int(10) unsigned NOT NULL default '0',
@@ -179,6 +179,7 @@ function hmib_tables_create(): void {
 	hmib_type_frequency_setup();
 	// A remote's local tables come from here, not from the upgrade.
 	hmib_hrswrun_index_setup();
+	hmib_date_columns_setup();
 }
 
 /**
@@ -334,6 +335,25 @@ function hmib_hrswrun_index_setup(): void {
 			WHERE state.up = 1
 			AND state.since > 0
 			AND state.since < UNIX_TIMESTAMP(hrswr.first_seen)');
+	}
+}
+
+/**
+ * Lets the times an agent reports be unknown, and keeps them when their row is
+ * written again. Older versions gave them CURRENT_TIMESTAMP, so every write of
+ * a row, and a time the agent did not know, replaced them with the time of the
+ * write. Called on install, upgrade and every collection.
+ *
+ * @return void
+ */
+function hmib_date_columns_setup(): void {
+	foreach (['plugin_hmib_hrSystem', 'plugin_hmib_hrSWInstalled'] as $table) {
+		// Asked directly, as core caches what it knows of a table's columns.
+		$column = db_fetch_row("SHOW COLUMNS FROM `$table` WHERE Field = 'date'");
+
+		if (($column['Null'] ?? '') === 'NO') {
+			db_execute("ALTER TABLE `$table` MODIFY `date` timestamp NULL default NULL");
+		}
 	}
 }
 

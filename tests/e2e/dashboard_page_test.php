@@ -121,6 +121,25 @@ it('renders a dashboard page with its expected markup', function (string $url, a
 	),
 ));
 
+it('shows the time, boot parameters and process table use a Device reports, and Unknown for a time it does not', function () {
+	hmib_test_sql("UPDATE plugin_hmib_hrSystem SET date = '2026-03-30 01:57:28', initLoadParams = 'BOOT_IMAGE=/vmlinuz quiet <b>' WHERE host_id = 9101");
+
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=dashboard&header=false&device=9101');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain('<tr><th>System Time</th><td>2026-03-30 01:57:28</td></tr>');
+	expect($page['body'])->toContain('<tr><th>Boot Parameters</th><td>BOOT_IMAGE=/vmlinuz quiet &lt;b&gt;</td></tr>');
+	expect($page['body'])->toContain('<tr><th>Process Table</th><td>120 of 512 (23.4%)</td></tr>');
+
+	// No time, no boot parameters and no process limit.
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=dashboard&header=false&device=9102');
+
+	hmib_e2e_assert_clean($page);
+	expect($page['body'])->toContain('<tr><th>System Time</th><td>Unknown</td></tr>');
+	expect($page['body'])->not->toContain('Boot Parameters');
+	expect($page['body'])->not->toContain('Process Table');
+});
+
 it('renders a single card expanded over AJAX', function (string $path, array $fields, string $card) {
 	$json = hmib_dash_card($path, $fields);
 
