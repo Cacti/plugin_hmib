@@ -189,6 +189,15 @@ it('pages through processes of the same CPU % without repeating or skipping one'
 	expect($seen)->toHaveCount(40);
 });
 
+it('filters on a process name with punctuation', function () {
+	hmib_fx_process(9001, 5, '(sd-pam)');
+
+	$page = hmib_e2e_running('&process=' . rawurlencode('(sd-pam)'));
+
+	expect($page['text'])->toContain('(sd-pam)');
+	expect($page['text'])->toContain('Processes: 1');
+});
+
 it('counts the restarts and stops of the last 7 days and links them to the process events', function () {
 	hmib_fx_event(9001, 'alphad', 'restart', 60);
 	hmib_fx_event(9001, 'alphad', 'stop', 120);

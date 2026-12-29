@@ -364,6 +364,20 @@ function hmib_filter_type_device_template(bool $device = true): void {
 }
 
 /**
+ * Keeps a requested process name as the agent reported it: names such as
+ * (sd-pam) or c++ hold characters that sanitize_search_string() drops or
+ * replaces. The name is only bound, compared or escaped, so only control
+ * characters go, and it is cut to the 64 characters of hrSWRunName.
+ *
+ * @param string $name The requested name.
+ *
+ * @return string The name to filter on.
+ */
+function hmib_sanitize_process_name(string $name): string {
+	return mb_substr((string) preg_replace('/[\x00-\x1f\x7f]/', '', $name), 0, 64);
+}
+
+/**
  * Renders the Process Events tab: the start, stop, restart and reboot events
  * of long-running processes (see includes/events.php), either one row per
  * event or, in the Stability view, one row per Device and process with its
@@ -409,7 +423,7 @@ function hmib_events(): void {
 			'filter'  => FILTER_CALLBACK,
 			'pageset' => true,
 			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
+			'options' => ['options' => 'hmib_sanitize_process_name']
 		],
 		'event' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
@@ -953,7 +967,7 @@ function hmib_history(): void {
 			'filter'  => FILTER_CALLBACK,
 			'pageset' => true,
 			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
+			'options' => ['options' => 'hmib_sanitize_process_name']
 		],
 		'filter' => [
 			'filter'  => FILTER_DEFAULT,
@@ -1009,7 +1023,7 @@ function hmib_history(): void {
 				strURL += '&filter='   + $('#filter').val();
 				strURL += '&rows='     + $('#rows').val();
 				strURL += '&device='   + $('#device').val();
-				strURL += '&process='  + $('#process').val();
+				strURL += '&process='  + encodeURIComponent($('#process').val());
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
@@ -1293,7 +1307,7 @@ function hmib_running(): void {
 			'filter'  => FILTER_CALLBACK,
 			'pageset' => true,
 			'default' => '-1',
-			'options' => ['options' => 'sanitize_search_string']
+			'options' => ['options' => 'hmib_sanitize_process_name']
 		],
 		'status' => [
 			'filter'  => FILTER_VALIDATE_INT,
@@ -1357,7 +1371,7 @@ function hmib_running(): void {
 				strURL += '&filter='   + $('#filter').val();
 				strURL += '&rows='     + $('#rows').val();
 				strURL += '&device='   + $('#device').val();
-				strURL += '&process='  + $('#process').val();
+				strURL += '&process='  + encodeURIComponent($('#process').val());
 				strURL += '&status='   + $('#status').val();
 				strURL += '&kernel='   + $('#kernel').val();
 				strURL += '&ostype='   + $('#ostype').val();
@@ -2401,7 +2415,7 @@ function hmib_devices(): void {
 		],
 		'process' => [
 			'filter'  => FILTER_CALLBACK,
-			'options' => ['options' => 'sanitize_search_string'],
+			'options' => ['options' => 'hmib_sanitize_process_name'],
 			'pageset' => true,
 			'default' => '-1',
 		],
@@ -2493,7 +2507,7 @@ function hmib_devices(): void {
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&status='   + $('#status').val();
 				strURL += '&site='     + $('#device_site').val();
-				strURL += '&process='  + $('#process').val();
+				strURL += '&process='  + encodeURIComponent($('#process').val());
 				strURL += '&template=' + $('#template').val();
 				strURL += '&filter='   + $('#filter').val();
 				strURL += '&rows='     + $('#rows').val();
@@ -3837,10 +3851,10 @@ function hmib_summary(): void {
 
 			form_alternate_row();
 
-			$furl = "<a class='pic' href='" . html_escape("$url?reset=1&action=devices&process=" . $row['name']) . "'>
+			$furl = "<a class='pic' href='" . html_escape("$url?reset=1&action=devices&process=" . rawurlencode($row['name'])) . "'>
 				<i class='fas fa-server deviceUp' title='" . __('View Devices', 'hmib') . "'></i>
 			</a>" .
-			"<a class='pic' href='" . html_escape("$url?reset=1&action=running&process=" . $row['name']) . "'>
+			"<a class='pic' href='" . html_escape("$url?reset=1&action=running&process=" . rawurlencode($row['name'])) . "'>
 				<i class='fas fa-cog hmibProcess' title='" . __('View Processes', 'hmib') . "'></i>
 			</a>" . $graph_url;
 
