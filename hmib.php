@@ -1269,6 +1269,17 @@ function hmib_running(): void {
 			'default' => '-1',
 			'options' => ['options' => 'sanitize_search_string']
 		],
+		'status' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+		],
+		'kernel' => [
+			'filter'  => FILTER_VALIDATE_REGEXP,
+			'options' => ['options' => ['regexp' => '/^(-1|1)$/']],
+			'pageset' => true,
+			'default' => '-1'
+		],
 		'sort_column' => [
 			'filter'  => FILTER_CALLBACK,
 			'default' => 'cpu_pct',
@@ -1306,6 +1317,8 @@ function hmib_running(): void {
 		ORDER BY name');
 
 	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
+	hmib_filter_select('status', __('Status', 'hmib'), $hmib_hrSWRunStatus);
+	hmib_filter_select('kernel', __('Kernel Threads', 'hmib'), ['1' => __('Show', 'hmib')], __('Hide', 'hmib'));
 	?>
 						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
 					</tr>
@@ -1319,6 +1332,8 @@ function hmib_running(): void {
 				strURL += '&rows='     + $('#rows').val();
 				strURL += '&device='   + $('#device').val();
 				strURL += '&process='  + $('#process').val();
+				strURL += '&status='   + $('#status').val();
+				strURL += '&kernel='   + $('#kernel').val();
 				strURL += '&ostype='   + $('#ostype').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
@@ -1330,7 +1345,7 @@ function hmib_running(): void {
 			}
 
 			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #rows').change(function() {
+				$('#ostype, #device, #template, #process, #status, #kernel, #rows').change(function() {
 					applyFilter();
 				});
 
@@ -1387,6 +1402,16 @@ function hmib_running(): void {
 		$sql_params[] = get_request_var('process');
 	}
 
+	if (get_request_var('status') != '-1') {
+		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.status = ?';
+		$sql_params[] = get_request_var('status');
+	}
+
+	// The agents report kernel threads as the operating system or a driver.
+	if (get_request_var('kernel') != '1') {
+		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.type NOT IN (2, 3)';
+	}
+
 	if (get_request_var('filter') != '') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
 			' (host.description LIKE ? OR hrswr.name LIKE ? OR hrswr.parameters LIKE ? OR host.hostname LIKE ?)';
@@ -1428,8 +1453,11 @@ function hmib_running(): void {
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 
 	$totals = db_fetch_row_prepared("SELECT
-		ROUND(SUM(perfCPU),2) as cpu,
-		ROUND(SUM(perfMemory),2) as memory
+		SUM(hrswr.perfMemory) AS memory,
+		SUM(hrswr.status = 3) AS not_runnable,
+		SUM(hrswr.status = 4) AS invalid,
+		SUM(hrswr.cpu_percent / GREATEST(hrs.numCpus, 1)) AS cpu_pct,
+		SUM(IF(hrs.memSize > 0, hrswr.perfMemory * 1024 * 100 / hrs.memSize, 0)) AS mem_pct
 		$sql_from
 		$sql_where", $sql_params);
 
@@ -1560,32 +1588,36 @@ function hmib_running(): void {
 		print $nav;
 	}
 
-	running_legend(is_array($totals) ? $totals : [], $total_rows);
+	running_legend(is_array($totals) ? $totals : [], (int) $total_rows, get_request_var('device') > 0);
 }
 
 /**
- * Renders a small summary box showing total and average CPU time and
- * memory usage across the currently displayed running-process rows.
- * Called from hmib_running() after the process table has been built.
+ * Renders the health line under the Running Processes table: how many
+ * processes match the filters, how many of them are not runnable or invalid,
+ * and their memory, plus their share of the CPU and memory when one Device is
+ * shown. Called from hmib_running() after the process table has been built.
  *
- * @param array $totals     Associative array with 'cpu' (total seconds)
- *                          and 'memory' (total KB) sums across the
- *                          displayed rows.
- * @param int   $total_rows The number of rows the totals were computed
- *                          over, used to compute averages.
+ * @param array $totals     Sums over the matching rows: 'memory' (KB),
+ *                          'not_runnable', 'invalid', 'cpu_pct' and 'mem_pct'.
+ * @param int   $total_rows The number of matching rows.
+ * @param bool  $one_device Whether the rows are of one Device, for which the
+ *                          CPU and memory shares add up.
  *
  * @return void
  */
-function running_legend(array $totals, int $total_rows): void {
+function running_legend(array $totals, int $total_rows, bool $one_device): void {
 	html_start_box('', '100%', false, 3, 'center', '');
 	print '<tr>';
-	print '<td><b>' . __('Total CPU [h]:', 'hmib') . '</b> ' . number_format_i18n($totals['cpu'] / 360000, 2) . '</td>';
-	print '<td><b>' . __('Total Size [MB]:', 'hmib') . '</b> ' . number_format_i18n($totals['memory'] / 1024,2) . '</td>';
-	print '</tr>';
+	print '<td><b>' . __('Processes:', 'hmib') . '</b> ' . number_format_i18n($total_rows, 0) . '</td>';
+	print '<td><b>' . __('Not Runnable:', 'hmib') . '</b> ' . number_format_i18n((int) ($totals['not_runnable'] ?? 0), 0) . '</td>';
+	print '<td><b>' . __('Invalid:', 'hmib') . '</b> ' . number_format_i18n((int) ($totals['invalid'] ?? 0), 0) . '</td>';
+	print '<td><b>' . __('Memory [MB]:', 'hmib') . '</b> ' . number_format_i18n((float) ($totals['memory'] ?? 0) / 1024, 2) . '</td>';
 
-	print '<tr>';
-	print '<td><b>' . __('Avg. CPU [h]:', 'hmib') . '</b> ' . ($total_rows ? number_format_i18n($totals['cpu'] / (360000 * $total_rows), 2) : 0) . '</td>';
-	print '<td><b>' . __('Avg. Size [MB]:', 'hmib') . '</b> ' . ($total_rows ? number_format_i18n($totals['memory'] / (1024 * $total_rows),2) : 0) . '</td>';
+	if ($one_device) {
+		print '<td><b>' . __('CPU %:', 'hmib') . '</b> ' . number_format_i18n((float) ($totals['cpu_pct'] ?? 0), 1) . '</td>';
+		print '<td><b>' . __('Mem %:', 'hmib') . '</b> ' . number_format_i18n((float) ($totals['mem_pct'] ?? 0), 1) . '</td>';
+	}
+
 	print '</tr>';
 	html_end_box(false);
 }

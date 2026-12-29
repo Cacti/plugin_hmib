@@ -180,6 +180,51 @@ it('sorts by every new column', function (string $column) {
 	expect($page['text'])->toContain('alphad');
 })->with(array('cpu_pct', 'mem_pct', 'restarts', 'perfCpu', 'run_time'));
 
+it('hides kernel threads unless asked', function () {
+	hmib_fx_process(9001, 2, 'kworker', array('type' => 2));
+	hmib_fx_process(9001, 3, 'geom', array('type' => 3));
+
+	$hidden = hmib_e2e_running();
+	$shown  = hmib_e2e_running('&kernel=1');
+
+	expect($hidden['text'])->toContain('alphad');
+	expect($hidden['text'])->not->toContain('kworker');
+	expect($hidden['text'])->not->toContain('geom');
+	expect($shown['text'])->toContain('alphad');
+	expect($shown['text'])->toContain('kworker');
+	expect($shown['text'])->toContain('geom');
+});
+
+it('narrows the list to one status', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET status = 2 WHERE host_id = 9001');
+	hmib_fx_process(9001, 2, 'zombied', array('status' => 4));
+
+	$page = hmib_e2e_running('&status=4');
+
+	expect($page['text'])->toContain('zombied');
+	expect($page['text'])->not->toContain('alphad');
+});
+
+it('sums the processes, the not runnable and the invalid ones in the health line', function () {
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET status = 3 WHERE host_id = 9001');
+	hmib_fx_process(9001, 2, 'zombie1', array('status' => 4));
+	hmib_fx_process(9001, 3, 'zombie2', array('status' => 4));
+
+	// Events must not multiply the process they are counted for.
+	hmib_fx_event(9001, 'alphad', 'restart', 60);
+	hmib_fx_event(9001, 'alphad', 'restart', 120);
+	hmib_fx_event(9001, 'alphad', 'stop', 180);
+
+	$one = hmib_e2e_running();
+	$all = hmib_e2e_running('&device=-1');
+
+	expect($one['text'])->toContain('Processes: 3');
+	expect($one['text'])->toContain('Not Runnable: 1');
+	expect($one['text'])->toContain('Invalid: 2');
+	expect($one['text'])->toContain('CPU %:');
+	expect($all['text'])->not->toContain('CPU %:');
+});
+
 it('links the device graph counts to that device only', function () {
 	$ids = hmib_fx_templates();
 
