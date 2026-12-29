@@ -1179,8 +1179,8 @@ function hmib_history(): void {
 
 /**
  * Formats a duration in seconds as an unpadded 'days:hours:minutes'
- * string (omitting seconds). Called from hmib_history() to display
- * each process's accumulated total run time.
+ * string (omitting seconds). Called from hmib_history() and hmib_running() to display
+ * accumulated and current process run times.
  *
  * @param int $time The duration in seconds to format.
  *
@@ -1363,7 +1363,7 @@ function hmib_running(): void {
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'" . hmib_host_filter_sql('hrswr.host_id');
 	$sql_params = [];
-	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'perfCpu', 'perfMemory', 'type', 'status'], 'name');
+	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'perfCpu', 'perfMemory', 'run_time', 'type', 'status'], 'name');
 
 	if (get_request_var('template') != '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
@@ -1397,41 +1397,27 @@ function hmib_running(): void {
 		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
 
-	$sql = "SELECT hrswr.*, host.hostname, host.description, host.disabled
-		FROM plugin_hmib_hrSWRun AS hrswr
+	$sql_from = "FROM plugin_hmib_hrSWRun AS hrswr
 		INNER JOIN host
 		ON host.id=hrswr.host_id
 		INNER JOIN plugin_hmib_hrSystem AS hrs
 		ON hrs.host_id=host.id
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrst.id=hrs.host_type
+		ON hrst.id=hrs.host_type";
+
+	$rows = db_fetch_assoc_prepared("SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
+		host.hostname, host.description, host.disabled
+		$sql_from
 		$sql_where
 		$sql_order
-		$sql_limit";
+		$sql_limit", $sql_params);
 
-	// print $sql;
-
-	$rows = db_fetch_assoc_prepared($sql, $sql_params);
-
-	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
-		FROM plugin_hmib_hrSWRun AS hrswr
-		INNER JOIN host
-		ON host.id=hrswr.host_id
-		INNER JOIN plugin_hmib_hrSystem AS hrs
-		ON hrs.host_id=host.id
-		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrst.id=hrs.host_type
-		$sql_where", $sql_params);
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 
 	$totals = db_fetch_row_prepared("SELECT
 		ROUND(SUM(perfCPU),2) as cpu,
 		ROUND(SUM(perfMemory),2) as memory
-		FROM plugin_hmib_hrSWRun AS hrswr
-		INNER JOIN host ON host.id=hrswr.host_id
-		INNER JOIN plugin_hmib_hrSystem AS hrs
-		ON hrs.host_id=host.id
-		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
-		ON hrst.id=hrs.host_type
+		$sql_from
 		$sql_where", $sql_params);
 
 	$display_text = [
@@ -1464,6 +1450,12 @@ function hmib_running(): void {
 			'display' => __('Memory (MB)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
+		],
+		'run_time' => [
+			'display' => __('Running Time (d:h:m)', 'hmib'),
+			'sort'    => 'DESC',
+			'align'   => 'right',
+			'tip'     => __('How long this process id has been running, counted from the collection that first found it. A process already running when Host MIB first collected the Device shows the time since then.', 'hmib')
 		],
 		'type' => [
 			'display' => __('Type', 'hmib'),
@@ -1504,8 +1496,10 @@ function hmib_running(): void {
 			form_selectable_cell(filter_value($row['name'], get_request_var('filter')) . ' ' . hmib_get_graph_url($app_dq, 0, (int) $row['host_id'], $row['name']), $id);
 			form_selectable_cell(filter_value($row['path'], get_request_var('filter')) , $id);
 			form_selectable_cell(filter_value($row['parameters'], get_request_var('filter')), $id);
-			form_selectable_cell(number_format_i18n($row['perfCPU'] / 3600,0), $id, '', 'right');
+			// hrSWRunPerfCPU counts centiseconds: 360000 to the hour.
+			form_selectable_cell(number_format_i18n($row['perfCPU'] / 360000, 2), $id, '', 'right');
 			form_selectable_cell(number_format_i18n($row['perfMemory'] / 1024,2), $id, '', 'right');
+			form_selectable_cell(hmib_get_runtime((int) $row['run_time']), $id, '', 'right');
 			form_selectable_cell((isset($hmib_hrSWTypes[$row['type']]) ? $hmib_hrSWTypes[$row['type']] : __('Unknown', 'hmib')), $id, '', 'right');
 			form_selectable_cell((isset($hmib_hrSWRunStatus[$row['status']]) ? $hmib_hrSWRunStatus[$row['status']] : __('Unknown', 'hmib')), $id, '', 'right');
 
@@ -1514,7 +1508,7 @@ function hmib_running(): void {
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), 8, ['hrSWRun']);
+		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), 9, ['hrSWRun']);
 	}
 
 	html_end_box(false);
@@ -1542,12 +1536,12 @@ function hmib_running(): void {
 function running_legend(array $totals, int $total_rows): void {
 	html_start_box('', '100%', false, 3, 'center', '');
 	print '<tr>';
-	print '<td><b>' . __('Total CPU [h]:', 'hmib') . '</b> ' . number_format_i18n($totals['cpu'] / 3600,0) . '</td>';
+	print '<td><b>' . __('Total CPU [h]:', 'hmib') . '</b> ' . number_format_i18n($totals['cpu'] / 360000, 2) . '</td>';
 	print '<td><b>' . __('Total Size [MB]:', 'hmib') . '</b> ' . number_format_i18n($totals['memory'] / 1024,2) . '</td>';
 	print '</tr>';
 
 	print '<tr>';
-	print '<td><b>' . __('Avg. CPU [h]:', 'hmib') . '</b> ' . ($total_rows ? number_format_i18n($totals['cpu'] / (3600 * $total_rows),0) : 0) . '</td>';
+	print '<td><b>' . __('Avg. CPU [h]:', 'hmib') . '</b> ' . ($total_rows ? number_format_i18n($totals['cpu'] / (360000 * $total_rows), 2) : 0) . '</td>';
 	print '<td><b>' . __('Avg. Size [MB]:', 'hmib') . '</b> ' . ($total_rows ? number_format_i18n($totals['memory'] / (1024 * $total_rows),2) : 0) . '</td>';
 	print '</tr>';
 	html_end_box(false);
@@ -3745,8 +3739,8 @@ function hmib_summary(): void {
 			form_selectable_cell(number_format_i18n($row['numHosts']), $id, '', 'right');
 			form_selectable_cell(number_format_i18n($row['numProcesses']), $id, '', 'right');
 
-			form_selectable_cell(__('%s Hrs', number_format_i18n($row['avgCpu'] / 3600,0), 'hmib'), $id, '', 'right');
-			form_selectable_cell(__('%s Hrs', number_format_i18n($row['maxCpu'] / 3600,0), 'hmib'), $id, '', 'right');
+			form_selectable_cell(__('%s Hrs', number_format_i18n($row['avgCpu'] / 360000, 2), 'hmib'), $id, '', 'right');
+			form_selectable_cell(__('%s Hrs', number_format_i18n($row['maxCpu'] / 360000, 2), 'hmib'), $id, '', 'right');
 			form_selectable_cell(__('%s MB', number_format_i18n($row['avgMemory'] / 1000,2), 'hmib'), $id, '', 'right');
 			form_selectable_cell(__('%s MB', number_format_i18n($row['maxMemory'] / 1000,2), 'hmib'), $id, '', 'right');
 

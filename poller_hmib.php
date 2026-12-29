@@ -1763,11 +1763,15 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		$sql_suffix = '';
 		$sql_prefix = "INSERT INTO $table";
 
+		// A process id taken by another process starts its running time again. It
+		// comes before the name is updated, as MySQL applies the updates in order.
+		$first_seen = $table == 'plugin_hmib_hrSWRun' && isset($tree['name']) ? 'first_seen=IF(`name` <=> VALUES(`name`), first_seen, NOW()), ' : '';
+
 		if (cacti_sizeof($tree)) {
 			foreach ($tree as $bname => $oid) {
 				if ($bname != 'baseOID' && $bname != 'index') {
 					$values .= (strlen($values) ? '`, `' : '`') . $bname;
-					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE `index`=VALUES(`index`), `' : ', `') . $bname . '`=VALUES(`' . $bname . '`)';
+					$sql_suffix .= (!strlen($sql_suffix) ? ' ON DUPLICATE KEY UPDATE ' . $first_seen . '`index`=VALUES(`index`), `' : ', `') . $bname . '`=VALUES(`' . $bname . '`)';
 				}
 			}
 		}

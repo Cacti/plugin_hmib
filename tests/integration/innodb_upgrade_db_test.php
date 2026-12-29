@@ -20,7 +20,7 @@
 
 require_once __DIR__ . '/../support/db.php';
 
-const HMIB_INNODB_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun');
+const HMIB_INNODB_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun', 'plugin_hmib_hrSWRun_state');
 
 /**
  * The storage engine of every plugin table.
@@ -156,4 +156,25 @@ it('adds the Device index to the running processes table on upgrade, once', func
 	$GLOBALS['__test_db_calls'] = array();
 	hmib_hrswrun_index_setup();
 	expect(array_filter(array_column($GLOBALS['__test_db_calls'], 'sql'), fn ($sql) => str_contains($sql, 'ALTER')))->toBeEmpty();
+});
+
+it('dates the running processes of an earlier version from their process events on upgrade, once', function () {
+	hmib_test_sql('ALTER TABLE plugin_hmib_hrSWRun DROP COLUMN first_seen');
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun (host_id, `index`, name) VALUES (9001, 11, 'sshd'), (9001, 12, 'sshd'), (9001, 13, 'cron'), (9001, 14, 'top')");
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun_state (host_id, name, pids, up, since) VALUES (9001, 'sshd', '11,12', 1, 1700000000), (9001, 'cron', '13', 0, 0)");
+
+	hmib_hrswrun_index_setup();
+
+	$seen = fn (): array => hmib_test_sql('SELECT `index`, IF(UNIX_TIMESTAMP(first_seen) > UNIX_TIMESTAMP() - 60, 0, UNIX_TIMESTAMP(first_seen)) AS since
+		FROM plugin_hmib_hrSWRun WHERE host_id = 9001 ORDER BY `index`')->fetchAll(PDO::FETCH_KEY_PAIR);
+
+	// Not up yet, or not followed at all: from the upgrade.
+	expect($seen())->toEqual(array(11 => 1700000000, 12 => 1700000000, 13 => 0, 14 => 0));
+	expect(hmib_test_sql("SHOW COLUMNS FROM plugin_hmib_hrSWRun")->fetchAll(PDO::FETCH_COLUMN))
+		->toBe(array('host_id', 'index', 'name', 'path', 'parameters', 'type', 'status', 'perfCPU', 'perfMemory', 'first_seen', 'present'));
+
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET first_seen = NOW() WHERE `index` = 11');
+	hmib_hrswrun_index_setup();
+
+	expect($seen()[11])->toEqual(0);
 });
