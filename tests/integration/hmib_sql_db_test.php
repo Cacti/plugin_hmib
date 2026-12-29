@@ -60,6 +60,7 @@ const HMIB_SQL_TEST_TABLES = array(
 	'plugin_hmib_hrSystem',
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_hrSWRun',
+	'plugin_hmib_hrSWRun_events',
 	'plugin_hmib_hrSWRun_last_seen',
 	'plugin_hmib_processes',
 );
@@ -78,6 +79,8 @@ beforeAll(function () {
 	$GLOBALS['config']['library_path'] = $stubLibraryPath;
 
 	hmib_test_define_function('hmib.php', 'hmib_get_graph_url');
+	hmib_test_define_function('hmib.php', 'hmib_dashboard_system');
+	hmib_test_define_function('hmib.php', 'hmib_dashboard_card_body');
 	hmib_test_define_function('hmib_types.php', 'rescan_types');
 	hmib_test_define_function('poller_hmib.php', 'runCollector');
 	hmib_test_define_function('poller_hmib.php', 'checkHost');
@@ -270,6 +273,25 @@ it('keeps when a process id was first seen until another process takes the id', 
 	} finally {
 		$GLOBALS['__walks'] = array();
 	}
+})->with('sql modes');
+
+it('lists only the restarts of the last 24 hours of the Device on the Recently Restarted card', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	expect(hmib_dashboard_card_body('restarts', 9001))->toContain('No process restarted in the last 24 hours.');
+
+	hmib_test_sql("INSERT INTO plugin_hmib_hrSWRun_events (host_id, name, event, time) VALUES
+		(9001, 'sshd', 'restart', NOW() - INTERVAL 3 HOUR),
+		(9001, 'sshd', 'restart', NOW() - INTERVAL 1 HOUR),
+		(9001, 'cron', 'restart', NOW() - INTERVAL 2 DAY),
+		(9001, 'httpd', 'stop', NOW() - INTERVAL 1 HOUR),
+		(9002, 'nginx', 'restart', NOW() - INTERVAL 1 HOUR)");
+
+	expect(hmib_dashboard_card_body('restarts', 9001))
+		->toContain('<td>sshd</td><td class="hmibDashNum" data-sort-value="2">2</td>')
+		->not->toContain('cron')
+		->not->toContain('httpd')
+		->not->toContain('nginx');
 })->with('sql modes');
 
 it('keeps the last success of the system collection when the MIB-II system group comes back empty', function (string $mode) {

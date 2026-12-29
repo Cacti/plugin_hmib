@@ -508,6 +508,8 @@ chosen range, its last event and how long it ran on average before stopping or
 restarting, most restarts first.  The Device Dashboard has a Process Events
 card with the restarts and stops of the last 7 days and the latest events; its
 header turns amber when a process stopped or restarted in the last day.
+The Recently Restarted Processes card lists each process that restarted in the
+last 24 hours, with its number of restarts and its last restart, latest first.
 'Process Event Retention' deletes older events.
 
 ### Alerting
