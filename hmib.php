@@ -1209,24 +1209,24 @@ function hmib_get_runtime(int $time): string {
 /**
  * Renders the Running Processes view: validates/stores this view's
  * filter request variables (rows, page, template, device, ostype,
- * process, text filter, sort), renders the filter box, then queries and
- * displays a sortable/paginated table of currently running processes
- * across devices matching the selected filters. Called from this
- * script's main request-dispatch switch when action=running.
+ * process, status, kernel threads, text filter, sort), renders the filter
+ * box, then queries and displays a sortable/paginated table of currently
+ * running processes, busiest first, across devices matching the selected
+ * filters, with the health line under it. Called from this script's main
+ * request-dispatch switch when action=running.
  *
  * @return void
  *
  * @global array $config              Cacti global configuration array;
- *                                    used to build device edit links.
+ *                                    used to build device and process
+ *                                    event links.
  * @global array $item_rows           Cacti's standard row-count option
  *                                    list, used to populate the rows
  *                                    dropdown.
- * @global array $hmib_hrSWTypes      Reserved/declared for parity with
- *                                    other functions in this file; not
- *                                    used directly here.
- * @global array $hmib_hrSWRunStatus  Reserved/declared for parity with
- *                                    other functions in this file; not
- *                                    used directly here.
+ * @global array $hmib_hrSWTypes      Map of process type => label, for
+ *                                    the Type column.
+ * @global array $hmib_hrSWRunStatus  Map of process status => label, for
+ *                                    the Status column and filter.
  */
 function hmib_running(): void {
 	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
@@ -1407,8 +1407,10 @@ function hmib_running(): void {
 		$sql_params[] = get_request_var('status');
 	}
 
-	// The agents report kernel threads as the operating system or a driver.
-	if (get_request_var('kernel') != '1') {
+	// The agents report kernel threads as the operating system or a driver, and
+	// Net-SNMP a zombie too, its command line being empty: a chosen status or
+	// process shows them.
+	if (get_request_var('kernel') != '1' && get_request_var('status') == '-1' && get_request_var('process') == '-1') {
 		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.type NOT IN (2, 3)';
 	}
 
@@ -1524,7 +1526,7 @@ function hmib_running(): void {
 			'display' => __('Status', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right',
-			'tip'     => __('On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z).', 'hmib')
+			'tip'     => __('On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows.', 'hmib')
 		]
 	];
 

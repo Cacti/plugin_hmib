@@ -195,6 +195,19 @@ it('hides kernel threads unless asked', function () {
 	expect($shown['text'])->toContain('geom');
 });
 
+it('shows the kernel threads of a chosen status, as Linux types its zombies as kernel threads', function () {
+	// Net-SNMP gives a zombie, whose command line is empty, the operating system type.
+	hmib_fx_process(9001, 2, 'defunctd', array('type' => 2, 'status' => 4));
+
+	expect(hmib_e2e_running('&status=4')['text'])->toContain('defunctd');
+});
+
+it('shows the kernel threads of a chosen process', function () {
+	hmib_fx_process(9001, 2, 'kworker', array('type' => 2));
+
+	expect(hmib_e2e_running('&process=kworker')['text'])->toContain('kworker');
+});
+
 it('narrows the list to one status', function () {
 	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET status = 2 WHERE host_id = 9001');
 	hmib_fx_process(9001, 2, 'zombied', array('status' => 4));
