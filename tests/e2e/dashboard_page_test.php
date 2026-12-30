@@ -299,7 +299,7 @@ it('opens the Devices behind each Fleet Overview status tile on the Devices tab'
 	'sites'     => array('9802,0', array('Devices' => array(9102, 9104, 9106), 'Up' => array(9102), 'Recovering' => array(), 'Down' => array(9104), 'Disabled' => array(9106))),
 ));
 
-it('offers the Fleet Dashboard sites in the Devices tab Site filter', function () {
+it('offers the Fleet Dashboard sites in the Devices tab search', function () {
 	hmib_fx_site(9801, 'North <b>', array(9101));
 	hmib_fx_site(9802, 'South', array(9102));
 	hmib_test_sql('UPDATE host SET site_id = 0 WHERE id = 9104');
@@ -308,21 +308,20 @@ it('offers the Fleet Dashboard sites in the Devices tab Site filter', function (
 	$several = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '9802,0');
 
 	hmib_e2e_assert_clean($several);
-	expect($several['body'])->toContain('<option value="9801">North &lt;b&gt;</option>');
-	expect($several['body'])->toContain('<option value="0,9802" selected>2 Selected</option>');
+	expect(hmib_e2e_search($several)['fields']['site']['choices'])->toContain(array('9801', 'North <b>'), array('0', 'No Site'));
+	expect(hmib_e2e_conditions($several))->toBe(array(array(array('site', '=', '0'), array('site', '=', '9802'))));
+	expect($several['text'])->toContain('down-host');
+	expect($several['text'])->not->toContain('rich-host');
 
-	$one = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '9801');
-
-	expect($one['body'])->toContain('<option value="9801" selected>North &lt;b&gt;</option>');
-	expect($one['body'])->not->toContain(' Selected</option>');
+	expect(hmib_e2e_conditions(hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '9801')))->toBe(array(array('site', '=', '9801')));
 
 	$none = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '0');
 
-	expect($none['body'])->toContain('<option value="0" selected>No Site</option>');
 	expect($none['text'])->toContain('down-host');
 	expect($none['text'])->not->toContain('rich-host');
 
 	$all = hmib_e2e_get($GLOBALS['__hmib_e2e'], $base . '-1');
 
-	expect($all['body'])->toContain('<option value="-1" selected>All</option>');
+	expect(hmib_e2e_conditions($all))->toBe(array());
+	expect($all['text'])->toContain('rich-host');
 });

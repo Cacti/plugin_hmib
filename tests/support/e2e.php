@@ -585,6 +585,34 @@ function hmib_e2e_assert_clean($page) {
 }
 
 /**
+ * What the query builder of a list page was given: its fields and the search.
+ *
+ * @param array $page A page from hmib_e2e_get().
+ *
+ * @return array The decoded data-config of #hmib_search.
+ */
+function hmib_e2e_search($page) {
+	expect(preg_match("/<div id='hmib_search'[^>]* data-config='([^']*)'/", $page['body'], $match))->toBe(1);
+
+	return json_decode(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5), true);
+}
+
+/**
+ * The conditions of a list page's search, as [field, operator, value].
+ *
+ * @param array $page A page from hmib_e2e_get().
+ *
+ * @return array The conditions; those of a group as a list.
+ */
+function hmib_e2e_conditions($page) {
+	$short = function ($rows) use (&$short) {
+		return array_map(fn ($row) => isset($row['rows']) ? $short($row['rows']) : array($row['field'], $row['operator'], $row['value']), $rows);
+	};
+
+	return $short(hmib_e2e_search($page)['query']['conditions'] ?? array());
+}
+
+/**
  * Log all three users in again.
  *
  * Cacti ends a session when it rejects a request, for example one with a

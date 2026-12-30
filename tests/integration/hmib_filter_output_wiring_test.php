@@ -17,8 +17,9 @@ it('escapes host-type and OID-type description values used as option labels', fu
 	$contents = plugin_test_read_source('hmib.php');
 
 	$required = [
-		"html_escape(\$h['description'])",
-		// hmib_filter_select(), which prints the OID-type options
+		// hmib_search_form(), whose fields hold every option label
+		'html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE))',
+		// hmib_filter_select()
 		'html_escape((string) $name)',
 	];
 

@@ -874,3 +874,115 @@ a.hmibDashTileLink:focus-visible {
 	white-space: nowrap;
 	vertical-align: bottom;
 }
+
+/*
+ * The query builder of the lists (js/filter-builder.js). One condition is one
+ * row: connector, field, operator, value and remove button. Colours come from
+ * currentColor, so it follows every theme.
+ */
+#hmib_search {
+	box-sizing: border-box;
+	max-width: 1000px;
+	padding: 6px 4px 2px;
+}
+
+.hmibSearchRow {
+	display: grid;
+	grid-template-columns: 76px minmax(0, 11rem) minmax(0, 11rem) minmax(0, 1fr) 28px;
+	gap: 6px;
+	align-items: center;
+	margin-bottom: 6px;
+}
+
+.hmibSearchRow select,
+.hmibSearchRow .hmibSearchText,
+.hmibSearchRow .ui-selectmenu-button.ui-button,
+.hmibSearchRow .select2-container {
+	box-sizing: border-box;
+	width: 100% !important;
+	min-width: 0;
+	max-width: none;
+	margin: 0;
+}
+
+.hmibSearchRow .hmibSearchText {
+	height: 26px;
+}
+
+.hmibSearchRow > .hmibSearchRemove {
+	grid-column: 5;
+	grid-row: 1;
+	box-sizing: border-box;
+	width: 26px;
+	height: 26px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.hmibSearchGroup {
+	grid-column: 1 / -1;
+	margin-left: 12px;
+	padding: 6px 0 0 10px;
+	border-left: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.hmibSearchActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding-left: 82px;
+}
+
+.hmibSearchGroup .hmibSearchActions {
+	padding-left: 0;
+}
+
+.hmibSearchActions .hmibSearchAdd {
+	min-width: 0;
+	margin: 0;
+	padding: 2px 8px;
+}
+
+#hmib_search_error {
+	max-width: 1000px;
+	font-weight: bold;
+}
+
+#hmib_search_error:not(:empty) {
+	padding: 4px;
+}
+
+.ui-autocomplete.hmibSearchSuggestions {
+	height: auto !important;
+	max-height: 250px;
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
+@media (max-width: 700px) {
+	.hmibSearchRow {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+	}
+
+	.hmibSearchRow > * {
+		grid-column: 1 / 3;
+	}
+
+	/* The first row of a list has no connector to show. */
+	.hmibSearchRow > .hmibSearchConnector:empty {
+		display: none;
+	}
+
+	.hmibSearchRow > .hmibSearchRemove {
+		grid-column: 3;
+	}
+
+	.hmibSearchRow > .hmibSearchGroup {
+		grid-column: 1 / -1;
+	}
+
+	.hmibSearchActions {
+		padding-left: 0;
+	}
+}
