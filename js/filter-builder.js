@@ -552,7 +552,7 @@ var hmibSearch = (function() {
 			loadPageNoHeader('hmib.php?action=' + config.action + '&page=1&view=' + encodeURIComponent($(this).val()) + '&header=false');
 		});
 
-		$('#clear').on('click', function() {
+		$('#search_clear').on('click', function() {
 			loadPageNoHeader('hmib.php?action=' + config.action + '&clear=true&header=false');
 		});
 

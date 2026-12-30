@@ -75,7 +75,7 @@ async function run(widgets) {
 	await page.setContent('<form id="hmib_search_form"><button type="button" id="hmib_search_toggle"><span></span><i></i></button><div id="hmib_search_summary"></div><div id="hmib_search_content"><div id="hmib_search"></div></div><div id="hmib_search_error"></div>'
 		+ '<div class="hmibSearchOption"><select id="rows"><option value="-1">Default</option><option value="30">30</option></select><select id="view"><option>events</option><option>alarms</option></select></div><select id="saved"><option value="">None</option><option value="7">Mine</option><option value="8">All</option></select>'
 		+ '<button type="button" id="search_save">Save</button><button type="button" id="search_delete">Delete</button>'
-		+ '<button id="go">Search</button><button type="button" id="clear">Clear</button></form><a class="hmibStatusFilter" href="#" data-status="2">x</a>');
+		+ '<button id="go">Search</button><button type="button" id="search_clear">Clear</button></form><a class="hmibStatusFilter" href="#" data-status="2">x</a>');
 
 	for (const file of ['jquery.js', 'jquery-ui.js', 'jquery.timepicker.js'].concat(widgets)) {
 		await page.addScriptTag({path: path.join(process.argv[2], file)});
@@ -215,7 +215,7 @@ async function run(widgets) {
 	await pick('#view', 'alarms');
 	assert.deepStrictEqual(await loaded(), ['hmib.php?action=running&page=1&view=alarms&header=false']);
 
-	await page.click('#clear');
+	await page.click('#search_clear');
 	assert.deepStrictEqual(await loaded(), ['hmib.php?action=running&clear=true&header=false']);
 
 	// A status pill narrows the search, whatever it was, and only runs once per page.

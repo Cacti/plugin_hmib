@@ -73,7 +73,7 @@ function hmib_e2e_find(string $action, ?array $rows, string $extra = '', string 
 
 /** The rows of a page: its text after the search. */
 function hmib_e2e_rows(array $page): string {
-	return hmib_e2e_text(substr($page['body'], (int) strpos($page['body'], "id='clear'")));
+	return hmib_e2e_text(substr($page['body'], (int) strpos($page['body'], "id='search_clear'")));
 }
 
 it('lists only what the search finds', function (string $action, array $row, string $extra = '') {
