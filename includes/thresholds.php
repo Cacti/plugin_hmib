@@ -37,6 +37,9 @@ const HMIB_STORAGE_IGNORE_DEFAULT = '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmp
  */
 const HMIB_STORAGE_VOLUME_TYPES = [14, 29, 30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51];
 
+// hrMemorySize is an Integer32 of KB: an agent with more RAM answers this cap, not its size.
+const HMIB_HRMEMORYSIZE_CAP_KB = 2147483647;
+
 /**
  * The configured warning and critical percentages of one metric.
  *
@@ -86,24 +89,38 @@ function hmib_threshold_severity(float $percent, string $metric): ?string {
 /**
  * RAM in use on one Device, not counting buffers and cached memory. RAM is the
  * largest type 12 row in bytes: net-snmp also reports many small allocator rows
- * as RAM, with their own allocation units.
+ * as RAM, with their own allocation units. When the agent reports its RAM size
+ * (hrMemorySize), only a row of about that size is all of the RAM: bsnmpd
+ * (FreeBSD, pfSense, OPNsense) lists only kernel memory zones and partial
+ * metrics as RAM, so its memory use is not known. A size at the Integer32 cap
+ * of hrMemorySize (HMIB_HRMEMORYSIZE_CAP_KB) is not the RAM size, and counts as
+ * not reported.
  *
- * @param array $rows The Device's plugin_hmib_hrStorage rows (type, description,
- *                    size, used, allocationUnits).
+ * @param array $rows      The Device's plugin_hmib_hrStorage rows (type, description,
+ *                         size, used, allocationUnits).
+ * @param float $ram_bytes The RAM size the agent reports, in bytes; 0 when it does not.
  *
- * @return float|null The percentage (0-100, 2 decimals), or null without a sized RAM row.
+ * @return float|null The percentage (0-100, 2 decimals), or null when it is not
+ *                    known: no sized RAM row, or none of the reported RAM size.
  */
-function hmib_memory_used_percent(array $rows): ?float {
+function hmib_memory_used_percent(array $rows, float $ram_bytes = 0.0): ?float {
 	$ram         = null;
 	$total       = 0.0;
 	$reclaimable = 0.0;
 
+	if ($ram_bytes >= HMIB_HRMEMORYSIZE_CAP_KB * 1024.0) {
+		$ram_bytes = 0.0;
+	}
+
 	foreach ($rows as $row) {
+		$bytes = (float) $row['size'] * (float) $row['allocationUnits'];
+
 		if (in_array($row['description'], ['Memory buffers', 'Cached memory'], true)) {
 			$reclaimable += (float) $row['used'] * (float) $row['allocationUnits'];
-		} elseif ((int) $row['type'] === 12 && (float) $row['size'] * (float) $row['allocationUnits'] > $total) {
+		} elseif ((int) $row['type'] === 12 && $bytes > $total
+			&& ($ram_bytes <= 0 || abs($bytes - $ram_bytes) <= $ram_bytes * 0.1)) {
 			$ram   = $row;
-			$total = (float) $row['size'] * (float) $row['allocationUnits'];
+			$total = $bytes;
 		}
 	}
 
@@ -114,6 +131,32 @@ function hmib_memory_used_percent(array $rows): ?float {
 	$used = (float) $ram['used'] * (float) $ram['allocationUnits'] - $reclaimable;
 
 	return round(max(0.0, min(100.0, $used / $total * 100)), 2);
+}
+
+/**
+ * Swap size and use of one Device. Net-SNMP lists its 'Virtual memory' (RAM
+ * plus swap) and its 'Swap space' both as virtual memory (type 13), so when a
+ * type 13 row's description starts with 'swap', only those rows are swap;
+ * otherwise, as on Windows, every type 13 row is.
+ *
+ * @param array $rows The Device's plugin_hmib_hrStorage rows (type, description,
+ *                    size, used, allocationUnits).
+ *
+ * @return array{size: float, percent: float} The swap size in bytes, and the
+ *                                            bytes used as a percentage of it (0 without swap).
+ */
+function hmib_swap_usage(array $rows): array {
+	$swap = array_filter($rows, fn (array $row): bool => (int) $row['type'] === 13);
+	$only = array_filter($swap, fn (array $row): bool => stripos(ltrim((string) $row['description']), 'swap') === 0);
+	$size = 0.0;
+	$used = 0.0;
+
+	foreach (cacti_sizeof($only) ? $only : $swap as $row) {
+		$size += (float) $row['size'] * (float) $row['allocationUnits'];
+		$used += (float) $row['used'] * (float) $row['allocationUnits'];
+	}
+
+	return ['size' => $size, 'percent' => $size > 0 ? $used / $size * 100 : 0.0];
 }
 
 /**

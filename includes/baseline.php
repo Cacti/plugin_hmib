@@ -258,7 +258,8 @@ function hmib_baseline_climb(array $rule, int $host_id, int $kb, int $interval, 
 function hmib_baseline_forecast(int $host_id, float $rate): string {
 	$system = db_fetch_row_prepared('SELECT memSize, memUsed FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
 
-	if ($rate <= 0 || !isset($system['memSize']) || $system['memSize'] <= 0) {
+	// An unknown (NULL) memory use is not taken as none in use.
+	if ($rate <= 0 || !isset($system['memSize'], $system['memUsed']) || $system['memSize'] <= 0) {
 		return '';
 	}
 

@@ -46,6 +46,13 @@ const HMIB_PACKAGE_OUTDATED = [
 	'scripts/ss_hmib_sum_apps.php' => '17a8cf18329056d8f99cc5486249606f025c0929ca1a305ebb4850c52c971064',
 ];
 
+// Fixed files that this plugin put in place before and that have changed since,
+// with the SHA-256 of each earlier version: they are replaced too.
+const HMIB_PACKAGE_SUPERSEDED = [
+	// 4.0 to 4.1 develop: answered 0 for a memory use no Device reports
+	'scripts/ss_hmib_htypes.php' => ['c1932c539059552264c4faee48922ed36e5d9fb511b543e17f5dd8ea0ab1617f'],
+];
+
 /**
  * Return the CSP nonce attribute for inline <script> tags, safely across
  * Cacti versions. Newer Cacti releases enforce a Content-Security-Policy that
@@ -1114,8 +1121,9 @@ function hmib_get_disk(array $host_index): array|string {
 
 /**
  * Replaces the outdated files that a package of templates/ put into Cacti's scripts
- * and resource directories with the fixed ones shipped there. A file that is not
- * exactly the outdated one, such as one an administrator changed, is left alone.
+ * and resource directories with the fixed ones shipped there, and the earlier
+ * fixed ones of HMIB_PACKAGE_SUPERSEDED. A file that is not exactly one of
+ * those, such as one an administrator changed, is left alone.
  *
  * @return void
  *
@@ -1128,12 +1136,16 @@ function hmib_refresh_package_files(): void {
 	foreach (HMIB_PACKAGE_OUTDATED as $name => $outdated) {
 		$installed = $config['base_path'] . '/' . $name;
 
-		if (!is_file($installed) || hash_file('sha256', $installed) !== $outdated) {
+		$hash = is_file($installed) ? hash_file('sha256', $installed) : false;
+
+		if ($hash === false || ($hash !== $outdated && !in_array($hash, HMIB_PACKAGE_SUPERSEDED[$name] ?? [], true))) {
 			continue;
 		}
 
 		if (is_writable($installed) && copy(__DIR__ . '/templates/' . $name, $installed)) {
 			cacti_log('NOTE: Replaced the outdated ' . $installed . ' with the fixed one of the plugin', false, 'HMIB');
+		} elseif ($hash !== $outdated) {
+			cacti_log('WARNING: ' . $installed . ' is an earlier version and not writable, copy plugins/hmib/templates/' . $name . ' over it', false, 'HMIB');
 		} else {
 			cacti_log('WARNING: ' . $installed . ' is outdated and not writable, copy plugins/hmib/templates/' . $name . ' over it: a process name reported by a Device can run SQL through the old scripts', false, 'HMIB');
 		}

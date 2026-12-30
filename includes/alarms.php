@@ -1005,7 +1005,8 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 			[$host_id]);
 
 		if (is_array($volumes)) {
-			$memory             = hmib_memory_used_percent($volumes);
+			$ram_kb             = (float) db_fetch_cell_prepared('SELECT hrMemorySize FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
+			$memory             = hmib_memory_used_percent($volumes, $ram_kb * 1024);
 			$samples['memory']  = $memory === null ? [] : ['' => [$memory, __('Memory', 'hmib')]];
 			$samples['storage'] = [];
 

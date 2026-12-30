@@ -117,6 +117,23 @@ function hmib_summary_cache_key(int $ostype, array $sites): string {
 }
 
 /**
+ * A stored percentage for display: rounded with a percent sign, or N/A, without
+ * one, when it is not known (NULL), as the memory use an agent does not report.
+ *
+ * @param mixed $value     The percentage, or null.
+ * @param int   $precision The decimals to round to.
+ *
+ * @return string The text to show.
+ */
+function hmib_percent_or_na(mixed $value, int $precision = 0): string {
+	if ($value === null || $value === '' || !is_numeric($value)) {
+		return __('N/A', 'hmib');
+	}
+
+	return round((float) $value, $precision) . '%';
+}
+
+/**
  * Returns the rightmost $chars characters of a string, used to truncate
  * a zero-padded number to a fixed width. Called from
  * hmib_format_uptime() to pad each uptime component.

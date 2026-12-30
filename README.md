@@ -969,8 +969,13 @@ largest hrStorage row of type RAM.  bsnmpd (FreeBSD, pfSense, OPNsense) also
 lists its kernel memory zones as RAM, some with sizes in terabytes, so only
 hrMemorySize gives its real size.  Memory and swap use are computed from the
 hrStorage rows of type RAM and virtual memory.  Memory use leaves out the
-'Memory buffers' and 'Cached memory' rows, when the agent reports them.  bsnmpd
-reports no row of all the RAM in use, so its memory use is not known.
+'Memory buffers' and 'Cached memory' rows, when the agent reports them.  When
+the agent reports hrMemorySize, only a RAM row of about that size is all of the
+RAM.  bsnmpd reports no row of all the RAM in use, so its memory use is not
+known, and is shown as N/A and left out of averages, alarms and forecasts.
+Net-SNMP lists its virtual memory (RAM plus swap) and its swap space both as
+virtual memory, so when a virtual memory row's name starts with 'swap', only
+those rows are swap.
 
 ### Configuring the SNMP agent
 

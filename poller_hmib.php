@@ -1088,8 +1088,14 @@ function hmib_host_lock_renew(int $host_id): bool {
  * @param int $host_id The Device to update, or 0 for every Device.
  *
  * @return void
+ *
+ * @global float $start The run's start time: a Device whose storage walk began
+ *                      then or later, without RAM or swap rows, gets an unknown
+ *                      memory use. Without it, its last walk counts.
  */
 function hmib_update_summaries(int $host_id = 0): void {
+	global $start;
+
 	$host_where  = $host_id > 0 ? ' AND hrs.host_id = ?' : '';
 	$host_params = $host_id > 0 ? [$host_id] : [];
 
@@ -1141,20 +1147,16 @@ function hmib_update_summaries(int $host_id = 0): void {
 		}
 	}
 
-	// update the memory information; memUsed follows below
+	// update the memory size; memory and swap use follow below
 	db_execute_prepared('INSERT INTO plugin_hmib_hrSystem
-		(host_id, memSize, swapSize, swapUsed)
+		(host_id, memSize)
 		SELECT host_id,
-		MAX(CASE WHEN type=12 THEN size * allocationUnits ELSE 0 END) AS memSize,
-		SUM(CASE WHEN type=13 THEN size * allocationUnits ELSE 0 END) AS swapSize,
-		SUM(CASE WHEN type=13 AND size > 0 THEN (used / size) * 100 ELSE 0 END) AS swapUsed
+		MAX(CASE WHEN type=12 THEN size * allocationUnits ELSE 0 END) AS memSize
 		FROM plugin_hmib_hrStorage
 		WHERE type IN(12,13)' . ($host_id > 0 ? ' AND host_id = ?' : '') . '
 		GROUP BY host_id
 		ON DUPLICATE KEY UPDATE
-			memSize=VALUES(memSize),
-			swapSize=VALUES(swapSize),
-			swapUsed=VALUES(swapUsed)',
+			memSize=VALUES(memSize)',
 		$host_params);
 
 	// The agent's own RAM size beats the largest RAM row: bsnmpd also lists kernel memory zones as RAM.
@@ -1172,16 +1174,42 @@ function hmib_update_summaries(int $host_id = 0): void {
 		$storage[$row['host_id']][] = $row;
 	}
 
+	// A Device up and walked this run without RAM or swap rows has no known
+	// memory use: NULL, not the 0 or the value of an earlier walk. Down and
+	// disabled Devices are cleared below.
+	$since   = is_numeric($start ?? null) && $start > 0 ? ' AND cs.last_attempt >= FROM_UNIXTIME(?)' : '';
+	$walked  = !is_array($rows) ? false : db_fetch_assoc_prepared("SELECT cs.host_id
+		FROM plugin_hmib_collector_status AS cs
+		INNER JOIN plugin_hmib_hrSystem AS hrs
+		ON hrs.host_id = cs.host_id
+		WHERE cs.collector = 'hrStorage'
+		AND cs.status IN ('ok', 'empty')
+		AND hrs.host_status >= 2" . $since . $host_where,
+		array_merge($since !== '' ? [(int) $start] : [], $host_params));
+
+	foreach (is_array($walked) ? $walked : [] as $row) {
+		$storage[$row['host_id']] ??= [];
+	}
+
+	// Only a RAM row of the size the agent reports is all of the RAM.
+	$ram_sizes = db_fetch_assoc_prepared('SELECT host_id, hrMemorySize FROM plugin_hmib_hrSystem
+		WHERE hrMemorySize > 0' . ($host_id > 0 ? ' AND host_id = ?' : ''),
+		$host_params);
+	$ram_sizes = is_array($ram_sizes) ? array_column($ram_sizes, 'hrMemorySize', 'host_id') : [];
+
 	foreach (array_chunk($storage, 200, true) as $chunk) {
 		$params = [];
 
 		foreach ($chunk as $id => $host_rows) {
-			array_push($params, $id, hmib_memory_used_percent($host_rows) ?? 0);
+			$swap = hmib_swap_usage($host_rows);
+
+			// NULL is unknown: shown as N/A, and left out of averages and alarms.
+			array_push($params, $id, hmib_memory_used_percent($host_rows, (float) ($ram_sizes[$id] ?? 0) * 1024), (int) $swap['size'], $swap['percent']);
 		}
 
-		db_execute_prepared('INSERT INTO plugin_hmib_hrSystem (host_id, memUsed) VALUES ' .
-			implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?)')) . '
-			ON DUPLICATE KEY UPDATE memUsed=VALUES(memUsed)',
+		db_execute_prepared('INSERT INTO plugin_hmib_hrSystem (host_id, memUsed, swapSize, swapUsed) VALUES ' .
+			implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?, ?, ?)')) . '
+			ON DUPLICATE KEY UPDATE memUsed=VALUES(memUsed), swapSize=VALUES(swapSize), swapUsed=VALUES(swapUsed)',
 			$params);
 	}
 
@@ -1198,9 +1226,10 @@ function hmib_update_summaries(int $host_id = 0): void {
 		}
 	}
 
-	// for hosts that are down, clear information
+	// for hosts that are down, clear information; their memory use is not known,
+	// so it is left out of the averages
 	db_execute_prepared('UPDATE plugin_hmib_hrSystem AS hrs
-		SET users=0, cpuPercent=0, processes=0, memUsed=0, swapUsed=0, uptime=0, sysUptime=0
+		SET users=0, cpuPercent=0, processes=0, memUsed=NULL, swapUsed=0, uptime=0, sysUptime=0
 		WHERE host_status IN (0,1)' . $host_where,
 		$host_params);
 }

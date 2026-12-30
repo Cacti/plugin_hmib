@@ -9,7 +9,7 @@
 
 /*
  * hmib_update_summaries() against a real schema: RAM use excludes buffers and
- * cache, and swap is summed as before.
+ * cache, swap is counted once, and a memory use the agent does not report is NULL.
  */
 
 require_once __DIR__ . '/../support/db.php';
@@ -110,4 +110,70 @@ it('takes the RAM size from hrMemorySize, as bsnmpd also lists kernel memory zon
 	ob_end_clean();
 
 	expect((float) hmib_test_sql('SELECT memSize FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn())->toEqual(8160760 * 1024);
+});
+
+it('counts the swap once when net-snmp also lists its virtual memory', function () {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'Linux', '.1.3.6');
+
+	$rows = array(
+		array(1, 12, 'Physical memory', 16252928, 9000000),
+		array(2, 13, 'Virtual memory', 24641536, 18974000),
+		array(3, 13, 'Swap space', 8388608, 4278190),
+	);
+
+	foreach ($rows as $row) {
+		hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, allocationUnits, size, used)
+			VALUES (9001, ?, ?, ?, 1024, ?, ?)', $row);
+	}
+
+	ob_start();
+	hmib_update_summaries(9001);
+	ob_end_clean();
+
+	$system = hmib_test_sql('SELECT swapSize, swapUsed FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetch();
+
+	expect((float) $system['swapSize'])->toEqual(8388608 * 1024);
+	expect((float) $system['swapUsed'])->toEqualWithDelta(51.0, 0.01);
+});
+
+it('stores NULL as the memory use of a bsnmpd agent, which does not report it', function () {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'FreeBSD', '.1.3.6');
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET hrMemorySize = 8160760 WHERE host_id = 9001');
+
+	$rows = array(
+		array(1, 12, 'Real Memory Metrics', 4096, 198052, 195277),
+		array(2, 12, 'UMA: pf Ethernet anchors', 1240, 2147483647, 0),
+	);
+
+	foreach ($rows as $row) {
+		hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, allocationUnits, size, used)
+			VALUES (9001, ?, ?, ?, ?, ?, ?)', $row);
+	}
+
+	ob_start();
+	hmib_update_summaries(9001);
+	ob_end_clean();
+
+	expect(hmib_test_sql('SELECT memUsed FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn())->toBeNull();
+});
+
+it('lets an upgraded memUsed column be NULL and keeps the values stored', function () {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'Linux', '.1.3.6');
+	hmib_test_sql("ALTER TABLE plugin_hmib_hrSystem MODIFY `memUsed` FLOAT NOT NULL default '0'");
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET memUsed = 0 WHERE host_id = 9001');
+
+	try {
+		hmib_hrsystem_setup();
+
+		$column = hmib_test_sql("SHOW COLUMNS FROM plugin_hmib_hrSystem WHERE Field = 'memUsed'")->fetch();
+
+		expect($column['Null'])->toBe('YES');
+		// The stored 0 stays: no upgrade rewrites it.
+		expect(hmib_test_sql('SELECT memUsed FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn())->not->toBeNull();
+	} finally {
+		hmib_test_sql('ALTER TABLE plugin_hmib_hrSystem MODIFY `memUsed` FLOAT NULL default NULL');
+	}
 });

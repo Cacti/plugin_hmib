@@ -461,7 +461,7 @@ it('updates the other summaries when the memory rows cannot be read', function (
 
 	expect($warnings)->toBe(array());
 	expect(preg_grep('/\(host_id, memUsed\)/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
-	expect(preg_grep('/memUsed=0/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toHaveCount(1);
+	expect(preg_grep('/memUsed=NULL/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toHaveCount(1);
 });
 
 // Otherwise the run waits for the lock until HMIB_MAX_RUNTIME, and no run starts meanwhile.

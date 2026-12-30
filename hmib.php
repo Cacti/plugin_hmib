@@ -1887,9 +1887,9 @@ function hmib_devices(): void {
 			form_selectable_cell(($row['host_status'] < 2 ? 'N/A' : $graph_cpu), $id, '', 'right');
 			form_selectable_cell($graph_aproc, $id, '', 'right');
 			form_selectable_cell(hmib_memory($row['memSize']), $id, '', 'right');
-			form_selectable_cell(($row['host_status'] < 2 ? 'N/A' : round($row['memUsed'],0)) . '%', $id, '', 'right');
+			form_selectable_cell($row['host_status'] < 2 ? __('N/A', 'hmib') : hmib_percent_or_na($row['memUsed'], 0), $id, '', 'right');
 			form_selectable_cell(hmib_memory($row['swapSize']), $id, '', 'right');
-			form_selectable_cell(($row['host_status'] < 2 ? 'N/A' : round($row['swapUsed'],0)) . ' %', $id, '', 'right');
+			form_selectable_cell($row['host_status'] < 2 ? __('N/A', 'hmib') : hmib_percent_or_na($row['swapUsed'], 0), $id, '', 'right');
 
 			$id++;
 
@@ -2621,10 +2621,10 @@ function hmib_summary(): void {
 			form_selectable_cell($graph_ncpu, $id, '', 'right');
 			form_selectable_cell($graph_acpu . '%', $id, '', 'right');
 			form_selectable_cell($graph_mcpu . '%', $id, '', 'right');
-			form_selectable_cell(round($row['avgMem'],2) . '%', $id, '', 'right');
-			form_selectable_cell(round($row['maxMem'],2) . '%', $id, '', 'right');
-			form_selectable_cell(round($row['avgSwap'],2) . '%', $id, '', 'right');
-			form_selectable_cell(round($row['maxSwap'],2) . '%', $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['avgMem'], 2), $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['maxMem'], 2), $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['avgSwap'], 2), $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['maxSwap'], 2), $id, '', 'right');
 			form_selectable_cell($graph_aproc, $id, '', 'right');
 			form_selectable_cell($graph_mproc, $id, '', 'right');
 
@@ -3463,7 +3463,8 @@ function hmib_dashboard_card_state(string $key, int $host_id): string {
 		case 'cpu':
 			return hmib_dashboard_severity((float) $system['cpuPercent'], 'cpu');
 		case 'memory':
-			return hmib_dashboard_severity((float) $system['memUsed'], 'memory');
+			// Not known: no colour, as for a Device that is down.
+			return $system['memUsed'] === null ? '' : hmib_dashboard_severity((float) $system['memUsed'], 'memory');
 		case 'swap':
 			return (float) $system['swapSize'] > 0 ? hmib_dashboard_severity((float) $system['swapUsed'], 'memory') : '';
 	}
@@ -3694,10 +3695,12 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 				break;
 			}
 
-			$mem = (float) $system['memUsed'];
-			$sub = __('%s total', hmib_memory((float) $system['memSize']), 'hmib');
+			// NULL: the agent does not report the memory in use.
+			$known = $up && $system['memUsed'] !== null;
+			$mem   = (float) $system['memUsed'];
+			$sub   = __('%s total', hmib_memory((float) $system['memSize']), 'hmib');
 
-			print hmib_dashboard_gauge($up ? $mem : 0.0, $up ? number_format_i18n($mem, 1) . '%' : __('N/A', 'hmib'), $sub, 'memory');
+			print hmib_dashboard_gauge($known ? $mem : 0.0, $known ? number_format_i18n($mem, 1) . '%' : __('N/A', 'hmib'), $sub, 'memory');
 
 			break;
 		case 'swap':
