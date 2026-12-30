@@ -28,19 +28,55 @@
  */
 
 /**
- * Creates the table of the saved searches. Called on install, upgrade and every
- * poller run.
+ * Creates the table of the saved searches, in which a global search is of no
+ * user, or gives an existing one its unique key. Called on install, upgrade and
+ * every poller run.
  *
  * @return void
  */
 function hmib_searches_setup(): void {
 	// Asked first, as api_plugin_db_table_create() compares the columns of an existing table on every call.
 	if (hmib_sync_table_exists('plugin_hmib_searches', false)) {
+		if (!db_index_exists('plugin_hmib_searches', 'name')) {
+			db_execute("UPDATE plugin_hmib_searches SET user_id = 0 WHERE is_global = 'on'");
+
+			// Of a name that is there more than once, the newest search keeps it.
+			$older = db_fetch_assoc('SELECT DISTINCT older.id, older.user_id, older.is_global, older.view, older.name
+				FROM plugin_hmib_searches AS older
+				INNER JOIN plugin_hmib_searches AS newer
+				ON newer.user_id = older.user_id
+				AND newer.is_global = older.is_global
+				AND newer.view = older.view
+				AND newer.name = older.name
+				AND newer.id > older.id');
+
+			foreach ($older ?: [] as $search) {
+				$try = 1;
+
+				// A name that a user already gave to another search would keep the key from being added.
+				do {
+					$ending = '_upgrade_' . $search['id'] . ($try > 1 ? '_' . $try : '');
+					$name   = mb_substr($search['name'], 0, 128 - strlen($ending)) . $ending;
+					$try++;
+				} while (db_fetch_cell_prepared('SELECT COUNT(*)
+					FROM plugin_hmib_searches
+					WHERE user_id = ?
+					AND is_global = ?
+					AND view = ?
+					AND name = ?',
+					[$search['user_id'], $search['is_global'], $search['view'], $name]) > 0);
+
+				db_execute_prepared('UPDATE plugin_hmib_searches SET name = ? WHERE id = ?', [$name, $search['id']]);
+			}
+
+			db_execute('ALTER TABLE plugin_hmib_searches ADD UNIQUE INDEX name (user_id, is_global, view, name), DROP INDEX user_view');
+		}
+
 		return;
 	}
 
 	api_plugin_db_table_create('hmib', 'plugin_hmib_searches', [
-		'columns' => [
+		'columns'     => [
 			['name' => 'id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'auto_increment' => true],
 			['name' => 'user_id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0'],
 			['name' => 'view', 'type' => 'varchar(20)', 'NULL' => false, 'default' => ''],
@@ -48,12 +84,12 @@ function hmib_searches_setup(): void {
 			['name' => 'query', 'type' => 'text', 'NULL' => false],
 			['name' => 'is_global', 'type' => 'char(2)', 'NULL' => false, 'default' => ''],
 		],
-		'primary' => 'id',
-		'keys'    => [
-			['name' => 'user_view', 'columns' => ['user_id', 'view']],
+		'primary'     => 'id',
+		'unique_keys' => [
+			['name' => 'name', 'columns' => ['user_id', 'is_global', 'view', 'name']],
 		],
-		'type'    => 'InnoDB',
-		'comment' => 'Saved searches of the Host MIB lists',
+		'type'        => 'InnoDB',
+		'comment'     => 'Saved searches of the Host MIB lists',
 	]);
 }
 
@@ -107,26 +143,20 @@ function hmib_search_store(string $view, string $name, string $query, bool $glob
 		return __('Only a Host MIB administrator may save a search for everyone.', 'hmib');
 	}
 
-	$user = hmib_permission_user();
-	$find = 'SELECT id
-		FROM plugin_hmib_searches
-		WHERE view = ?
-		AND name = ?
-		AND ' . ($global ? "is_global = 'on'" : "is_global = '' AND user_id = ?");
-
-	$params = $global ? [$view, $name] : [$view, $name, $user];
-	$id     = (int) db_fetch_cell_prepared($find, $params);
-
-	if ($id > 0) {
-		$saved = db_execute_prepared('UPDATE plugin_hmib_searches SET query = ? WHERE id = ?', [$query, $id]);
-	} else {
-		$saved = db_execute_prepared('INSERT INTO plugin_hmib_searches (user_id, view, name, query, is_global) VALUES (?, ?, ?, ?, ?)', [$user, $view, $name, $query, $global ? 'on' : '']);
-		$id    = (int) db_fetch_cell_prepared($find, $params);
-	}
+	// One statement, so that two saves of a name at once cannot add it twice. Without the
+	// unique key, before the first poller run after a source update, it would always add one.
+	$saved = db_index_exists('plugin_hmib_searches', 'name') && db_execute_prepared('INSERT INTO plugin_hmib_searches (user_id, view, name, query, is_global)
+		VALUES (?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), query = VALUES(query)',
+		[$global ? 0 : hmib_permission_user(), $view, $name, $query, $global ? 'on' : '']);
 
 	if (!$saved) {
 		return __('The search could not be saved. Please try again.', 'hmib');
 	}
+
+	$id = (int) db_fetch_insert_id();
+
+	$_SESSION['sess_hmib_saved_' . $view] = $id;
 
 	if ($default) {
 		set_user_setting('hmib_default_search_' . $view, (string) $id);
