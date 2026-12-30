@@ -462,20 +462,23 @@ function hmib_convert_innodb(): array {
 }
 
 /**
- * Adds the current operating systems to the OS types: Windows 10, 11 and
- * Server 2016 to 2025, the common Linux distributions, the BSDs, macOS,
- * Solaris and AIX 7. The collector gives each Device the last type, in id
- * order, that matches it, so the rows are appended after the existing types,
- * each one after the more generic rows it refines. Rows whose sysObjectID and
- * sysDescrMatch already exist are kept, and moved after the new rows that must
- * come before them, with the Devices and watch rules of their type. Also
- * renames the stock 'Windows Version 6.3' type, which matches Windows Server
- * 2012 R2, not 2016, unless an administrator has renamed it. Called from
- * hmib_setup_table() and once on upgrade from a version before 4.1.0.
+ * The OS types of the current operating systems, in the order they must have:
+ * each one after the more generic types it refines. examples/hmib_os_types.csv
+ * holds the same types, in the same order, for import.
  *
- * @return void
+ * Windows types tell the role (workstation, server or domain controller) from
+ * the sysObjectID and the release from the build. Linux types read the kernel
+ * release: RHEL, Rocky, Alma and Oracle Linux with the Red Hat kernel share it,
+ * as do SLES and openSUSE Leap. A Net-SNMP agent that appends
+ * '[os=<ID> <VERSION_ID>]' from /etc/os-release to its sysDescr, as
+ * examples/hmib-sysdescr.sh does, gets the exact distribution. The appliances
+ * built on these systems come last, so they keep their own type.
+ *
+ * @return array[] sysObjectID prefix, sysDescr pattern, name and version of
+ *                 each type. No pattern has '_', which LIKE reads as any
+ *                 character.
  */
-function hmib_os_types_setup(): void {
+function hmib_os_types(): array {
 	$windows = '.1.3.6.1.4.1.311.1.1.3.1';
 	$linux   = '.1.3.6.1.4.1.8072.3.2.10';
 	$aix     = '.1.3.6.1.4.1.2.3.1.2.1.1.3';
@@ -509,6 +512,166 @@ function hmib_os_types_setup(): void {
 		[$aix, 'IBM%AIX%07.02%', 'AIX', '7.2'],
 		[$aix, 'IBM%AIX%07.03%', 'AIX', '7.3'],
 	];
+
+	foreach (['14393' => 'LTSB 2016', '17763' => 'LTSC 2019', '19044' => 'LTSC 2021', '19045' => '22H2'] as $build => $release) {
+		$types[] = [$windows . '.1', "Windows Version 6.3 (Build $build ", 'Windows 10', $release];
+	}
+
+	foreach (['22000' => '21H2', '22621' => '22H2', '22631' => '23H2', '26100' => '24H2', '26200' => '25H2', '26300' => '26H2', '28000' => '26H1'] as $build => $release) {
+		$types[] = [$windows . '.1', "Windows Version 6.3 (Build $build ", 'Windows 11', $release];
+	}
+
+	foreach (['.2' => 'Windows Server', '.3' => 'Windows Server DC'] as $role => $name) {
+		foreach (['9600' => '2012 R2', '14393' => '2016', '17763' => '2019', '20348' => '2022', '25398' => '23H2', '26100' => '2025'] as $build => $release) {
+			$types[] = [$windows . $role, "Windows Version 6.3 (Build $build ", $name, $release];
+		}
+	}
+
+	// CentOS Stream kernels have no _<minor> after the el<major>, AlmaLinux Kitten's neither.
+	foreach (['9', '10'] as $major) {
+		$types[] = [$linux, "Linux %.el$major.", 'CentOS Stream / Alma Kitten', $major];
+	}
+
+	foreach (['8', '9', '10'] as $major) {
+		$types[] = [$linux, "Linux %.el{$major}uek", 'Oracle Linux (UEK)', $major];
+		$types[] = [$linux, "Linux %.el$major%ciq", 'Rocky Linux from CIQ', $major];
+	}
+
+	foreach (['43', '44', '45', '46'] as $release) {
+		$types[] = [$linux, "Linux %.fc$release.", 'Fedora', $release];
+	}
+
+	// The kernel series of each release, then the HWE kernels, which name their release.
+	foreach (['5.4.0' => '20.04 LTS', '5.15.0' => '22.04 LTS', '6.8.0' => '24.04 LTS', '6.17.0' => '25.10', '7.0.0' => '26.04 LTS'] as $kernel => $release) {
+		$types[] = [$linux, "Linux % $kernel-%-Ubuntu ", 'Ubuntu', $release];
+	}
+
+	foreach (['20.04', '22.04', '24.04', '26.04'] as $release) {
+		$types[] = [$linux, "Linux %~$release.%-Ubuntu ", 'Ubuntu', "$release LTS"];
+	}
+
+	array_push($types,
+		[$linux, 'Linux %Debian 5.10.', 'Debian', '11'],
+		[$linux, 'Linux %Debian 6.1.', 'Debian', '12'],
+		[$linux, 'Linux %Debian 6.12.', 'Debian', '13'],
+		[$linux, 'Linux %Debian 6.19.', 'Debian', '14 testing'],
+		// Debian 12 can run the 6.12 kernel too.
+		[$linux, 'Linux %~bpo12', 'Debian', '12'],
+		[$linux, 'Linux %~deb12', 'Debian', '12'],
+		[$linux, 'Linux %+deb12', 'Debian', '12'],
+		[$linux, 'Linux %+deb13', 'Debian', '13'],
+		[$linux, 'Linux %+deb14', 'Debian', '14 testing'],
+		[$linux, 'Linux % 4.12.14-122.', 'SUSE Linux Enterprise', '12 SP5']
+	);
+
+	// The SUSE Linux Enterprise kernels carry their code stream, which openSUSE Leap shares.
+	foreach (['150400' => '15 SP4', '150500' => '15 SP5', '150600' => '15 SP6', '150700' => '15 SP7', '160000' => '16.0', '160100' => '16.1'] as $code => $release) {
+		$types[] = [$linux, "Linux %-$code.", 'SLES / openSUSE Leap', $release];
+	}
+
+	foreach (['13', '14', '15'] as $release) {
+		$types[] = ['.1.3', "FreeBSD % $release.", 'FreeBSD', $release];
+	}
+
+	array_push($types,
+		['.1.3', 'OpenBSD ', 'OpenBSD', 'other'],
+		['.1.3', 'NetBSD ', 'NetBSD', 'other'],
+		['.1.3', 'DragonFly ', 'DragonFly BSD', 'other'],
+		['.1.3', 'Darwin % 24.', 'macOS', '15'],
+		['.1.3', 'Darwin % 25.', 'macOS', '26'],
+		['.1.3', 'Darwin % 26.', 'macOS', '27'],
+		['.1.3', 'SunOS % 5.10 ', 'Oracle Solaris', '10'],
+		['.1.3', 'SunOS % 5.11 11.3', 'Oracle Solaris', '11.3'],
+		['.1.3', 'SunOS % 5.11 11.4', 'Oracle Solaris', '11.4'],
+		['.1.3', 'SunOS % 5.11 illumos', 'illumos', 'other'],
+		['.1.3', 'SunOS % 5.11 omnios', 'OmniOS', 'other'],
+		['.1.3', 'SunOS % 5.11 joyent', 'SmartOS', 'other'],
+		// Net-SNMP on AIX: release and version of uname
+		['.1.3.6.1.4.1.8072.3.2.15', 'AIX % 2 7 ', 'AIX', '7.2'],
+		['.1.3.6.1.4.1.8072.3.2.15', 'AIX % 3 7 ', 'AIX', '7.3'],
+		['.1.3.6.1.4.1.6876', 'VMware ESXi 8.', 'VMware ESXi', '8'],
+		['.1.3.6.1.4.1.6876', 'VMware ESXi 9.', 'VMware ESXi', '9']
+	);
+
+	// '[os=<ID> <VERSION_ID>]' from /etc/os-release, see examples/hmib-sysdescr.sh
+	$os_release = [];
+
+	foreach (['rhel' => 'Red Hat Enterprise Linux', 'rocky' => 'Rocky Linux', 'rlc' => 'Rocky Linux from CIQ', 'almalinux' => 'AlmaLinux', 'ol' => 'Oracle Linux'] as $id => $name) {
+		foreach (['8', '9', '10'] as $major) {
+			$os_release[] = ["$id $major.", $name, $major];
+		}
+	}
+
+	array_push($os_release,
+		['rhel 7.', 'Red Hat Enterprise Linux', '7'],
+		['almalinux-kitten ', 'AlmaLinux Kitten', '10'],
+		['centos 7', 'CentOS', '7'],
+		['centos-stream 9]', 'CentOS Stream', '9'],
+		['centos-stream 10]', 'CentOS Stream', '10']
+	);
+
+	foreach (['43', '44', '45', '46'] as $release) {
+		$os_release[] = ["fedora $release]", 'Fedora', $release];
+	}
+
+	foreach (['20.04' => '20.04 LTS', '22.04' => '22.04 LTS', '24.04' => '24.04 LTS', '25.10' => '25.10', '26.04' => '26.04 LTS', '26.10' => '26.10'] as $version_id => $release) {
+		$os_release[] = ["ubuntu $version_id]", 'Ubuntu', $release];
+	}
+
+	foreach (['11', '12', '13'] as $release) {
+		$os_release[] = ["debian $release]", 'Debian', $release];
+	}
+
+	$os_release[] = ['debian forky]', 'Debian', '14 testing'];
+
+	foreach (['sles' => 'SUSE Linux Enterprise Server', 'sles-sap' => 'SLES for SAP Applications'] as $id => $name) {
+		foreach (['12.5' => '12 SP5', '15.4' => '15 SP4', '15.5' => '15 SP5', '15.6' => '15 SP6', '15.7' => '15 SP7', '16.0' => '16.0', '16.1' => '16.1'] as $version_id => $release) {
+			$os_release[] = ["$id $version_id]", $name, $release];
+		}
+	}
+
+	foreach (['15.5', '15.6', '16.0', '16.1'] as $release) {
+		$os_release[] = ["opensuse-leap $release]", 'openSUSE Leap', $release];
+	}
+
+	array_push($os_release,
+		['opensuse-tumbleweed ', 'openSUSE Tumbleweed', 'rolling'],
+		['opensuse-slowroll ', 'openSUSE Slowroll', 'rolling'],
+		['sle-micro 5.', 'SLE Micro', '5'],
+		['sl-micro 6.', 'SUSE Linux Micro', '6'],
+		['amzn 2]', 'Amazon Linux', '2'],
+		['amzn 2023]', 'Amazon Linux', '2023']
+	);
+
+	foreach ($os_release as [$tag, $name, $release]) {
+		$types[] = ['.1.3', "[os=$tag", $name, $release];
+	}
+
+	// Appliances on the systems above keep their type.
+	array_push($types,
+		['.1.3', 'pfSense%FreeBSD', 'pfSense', 'pfSense'],
+		['.1.3', 'TrueNAS%', 'TrueNAS', 'TrueNAS'],
+		[$linux, 'Linux%ndlp', 'McAfee Network DLP', 'DLP']
+	);
+
+	return $types;
+}
+
+/**
+ * Adds the current operating systems to the OS types (see hmib_os_types()).
+ * The collector gives each Device the last type, in id order, that matches it,
+ * so the rows are appended after the existing types, each one after the more
+ * generic rows it refines. Rows whose sysObjectID and sysDescrMatch already
+ * exist are kept, and moved after the new rows that must come before them,
+ * with the Devices and watch rules of their type. Also renames the stock
+ * 'Windows Version 6.3' type, which matches Windows Server 2012 R2, not 2016,
+ * unless an administrator has renamed it. Called from hmib_setup_table() and
+ * once on upgrade from a version before 4.1.0.
+ *
+ * @return void
+ */
+function hmib_os_types_setup(): void {
+	$types = hmib_os_types();
 
 	db_execute_prepared('INSERT IGNORE INTO `plugin_hmib_hrSystemTypes` (sysObjectID, sysDescrMatch, name, version) VALUES ' .
 		implode(', ', array_fill(0, cacti_sizeof($types), '(?, ?, ?, ?)')),

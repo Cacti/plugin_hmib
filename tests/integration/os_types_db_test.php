@@ -86,9 +86,10 @@ it('keeps the OS types an install had that are the same as new ones after the mo
 
 	hmib_os_types_setup();
 
-	expect(hmib_test_os_type_name($windows . '.1', 'Software: Windows Version 6.3 (Build 26100 Multiprocessor Free)'))->toBe('Win 11 desktops');
-	expect(hmib_test_os_type_name($windows . '.2', 'Software: Windows Version 6.3 (Build 26100 Multiprocessor Free)'))->toBe('Windows 2025 Server');
-	expect(hmib_test_os_type_name($linux, 'Linux ora01 5.15.0-200.131.27.el8uek.x86_64'))->toBe('Oracle Linux');
+	// builds without a type of their own, which only the generic types match
+	expect(hmib_test_os_type_name($windows . '.1', 'Software: Windows Version 6.3 (Build 26400 Multiprocessor Free)'))->toBe('Win 11 desktops');
+	expect(hmib_test_os_type_name($windows . '.2', 'Software: Windows Version 6.3 (Build 26100 Multiprocessor Free)'))->toBe('Windows Server');
+	expect(hmib_test_os_type_name($linux, 'Linux ora01 4.14.35-2047.543.3.el7uek.x86_64'))->toBe('Oracle Linux');
 	expect(hmib_test_os_type_name($linux, 'Linux ip-10-0-0-2 6.1.72-96.166.amzn2023.x86_64'))->toBe('Amazon Linux 2023');
 	expect(hmib_test_os_type_name($linux, 'Linux ip-10-0-0-1 5.10.205-195.807.amzn2.x86_64'))->toBe('Amazon Linux 2');
 
