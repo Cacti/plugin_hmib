@@ -65,6 +65,12 @@ it('drops the parts of a multi-column sort the list does not show', function () 
 	expect(hmib_test_host_type_order())->toBe('ORDER BY `version` DESC, `sysDescrMatch` ASC');
 });
 
+it('falls back to the name when the kept sort has only a column the list does not show', function () {
+	$_SESSION['sort_data'][get_order_string_page(false)] = array('nosuchcolumn' => 'DESC');
+
+	expect(hmib_test_host_type_order())->toBe('ORDER BY `name` ASC');
+});
+
 it('sorts on the single column when there is no multi-column sort', function () {
 	expect(hmib_test_host_type_order())->toBe('ORDER BY `name` ASC');
 });

@@ -103,3 +103,14 @@ it('does not use array_find()/array_any()/array_all() (PHP 8.4)', function () us
 		);
 	}
 });
+
+// Before 1.2.32 Cacti's __() turns %% into % before sprintf(), so such a string with arguments is a fatal error there.
+it('passes a percent sign to __() as part of an argument (Cacti 1.2.29)', function () use ($files) {
+	foreach ($files as $relativeFile) {
+		$contents = plugin_test_read_source_file($relativeFile);
+
+		expect(preg_match("/\\b__(esc)?\(\s*'(?:[^'\\\\]|\\\\.)*%%(?:[^'\\\\]|\\\\.)*'\s*,(?!\s*'hmib'\s*\))/", $contents))->toBe(0,
+			"{$relativeFile} has a %% in a translated string with arguments, which Cacti 1.2.29 cannot format"
+		);
+	}
+});

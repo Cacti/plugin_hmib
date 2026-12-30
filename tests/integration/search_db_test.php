@@ -23,7 +23,7 @@ const HMIB_SEARCH_TEST_TABLES = array('host', 'sites', 'settings', 'plugin_hmib_
 /** The tables of each list, as its page joins them. */
 const HMIB_SEARCH_TEST_FROM = array(
 	'devices'         => 'plugin_hmib_hrSystem AS hrs INNER JOIN host ON host.id = hrs.host_id',
-	'storage'         => 'plugin_hmib_hrStorage AS hrsto INNER JOIN host ON host.id = hrsto.host_id INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = host.id LEFT JOIN plugin_hmib_hrFS AS hrfs ON hrfs.host_id = hrsto.host_id LEFT JOIN plugin_hmib_types AS fst ON fst.id = hrfs.type',
+	'storage'         => 'plugin_hmib_hrStorage AS hrsto INNER JOIN host ON host.id = hrsto.host_id INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = host.id LEFT JOIN plugin_hmib_hrFS AS hrfs ON hrfs.host_id = hrsto.host_id AND hrfs.storageIndex = hrsto.`index` LEFT JOIN plugin_hmib_types AS fst ON fst.id = hrfs.type',
 	'hardware'        => 'plugin_hmib_hrDevices AS hrd INNER JOIN host ON host.id = hrd.host_id INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = host.id',
 	'running'         => 'plugin_hmib_hrSWRun AS hrswr INNER JOIN host ON host.id = hrswr.host_id INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = host.id',
 	'history'         => 'plugin_hmib_hrSWRun_last_seen AS hrswls INNER JOIN host ON host.id = hrswls.host_id INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = host.id',

@@ -3693,7 +3693,7 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 
 			// How full the process table is: a Device that cannot start a process is slow, or worse.
 			if ($up && $max > 0) {
-				$kv(__('Process Table', 'hmib'), __('%s of %s (%s%%)', number_format_i18n((int) $system['processes'], 0), number_format_i18n($max, 0), number_format_i18n(100 * (int) $system['processes'] / $max, 1), 'hmib'));
+				$kv(__('Process Table', 'hmib'), __('%s of %s (%s)', number_format_i18n((int) $system['processes'], 0), number_format_i18n($max, 0), number_format_i18n(100 * (int) $system['processes'] / $max, 1) . '%', 'hmib'));
 			} else {
 				$kv(__('Maximum Processes', 'hmib'), $max > 0 ? number_format_i18n($max, 0) : __('Unlimited', 'hmib'));
 			}

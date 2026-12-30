@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-30 02:22+0000\n"
+"POT-Creation-Date: 2026-12-30 02:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1113,7 +1113,7 @@ msgstr ""
 
 #: hmib.php
 #, php-format
-msgid "%s of %s (%s%%)"
+msgid "%s of %s (%s)"
 msgstr ""
 
 #: hmib.php
@@ -1669,7 +1669,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Growth over %d%% in %s"
+msgid "Growth over %s in %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1684,12 +1684,12 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Up %d%% in %s"
+msgid "Up %s in %s"
 msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "%d%% above baseline for %s"
+msgid "%s above baseline for %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1805,7 +1805,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Learning, %d%% done"
+msgid "Learning, %s done"
 msgstr ""
 
 #: hmib_watch.php
@@ -2333,17 +2333,17 @@ msgstr ""
 
 #: includes/alarms.php
 #, php-format
-msgid "warning %.1f%%"
+msgid "warning %s"
 msgstr ""
 
 #: includes/alarms.php
 #, php-format
-msgid "critical %.1f%%"
+msgid "critical %s"
 msgstr ""
 
 #: includes/alarms.php
 #, php-format
-msgid "%s at %.1f%% on %s (%s)"
+msgid "%s at %s on %s (%s)"
 msgstr ""
 
 #: includes/alarms.php
@@ -2381,17 +2381,17 @@ msgstr ""
 
 #: includes/baseline.php includes/watch.php
 #, php-format
-msgid "memory of %s changed by %s%% in %s, from %s MB to %s MB"
+msgid "memory of %s changed by %s in %s, from %s MB to %s MB"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% below its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s below its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% above its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s above its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
