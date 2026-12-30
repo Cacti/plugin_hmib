@@ -423,7 +423,11 @@ function hmib_search_request(string $view, string $session, ?bool $paged = null)
 		}
 	}
 
-	$query ??= hmib_search_default($view);
+	if ($query === null) {
+		$query = hmib_search_default($view);
+
+		$_SESSION['sess_hmib_saved_' . $view] = (int) read_user_setting('hmib_default_search_' . $view, 0);
+	}
 
 	if (is_array($stored) && $stored[1] !== $query && !($paged ?? isset_request_var('page'))) {
 		set_request_var('page', '1');

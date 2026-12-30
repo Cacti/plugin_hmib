@@ -30,7 +30,6 @@ var hmibSearch = (function() {
 
 	// A web server refuses a longer address, 8190 bytes by default.
 	var MAX_QUERY = 6000;
-	var INVERSE   = {'=': '!=', '!=': '=', '>': '<=', '>=': '<', '<': '>=', '<=': '>'};
 
 	var config, rows;
 
@@ -41,23 +40,12 @@ var hmibSearch = (function() {
 		return {join: connector === 'OR' ? 'OR' : 'AND', negative: connector === 'NOT', field: field, operator: config.fields[field].operators[0], value: ''};
 	}
 
-	/*
-	 * The rows to edit; a negated comparison is shown as its opposite. "No change
-	 * since" is not "a change before", so one on related rows becomes a group.
-	 */
+	/* The rows to edit, as they are in the filter document. */
 	function editable(conditions) {
 		return $.map(conditions, function(row) {
-			if (row.rows) {
-				return {join: row.join || 'AND', negative: !!row.negative, rows: editable(row.rows)};
-			}
+			var copy = {join: row.join || 'AND', negative: !!row.negative};
 
-			var opposite = row.negative && INVERSE[row.operator];
-
-			if (opposite && config.fields[row.field].related && row.operator !== '=' && row.operator !== '!=') {
-				return {join: row.join || 'AND', negative: true, rows: editable([$.extend({}, row, {join: 'AND', negative: false})])};
-			}
-
-			return {join: row.join || 'AND', negative: !!row.negative && !opposite, field: row.field, operator: opposite || row.operator, value: String(row.value)};
+			return row.rows ? $.extend(copy, {rows: editable(row.rows)}) : $.extend(copy, {field: row.field, operator: row.operator, value: String(row.value)});
 		});
 	}
 
@@ -90,14 +78,19 @@ var hmibSearch = (function() {
 		});
 	}
 
+	function operatorLabel(operator, negative) {
+		return config.labels.operators[(negative ? 'NOT ' : '') + operator] || config.labels.not + ' ' + operator;
+	}
+
+	/* A comparison has an opposite to choose, so its negation is only offered to a search that has it. */
 	function operatorOptions(row) {
 		var options = [];
 
 		$.each(config.fields[row.field].operators, function(index, operator) {
-			options.push([operator, config.labels.operators[operator]]);
+			options.push([operator, operatorLabel(operator, false)]);
 
-			if (!INVERSE[operator]) {
-				options.push(['NOT ' + operator, config.labels.operators['NOT ' + operator]]);
+			if (config.labels.operators['NOT ' + operator] || (row.negative && row.operator === operator)) {
+				options.push(['NOT ' + operator, operatorLabel(operator, true)]);
 			}
 		});
 
@@ -288,7 +281,7 @@ var hmibSearch = (function() {
 				return option[0] === row.value;
 			})[0];
 
-			return join + field.label + ' ' + config.labels.operators[(row.negative ? 'NOT ' : '') + row.operator] + ' ' + (named ? named[1] : '"' + row.value + '"');
+			return join + field.label + ' ' + operatorLabel(row.operator, row.negative) + ' ' + (named ? named[1] : '"' + row.value + '"');
 		}).join(' ');
 	}
 

@@ -290,16 +290,31 @@ it('says so when a search could not be saved', function () {
 	expect(hmib_search_default('devices'))->toBe('');
 });
 
-it('saves nothing while another request is saving', function () {
-	hmib_test_mock_db('db_fetch_cell', "GET_LOCK(CONCAT('hmib_search_'", '0');
+it('leaves the one search there is when saving over it fails', function () {
+	$web = hmib_search_document(array(array('device', 'contains', 'web')));
 
-	expect(hmib_search_store('devices', 'x', '', false, false))->toContain('could not be saved');
-	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_searches')->fetchColumn())->toBe(0);
+	expect(hmib_search_store('devices', 'x', '', false, false))->toBe('');
+	// Nothing is looked up before, so a failed read cannot add a second one.
+	hmib_test_mock_db('db_fetch_cell_prepared', 'plugin_hmib_searches', false);
+	expect(hmib_search_store('devices', 'x', $web, false, false))->toBe('');
+	expect(hmib_test_sql('SELECT query FROM plugin_hmib_searches')->fetchAll(PDO::FETCH_COLUMN))->toBe(array($web));
+
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO plugin_hmib_searches', false);
+	expect(hmib_search_store('devices', 'x', '', false, true))->toContain('could not be saved');
+	expect(hmib_test_sql('SELECT query FROM plugin_hmib_searches')->fetchAll(PDO::FETCH_COLUMN))->toBe(array($web));
 });
 
-it('lets go of its lock after a save', function () {
-	expect(hmib_search_store('devices', 'x', '', false, false))->toBe('');
-	expect(db_fetch_cell("SELECT IS_FREE_LOCK(CONCAT('hmib_search_', DATABASE()))"))->toEqual(1);
+it('gives a table of before the unique key one search for each name, the newest', function () {
+	hmib_test_sql('ALTER TABLE plugin_hmib_searches DROP INDEX name, ADD INDEX user_view (user_id, view)');
+	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, user_id, view, name, query, is_global) VALUES
+		(81, 5, 'devices', 'x', 'old', ''), (82, 5, 'devices', 'x', 'new', ''), (83, 6, 'devices', 'x', 'other user', ''), (84, 5, 'running', 'x', 'other list', ''),
+		(85, 5, 'devices', 'x', 'old', 'on'), (86, 6, 'devices', 'x', 'new', 'on')");
+
+	hmib_searches_setup();
+	hmib_searches_setup();
+
+	expect(hmib_test_sql('SELECT id FROM plugin_hmib_searches ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toEqual(array(82, 83, 84, 86));
+	expect(fn () => hmib_test_sql("INSERT INTO plugin_hmib_searches (user_id, view, name, query, is_global) VALUES (0, 'devices', 'x', '', 'on')"))->toThrow(PDOException::class);
 });
 
 it('passes over a default that is no longer valid', function () {

@@ -266,7 +266,7 @@ it('starts another search of the Process Events on the first page', function () 
 it('keeps the saved search that was chosen among those that are alike', function () {
 	$query = hmib_e2e_query(array(array('device', '=', 'beta-host')));
 
-	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, user_id, view, name, query, is_global) VALUES (71, 1, 'devices', 'A', ?, 'on'), (72, 1, 'devices', 'B', ?, 'on')", array($query, $query));
+	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, user_id, view, name, query, is_global) VALUES (71, 0, 'devices', 'A', ?, 'on'), (72, 0, 'devices', 'B', ?, 'on')", array($query, $query));
 
 	$chosen = fn (string $extra) => preg_match("/<option value='(\\d+)' selected>[AB]</", hmib_e2e_find('devices', array(array('device', '=', 'beta-host')), $extra)['body'], $match) ? $match[1] : '';
 
@@ -277,4 +277,10 @@ it('keeps the saved search that was chosen among those that are alike', function
 	// The search that is just saved is the chosen one.
 	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib.php?action=devices&header=false', array('action' => 'search_save', 'view' => 'devices', 'name' => 'A', 'query' => $query, 'global' => 'on', 'default' => ''), 'admin');
 	expect($chosen(''))->toBe('71');
+
+	// Clear goes to the default search, and so chooses it.
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib.php?action=devices&header=false', array('action' => 'search_save', 'view' => 'devices', 'name' => 'B', 'query' => $query, 'global' => 'on', 'default' => 'on'), 'admin');
+	expect($chosen('&saved=71'))->toBe('71');
+	hmib_e2e_find('devices', null, '&clear=true');
+	expect($chosen(''))->toBe('72');
 });
