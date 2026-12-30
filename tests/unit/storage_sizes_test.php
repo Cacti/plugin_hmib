@@ -85,6 +85,7 @@ function hmib_storage_sizes_db(): PDO {
 		array(40, 'D:', 51, 4096, 2621440, 1310720),
 		// a mounted ISO, always full, is not a volume either
 		array(41, '/media/cdrom', 38, 2048, 300000, 300000),
+		array(42, 'E:', 17, 2048, 300000, 300000),
 	);
 
 	$insert = $pdo->prepare('INSERT INTO plugin_hmib_hrStorage VALUES (1, ?, ?, ?, ?, ?, ?)');
@@ -168,11 +169,12 @@ it('counts only the volumes on the Fleet Storage card, not RAM, swap, buffers or
 	expect(hmib_summary_card_body('storage', 301))->toContain('<th>Volumes</th><td>3</td>');
 });
 
-it('takes the same rows for a volume in SQL as hmib_storage_candidates()', function () {
+it('counts removable, flash and network disks on the Fleet card, and raises no alarm on them', function () {
 	$rows = array_map(fn (int $type): array => array('type' => $type, 'description' => 'v' . $type, 'size' => 1), range(0, 60));
 	$php  = array_map(fn (array $row): int => $row['type'], hmib_storage_candidates($rows, null));
 
-	expect(hmib_storage_volume_sql('type'))->toBe('type IN (' . implode(', ', $php) . ')');
+	expect(hmib_storage_volume_sql('type'))->toBe('type IN (' . implode(', ', array_merge(array(15, 19, 20), $php)) . ')');
+	expect(array_intersect(array(15, 17, 18, 19, 20), $php))->toBe(array());
 	expect($php)->toContain(14)->toContain(51)->not->toContain(12)->not->toContain(13)->not->toContain(11)->not->toContain(38)->not->toContain(39);
 });
 

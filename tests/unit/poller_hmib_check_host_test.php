@@ -220,14 +220,19 @@ it('treats a missing last run or frequency as not due unless the run is forced',
 	expect(runCollector(100.0, 90.0, 60))->toBeTrue();
 });
 
-it('adds the performance interval to the time seen total when the performance collector ran', function () {
+it('adds the performance interval to the time seen total when the performance collector ran, but not the first time', function (bool $ran_before, int $added) {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
+
+	if ($ran_before) {
+		hmib_test_just_attempted('hrSWRunPerf');
+		$GLOBALS['start'] += 300;
+	}
 
 	checkHost(5);
 
 	expect($GLOBALS['__collected'])->toContain('hrSWRunPerf');
-	expect(hmib_test_last_seen_call()['params'])->toBe(array(300, '5', hmib_test_batch_prefix()));
-});
+	expect(hmib_test_last_seen_call()['params'])->toBe(array($added, '5', hmib_test_batch_prefix()));
+})->with(array('ran before' => array(true, 300), 'new, or was down' => array(false, 0)));
 
 it('refreshes the time seen of every process on a Poll Now without adding use time, poll after poll', function () {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
@@ -386,6 +391,9 @@ it('records no process events when the running-process collection failed or was 
 it('collects at the frequency of the Device OS type, and adds that interval to the time seen', function () {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRunPerf_freq' => '300'));
 	hmib_test_mock_db('db_fetch_row_prepared', 'plugin_hmib_hrSystemTypes', array('hrDevices_freq' => '-1', 'hrSWRunPerf_freq' => '3600', 'hrStorage_freq' => '60'));
+
+	hmib_test_just_attempted('hrSWRunPerf');
+	$GLOBALS['start'] += 3600;
 
 	checkHost(5);
 

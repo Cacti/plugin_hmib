@@ -37,6 +37,12 @@ const HMIB_STORAGE_IGNORE_DEFAULT = '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmp
  */
 const HMIB_STORAGE_VOLUME_TYPES = [14, 29, 30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51];
 
+/*
+ * What the Fleet Dashboard's Storage card counts: those volumes, and removable
+ * disks (15), flash memory (19) and network disks (20), which raise no storage alarm.
+ */
+const HMIB_FLEET_VOLUME_TYPES = [15, 19, 20, ...HMIB_STORAGE_VOLUME_TYPES];
+
 // hrMemorySize is an Integer32 of KB: an agent with more RAM answers this cap, not its size.
 const HMIB_HRMEMORYSIZE_CAP_KB = 2147483647;
 
@@ -44,15 +50,16 @@ const HMIB_HRMEMORYSIZE_CAP_KB = 2147483647;
  * The configured warning and critical percentages of one metric.
  *
  * @param string $metric One of 'cpu', 'memory' or 'storage'.
+ * @param bool   $force  Whether to read the stored settings, not core's cache of them.
  *
  * @return array{warning: float, critical: float} The levels: 70 and 90 when never
  *                                                saved, 0 (off) when saved blank.
  */
-function hmib_threshold_levels(string $metric): array {
+function hmib_threshold_levels(string $metric, bool $force = false): array {
 	$levels = ['warning' => 70.0, 'critical' => 90.0];
 
 	foreach ($levels as $level => $default) {
-		$value = read_config_option('hmib_alert_' . $metric . '_' . $level);
+		$value = read_config_option('hmib_alert_' . $metric . '_' . $level, $force);
 
 		// never saved gives null, false or the settings default; '' was saved blank
 		if ($value === '') {
@@ -178,15 +185,15 @@ function hmib_storage_candidates(array $rows, ?string $ignore): array {
 }
 
 /**
- * The SQL condition that a storage row is a volume, the rule of
- * hmib_storage_candidates() without its size and ignore pattern.
+ * The SQL condition that a storage row is a volume the Fleet Dashboard counts
+ * (HMIB_FLEET_VOLUME_TYPES).
  *
  * @param string $column The trusted SQL of the row's type column, such as 'hrsto.type'.
  *
  * @return string The condition, of integers only.
  */
 function hmib_storage_volume_sql(string $column): string {
-	return $column . ' IN (' . implode(', ', array_map('intval', HMIB_STORAGE_VOLUME_TYPES)) . ')';
+	return $column . ' IN (' . implode(', ', array_map('intval', HMIB_FLEET_VOLUME_TYPES)) . ')';
 }
 
 /**

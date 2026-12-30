@@ -250,6 +250,11 @@ it('adds the performance interval to the stored time seen only when it was colle
 	};
 
 	$GLOBALS['__test_config'] = array_merge($zero, $due);
+	// no interval came before the first collection
+	checkHost(5);
+	expect((int) $total())->toBe(0);
+
+	hmib_test_sql("INSERT INTO plugin_hmib_collector_status (host_id, collector, status, last_attempt) VALUES (5, 'hrSWRunPerf', 'ok', FROM_UNIXTIME(999700))");
 	checkHost(5);
 	checkHost(5);
 

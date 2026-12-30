@@ -185,29 +185,24 @@ it('stores NULL as the memory use of a Device without a RAM row', function () {
 	expect($swap_size)->toEqual(100 * 1024.0);
 });
 
-it('stores NULL, and no swap, for an up Device walked this run that reported no RAM or swap rows', function () {
-	$GLOBALS['start'] = 1767000000.5;
-	$asked            = array();
+it('stores NULL, and no swap, for an up Device whose last walk, also one before this run, gave no RAM or swap rows', function () {
+	$asked = array();
 	hmib_test_mock_db('db_fetch_assoc_prepared', "cs.collector = 'hrStorage'", function ($sql, $params) use (&$asked) {
 		$asked = array($sql, $params);
 
 		return array(array('host_id' => '5'));
 	});
 
-	try {
-		[$host_id, $mem, $swap_size, $swap_used] = hmib_test_mem_summarise(array());
-	} finally {
-		unset($GLOBALS['start']);
-	}
+	[$host_id, $mem, $swap_size, $swap_used] = hmib_test_mem_summarise(array());
 
 	expect($host_id)->toBe(5);
 	expect($mem)->toBeNull();
 	expect($swap_size)->toBe(0);
 	expect($swap_used)->toBe(0.0);
 
-	// Only a successful walk of this run, of a Device that is up.
-	expect($asked[0])->toContain("cs.status IN ('ok', 'empty')")->toContain('hrs.host_status >= 2')->toContain('cs.last_attempt >= FROM_UNIXTIME(?)');
-	expect($asked[1])->toBe(array(1767000000, 5));
+	// Only a successful walk, of a Device that is up.
+	expect($asked[0])->toContain("cs.status IN ('ok', 'empty')")->toContain('hrs.host_status >= 2')->not->toContain('last_attempt');
+	expect($asked[1])->toBe(array(5));
 });
 
 it('writes no memory use for a Device that was not walked and has no rows', function () {

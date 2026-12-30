@@ -330,7 +330,7 @@ function hmib_summary_stats(int $ostype, array $sites = []): array {
  * Memoized fleet storage aggregates (per-volume used% distribution and total
  * capacity) for an OS type scope (-1 = all types, 0 = Unknown). Only the
  * volumes count: not the RAM, swap, buffers and cache an agent also lists in
- * hrStorage (see HMIB_STORAGE_VOLUME_TYPES).
+ * hrStorage (see HMIB_FLEET_VOLUME_TYPES).
  *
  * @param int   $ostype The host_type to scope to; -1 for all types.
  * @param int[] $sites  The Cacti sites to scope to; empty for all.

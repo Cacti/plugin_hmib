@@ -493,10 +493,10 @@ if (!function_exists('test_set_current_page')) {
 }
 
 if (!function_exists('read_config_option')) {
-	// Like core's CLI, a value in $config['config_options_array'] wins.
+	// Like core's CLI, a value in $config['config_options_array'] wins, unless $force.
 	function read_config_option($name, $force = false) {
 		// Like core, null for a setting never saved, which differs from one saved blank.
-		return $GLOBALS['config']['config_options_array'][$name] ?? $GLOBALS['__test_config'][$name] ?? null;
+		return ($force ? null : $GLOBALS['config']['config_options_array'][$name] ?? null) ?? $GLOBALS['__test_config'][$name] ?? null;
 	}
 }
 

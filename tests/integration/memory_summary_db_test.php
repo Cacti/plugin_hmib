@@ -20,6 +20,7 @@ const HMIB_MEMORY_TEST_TABLES = array(
 	'plugin_hmib_hrSystemTypes',
 	'plugin_hmib_hrStorage',
 	'plugin_hmib_hrProcessor',
+	'plugin_hmib_collector_status',
 );
 
 beforeAll(function () {
@@ -176,4 +177,39 @@ it('lets an upgraded memUsed column be NULL and keeps the values stored', functi
 	} finally {
 		hmib_test_sql('ALTER TABLE plugin_hmib_hrSystem MODIFY `memUsed` FLOAT NULL default NULL');
 	}
+});
+
+it('keeps the size of the RAM row when hrMemorySize is at its cap', function () {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'Linux', '.1.3.6');
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET hrMemorySize = 2147483647 WHERE host_id = 9001');
+	// 3 TiB of RAM, in units of 4 KB
+	hmib_test_sql("INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, allocationUnits, size, used) VALUES (9001, 1, 12, 'Physical memory', 4096, 805306368, 402653184)");
+
+	ob_start();
+	hmib_update_summaries();
+	ob_end_clean();
+
+	$system = hmib_test_sql('SELECT memSize, memUsed FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetch();
+
+	expect((float) $system['memSize'])->toEqual(805306368 * 4096);
+	expect((float) $system['memUsed'])->toEqual(50);
+});
+
+it('clears the memory and swap of a Device whose walk before this run gave no such rows', function () {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'Linux', '.1.3.6');
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET memUsed = 40, swapSize = 1024, swapUsed = 30 WHERE host_id = 9001');
+	hmib_test_sql("INSERT INTO plugin_hmib_collector_status (host_id, collector, status, last_attempt) VALUES (9001, 'hrStorage', 'ok', NOW() - INTERVAL 1 MINUTE)");
+
+	$saved            = $GLOBALS['start'] ?? null;
+	$GLOBALS['start'] = microtime(true);
+
+	ob_start();
+	hmib_update_summaries();
+	ob_end_clean();
+
+	$GLOBALS['start'] = $saved;
+
+	expect(hmib_test_sql('SELECT memUsed, swapSize, swapUsed FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetch(PDO::FETCH_NUM))->toEqual(array(null, 0, 0));
 });

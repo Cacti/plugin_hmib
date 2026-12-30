@@ -369,9 +369,9 @@ function hmib_global_settings_update(): void {
 }
 
 /**
- * Warns, without changing them, about the warning levels just saved that are at
- * or above their critical level: the critical level is reached first, so such a
- * warning never fires. A blank or 0 level is off and is not compared. Called from
+ * Warns, without changing them, about the warning levels that are at or above
+ * their critical level once a save stored either of them: the critical level is
+ * reached first, so such a warning never fires. A blank or 0 level is off and is not compared. Called from
  * hmib_global_settings_update(), so only when the Host MIB settings are saved.
  *
  * @return void
@@ -384,24 +384,15 @@ function hmib_warn_level_order(): void {
 	];
 
 	foreach ($metrics as $metric => $label) {
-		$warning  = 'hmib_alert_' . $metric . '_warning';
-		$critical = 'hmib_alert_' . $metric . '_critical';
-
-		if (!isset_request_var($warning) || !isset_request_var($critical)) {
+		if (!isset_request_var('hmib_alert_' . $metric . '_warning') && !isset_request_var('hmib_alert_' . $metric . '_critical')) {
 			continue;
 		}
 
-		$levels = [get_nfilter_request_var($warning), get_nfilter_request_var($critical)];
+		// As stored: core saves each setting on its own, and keeps the old value of one it refuses.
+		$levels = hmib_threshold_levels($metric, true);
 
-		// What hmib_filter_level() refused was not saved.
-		foreach ($levels as $level) {
-			if (!is_string($level) || hmib_filter_level($level) === false || !is_numeric($level) || (float) $level <= 0) {
-				continue 2;
-			}
-		}
-
-		if ((float) $levels[0] >= (float) $levels[1]) {
-			raise_message('hmib_alert_' . $metric . '_levels', __('The %s Warning Level (%s) is not below its Critical Level (%s), so it never raises a warning. Set it lower than the Critical Level, or leave it blank to turn it off.', $label, $levels[0], $levels[1], 'hmib'), MESSAGE_LEVEL_WARN);
+		if ($levels['critical'] > 0 && $levels['warning'] >= $levels['critical']) {
+			raise_message('hmib_alert_' . $metric . '_levels', __('The %s Warning Level (%s) is not below its Critical Level (%s), so it never raises a warning. Set it lower than the Critical Level, or leave it blank to turn it off.', $label, $levels['warning'], $levels['critical'], 'hmib'), MESSAGE_LEVEL_WARN);
 		}
 	}
 }

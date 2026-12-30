@@ -1102,14 +1102,8 @@ function hmib_host_lock_renew(int $host_id): bool {
  * @param int $host_id The Device to update, or 0 for every Device.
  *
  * @return void
- *
- * @global float $start The run's start time: a Device whose storage walk began
- *                      then or later, without RAM or swap rows, gets an unknown
- *                      memory use. Without it, its last walk counts.
  */
 function hmib_update_summaries(int $host_id = 0): void {
-	global $start;
-
 	$host_where  = $host_id > 0 ? ' AND hrs.host_id = ?' : '';
 	$host_params = $host_id > 0 ? [$host_id] : [];
 
@@ -1174,7 +1168,10 @@ function hmib_update_summaries(int $host_id = 0): void {
 		$host_params);
 
 	// The agent's own RAM size beats the largest RAM row: bsnmpd also lists kernel memory zones as RAM.
-	db_execute_prepared('UPDATE plugin_hmib_hrSystem SET memSize = hrMemorySize * 1024 WHERE hrMemorySize > 0' . ($host_id > 0 ? ' AND host_id = ?' : ''), $host_params);
+	// At its cap it is not the RAM size, as in hmib_memory_used_percent().
+	db_execute_prepared('UPDATE plugin_hmib_hrSystem SET memSize = hrMemorySize * 1024
+		WHERE hrMemorySize > 0 AND hrMemorySize < ?' . ($host_id > 0 ? ' AND host_id = ?' : ''),
+		array_merge([HMIB_HRMEMORYSIZE_CAP_KB], $host_params));
 
 	$rows = db_fetch_assoc_prepared('SELECT host_id, type, description, size, used, allocationUnits
 		FROM plugin_hmib_hrStorage
@@ -1188,18 +1185,18 @@ function hmib_update_summaries(int $host_id = 0): void {
 		$storage[$row['host_id']][] = $row;
 	}
 
-	// A Device up and walked this run without RAM or swap rows has no known
-	// memory use: NULL, not the 0 or the value of an earlier walk. Down and
-	// disabled Devices are cleared below.
-	$since   = is_numeric($start ?? null) && $start > 0 ? ' AND cs.last_attempt >= FROM_UNIXTIME(?)' : '';
-	$walked  = !is_array($rows) ? false : db_fetch_assoc_prepared("SELECT cs.host_id
+	// A Device up whose last walk gave no RAM or swap rows has no known memory
+	// use: NULL, not the 0 or the value of an earlier walk. That walk may be
+	// from before this run, as a remote's is. Down and disabled Devices are
+	// cleared below.
+	$walked = !is_array($rows) ? false : db_fetch_assoc_prepared("SELECT cs.host_id
 		FROM plugin_hmib_collector_status AS cs
 		INNER JOIN plugin_hmib_hrSystem AS hrs
 		ON hrs.host_id = cs.host_id
 		WHERE cs.collector = 'hrStorage'
 		AND cs.status IN ('ok', 'empty')
-		AND hrs.host_status >= 2" . $since . $host_where,
-		array_merge($since !== '' ? [(int) $start] : [], $host_params));
+		AND hrs.host_status >= 2" . $host_where,
+		$host_params);
 
 	foreach (is_array($walked) ? $walked : [] as $row) {
 		$storage[$row['host_id']] ??= [];
@@ -1394,8 +1391,10 @@ function checkHost(int $host_id): bool {
 
 			// Each scheduled collection stands for one collection interval of
 			// use. A Poll Now is extra, so it only refreshes last_seen: counting
-			// the interval again would add use time for every click.
-			$perf_seconds = empty($manual) ? max(0, hmib_collector_frequency('hrSWRunPerf', $type_row)) : 0;
+			// the interval again would add use time for every click. Nor does the
+			// first one of a Device, or the first after it was down: no interval
+			// of use came before it.
+			$perf_seconds = empty($manual) && isset($attempts['hrSWRunPerf']) ? max(0, hmib_collector_frequency('hrSWRunPerf', $type_row)) : 0;
 		}
 
 		if ($due('hrSWInstalled')) {
