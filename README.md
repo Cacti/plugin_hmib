@@ -397,7 +397,7 @@ An install, and the upgrade from a version before 4.1.0, add OS types for the
 current operating systems, each after the more generic types it refines:
 
 * Windows: the role from the sysObjectID (workstation, server or domain
-  controller) and the release from the build: Windows 10 LTSB 2016 to 22H2,
+  controller) and the release from the build: Windows 10 1607 to 22H2,
   Windows 11 21H2 to 26H2, and Windows Server 2012 R2 to 2025 and 23H2.
 * Linux, from the kernel release that Net-SNMP reports in sysDescr: the
   RHEL family by major release (8, 9, 10), with CentOS Stream, Oracle Linux
@@ -407,7 +407,7 @@ current operating systems, each after the more generic types it refines:
 * FreeBSD 13 to 15, OpenBSD, NetBSD, DragonFly BSD, macOS 15 to 27, Oracle
   Solaris 10 to 11.4, illumos, OmniOS, SmartOS, AIX 7.2 and 7.3 with
   Net-SNMP, and VMware ESXi 8 and 9. pfSense, TrueNAS and McAfee Network DLP
-  keep their own type.
+  keep their own type, as does Proxmox VE with the tag below.
 
 RHEL, Rocky Linux, AlmaLinux and Oracle Linux with the Red Hat kernel run the
 same kernel, as do SLES and openSUSE Leap, so a kernel alone does not tell them

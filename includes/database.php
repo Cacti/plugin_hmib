@@ -512,7 +512,8 @@ function hmib_os_types(): array {
 		[$aix, 'IBM%AIX%07.03%', 'AIX', '7.3'],
 	];
 
-	foreach (['14393' => 'LTSB 2016', '17763' => 'LTSC 2019', '19044' => 'LTSC 2021', '19045' => '22H2'] as $build => $release) {
+	// The workstation sysObjectID does not tell an LTSB/LTSC edition from the release that shares its build.
+	foreach (['14393' => '1607', '17763' => '1809', '19044' => '21H2', '19045' => '22H2'] as $build => $release) {
 		$types[] = [$windows . '.1', "Windows Version 6.3 (Build $build ", 'Windows 10', $release];
 	}
 
@@ -554,7 +555,8 @@ function hmib_os_types(): array {
 		[$linux, 'Linux %Debian 6.1.', 'Debian', '12'],
 		[$linux, 'Linux %Debian 6.12.', 'Debian', '13'],
 		[$linux, 'Linux %Debian 6.19.', 'Debian', '14 testing'],
-		// Debian 12 can run the 6.12 kernel too.
+		// Debian 11 and 12 can run the kernel of a later release from backports or updates.
+		[$linux, 'Linux %~bpo11', 'Debian', '11'],
 		[$linux, 'Linux %~bpo12', 'Debian', '12'],
 		[$linux, 'Linux %~deb12', 'Debian', '12'],
 		[$linux, 'Linux %+deb12', 'Debian', '12'],
@@ -646,8 +648,9 @@ function hmib_os_types(): array {
 		$types[] = ['.1.3', "[os=$tag", $name, $release];
 	}
 
-	// Appliances on the systems above keep their type.
+	// Appliances on the systems above keep their type, also when they carry the tag of their base system.
 	array_push($types,
+		[$linux, 'Linux %-pve', 'Proxmox VE', 'PVE'],
 		['.1.3', 'pfSense%FreeBSD', 'pfSense', 'pfSense'],
 		['.1.3', 'TrueNAS%', 'TrueNAS', 'TrueNAS'],
 		[$linux, 'Linux%ndlp', 'McAfee Network DLP', 'DLP']
