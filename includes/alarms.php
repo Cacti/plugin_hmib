@@ -618,29 +618,25 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		};
 	}
 
-	$rows = db_fetch_assoc_prepared("SELECT id, alarm_id, host_id, transition, payload, attempts, UNIX_TIMESTAMP(created) AS created_ts
-		FROM plugin_hmib_alarm_outbox
-		WHERE state = 'pending' AND poller_id = ?
-		ORDER BY id
-		LIMIT 500", [$poller_id]);
+	// Read pending events and their notification settings together. A muted
+	// rule can be deleted as soon as its pending raises have been skipped.
+	$rows = db_fetch_assoc_prepared("SELECT o.*, w.notify, w.email
+		FROM (
+			SELECT id, alarm_id, host_id, transition, payload, attempts, UNIX_TIMESTAMP(created) AS created_ts
+			FROM plugin_hmib_alarm_outbox
+			WHERE state = 'pending' AND poller_id = ?
+			ORDER BY id
+			LIMIT 500
+		) AS o
+		LEFT JOIN plugin_hmib_alarms AS a ON a.id = o.alarm_id
+		LEFT JOIN plugin_hmib_watch AS w ON a.subject = w.id
+			AND a.kind IN ('process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline')
+		ORDER BY o.id", [$poller_id]);
 
 	if ($rows === false) {
 		return $counts;
 	}
 
-	$rules = cacti_sizeof($rows) ? db_fetch_assoc("SELECT a.id, w.notify, w.email
-		FROM plugin_hmib_watch AS w
-		INNER JOIN plugin_hmib_alarms AS a
-		ON a.subject = w.id
-		WHERE (w.notify = '' OR w.email != '')
-		AND a.kind IN ('process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline')") : [];
-
-	// unknown, so nothing is sent that should not be; the next run tries again
-	if (!is_array($rules)) {
-		return $counts;
-	}
-
-	$rules   = array_column($rules, null, 'id');
 	$enabled = api_plugin_is_enabled('alarmmanager');
 	$default = trim((string) read_config_option('hmib_alert_email'));
 	$no_mail = [];
@@ -682,15 +678,23 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 			$first = db_fetch_row_prepared("SELECT state, email FROM plugin_hmib_alarm_outbox
 				WHERE alarm_id = ? AND transition = 'updated' AND state IN ('delivered', 'emailed') AND id > ? AND id < ?
 				ORDER BY id
-				LIMIT 1", [$row['alarm_id'], $raised['id'], $row['id']]) ?: [];
+				LIMIT 1", [$row['alarm_id'], $raised['id'], $row['id']]);
+		}
+
+		// An empty result means no delivery. A failed read leaves the destination unknown.
+		if ($raised === false || $first === false) {
+			$waiting[$row['alarm_id']] = true;
+			$counts['retry']++;
+
+			continue;
 		}
 
 		// How the alarm was first sent, 'delivered' or 'emailed'; empty when it was not.
 		$channel = (string) ($first['state'] ?? '');
-		$quiet   = ($rules[$row['alarm_id']]['notify'] ?? 'on') === '';
+		$quiet   = ($row['notify'] ?? 'on') === '';
 
 		// An emailed episode stays with its addresses, also once its rule is deleted or has others.
-		$email = $channel === 'emailed' && ($first['email'] ?? '') !== '' ? $first['email'] : (($rules[$row['alarm_id']]['email'] ?? '') ?: $default);
+		$email = $channel === 'emailed' && ($first['email'] ?? '') !== '' ? $first['email'] : (($row['email'] ?? '') ?: $default);
 
 		// A recovery is sent only when the alarm was. Without its raise on record that is unknown, so it is sent.
 		if ($row['transition'] === 'recovered' && ($quiet || $raise !== '')) {
@@ -709,9 +713,14 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 			$state = 'pending';
 		} elseif ($by_email && isset($no_mail[$email])) {
 			// one failure a run for the same addresses: each can take the whole timeout of the mail server
-			$waiting[$row['alarm_id']] = true;
+			if (time() - (int) $row['created_ts'] < 86400) {
+				$waiting[$row['alarm_id']] = true;
 
-			continue;
+				continue;
+			}
+
+			$state = 'failed';
+			$error = $no_mail[$email];
 		} elseif (!$enabled && !$by_email) {
 			$state = 'skipped';
 			cacti_log('HMIB: Alarm Manager is not enabled, not sending ' . $label, false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
@@ -729,22 +738,22 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 			if ($status === 'accepted' || $status === 'already_accepted') {
 				$state = $by_email ? 'emailed' : 'delivered';
 			} else {
+				$error = mb_strcut((string) ($result['error'] ?? $status), 0, 255);
 
 				if ($by_email) {
-					$no_mail[$email] = true;
+					$no_mail[$email] = $error;
 				}
 
-				$error = mb_strcut((string) ($result['error'] ?? $status), 0, 255);
 				// Alarm Manager will never accept these, however often they are sent.
 				$permanent = in_array($error, ['invalid_event', 'event_identity_conflict', 'invalid_payload'], true);
 				$state     = $permanent || time() - (int) $row['created_ts'] >= 86400 ? 'failed' : 'pending';
-
-				if ($state === 'failed') {
-					cacti_log('HMIB: alarm delivery failed for ' . $label . ' after ' . $attempts . ' attempts: ' . $error, false, 'HMIB');
-				} else {
-					$waiting[$row['alarm_id']] = true;
-				}
 			}
+		}
+
+		if ($state === 'failed') {
+			cacti_log('HMIB: alarm delivery failed for ' . $label . ' after ' . $attempts . ' attempts: ' . $error, false, 'HMIB');
+		} elseif ($state === 'pending') {
+			$waiting[$row['alarm_id']] = true;
 		}
 
 		$counts[['pending' => 'retry', 'emailed' => 'delivered'][$state] ?? $state]++;

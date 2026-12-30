@@ -375,10 +375,24 @@ it('prunes only finished outbox rows, never alarms', function () {
 	expect($GLOBALS['__test_db_calls'][0]['params'])->toBe(array(30));
 });
 
-it('sends nothing while it cannot read which rules have notifications off', function () use ($no_maint) {
-	hmib_test_pending(array(hmib_test_dispatch_row(1)));
-	hmib_test_mock_db('db_fetch_assoc', 'w.notify', false);
+it('keeps the mute read with a pending event when the rule is no longer available', function () use ($no_maint) {
+	hmib_test_pending(array(hmib_test_dispatch_row(1, 'raised', array('notify' => ''))));
 
-	expect(array_sum(hmib_alarms_dispatch(1, fn () => array('status' => 'accepted'), $no_maint)))->toBe(0);
-	expect(hmib_test_outcomes())->toBe(array());
+	expect(hmib_alarms_dispatch(1, fn () => array('status' => 'accepted'), $no_maint)['skipped'])->toBe(1);
+	expect(hmib_test_outcomes())->toBe(array(array('skipped', 0, '', '', 1)));
 });
+
+it('holds an episode after a failed delivery history read and continues with other alarms', function (string $transition) use ($no_maint) {
+	hmib_test_pending(array(
+		hmib_test_dispatch_row(1, 'updated'),
+		hmib_test_dispatch_row(2, 'recovered', array('alarm_id' => 1)),
+		hmib_test_dispatch_row(3),
+	));
+	hmib_test_raise_state('skipped');
+	hmib_test_mock_db('db_fetch_row_prepared', "transition = '$transition'", false);
+
+	$result = hmib_alarms_dispatch(1, fn () => array('status' => 'accepted'), $no_maint);
+
+	expect($result['retry'])->toBe(1);
+	expect(hmib_test_outcomes())->toBe(array(array('delivered', 1, '', '', 3)));
+})->with(array('raised', 'updated'));

@@ -147,6 +147,33 @@ it('sends nothing for a rule with notifications off, except the recovery of an a
 	expect($sent)->toBe(array('hmib:9001:process_missing:1 updated', 'hmib:9001:process_missing:1 recovered'));
 });
 
+it('keeps pending watch events muted when deleting a rule but recovers an earlier delivery', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	$host = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+	$apply = fn (string $kind, string $severity) => hmib_alarm_apply($host, $kind, '1', $severity, array('summary' => 's'));
+	$send = fn () => hmib_alarms_dispatch(1, fn () => array('status' => 'accepted'), fn () => false);
+
+	$apply('process_missing', 'major');
+	$send();
+	hmib_test_sql("UPDATE plugin_hmib_watch SET notify = '' WHERE id = 1");
+	$apply('process_missing', 'critical');
+	$apply('memory_growth', 'major');
+	$apply('storage', 'major');
+	expect(hmib_watch_delete(hmib_test_sql('SELECT * FROM plugin_hmib_watch WHERE id = 1')->fetch(PDO::FETCH_ASSOC)))->toBeTrue();
+	$send();
+
+	$events = hmib_test_sql("SELECT CONCAT(a.kind, ':', o.transition, ':', o.state) FROM plugin_hmib_alarm_outbox AS o INNER JOIN plugin_hmib_alarms AS a ON a.id = o.alarm_id ORDER BY o.id")->fetchAll(PDO::FETCH_COLUMN);
+	expect($events)->toEqualCanonicalizing(array(
+		'process_missing:raised:delivered',
+		'process_missing:updated:skipped',
+		'process_missing:recovered:delivered',
+		'memory_growth:raised:skipped',
+		'memory_growth:recovered:skipped',
+		'storage:raised:delivered',
+	));
+});
+
 it('emails alarms while Alarm Manager is not enabled, and their recovery also after that', function () {
 	hmib_fx_host(9001, 'one');
 	$host  = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
@@ -270,6 +297,34 @@ it('emails a rule to its own addresses, and a failure there does not hold up oth
 		$counts = hmib_alarms_dispatch(1, null, fn () => false);
 		expect(array_column($GLOBALS['__test_mails'], 0))->toBe(array('web@example.com', 'ops@example.com'));
 		expect(array($counts['retry'], $counts['delivered']))->toBe(array(1, 1));
+	} finally {
+		$GLOBALS['__test_disabled_plugins'] = array();
+		unset($GLOBALS['__test_mails'], $GLOBALS['__test_mail_errors']);
+	}
+});
+
+it('expires all overdue alarms for a failing list after one mail attempt', function () {
+	hmib_fx_host(9001, 'one');
+	$host = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+
+	try {
+		$GLOBALS['__test_disabled_plugins'] = array('alarmmanager');
+		$GLOBALS['__test_config']['hmib_alert_email'] = 'ops@example.com';
+		$GLOBALS['__test_mails'] = array();
+		$GLOBALS['__test_mail_errors'] = array('ops@example.com' => 'refused');
+
+		foreach (array('a', 'b') as $subject) {
+			hmib_alarm_apply($host, 'storage', $subject, 'major', array('summary' => 's'));
+		}
+
+		hmib_test_sql('UPDATE plugin_hmib_alarm_outbox SET created = NOW() - INTERVAL 25 HOUR, attempts = 2');
+		hmib_alarm_apply($host, 'storage', 'c', 'major', array('summary' => 's'));
+		$counts = hmib_alarms_dispatch(1, null, fn () => false);
+
+		expect($GLOBALS['__test_mails'])->toHaveCount(1);
+		expect($counts['failed'])->toBe(2);
+		expect(hmib_test_sql("SELECT CONCAT(state, ':', attempts, ':', last_error) FROM plugin_hmib_alarm_outbox ORDER BY id")->fetchAll(PDO::FETCH_COLUMN))
+			->toBe(array('failed:3:refused', 'failed:2:refused', 'pending:0:'));
 	} finally {
 		$GLOBALS['__test_disabled_plugins'] = array();
 		unset($GLOBALS['__test_mails'], $GLOBALS['__test_mail_errors']);
