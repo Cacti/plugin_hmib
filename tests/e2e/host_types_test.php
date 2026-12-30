@@ -425,9 +425,9 @@ it('matches again the Devices of a deleted type and of the placeholder types it 
 
 	expect($assigned[9001])->toBe(22);
 	expect($assigned[9003])->toBe(22);
-	// its placeholder is added again, and the next poll gives it that type
+	// its placeholder is added again with its id, which its watch rules use, and the next poll gives it that type
 	expect($assigned[9002])->toBe(0);
-	expect($types)->not->toContain('40');
+	expect($types)->toContain('40');
 });
 
 it('keeps both copies when a type is duplicated twice', function () {
