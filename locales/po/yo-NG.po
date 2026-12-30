@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 23:16+0000\n"
+"POT-Creation-Date: 2026-12-30 03:01+0000\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Yoruba\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Àṣìṣe"
 
-#: hmib.php hmib_types.php includes/summary.php
+#: hmib.php hmib_types.php includes/search.php includes/summary.php
 msgid "Unknown"
 msgstr "Àìmọ̀"
 
@@ -65,7 +65,7 @@ msgstr "Ìkìlọ̀"
 msgid "Testing"
 msgstr "Ìdánwò"
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Down"
 msgstr "Kò Ṣiṣẹ́"
 
@@ -81,48 +81,251 @@ msgstr "Nu Kúrò"
 msgid "Search"
 msgstr "Ṣàwárí"
 
-#: hmib.php hmib_watch.php
-msgid "All"
-msgstr "Gbogbo"
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "OS Type"
-msgstr "Irú OS"
-
-#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
-#: includes/summary.php
-msgid "Device"
-msgstr "Ẹ̀rọ"
-
 #: hmib.php
-msgid "Template"
-msgstr "Àdàkọ"
-
-#: hmib.php
-msgid "Last 24 Hours"
-msgstr ""
-
-#: hmib.php
-#, fuzzy, php-format
-#| msgid "%d Days"
-msgid "Last %d Days"
-msgstr "Ọjọ́ %d"
-
-#: hmib.php
-msgid "Alarms"
+msgid "Global Searches"
 msgstr ""
 
 #: hmib.php
 #, fuzzy
-#| msgid "Processes"
-msgid "Process Events"
-msgstr "Àwọn Ìṣiṣẹ́"
+#| msgid "Search"
+msgid "My Searches"
+msgstr "Ṣàwárí"
+
+#: hmib.php
+msgid "contains"
+msgstr ""
+
+#: hmib.php
+msgid "does not contain"
+msgstr ""
+
+#: hmib.php
+msgid "begins with"
+msgstr ""
+
+#: hmib.php
+msgid "does not begin with"
+msgstr ""
+
+#: hmib.php
+msgid "ends with"
+msgstr ""
+
+#: hmib.php
+msgid "does not end with"
+msgstr ""
+
+#: hmib.php
+msgid "in the last"
+msgstr ""
+
+#: hmib.php
+msgid "not in the last"
+msgstr ""
+
+#: hmib.php
+msgid "in the range"
+msgstr ""
+
+#: hmib.php
+msgid "not in the range"
+msgstr ""
+
+#: hmib.php
+msgid "AND"
+msgstr ""
+
+#: hmib.php
+msgid "OR"
+msgstr ""
+
+#: hmib.php
+msgid "NOT"
+msgstr ""
+
+#: hmib.php
+msgid "Group"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must match too"
+msgstr ""
+
+#: hmib.php
+msgid "Add an alternative condition"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must not match"
+msgstr ""
+
+#: hmib.php
+msgid "Add a group of conditions"
+msgstr ""
+
+#: hmib.php
+msgid "AND / OR"
+msgstr ""
+
+#: hmib.php
+msgid "Match group"
+msgstr ""
+
+#: hmib.php
+msgid "Exclude group"
+msgstr ""
+
+#: hmib.php
+msgid "Field"
+msgstr ""
+
+#: hmib.php
+msgid "Operator"
+msgstr ""
+
+#: hmib.php
+msgid "Value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a number that is not negative"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a date as YYYY-MM-DD HH:MM:SS; the time is optional"
+msgstr ""
+
+#: hmib.php
+msgid "Remove condition"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Edit Device"
+msgid "Edit filters"
+msgstr "Ṣàtúnṣe Ẹ̀rọ"
+
+#: hmib.php
+msgid "Collapse filters"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Location"
+msgid "No conditions"
+msgstr "Ibùdó"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Save Search"
+msgstr "Ṣàwárí"
+
+#: hmib.php
+msgid "Save"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Name"
+msgstr "Orúkọ"
+
+#: hmib.php
+msgid "A saved search with the same name is replaced."
+msgstr ""
+
+#: hmib.php
+msgid "Start this list with it"
+msgstr ""
+
+#: hmib.php
+msgid "Global: everyone may use it"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Delete Search"
+msgstr "Pa (Àwọn) Irú Olùgbàlejò Rẹ́"
+
+#: hmib.php
+msgid "Delete this saved search?"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Cancel"
+msgstr "Fagilé"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Invalid request. Please try again."
+msgid "The request failed. Please try again."
+msgstr "Ìbéèrè tí kò tọ́. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i."
+
+#: hmib.php
+msgid "This search is too long. Remove some of its conditions."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Saved Searches"
+msgstr "Ṣàwárí"
+
+#: hmib.php
+msgid "None"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Management"
+msgid "Manage"
+msgstr "Ìṣàkóso"
+
+#: hmib.php
+msgid "Manage saved searches"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Delete"
+msgstr "Pa rẹ́"
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Default"
+msgstr "Àìyípadà"
+
+#: hmib.php
+msgid "Rows"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Search help"
+msgstr "Ṣàwárí"
+
+#: hmib.php
+msgid "Choose a field, an operator and a value. Use AND for a row that must match too, such as a Process and a Device, and OR for an alternative. AND is done before OR; put conditions in a group to change that. NOT excludes what matches. Dates use YYYY-MM-DD HH:MM:SS."
+msgstr ""
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
 
 #: hmib.php includes/summary.php
 #, fuzzy
 #| msgid "Software Inventory"
 msgid "Software Changes"
 msgstr "Àkójọ Sọ́fítíwèà"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "Àwọn Ìṣiṣẹ́"
 
 #: hmib.php
 msgid "View"
@@ -136,29 +339,13 @@ msgstr ""
 msgid "Stability"
 msgstr ""
 
-#: hmib.php includes/summary.php
-msgid "Process"
-msgstr "Ìṣiṣẹ́"
-
-#: hmib.php
-msgid "Event"
-msgstr ""
-
-#: hmib.php
-msgid "Range"
-msgstr ""
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Default"
-msgstr "Àìyípadà"
-
-#: hmib.php
-msgid "Entries"
-msgstr "Àwọn Àkọsílẹ̀"
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hostname"
 msgstr "Orúkọ Olùgbàlejò"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Process"
+msgstr "Ìṣiṣẹ́"
 
 #: hmib.php includes/summary.php
 msgid "Restarts"
@@ -186,13 +373,17 @@ msgstr ""
 msgid "Last Event"
 msgstr "Ìgbà Tí A Rí I Kẹ́yìn"
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Time"
 msgstr ""
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Package"
 msgstr "Àpò"
+
+#: hmib.php includes/search.php
+msgid "Event"
+msgstr ""
 
 #: hmib.php
 msgid "Before"
@@ -274,23 +465,28 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: hmib.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
+#: includes/search.php includes/summary.php
+msgid "Device"
+msgstr "Ẹ̀rọ"
+
+#: hmib.php includes/intropage.php includes/search.php
 msgid "Kind"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 #, fuzzy
 #| msgid "SNMP ObjectID"
 msgid "Subject"
 msgstr "SNMP ObjectID"
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/search.php
 #, fuzzy
 #| msgid "Never"
 msgid "Severity"
 msgstr "Kò ṣẹlẹ̀ rí"
 
-#: hmib.php hmib_watch.php
+#: hmib.php hmib_watch.php includes/search.php
 msgid "Status"
 msgstr "Ipò"
 
@@ -326,7 +522,7 @@ msgstr "Kò sí Hádíwẹ́à kankan tí a rí"
 msgid "Running Process History"
 msgstr "Ìtàn Ìlànà Tó Ń Ṣiṣẹ́"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Last Seen"
 msgstr "Ìgbà Tí A Rí I Kẹ́yìn"
 
@@ -360,11 +556,11 @@ msgstr ""
 msgid "Show"
 msgstr "Ṣàfihàn sí i"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Path"
 msgstr "Ọ̀nà"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Parameters"
 msgstr "Àwọn Pàrámítà"
 
@@ -372,19 +568,19 @@ msgstr "Àwọn Pàrámítà"
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPU %"
 msgstr "CPU %"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "CPU (Hrs)"
 msgstr "CPU (Wákàtí)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Memory (MB)"
 msgstr "Ìrántí (MB)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Mem %"
 msgstr ""
 
@@ -406,7 +602,7 @@ msgstr ""
 msgid "Restarts and stops of this process in the last 7 days."
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Type"
 msgstr "Irú"
 
@@ -414,7 +610,7 @@ msgstr "Irú"
 msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Processes"
 msgstr "Àwọn Ìṣiṣẹ́"
 
@@ -460,15 +656,15 @@ msgstr ""
 msgid "Hardware Inventory"
 msgstr "Àkójọ Ohun Èlò Líle"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Description"
 msgstr "Àpèjúwe Ohun Èlò Líle"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Type"
 msgstr "Irú Ohun Èlò Líle"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Errors"
 msgstr "Àwọn Àṣìṣe"
 
@@ -514,47 +710,29 @@ msgstr "Tẹ láti ṣàlẹ̀mọ́ nípasẹ̀ ipò yìí"
 msgid "Storage Inventory"
 msgstr "Àkójọ Ohun Èlò Ìpamọ́"
 
-#: hmib.php
-#, fuzzy
-#| msgid "Process"
-msgid "Access"
-msgstr "Ìṣiṣẹ́"
-
-#: hmib.php
-msgid "Read-only"
-msgstr ""
-
-#: hmib.php
-msgid "Read-write"
-msgstr ""
-
-#: hmib.php includes/summary.php
-msgid "Volumes"
-msgstr "Àwọn Ìwọ̀n"
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Description"
 msgstr "Àpèjúwe Ìpamọ́"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Type"
 msgstr "Irú Ìpamọ́"
 
-#: hmib.php
+#: hmib.php includes/search.php
 #, fuzzy
 #| msgid "System Name"
 msgid "Filesystem"
 msgstr "Orúkọ Ètò"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Percent Used"
 msgstr "Ìdá Ọgọ́rùn-ún Tí A Lò"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Used (MB)"
 msgstr "Tí A Lò (MB)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Total (MB)"
 msgstr "Àpapọ̀ (MB)"
 
@@ -562,9 +740,17 @@ msgstr "Àpapọ̀ (MB)"
 msgid "Alloc (KB)"
 msgstr "Ìpín (KB)"
 
+#: hmib.php includes/summary.php
+msgid "Volumes"
+msgstr "Àwọn Ìwọ̀n"
+
 #: hmib.php
 #, php-format
 msgid "Read-only since %s"
+msgstr ""
+
+#: hmib.php includes/search.php
+msgid "Read-only"
 msgstr ""
 
 #: hmib.php
@@ -574,18 +760,6 @@ msgstr "Kò sí Àwọn Ẹ̀rọ Ìfipamọ́ kankan tí a rí"
 #: hmib.php
 msgid "Device Filter"
 msgstr "Àlẹ̀mọ́ Ẹ̀rọ"
-
-#: hmib.php includes/summary.php
-msgid "Recovering"
-msgstr "Ń Bọ̀ sípò"
-
-#: hmib.php includes/summary.php
-msgid "Up"
-msgstr "Ń Ṣiṣẹ́"
-
-#: hmib.php includes/summary.php setup.php
-msgid "Disabled"
-msgstr "Àìṣiṣẹ́"
 
 #: hmib.php setup.php
 msgid "Actions"
@@ -605,7 +779,7 @@ msgstr ""
 msgid "Uptime(d:h:m)"
 msgstr "Àkókò Ìṣiṣẹ́(d:h:m)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Users"
 msgstr "Àwọn Olùlò"
 
@@ -615,7 +789,7 @@ msgstr "Àwọn Olùlò"
 msgid "CPU %%"
 msgstr "CPU %%%"
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPUs"
 msgstr "Àwọn CPU"
 
@@ -686,25 +860,13 @@ msgstr "A kò tíì gba àlàyé ètò kankan jọ fún ẹ̀rọ yìí síbẹ�
 msgid "Software Inventory"
 msgstr "Àkójọ Sọ́fítíwèà"
 
-#: hmib.php
-#, fuzzy
-#| msgid "System Time"
-msgid "Any Time"
-msgstr "Àkókò Ètò"
-
-#: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
-msgid "Changed"
-msgstr "Ìgbà Tí A Rí I Kẹ́yìn"
+#: hmib.php includes/events.php includes/search.php
+msgid "Installed"
+msgstr "Ti Fi Sílẹ̀"
 
 #: hmib.php
 msgid "Applications"
 msgstr "Àwọn Ohun Èlò"
-
-#: hmib.php includes/events.php
-msgid "Installed"
-msgstr "Ti Fi Sílẹ̀"
 
 #: hmib.php
 msgid "No Software Packages Found"
@@ -714,7 +876,7 @@ msgstr "Kò sí Àwọn Àkójọpọ̀ Sọ́fítíwèà kankan tí a rí"
 msgid "Fleet Dashboard"
 msgstr "Pátákó Ìṣàkóso Ọ̀wọ́ Ẹ̀rọ"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Summary"
 msgstr "Àkótán"
 
@@ -775,6 +937,18 @@ msgstr "Àkópọ̀ Àwọn Ìṣirò Irú Ẹ̀rọ"
 #: hmib.php hmib_types.php
 msgid "Version"
 msgstr "Ẹ̀yà"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Up"
+msgstr "Ń Ṣiṣẹ́"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Recovering"
+msgstr "Ń Bọ̀ sípò"
+
+#: hmib.php includes/search.php includes/summary.php setup.php
+msgid "Disabled"
+msgstr "Àìṣiṣẹ́"
 
 #: hmib.php includes/summary.php
 msgid "Logins"
@@ -1039,7 +1213,7 @@ msgstr "Àwọn Olùlò Tí Wọ́n Wọlé"
 #: hmib.php
 #, fuzzy, php-format
 #| msgid "%s MB"
-msgid "%s of %s (%s%%)"
+msgid "%s of %s (%s)"
 msgstr "%s MB"
 
 #: hmib.php
@@ -1113,10 +1287,6 @@ msgstr "Kò sí àwọn ẹ̀rọ haadíwéà kankan tí a ṣàwárí."
 msgid "Installed Packages"
 msgstr "Àwọn Àpò Ètò Tí A Fi Sórí Ẹ̀rọ"
 
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Name"
-msgstr "Orúkọ"
-
 #: hmib.php
 msgid "No installed software inventory collected."
 msgstr "Kò sí àkójọ sọ́fítíwéà tí a fi sórí ẹ̀rọ tí a gbà jọ."
@@ -1153,10 +1323,6 @@ msgid "Last Run"
 msgstr "Ìgbà Tí A Rí I Kẹ́yìn"
 
 #: hmib.php
-msgid "Rows"
-msgstr ""
-
-#: hmib.php
 #, fuzzy
 #| msgid "Last Seen"
 msgid "Last Success"
@@ -1190,7 +1356,7 @@ msgstr "Yọ kúrò láti ojú-ewé"
 msgid "Drag to reorder card"
 msgstr "Fà á láti tún káàdì tò"
 
-#: hmib.php
+#: hmib.php includes/saved_searches.php
 msgid "Invalid request. Please try again."
 msgstr "Ìbéèrè tí kò tọ́. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i."
 
@@ -1313,7 +1479,7 @@ msgstr "Gbogbo Àwọn Irú"
 msgid "Selected"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "No Site"
 msgstr ""
 
@@ -1327,28 +1493,12 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
-#, fuzzy
-#| msgid "All Types"
-msgid "Site"
-msgstr "Gbogbo Àwọn Irú"
-
-#: hmib.php
-#, fuzzy, php-format
-#| msgid "No device selected."
-msgid "%d Selected"
-msgstr "Kò sí ẹ̀rọ kankan tí a yàn."
-
-#: hmib.php
 msgid "Scope"
 msgstr "Ààyè Ìṣiṣẹ́"
 
 #: hmib.php
 msgid "All Types"
 msgstr "Gbogbo Àwọn Irú"
-
-#: hmib_types.php hmib_watch.php
-msgid "Delete"
-msgstr "Pa rẹ́"
 
 #: hmib_types.php
 msgid "Duplicate"
@@ -1381,10 +1531,6 @@ msgstr "Ìgbàgbọ̀n Olùṣiṣẹ́"
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "Tẹ 'Tẹ̀síwájú' láti Pa Irú Olùgbàlejò wọ̀nyí rẹ́"
-
-#: hmib_types.php hmib_watch.php
-msgid "Cancel"
-msgstr "Fagilé"
 
 #: hmib_types.php hmib_watch.php
 msgid "Continue"
@@ -1565,6 +1711,10 @@ msgstr "Ìbáramu Àpèjúwe Ètò SNMP"
 msgid "No Host Types Found"
 msgstr "Kò sí Àwọn Irú Olùgbàlejò kankan tí a rí"
 
+#: hmib_types.php hmib_watch.php includes/search.php
+msgid "OS Type"
+msgstr "Irú OS"
+
 #: hmib_types.php
 msgid "Rescan"
 msgstr "Tún-ṣàyẹ̀wò"
@@ -1635,7 +1785,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Growth over %d%% in %s"
+msgid "Growth over %s in %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1650,12 +1800,12 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Up %d%% in %s"
+msgid "Up %s in %s"
 msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "%d%% above baseline for %s"
+msgid "%s above baseline for %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1779,7 +1929,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Learning, %d%% done"
+msgid "Learning, %s done"
 msgstr ""
 
 #: hmib_watch.php
@@ -2172,11 +2322,11 @@ msgstr ""
 msgid "Deleted OS Type"
 msgstr "Pa (Àwọn) Irú Olùgbàlejò Rẹ́"
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "No"
 msgstr ""
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "Yes"
 msgstr ""
 
@@ -2188,6 +2338,106 @@ msgstr "A Kò Rí Ẹ̀rọ Kankan"
 
 #: hmib_watch.php
 msgid "Rules"
+msgstr ""
+
+#: hmib_watch.php
+msgid "All"
+msgstr "Gbogbo"
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "%d minutes"
+msgstr "Ìṣẹ́jú %d"
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d hour"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours"
+msgstr "Wákàtí %d"
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d days"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d weeks"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d months"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d year"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Years"
+msgid "%d years"
+msgstr "Ọdún %d"
+
+#: includes/QueryBuilder.php
+msgid "Day Shift"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy
+#| msgid "%d Year"
+msgid "This Year"
+msgstr "Ọdún %d"
+
+#: includes/QueryBuilder.php
+msgid "Previous Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Year"
 msgstr ""
 
 #: includes/alarms.php
@@ -2260,19 +2510,21 @@ msgid "collector no longer checked"
 msgstr ""
 
 #: includes/alarms.php
-#, php-format
-msgid "warning %.1f%%"
-msgstr ""
+#, fuzzy, php-format
+#| msgid "Warning"
+msgid "warning %s"
+msgstr "Ìkìlọ̀"
 
 #: includes/alarms.php
 #, php-format
-msgid "critical %.1f%%"
+msgid "critical %s"
 msgstr ""
 
 #: includes/alarms.php
-#, php-format
-msgid "%s at %.1f%% on %s (%s)"
-msgstr ""
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s at %s on %s (%s)"
+msgstr "%s MB"
 
 #: includes/alarms.php
 msgid "no longer reported or monitored"
@@ -2309,17 +2561,17 @@ msgstr ""
 
 #: includes/baseline.php includes/watch.php
 #, php-format
-msgid "memory of %s changed by %s%% in %s, from %s MB to %s MB"
+msgid "memory of %s changed by %s in %s, from %s MB to %s MB"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% below its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s below its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% above its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s above its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
@@ -2371,7 +2623,7 @@ msgstr ""
 msgid "Removed"
 msgstr ""
 
-#: includes/events.php
+#: includes/events.php includes/search.php
 #, fuzzy
 #| msgid "Last Seen"
 msgid "Change"
@@ -2482,6 +2734,76 @@ msgstr ""
 
 #: includes/intropage.php
 msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Enter a name of 1 to 128 characters."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "This search is not valid, so it is not saved."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Only a Host MIB administrator may save a search for everyone."
+msgstr ""
+
+#: includes/saved_searches.php
+#, fuzzy
+#| msgid "Invalid request. Please try again."
+msgid "The search could not be saved. Please try again."
+msgstr "Ìbéèrè tí kò tọ́. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i."
+
+#: includes/saved_searches.php
+msgid "You may not delete this search, or it is already deleted."
+msgstr ""
+
+#: includes/search.php
+#, fuzzy
+#| msgid "All Types"
+msgid "Site"
+msgstr "Gbogbo Àwọn Irú"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Process"
+msgid "Access"
+msgstr "Ìṣiṣẹ́"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "First Seen"
+msgstr "Ìgbà Tí A Rí I Kẹ́yìn"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Changed"
+msgstr "Ìgbà Tí A Rí I Kẹ́yìn"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Changed"
+msgstr "Ìgbà Tí A Rí I Kẹ́yìn"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Device"
+msgid "Device ID"
+msgstr "Ẹ̀rọ"
+
+#: includes/search.php
+msgid "Template"
+msgstr "Àdàkọ"
+
+#: includes/search.php
+msgid "Read-write"
+msgstr ""
+
+#: includes/search.php
+msgid "This search is not valid, so nothing is listed. Correct it, or press Clear."
 msgstr ""
 
 #: includes/summary.php
@@ -3159,6 +3481,24 @@ msgstr "(Ṣàtúnṣe)"
 msgid "Host MIB Watch Lists"
 msgstr "Àwọn Gíráàfù Host MIB"
 
+#, fuzzy, php-format
+#~| msgid "%d Days"
+#~ msgid "Last %d Days"
+#~ msgstr "Ọjọ́ %d"
+
+#~ msgid "Entries"
+#~ msgstr "Àwọn Àkọsílẹ̀"
+
+#, fuzzy
+#~| msgid "System Time"
+#~ msgid "Any Time"
+#~ msgstr "Àkókò Ètò"
+
+#, fuzzy, php-format
+#~| msgid "No device selected."
+#~ msgid "%d Selected"
+#~ msgstr "Kò sí ẹ̀rọ kankan tí a yàn."
+
 #~ msgid "Total CPU [h]:"
 #~ msgstr "Àpapọ̀ CPU [h]:"
 
@@ -3178,9 +3518,6 @@ msgstr "Àwọn Gíráàfù Host MIB"
 #~| msgid "Max Memory"
 #~ msgid "Sustained Memory"
 #~ msgstr "Ìrántí Tó Pọ̀ Jù Lọ"
-
-#~ msgid "Management"
-#~ msgstr "Ìṣàkóso"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Yan ìgbésẹ̀ kan:"
