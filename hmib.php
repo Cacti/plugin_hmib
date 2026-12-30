@@ -262,10 +262,8 @@ function hmib_filter_search(): void {
  */
 function hmib_filter_select(string $id, string $label, array $options): void {
 	?>
-	<td>
+	<span class='hmibSearchOption'>
 		<label for='<?php print $id; ?>'><?php print $label; ?></label>
-	</td>
-	<td>
 		<select id='<?php print $id; ?>'>
 			<?php
 	foreach ($options as $value => $name) {
@@ -273,7 +271,7 @@ function hmib_filter_select(string $id, string $label, array $options): void {
 	}
 	?>
 		</select>
-	</td>
+	</span>
 	<?php
 }
 
@@ -369,7 +367,11 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 			'number'      => __('Enter a number that is not negative', 'hmib'),
 			'date'        => __('Enter a date as YYYY-MM-DD HH:MM:SS; the time is optional', 'hmib'),
 			'remove'      => __('Remove condition', 'hmib'),
+			'show'        => __('Edit filters', 'hmib'),
+			'hide'        => __('Collapse filters', 'hmib'),
+			'nothing'     => __('No conditions', 'hmib'),
 			'save'        => __('Save Search', 'hmib'),
+			'save_button' => __('Save', 'hmib'),
 			'name'        => __('Name', 'hmib'),
 			'replaces'    => __('A saved search with the same name is replaced.', 'hmib'),
 			'default'     => __('Start this list with it', 'hmib'),
@@ -387,35 +389,13 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 	?>
 	<tr class='even'>
 		<td>
-			<form id='hmib_search_form' action='hmib.php' novalidate>
-				<div id='hmib_search' role='group' aria-label='<?php print __esc('Search', 'hmib'); ?>' data-config='<?php print html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE)); ?>'></div>
-				<div id='hmib_search_error' role='alert'><?php print html_escape($search['error']); ?></div>
-				<table class='filterTable hmibSearchOption' role='presentation'>
-					<tr>
+			<form id='hmib_search_form' class='hmibSearchPanel' action='hmib.php' novalidate>
+				<button type='button' id='hmib_search_toggle' class='ui-button ui-corner-all ui-widget' aria-controls='hmib_search_content'><span></span><i class='fa' aria-hidden='true'></i></button>
+				<div class='hmibSearchSaved'>
+					<label for='saved'><?php print __('Saved Searches', 'hmib'); ?></label>
+					<select id='saved'>
+						<option value=''><?php print __('None', 'hmib'); ?></option>
 						<?php
-	if ($extra !== null) {
-		$extra();
-	}
-
-	hmib_filter_select('rows', __('Entries', 'hmib'), ['-1' => __('Default', 'hmib')] + $item_rows);
-	?>
-						<td>
-							<span>
-								<button id='refresh' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
-								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
-							</span>
-						</td>
-					</tr>
-				</table>
-				<table class='filterTable hmibSearchOption' role='presentation'>
-					<tr>
-						<td>
-							<label for='saved'><?php print __('Saved Searches', 'hmib'); ?></label>
-						</td>
-						<td>
-							<select id='saved'>
-								<option value=''><?php print __('None', 'hmib'); ?></option>
-								<?php
 	foreach (array_filter($groups) as $label => $names) {
 		print "<optgroup label='" . html_escape($label) . "'>";
 
@@ -426,16 +406,36 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 		print '</optgroup>';
 	}
 	?>
-							</select>
-						</td>
-						<td>
-							<span>
-								<button id='search_save' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Save', 'hmib'); ?></button>
-								<button id='search_delete' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Delete', 'hmib'); ?></button>
-							</span>
-						</td>
-					</tr>
-				</table>
+					</select>
+					<details class='hmibSearchMenu'>
+						<summary title='<?php print __esc('Manage saved searches', 'hmib'); ?>'><?php print __('Manage', 'hmib'); ?></summary>
+						<div>
+							<button id='search_save' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Save Search', 'hmib'); ?></button>
+							<button id='search_delete' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Delete', 'hmib'); ?></button>
+						</div>
+					</details>
+				</div>
+				<div id='hmib_search_summary'></div>
+				<div id='hmib_search_content'>
+					<div id='hmib_search' role='group' aria-label='<?php print __esc('Search', 'hmib'); ?>' data-config='<?php print html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE)); ?>'></div>
+					<div class='hmibSearchBar'>
+						<button id='go' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Search', 'hmib'); ?></button>
+						<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
+						<?php hmib_filter_select('rows', __('Rows', 'hmib'), ['-1' => __('Default', 'hmib')] + $item_rows); ?>
+					</div>
+					<details class='hmibSearchHelp'>
+						<summary><?php print __('Search help', 'hmib'); ?></summary>
+						<?php print __('Choose a field, an operator and a value. Use AND for a row that must match too, such as a Process and a Device, and OR for an alternative. AND is done before OR; put conditions in a group to change that. NOT excludes what matches. Dates use YYYY-MM-DD HH:MM:SS.', 'hmib'); ?>
+					</details>
+				</div>
+				<div id='hmib_search_error' role='alert'><?php print html_escape($search['error']); ?></div>
+				<?php
+	if ($extra !== null) {
+		print "<div class='hmibSearchBar'>";
+		$extra();
+		print '</div>';
+	}
+	?>
 			</form>
 			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?> src='<?php print $config['url_path']; ?>plugins/hmib/js/filter-builder.js?v=<?php print filemtime(__DIR__ . '/js/filter-builder.js'); ?>'></script>
 			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>

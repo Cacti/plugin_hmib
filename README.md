@@ -367,14 +367,15 @@ The Host MIB tab has these pages:
 
 The Devices, Storage, Hardware, Processes, Use History, Process Events and
 Inventory lists have the same search.  It is a list of conditions, each a field,
-an operator and a value:
+an operator and a value.  The list shows the search in words; 'Edit filters'
+opens it, and your browser remembers whether you left it open.
 
 * Each list starts on its main field, such as Process.  Type some text and press
   Enter to search it, or choose another field first.
 
 * For a Device and a process, enter the process, click AND, and choose Device in
-  the new condition.  AND, OR and NOT add a condition, and Group adds conditions in parentheses.
-  Without a group, AND is done before OR.
+  the new condition.  AND, OR and NOT add a condition, and Group adds conditions
+  in parentheses.  Without a group, AND is done before OR.
 
 * Choose a field such as Process, CPU %, Status or Site for a more exact search.
   Device, Hostname, Device ID, Process and Package suggest values as you type.
@@ -386,12 +387,12 @@ an operator and a value:
 * A number that was not measured, such as the CPU % of a process seen once,
   matches no comparison.
 
-Go or Enter runs the search, and Clear goes back to how the list starts.  The
+Search or Enter runs the search, and Clear goes back to how the list starts.  The
 search is in the address of the page, so it can be bookmarked or sent to a
 colleague, and links made before this search existed still work.  A search that
 is not valid lists nothing, and says so.
 
-Save keeps a search under a name, for that list.  It is yours alone unless you
+Manage, Save Search keeps a search under a name, for that list.  It is yours alone unless you
 make it global, which needs the Host MIB Admin realm; everyone can then use it.
 'Start this list with it' makes it what the list opens with, and what Clear goes
 back to, for you.  To change a saved search, save it again with the same name.

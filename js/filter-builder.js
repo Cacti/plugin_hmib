@@ -54,20 +54,6 @@ var hmibSearch = (function() {
 		});
 	}
 
-	/* Cacti styles the selects of a page once; the rows drawn later need the same. */
-	function skin($select) {
-		if ($.fn.select2) {
-			$select.select2({width: '100%', minimumResultsForSearch: 10});
-		} else if ($.fn.selectmenu) {
-			$select.selectmenu({
-				width: false,
-				change: function(event, ui) {
-					$(this).val(ui.item.value).trigger('change');
-				}
-			}).selectmenu('menuWidget').css('max-height', '250px');
-		}
-	}
-
 	/* Remove rows with the menus their widgets have added to the page. */
 	function clear($container) {
 		$container.find('select').each(function() {
@@ -184,7 +170,7 @@ var hmibSearch = (function() {
 	}
 
 	function button(text, label, css) {
-		return $('<button>', {type: 'button', 'class': 'ui-button ui-corner-all ui-widget ' + css}).attr({'aria-label': label, title: label}).text(text);
+		return $('<button>', {type: 'button', 'class': css}).attr({'aria-label': label, title: label}).text(text);
 	}
 
 	/* Draw a list of rows; focus is the row to put the cursor in. */
@@ -257,8 +243,6 @@ var hmibSearch = (function() {
 				enhance($value, row);
 			}
 
-			skin($line.children(':not(.hmibSearchGroup)').find('select'));
-
 			if (row === focus) {
 				$line.find($value && $value.is('input') ? 'input' : 'select').last().trigger('focus');
 			}
@@ -276,17 +260,117 @@ var hmibSearch = (function() {
 		});
 	}
 
-	/* The search as a filter document, '' for everything, or null when a value is missing or wrong. */
-	function serialize() {
+	/* An untouched builder, which searches for everything. */
+	function blank() {
 		var first = rows[0];
 
-		if (rows.length === 1 && !first.rows && !first.negative && first.value === '' && first.field === Object.keys(config.fields)[0]) {
+		return rows.length === 1 && !first.rows && !first.negative && first.value === '' && first.field === Object.keys(config.fields)[0];
+	}
+
+	/* The search in words, for the folded panel. */
+	function describe(list) {
+		return $.map(list, function(row, index) {
+			var join = index ? config.labels[row.join.toLowerCase()] + ' ' : '';
+
+			if (row.rows) {
+				return join + (row.negative ? config.labels.not + ' ' : '') + '(' + describe(row.rows) + ')';
+			}
+
+			var field = config.fields[row.field];
+			var named = (field.type === 'choice' ? field.choices : config.presets[row.operator] || []).filter(function(option) {
+				return option[0] === row.value;
+			})[0];
+
+			return join + field.label + ' ' + config.labels.operators[(row.negative ? 'NOT ' : '') + row.operator] + ' ' + (named ? named[1] : '"' + row.value + '"');
+		}).join(' ');
+	}
+
+	/* Unfold the builder, or fold it to the search in words. */
+	function toggle(open) {
+		var label = open ? config.labels.hide : config.labels.show;
+
+		$('#hmib_search_content').toggle(open);
+		$('#hmib_search_summary').toggle(!open).text(blank() ? config.labels.nothing : describe(rows));
+		$('#hmib_search_toggle').attr({'aria-expanded': String(open), title: label}).toggleClass('ui-state-active', open)
+			.find('span').text(label).end()
+			.find('i').toggleClass('fa-chevron-up', open).toggleClass('fa-chevron-down', !open);
+	}
+
+	/* Whether the user left the builder unfolded; storage may be turned off. */
+	function unfolded(open) {
+		try {
+			if (open !== undefined) {
+				localStorage.setItem('hmib.search.open', String(open));
+			}
+
+			return localStorage.getItem('hmib.search.open') === 'true';
+		} catch (error) {
+			return false;
+		}
+	}
+
+	/* Red, green and blue of a computed color, or null for a transparent one. */
+	function rgb(color) {
+		var parts = String(color).match(/[\d.]+/g);
+
+		return parts && parts.length > 2 && parts[3] !== '0' ? parts.slice(0, 3).map(Number) : null;
+	}
+
+	/* The WCAG contrast of two colors. */
+	function contrast(one, two) {
+		var light = [one, two].map(function(color) {
+			return color.reduce(function(sum, value, index) {
+				value /= 255;
+
+				return sum + (value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4)) * [0.2126, 0.7152, 0.0722][index];
+			}, 0);
+		}).sort(function(a, b) { return b - a; });
+
+		return (light[0] + 0.05) / (light[1] + 0.05);
+	}
+
+	/* Give the panel the colors of the theme's own widgets, as the syslog plugin does. */
+	function paint($element) {
+		var $sample = $('<div class="ui-widget-content"><button type="button" class="ui-button ui-widget ui-state-default"></button></div>').hide().appendTo('body');
+		var $button = $sample.find('button');
+		var surface = $sample.css('background-color');
+		var text    = $sample.css('color');
+		var accent  = $button.css('color');
+		var tint    = $button.css('background-color');
+
+		// Some themes have light text on dark buttons, which cannot be read on the panel.
+		if (rgb(accent) && rgb(surface) && rgb(text) && contrast(rgb(accent), rgb(surface)) < 3) {
+			accent = text;
+			tint   = 'rgba(' + rgb(text).join(', ') + ', 0.1)';
+		}
+
+		$element.css({
+			'--search-surface': surface,
+			'--search-card': surface,
+			'--search-text': text,
+			'--search-muted': text,
+			'--search-border': $sample.css('border-top-color'),
+			'--search-accent': accent,
+			'--search-tint': tint
+		});
+
+		$sample.remove();
+	}
+
+	/* The search as a filter document, '' for everything, or null when a value is missing or wrong. */
+	function serialize() {
+		if (blank()) {
 			return '';
 		}
 
 		var valid = true;
 
 		$('#hmib_search').find('input.hmibSearchText').each(function() {
+			// A folded box cannot show what is wrong with it.
+			if (!this.checkValidity()) {
+				toggle(true);
+			}
+
 			valid = this.reportValidity();
 
 			return valid;
@@ -295,8 +379,9 @@ var hmibSearch = (function() {
 		return valid ? JSON.stringify({version: 1, conditions: rows}) : null;
 	}
 
-	/* Show a problem with the search; '' for none. */
+	/* Show a problem with the search. */
 	function error(text) {
+		toggle(true);
 		$('#hmib_search_error').text(text);
 	}
 
@@ -318,7 +403,7 @@ var hmibSearch = (function() {
 
 		var url = 'hmib.php?action=' + config.action + '&page=1&query=' + query;
 
-		$('#hmib_search_form').find('.hmibSearchOption select:not(#saved)').each(function() {
+		$('#hmib_search_form').find('.hmibSearchOption select').each(function() {
 			url += '&' + $(this).attr('id') + '=' + encodeURIComponent($(this).val());
 		});
 
@@ -372,6 +457,9 @@ var hmibSearch = (function() {
 			resizable: false,
 			width: Math.min(420, $(window).width() - 20),
 			buttons: buttons,
+			open: function() {
+				paint($(this));
+			},
 			close: function() {
 				$(this).dialog('destroy').remove();
 			}
@@ -421,7 +509,7 @@ var hmibSearch = (function() {
 			$('<p>').text(config.labels.replaces),
 			check('default', saved['default']),
 			config.admin ? check('global', saved.global) : ''
-		), $('#search_save').text(), function($dialog) {
+		), config.labels.save_button, function($dialog) {
 			change($dialog, {
 				action: 'search_save',
 				view: config.view,
@@ -436,12 +524,28 @@ var hmibSearch = (function() {
 	function init() {
 		config = $('#hmib_search').data('config');
 
+		paint($('#hmib_search_form'));
 		load(config.query);
+		toggle(unfolded() || $('#hmib_search_error').text() !== '');
+
+		$('#hmib_search_toggle').on('click', function() {
+			var open = $(this).attr('aria-expanded') !== 'true';
+
+			unfolded(open);
+			toggle(open);
+		});
+
+		// A menu closes with Escape or a click elsewhere.
+		$(document).off('.hmibSearchMenu').on('click.hmibSearchMenu keydown.hmibSearchMenu', function(event) {
+			if (event.type === 'click' ? !$(event.target).closest('.hmibSearchMenu > summary').length : event.key === 'Escape') {
+				$('.hmibSearchMenu').prop('open', false);
+			}
+		});
 
 		$('#hmib_search_form').on('submit', function(event) {
 			event.preventDefault();
 			apply();
-		}).on('change', '.hmibSearchOption select:not(#view, #saved)', apply);
+		}).on('change', '.hmibSearchOption select:not(#view)', apply);
 
 		// Another view has other fields: the server keeps the search only if it fits them.
 		$('#view').on('change', function() {

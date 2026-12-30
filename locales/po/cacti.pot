@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-30 02:46+0000\n"
+"POT-Creation-Date: 2026-12-30 03:01+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -202,7 +202,23 @@ msgid "Remove condition"
 msgstr ""
 
 #: hmib.php
+msgid "Edit filters"
+msgstr ""
+
+#: hmib.php
+msgid "Collapse filters"
+msgstr ""
+
+#: hmib.php
+msgid "No conditions"
+msgstr ""
+
+#: hmib.php
 msgid "Save Search"
+msgstr ""
+
+#: hmib.php
+msgid "Save"
 msgstr ""
 
 #: hmib.php hmib_types.php hmib_watch.php
@@ -241,14 +257,6 @@ msgstr ""
 msgid "This search is too long. Remove some of its conditions."
 msgstr ""
 
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Default"
-msgstr ""
-
-#: hmib.php
-msgid "Entries"
-msgstr ""
-
 #: hmib.php
 msgid "Saved Searches"
 msgstr ""
@@ -258,11 +266,31 @@ msgid "None"
 msgstr ""
 
 #: hmib.php
-msgid "Save"
+msgid "Manage"
+msgstr ""
+
+#: hmib.php
+msgid "Manage saved searches"
 msgstr ""
 
 #: hmib.php hmib_types.php hmib_watch.php
 msgid "Delete"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Default"
+msgstr ""
+
+#: hmib.php
+msgid "Rows"
+msgstr ""
+
+#: hmib.php
+msgid "Search help"
+msgstr ""
+
+#: hmib.php
+msgid "Choose a field, an operator and a value. Use AND for a row that must match too, such as a Process and a Device, and OR for an alternative. AND is done before OR; put conditions in a group to change that. NOT excludes what matches. Dates use YYYY-MM-DD HH:MM:SS."
 msgstr ""
 
 #: hmib.php
@@ -1216,10 +1244,6 @@ msgstr ""
 
 #: hmib.php
 msgid "Last Run"
-msgstr ""
-
-#: hmib.php
-msgid "Rows"
 msgstr ""
 
 #: hmib.php

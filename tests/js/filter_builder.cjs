@@ -34,7 +34,7 @@ const config = {
 	presets: {last: [['3600', '1 hour'], ['604800', '1 week']], during: [['this_day', 'Today']]},
 	saved: {7: {name: 'Mine', query: {version: 1, conditions: [{join: 'AND', negative: false, field: 'device', operator: 'contains', value: 'mine'}]}, global: false, default: true}, 8: {name: 'All', query: '', global: true, default: false}},
 	admin: false,
-	labels: {save: 'Save', delete: 'Delete', cancel: 'Cancel', name: 'Name', default: 'Default', global: 'Global', failed: 'Failed', operators: {}, and: 'AND', or: 'OR', not: 'NOT', group: 'Group', match: 'Match', exclude: 'Exclude', too_long: 'Too long'}
+	labels: {save: 'Save', delete: 'Delete', cancel: 'Cancel', name: 'Name', default: 'Default', global: 'Global', failed: 'Failed', operators: {contains: 'contains', '=': '=', last: 'in the last', 'NOT contains': 'does not contain'}, save_button: 'Save', show: 'Edit', hide: 'Collapse', nothing: 'No conditions', and: 'AND', or: 'OR', not: 'NOT', group: 'Group', match: 'Match', exclude: 'Exclude', too_long: 'Too long'}
 };
 
 const row = (field, operator, value, join = 'AND', negative = false) => ({join, negative, field, operator, value});
@@ -48,10 +48,10 @@ async function run(widgets) {
 
 	page.on('pageerror', (error) => errors.push(error.message));
 
-	await page.setContent('<form id="hmib_search_form"><div id="hmib_search"></div><div id="hmib_search_error"></div>'
-		+ '<div class="hmibSearchOption"><select id="rows"><option value="-1">Default</option><option value="30">30</option></select><select id="view"><option>events</option><option>alarms</option></select><select id="saved"><option value="">None</option><option value="7">Mine</option><option value="8">All</option></select></div>'
+	await page.setContent('<form id="hmib_search_form"><button type="button" id="hmib_search_toggle"><span></span><i></i></button><div id="hmib_search_summary"></div><div id="hmib_search_content"><div id="hmib_search"></div></div><div id="hmib_search_error"></div>'
+		+ '<div class="hmibSearchOption"><select id="rows"><option value="-1">Default</option><option value="30">30</option></select><select id="view"><option>events</option><option>alarms</option></select></div><select id="saved"><option value="">None</option><option value="7">Mine</option><option value="8">All</option></select>'
 		+ '<button type="button" id="search_save">Save</button><button type="button" id="search_delete">Delete</button>'
-		+ '<button id="refresh">Go</button><button type="button" id="clear">Clear</button></form><a class="hmibStatusFilter" href="#" data-status="2">x</a>');
+		+ '<button id="go">Search</button><button type="button" id="clear">Clear</button></form><a class="hmibStatusFilter" href="#" data-status="2">x</a>');
 
 	for (const file of ['jquery.js', 'jquery-ui.js', 'jquery.timepicker.js'].concat(widgets)) {
 		await page.addScriptTag({path: path.join(process.argv[2], file)});
@@ -91,6 +91,22 @@ async function run(widgets) {
 		}, [selector, value]);
 		await settled();
 	};
+
+	// The builder starts folded to the search in words, here without storage to remember it.
+	const folded = () => page.evaluate(() => [$('#hmib_search_content').is(':visible'), $('#hmib_search_toggle').attr('aria-expanded'), $('#hmib_search_toggle span').text(), $('#hmib_search_summary:visible').text()]);
+
+	assert.deepStrictEqual(await folded(), [false, 'false', 'Edit', 'No conditions']);
+	await load([row('device', 'contains', 'web', 'AND', true), row('status', '=', '2', 'OR'), {join: 'AND', negative: true, rows: [row('time', 'last', '3600')]}]);
+	await page.click('#hmib_search_toggle');
+	assert.deepStrictEqual(await folded(), [true, 'true', 'Collapse', '']);
+	await page.click('#hmib_search_toggle');
+	assert.strictEqual((await folded())[3], 'Device does not contain "web" OR Status = <b>Runnable</b> AND NOT (Time in the last 1 hour)');
+
+	// A value that is missing unfolds it.
+	await load([row('device_id', '=', 'x')]);
+	assert.strictEqual(await serialize(), null);
+	assert.strictEqual((await folded())[0], true);
+	await load();
 
 	// An untouched builder is a search for everything.
 	assert.strictEqual(await serialize(), '');
@@ -151,7 +167,7 @@ async function run(widgets) {
 	await load([row('device_id', '=', '')]);
 	assert.strictEqual(await serialize(), null);
 	await page.fill('.hmibSearchText', '1e3');
-	await page.click('#refresh');
+	await page.click('#go');
 	assert.deepStrictEqual(await loaded(), []);
 
 	// Go sends the search and the other options, from the first page.
