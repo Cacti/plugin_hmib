@@ -303,6 +303,7 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 			'label'     => $field['label'],
 			'type'      => $field['type'],
 			'operators' => $field['operators'],
+			'hint'      => $field['hint'] ?? '',
 			'choices'   => $field['type'] == 'choice' ? $list(hmib_search_choices($view, $name)) : [],
 			'suggest'   => in_array($name, ['device', 'hostname', 'device_id', 'process', 'package'], true)
 		];

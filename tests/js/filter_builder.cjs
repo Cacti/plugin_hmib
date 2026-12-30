@@ -25,7 +25,7 @@ const config = {
 	view: 'running',
 	query: '',
 	fields: {
-		any: {...text, label: 'Any Text', operators: ['contains']},
+		any: {...text, label: 'Device or Process', hint: 'Device, Hostname, Process', operators: ['contains']},
 		process: {...text, label: 'Process', suggest: true},
 		device_id: {...text, label: 'Device ID', type: 'integer', operators: ['=', '>']},
 		status: {...text, label: 'Status', type: 'choice', operators: ['=', '!='], choices: [['1', 'Running'], ['2', '<b>Runnable</b>']]},
@@ -91,6 +91,9 @@ async function run(widgets) {
 		}, [selector, value]);
 		await settled();
 	};
+
+	// The empty box of the first field says where it looks.
+	assert.strictEqual(await page.getAttribute('.hmibSearchText', 'placeholder'), 'Device, Hostname, Process');
 
 	// An untouched builder is a search for everything.
 	assert.strictEqual(await serialize(), '');

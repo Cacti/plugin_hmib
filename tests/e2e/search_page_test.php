@@ -217,3 +217,19 @@ it('changes the saved searches by POST only', function () {
 	expect(json_decode($answer['body'], true))->toHaveKey('error');
 	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_searches')->fetchColumn())->toBe(0);
 });
+
+it('names the fields a plain search looks at', function (string $action, string $label, string $hint) {
+	$any = hmib_e2e_search(hmib_e2e_find($action, null))['fields']['any'];
+
+	expect(array($any['label'], $any['hint']))->toBe(array($label, $hint));
+})->with(array(
+	'devices'         => array('devices', 'Device or Hostname', 'Device, Hostname'),
+	'storage'         => array('storage', 'Device or Storage', 'Device, Hostname, Storage Description'),
+	'hardware'        => array('hardware', 'Device or Hardware', 'Device, Hostname, Hardware Description'),
+	'running'         => array('running', 'Device or Process', 'Device, Hostname, Process, Parameters'),
+	'history'         => array('history', 'Device or Process', 'Device, Hostname, Process'),
+	'events'          => array('events', 'Device or Process', 'Device, Hostname, Process'),
+	'alarms'          => array('events&view=alarms', 'Device or Alarm', 'Device, Hostname, Summary, Subject'),
+	'software'        => array('software', 'Device or Package', 'Device, Hostname, Package, Installed'),
+	'software events' => array('events&view=software', 'Device or Package', 'Device, Hostname, Package'),
+));

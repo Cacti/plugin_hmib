@@ -148,17 +148,27 @@ function hmib_search_fields(string $view): array {
 	}
 
 	$first = reset($own);
-	$plain = [
-		'running'  => ['hrswr.name', 'hrswr.parameters'],
-		'software' => ['hrswi.name', "IFNULL(hrswi.date, '')"],
-		'alarms'   => ['al.summary', 'CONVERT(al.subject USING utf8mb4)'],
-		'devices'  => [],
-	];
+	$main  = [$first['columns'][0] => $first['label']];
+
+	// Named after what it looks at, each column with its label for the hint in its empty box.
+	[$label, $columns] = match ($view) {
+		'devices'         => [__('Device or Hostname', 'hmib'), []],
+		'storage'         => [__('Device or Storage', 'hmib'), $main],
+		'hardware'        => [__('Device or Hardware', 'hmib'), $main],
+		'running'         => [__('Device or Process', 'hmib'), $main + ['hrswr.parameters' => $own['parameters']['label']]],
+		'software'        => [__('Device or Package', 'hmib'), $main + ["IFNULL(hrswi.date, '')" => $own['installed']['label']]],
+		'software_events' => [__('Device or Package', 'hmib'), $main],
+		'alarms'          => [__('Device or Alarm', 'hmib'), ['al.summary' => __('Summary', 'hmib')] + $main],
+		default           => [__('Device or Process', 'hmib'), $main],
+	};
+
+	$columns = ['host.description' => __('Device', 'hmib'), 'host.hostname' => __('Hostname', 'hmib')] + $columns;
 
 	return ['any' => [
-		'label'     => __('Any Text', 'hmib'),
+		'label'     => $label,
+		'hint'      => implode(', ', $columns),
 		'type'      => 'string',
-		'columns'   => array_merge(['host.description', 'host.hostname'], $plain[$view] ?? $first['columns']),
+		'columns'   => array_keys($columns),
 		'operators' => ['contains'],
 	]] + $own + [
 		'device'    => $text(__('Device', 'hmib'), 'host.description'),
