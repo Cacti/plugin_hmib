@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 23:16+0000\n"
+"POT-Creation-Date: 2026-12-30 03:01+0000\n"
 "PO-Revision-Date: 2026-12-26 12:11+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/hmib/ka/>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Error"
 msgstr "შეცდომა"
 
-#: hmib.php hmib_types.php includes/summary.php
+#: hmib.php hmib_types.php includes/search.php includes/summary.php
 msgid "Unknown"
 msgstr "უცნობი"
 
@@ -66,7 +66,7 @@ msgstr "გაფრთხილება"
 msgid "Testing"
 msgstr "დატესტვა"
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Down"
 msgstr "გამორთ"
 
@@ -82,48 +82,251 @@ msgstr "გასუფთავება"
 msgid "Search"
 msgstr "ძებნა"
 
-#: hmib.php hmib_watch.php
-msgid "All"
-msgstr "ყველა"
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "OS Type"
-msgstr "ოს-ის ტიპი"
-
-#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
-#: includes/summary.php
-msgid "Device"
-msgstr "მოწყობილობა"
-
 #: hmib.php
-msgid "Template"
-msgstr "შაბლონი"
-
-#: hmib.php
-msgid "Last 24 Hours"
-msgstr ""
-
-#: hmib.php
-#, fuzzy, php-format
-#| msgid "%d Days"
-msgid "Last %d Days"
-msgstr "%d დღე"
-
-#: hmib.php
-msgid "Alarms"
+msgid "Global Searches"
 msgstr ""
 
 #: hmib.php
 #, fuzzy
-#| msgid "Processes"
-msgid "Process Events"
-msgstr "პროცესები"
+#| msgid "Search"
+msgid "My Searches"
+msgstr "ძებნა"
+
+#: hmib.php
+msgid "contains"
+msgstr ""
+
+#: hmib.php
+msgid "does not contain"
+msgstr ""
+
+#: hmib.php
+msgid "begins with"
+msgstr ""
+
+#: hmib.php
+msgid "does not begin with"
+msgstr ""
+
+#: hmib.php
+msgid "ends with"
+msgstr ""
+
+#: hmib.php
+msgid "does not end with"
+msgstr ""
+
+#: hmib.php
+msgid "in the last"
+msgstr ""
+
+#: hmib.php
+msgid "not in the last"
+msgstr ""
+
+#: hmib.php
+msgid "in the range"
+msgstr ""
+
+#: hmib.php
+msgid "not in the range"
+msgstr ""
+
+#: hmib.php
+msgid "AND"
+msgstr ""
+
+#: hmib.php
+msgid "OR"
+msgstr ""
+
+#: hmib.php
+msgid "NOT"
+msgstr ""
+
+#: hmib.php
+msgid "Group"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must match too"
+msgstr ""
+
+#: hmib.php
+msgid "Add an alternative condition"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must not match"
+msgstr ""
+
+#: hmib.php
+msgid "Add a group of conditions"
+msgstr ""
+
+#: hmib.php
+msgid "AND / OR"
+msgstr ""
+
+#: hmib.php
+msgid "Match group"
+msgstr ""
+
+#: hmib.php
+msgid "Exclude group"
+msgstr ""
+
+#: hmib.php
+msgid "Field"
+msgstr ""
+
+#: hmib.php
+msgid "Operator"
+msgstr ""
+
+#: hmib.php
+msgid "Value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a number that is not negative"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a date as YYYY-MM-DD HH:MM:SS; the time is optional"
+msgstr ""
+
+#: hmib.php
+msgid "Remove condition"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Edit Device"
+msgid "Edit filters"
+msgstr "მოწყობილობის ჩასწორება"
+
+#: hmib.php
+msgid "Collapse filters"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Location"
+msgid "No conditions"
+msgstr "მდებარეობა"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Save Search"
+msgstr "ძებნა"
+
+#: hmib.php
+msgid "Save"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Name"
+msgstr "სახელი"
+
+#: hmib.php
+msgid "A saved search with the same name is replaced."
+msgstr ""
+
+#: hmib.php
+msgid "Start this list with it"
+msgstr ""
+
+#: hmib.php
+msgid "Global: everyone may use it"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Delete Search"
+msgstr "ჰოსტის ტიპების წაშლა"
+
+#: hmib.php
+msgid "Delete this saved search?"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Cancel"
+msgstr "გაუქმება"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Invalid request. Please try again."
+msgid "The request failed. Please try again."
+msgstr "არასწორი მოთხოვნა. კიდევ სცადეთ."
+
+#: hmib.php
+msgid "This search is too long. Remove some of its conditions."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Saved Searches"
+msgstr "ძებნა"
+
+#: hmib.php
+msgid "None"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Management"
+msgid "Manage"
+msgstr "მართვა"
+
+#: hmib.php
+msgid "Manage saved searches"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Delete"
+msgstr "წაშლა"
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Default"
+msgstr "ნაგულისხმევი"
+
+#: hmib.php
+msgid "Rows"
+msgstr "მწკრივები"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Search help"
+msgstr "ძებნა"
+
+#: hmib.php
+msgid "Choose a field, an operator and a value. Use AND for a row that must match too, such as a Process and a Device, and OR for an alternative. AND is done before OR; put conditions in a group to change that. NOT excludes what matches. Dates use YYYY-MM-DD HH:MM:SS."
+msgstr ""
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
 
 #: hmib.php includes/summary.php
 #, fuzzy
 #| msgid "Software Inventory"
 msgid "Software Changes"
 msgstr "პროგრამების ინვენტარი"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "პროცესები"
 
 #: hmib.php
 msgid "View"
@@ -137,29 +340,13 @@ msgstr ""
 msgid "Stability"
 msgstr ""
 
-#: hmib.php includes/summary.php
-msgid "Process"
-msgstr "პროცესი"
-
-#: hmib.php
-msgid "Event"
-msgstr ""
-
-#: hmib.php
-msgid "Range"
-msgstr ""
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Default"
-msgstr "ნაგულისხმევი"
-
-#: hmib.php
-msgid "Entries"
-msgstr "ჩანაწერები"
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hostname"
 msgstr "ჰოსტის სახელი"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Process"
+msgstr "პროცესი"
 
 #: hmib.php includes/summary.php
 msgid "Restarts"
@@ -187,13 +374,17 @@ msgstr ""
 msgid "Last Event"
 msgstr "ბოლოს ნანახი"
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Time"
 msgstr ""
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Package"
 msgstr "პაკეტი"
+
+#: hmib.php includes/search.php
+msgid "Event"
+msgstr ""
 
 #: hmib.php
 msgid "Before"
@@ -277,23 +468,28 @@ msgstr ""
 msgid "Failed"
 msgstr "ჩავარდა"
 
-#: hmib.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
+#: includes/search.php includes/summary.php
+msgid "Device"
+msgstr "მოწყობილობა"
+
+#: hmib.php includes/intropage.php includes/search.php
 msgid "Kind"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 #, fuzzy
 #| msgid "SNMP ObjectID"
 msgid "Subject"
 msgstr "SNMP ObjectID"
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/search.php
 #, fuzzy
 #| msgid "Never"
 msgid "Severity"
 msgstr "არასდროს"
 
-#: hmib.php hmib_watch.php
+#: hmib.php hmib_watch.php includes/search.php
 msgid "Status"
 msgstr "სტატუსი"
 
@@ -329,7 +525,7 @@ msgstr "აპარატურა აღმოჩენილი არაა"
 msgid "Running Process History"
 msgstr "გაშვებული პროცესების ისტორია"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Last Seen"
 msgstr "ბოლოს ნანახი"
 
@@ -363,11 +559,11 @@ msgstr ""
 msgid "Show"
 msgstr "მეტის ჩვენება"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Path"
 msgstr "ბილიკი"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Parameters"
 msgstr "პარამეტრები"
 
@@ -375,19 +571,19 @@ msgstr "პარამეტრები"
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPU %"
 msgstr "CPU %"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "CPU (Hrs)"
 msgstr "CPU (სთ)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Memory (MB)"
 msgstr "მეხსიერება (მბ)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Mem %"
 msgstr ""
 
@@ -409,7 +605,7 @@ msgstr ""
 msgid "Restarts and stops of this process in the last 7 days."
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Type"
 msgstr "ტიპი"
 
@@ -417,7 +613,7 @@ msgstr "ტიპი"
 msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Processes"
 msgstr "პროცესები"
 
@@ -463,15 +659,15 @@ msgstr ""
 msgid "Hardware Inventory"
 msgstr "აპარატურის ინვენტარი"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Description"
 msgstr "აპარატურის აღწერა"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Type"
 msgstr "აპარატურის ტიპი"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Errors"
 msgstr "შეცდომები"
 
@@ -517,47 +713,29 @@ msgstr "დააწკაპუნეთ ამ სტატუსით გა
 msgid "Storage Inventory"
 msgstr "საცავის ინვენტარი"
 
-#: hmib.php
-#, fuzzy
-#| msgid "Process"
-msgid "Access"
-msgstr "პროცესი"
-
-#: hmib.php
-msgid "Read-only"
-msgstr ""
-
-#: hmib.php
-msgid "Read-write"
-msgstr ""
-
-#: hmib.php includes/summary.php
-msgid "Volumes"
-msgstr "ტომები"
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Description"
 msgstr "საცავის აღწერა"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Type"
 msgstr "საცავის ტიპი"
 
-#: hmib.php
+#: hmib.php includes/search.php
 #, fuzzy
 #| msgid "System"
 msgid "Filesystem"
 msgstr "სისტემა"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Percent Used"
 msgstr "გამოყენებული პროცენტი"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Used (MB)"
 msgstr "გამოყენებულია (მბ)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Total (MB)"
 msgstr "სულ (მბ)"
 
@@ -565,9 +743,17 @@ msgstr "სულ (მბ)"
 msgid "Alloc (KB)"
 msgstr "გამოყ (კბ)"
 
+#: hmib.php includes/summary.php
+msgid "Volumes"
+msgstr "ტომები"
+
 #: hmib.php
 #, php-format
 msgid "Read-only since %s"
+msgstr ""
+
+#: hmib.php includes/search.php
+msgid "Read-only"
 msgstr ""
 
 #: hmib.php
@@ -577,18 +763,6 @@ msgstr "საცავის მოწყობილობები ვერ 
 #: hmib.php
 msgid "Device Filter"
 msgstr "მოწყობილობის ფილტრი"
-
-#: hmib.php includes/summary.php
-msgid "Recovering"
-msgstr "მიმდინარეობს აღდგენა"
-
-#: hmib.php includes/summary.php
-msgid "Up"
-msgstr "ჩართ"
-
-#: hmib.php includes/summary.php setup.php
-msgid "Disabled"
-msgstr "გათიშულია"
 
 #: hmib.php setup.php
 msgid "Actions"
@@ -606,7 +780,7 @@ msgstr ""
 msgid "Uptime(d:h:m)"
 msgstr "ჩართულობის დრო (დ:სთ:წთ)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Users"
 msgstr "მომხმარებლები"
 
@@ -615,7 +789,7 @@ msgstr "მომხმარებლები"
 msgid "CPU %%"
 msgstr "CPU %%"
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPUs"
 msgstr "CPU-ები"
 
@@ -686,25 +860,13 @@ msgstr "ამ მოწყობილობისთვის სისტე�
 msgid "Software Inventory"
 msgstr "პროგრამების ინვენტარი"
 
-#: hmib.php
-#, fuzzy
-#| msgid "System Time"
-msgid "Any Time"
-msgstr "სისტემის დრო"
-
-#: hmib.php
-#, fuzzy
-#| msgid "Last Run"
-msgid "Changed"
-msgstr "ბოლო გაშვება"
+#: hmib.php includes/events.php includes/search.php
+msgid "Installed"
+msgstr "დაყენებულია"
 
 #: hmib.php
 msgid "Applications"
 msgstr "აპლიკაციები"
-
-#: hmib.php includes/events.php
-msgid "Installed"
-msgstr "დაყენებულია"
 
 #: hmib.php
 msgid "No Software Packages Found"
@@ -714,7 +876,7 @@ msgstr "პროგრამული პაკეტები ვერ მო
 msgid "Fleet Dashboard"
 msgstr "პარკის დაფა"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Summary"
 msgstr "შეჯამება"
 
@@ -775,6 +937,18 @@ msgstr "მოწყობილობის ტიპის შემაჯა�
 #: hmib.php hmib_types.php
 msgid "Version"
 msgstr "ვერსია"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Up"
+msgstr "ჩართ"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Recovering"
+msgstr "მიმდინარეობს აღდგენა"
+
+#: hmib.php includes/search.php includes/summary.php setup.php
+msgid "Disabled"
+msgstr "გათიშულია"
 
 #: hmib.php includes/summary.php
 msgid "Logins"
@@ -1039,7 +1213,7 @@ msgstr "შესული მომხმარებლები"
 #: hmib.php
 #, fuzzy, php-format
 #| msgid "%s MB"
-msgid "%s of %s (%s%%)"
+msgid "%s of %s (%s)"
 msgstr "%s მბ"
 
 #: hmib.php
@@ -1113,10 +1287,6 @@ msgstr "აპარატურული მოწყობილობებ�
 msgid "Installed Packages"
 msgstr "დაყენებული პაკეტები"
 
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Name"
-msgstr "სახელი"
-
 #: hmib.php
 msgid "No installed software inventory collected."
 msgstr "დაყენებული პროგრამული უზრუნველყოფის ინვენტარი არ შეგროვებულა."
@@ -1151,10 +1321,6 @@ msgid "Last Run"
 msgstr "ბოლო გაშვება"
 
 #: hmib.php
-msgid "Rows"
-msgstr "მწკრივები"
-
-#: hmib.php
 msgid "Last Success"
 msgstr "ბოლო წარამატებული"
 
@@ -1186,7 +1352,7 @@ msgstr "გვერდიდან წაშლა"
 msgid "Drag to reorder card"
 msgstr "გადაათრიეთ ბარათის მიმდევრობის შესაცვლელად"
 
-#: hmib.php
+#: hmib.php includes/saved_searches.php
 msgid "Invalid request. Please try again."
 msgstr "არასწორი მოთხოვნა. კიდევ სცადეთ."
 
@@ -1307,7 +1473,7 @@ msgstr "ყველა საიტი"
 msgid "Selected"
 msgstr "მონიშნულია"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "No Site"
 msgstr "საიტის გარეშე"
 
@@ -1321,25 +1487,12 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
-msgid "Site"
-msgstr "საიტი"
-
-#: hmib.php
-#, php-format
-msgid "%d Selected"
-msgstr "მონიშნულია %d"
-
-#: hmib.php
 msgid "Scope"
 msgstr "არეალი"
 
 #: hmib.php
 msgid "All Types"
 msgstr "ყველა ტიპი"
-
-#: hmib_types.php hmib_watch.php
-msgid "Delete"
-msgstr "წაშლა"
 
 #: hmib_types.php
 msgid "Duplicate"
@@ -1372,10 +1525,6 @@ msgstr "პროცესორის სიხშირე"
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "დააწკაპუნეთ 'გაგრძელება'-ზე შემდეგი ჰოსტის ტიპ(ებ)ის წასაშლელად"
-
-#: hmib_types.php hmib_watch.php
-msgid "Cancel"
-msgstr "გაუქმება"
 
 #: hmib_types.php hmib_watch.php
 msgid "Continue"
@@ -1556,6 +1705,10 @@ msgstr "SNMP სისტემის აღწერის თანხვე�
 msgid "No Host Types Found"
 msgstr "ჰოსტის ტიპები ვერ მოიძებნა"
 
+#: hmib_types.php hmib_watch.php includes/search.php
+msgid "OS Type"
+msgstr "ოს-ის ტიპი"
+
 #: hmib_types.php
 msgid "Rescan"
 msgstr "თავიდან სკანირება"
@@ -1626,7 +1779,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Growth over %d%% in %s"
+msgid "Growth over %s in %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1641,12 +1794,12 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Up %d%% in %s"
+msgid "Up %s in %s"
 msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "%d%% above baseline for %s"
+msgid "%s above baseline for %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1770,7 +1923,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Learning, %d%% done"
+msgid "Learning, %s done"
 msgstr ""
 
 #: hmib_watch.php
@@ -2162,11 +2315,11 @@ msgstr ""
 msgid "Deleted OS Type"
 msgstr "ჰოსტის ტიპების წაშლა"
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "No"
 msgstr ""
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "Yes"
 msgstr ""
 
@@ -2178,6 +2331,106 @@ msgstr "მოწყობილობების პოვნა ვერ მ
 
 #: hmib_watch.php
 msgid "Rules"
+msgstr ""
+
+#: hmib_watch.php
+msgid "All"
+msgstr "ყველა"
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "%d minutes"
+msgstr "%d წუთი"
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d hour"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours"
+msgstr "%d საათი"
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d days"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d weeks"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d months"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d year"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Years"
+msgid "%d years"
+msgstr "%d წელი"
+
+#: includes/QueryBuilder.php
+msgid "Day Shift"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy
+#| msgid "%d Year"
+msgid "This Year"
+msgstr "%d წელი"
+
+#: includes/QueryBuilder.php
+msgid "Previous Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Year"
 msgstr ""
 
 #: includes/alarms.php
@@ -2249,19 +2502,21 @@ msgid "collector no longer checked"
 msgstr ""
 
 #: includes/alarms.php
-#, php-format
-msgid "warning %.1f%%"
-msgstr ""
+#, fuzzy, php-format
+#| msgid "Warning"
+msgid "warning %s"
+msgstr "გაფრთხილება"
 
 #: includes/alarms.php
 #, php-format
-msgid "critical %.1f%%"
+msgid "critical %s"
 msgstr ""
 
 #: includes/alarms.php
-#, php-format
-msgid "%s at %.1f%% on %s (%s)"
-msgstr ""
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s at %s on %s (%s)"
+msgstr "%s მბ"
 
 #: includes/alarms.php
 msgid "no longer reported or monitored"
@@ -2298,17 +2553,17 @@ msgstr ""
 
 #: includes/baseline.php includes/watch.php
 #, php-format
-msgid "memory of %s changed by %s%% in %s, from %s MB to %s MB"
+msgid "memory of %s changed by %s in %s, from %s MB to %s MB"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% below its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s below its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% above its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s above its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
@@ -2360,7 +2615,7 @@ msgstr ""
 msgid "Removed"
 msgstr ""
 
-#: includes/events.php
+#: includes/events.php includes/search.php
 #, fuzzy
 #| msgid "Last Run"
 msgid "Change"
@@ -2465,6 +2720,74 @@ msgstr ""
 
 #: includes/intropage.php
 msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Enter a name of 1 to 128 characters."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "This search is not valid, so it is not saved."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Only a Host MIB administrator may save a search for everyone."
+msgstr ""
+
+#: includes/saved_searches.php
+#, fuzzy
+#| msgid "Invalid request. Please try again."
+msgid "The search could not be saved. Please try again."
+msgstr "არასწორი მოთხოვნა. კიდევ სცადეთ."
+
+#: includes/saved_searches.php
+msgid "You may not delete this search, or it is already deleted."
+msgstr ""
+
+#: includes/search.php
+msgid "Site"
+msgstr "საიტი"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Process"
+msgid "Access"
+msgstr "პროცესი"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "First Seen"
+msgstr "ბოლოს ნანახი"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Run"
+msgid "Changed"
+msgstr "ბოლო გაშვება"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Run"
+msgid "Last Changed"
+msgstr "ბოლო გაშვება"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Device"
+msgid "Device ID"
+msgstr "მოწყობილობა"
+
+#: includes/search.php
+msgid "Template"
+msgstr "შაბლონი"
+
+#: includes/search.php
+msgid "Read-write"
+msgstr ""
+
+#: includes/search.php
+msgid "This search is not valid, so nothing is listed. Correct it, or press Clear."
 msgstr ""
 
 #: includes/summary.php
@@ -3142,6 +3465,23 @@ msgstr "(ჩასწორება)"
 msgid "Host MIB Watch Lists"
 msgstr "Host MIB გრაფიკები"
 
+#, fuzzy, php-format
+#~| msgid "%d Days"
+#~ msgid "Last %d Days"
+#~ msgstr "%d დღე"
+
+#~ msgid "Entries"
+#~ msgstr "ჩანაწერები"
+
+#, fuzzy
+#~| msgid "System Time"
+#~ msgid "Any Time"
+#~ msgstr "სისტემის დრო"
+
+#, php-format
+#~ msgid "%d Selected"
+#~ msgstr "მონიშნულია %d"
+
 #~ msgid "Total CPU [h]:"
 #~ msgstr "სულ CPU [სთ]:"
 
@@ -3161,9 +3501,6 @@ msgstr "Host MIB გრაფიკები"
 #~| msgid "Max Memory"
 #~ msgid "Sustained Memory"
 #~ msgstr "მაქს მეხსიერება"
-
-#~ msgid "Management"
-#~ msgstr "მართვა"
 
 #~ msgid "Choose an action:"
 #~ msgstr "აირჩიეთ მოქმედება:"
