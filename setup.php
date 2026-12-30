@@ -134,6 +134,11 @@ function plugin_hmib_uninstall(): void {
 	// Sequences restart with new tables, so the next install needs a new identity.
 	db_execute("DELETE FROM settings WHERE name = 'hmib_instance_uuid'");
 	db_execute("DELETE FROM settings WHERE name LIKE 'hmib\_remote\_sent\_%' OR name LIKE 'hmib\_remote\_asked\_%'");
+	// The run times and heartbeats the pollers write (hmib_autodiscovery_lastrun and its
+	// _<poller> copies, hmib_automation_lastrun, hmib_watch_graphs_lastrun, the retired
+	// hmib_<collector>_lastrun, hmib_poller_heartbeat_<poller>). A kept one would hold
+	// back discovery after a reinstall. No setting a user saves ends like these.
+	db_execute("DELETE FROM settings WHERE name LIKE 'hmib\_%\_lastrun' OR name LIKE 'hmib\_%\_lastrun\_%' OR name LIKE 'hmib\_poller\_heartbeat\_%'");
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWRun_events`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_hrSWInstalled_events`');
 	db_execute('DROP TABLE IF EXISTS `plugin_hmib_searches`');
@@ -278,7 +283,9 @@ function hmib_check_upgrade(): void {
 		hmib_type_frequency_setup();
 		hmib_hrsystem_setup();
 		hmib_processes_setup();
-		hmib_thold_templates_import();
+		// No thold template import here: core's arrays may still be loading, and thold's
+		// import then logs a VALID_HOST_FIELDS warning. The next main poller run imports
+		// them (hmib_threshold_mode_sync()).
 
 		// Once only, so a default OS type an administrator deleted stays deleted.
 		if (version_compare((string) $old, '4.1.0', '<')) {
@@ -331,13 +338,16 @@ function hmib_poller_bottom(): void {
 }
 
 /**
- * Global_settings_update hook: keeps the previous storage ignore pattern when the
+ * Global_settings_update hook: warns when a warning level just saved is at or
+ * above its critical level, and keeps the previous storage ignore pattern when the
  * one just saved does not compile. Core has already stored the new value here, so
  * the last good one is kept in a second setting.
  *
  * @return void
  */
 function hmib_global_settings_update(): void {
+	hmib_warn_level_order();
+
 	if (!isset_request_var('hmib_alert_storage_ignore')) {
 		return;
 	}
@@ -356,6 +366,44 @@ function hmib_global_settings_update(): void {
 	set_config_option('hmib_alert_storage_ignore', $previous['value'] ?? HMIB_STORAGE_IGNORE_DEFAULT);
 
 	raise_message('hmib_alert_storage_ignore', __('The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept.', 'hmib'), MESSAGE_LEVEL_ERROR);
+}
+
+/**
+ * Warns, without changing them, about the warning levels just saved that are at
+ * or above their critical level: the critical level is reached first, so such a
+ * warning never fires. A blank or 0 level is off and is not compared. Called from
+ * hmib_global_settings_update(), so only when the Host MIB settings are saved.
+ *
+ * @return void
+ */
+function hmib_warn_level_order(): void {
+	$metrics = [
+		'cpu'     => __('CPU', 'hmib'),
+		'memory'  => __('Memory', 'hmib'),
+		'storage' => __('Storage', 'hmib')
+	];
+
+	foreach ($metrics as $metric => $label) {
+		$warning  = 'hmib_alert_' . $metric . '_warning';
+		$critical = 'hmib_alert_' . $metric . '_critical';
+
+		if (!isset_request_var($warning) || !isset_request_var($critical)) {
+			continue;
+		}
+
+		$levels = [get_nfilter_request_var($warning), get_nfilter_request_var($critical)];
+
+		// What hmib_filter_level() refused was not saved.
+		foreach ($levels as $level) {
+			if (!is_string($level) || hmib_filter_level($level) === false || !is_numeric($level) || (float) $level <= 0) {
+				continue 2;
+			}
+		}
+
+		if ((float) $levels[0] >= (float) $levels[1]) {
+			raise_message('hmib_alert_' . $metric . '_levels', __('The %s Warning Level (%s) is not below its Critical Level (%s), so it never raises a warning. Set it lower than the Critical Level, or leave it blank to turn it off.', $label, $levels[0], $levels[1], 'hmib'), MESSAGE_LEVEL_WARN);
+		}
+	}
 }
 
 /**

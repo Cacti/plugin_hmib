@@ -265,8 +265,9 @@ Net-SNMP Device package; where one is missing, those Graphs are skipped.
 Replace the plugin files and open Cacti's Plugin Management page or the Host MIB
 tab.  Upgrading to 4.1.0 also converts the plugin's MyISAM tables to InnoDB,
 creates the alarm and watch list tables, adds hmib_watch.php to the 'Host MIB
-Admin' realm, imports the thold templates when thold 2.0 or later is enabled,
-and removes the old `hmib_*_lastrun` settings of the collectors.  When the version in INFO differs from the one Cacti has stored, the plugin
+Admin' realm, and removes the old `hmib_*_lastrun` settings of the collectors.
+With thold 2.0 or later enabled, the next main poller run after the upgrade
+imports the thold templates (see 'thold mode'); the upgrade itself does not.  When the version in INFO differs from the one Cacti has stored, the plugin
 updates the stored version, enables its current hooks, adds the
 `total_time` column to plugin_hmib_hrSWRun_last_seen if it is missing, removes a
 retired `config_form` hook, and deletes the `tests` directory and `phpunit.xml`
@@ -308,11 +309,19 @@ line:
     php cli/plugin_manage.php --plugin=hmib --uninstall
 
 Uninstalling drops the plugin's tables, including watch rules and alarms, and removes its hooks and realms, and
-its Intropage panels when Intropage is installed.  It
+its Intropage panels when Intropage is installed.  It also removes the run
+times and heartbeats the pollers keep in Cacti's settings
+(`hmib_autodiscovery_lastrun` and its per-Data Collector copies,
+`hmib_automation_lastrun`, `hmib_watch_graphs_lastrun`, the retired
+`hmib_<collector>_lastrun` and `hmib_poller_heartbeat_<id>`), so discovery runs
+on the first poll after a reinstall.  It
 leaves the saved 'Host MIB' settings, the indexes the plugin added to Cacti's
 data_input_data and snmp_query_graph tables, and everything the two Packages
-imported (templates, queries and script files).  The plugin's tables in a remote
-Data Collector's local database also stay.
+imported (templates, queries and script files).  The thold templates it imported
+('Host MIB - CPU Utilization', 'Host MIB - Storage Used Percent' and 'Host MIB -
+Process Count') and the thresholds made from them also
+stay in thold; delete them in thold if you no longer want them.  The plugin's
+tables in a remote Data Collector's local database also stay.
 
 ## Using the plugin
 

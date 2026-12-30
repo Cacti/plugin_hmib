@@ -242,6 +242,14 @@ it('gives the hmib thresholds the notification lists of their Devices, after cre
 	expect($creates)->toBe(1);
 });
 
+it('imports the templates thold lacks on the main poller run, as the upgrade leaves that to it', function () {
+	hmib_test_thold_sources(array());
+
+	hmib_threshold_mode_sync();
+
+	expect($GLOBALS['__thold_imports'])->toHaveCount(cacti_count(HMIB_THOLD_TEMPLATES));
+});
+
 it('sets no notification lists outside thold mode', function () {
 	$GLOBALS['__test_disabled_plugins'] = array('thold');
 

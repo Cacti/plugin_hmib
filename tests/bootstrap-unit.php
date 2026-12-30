@@ -616,7 +616,9 @@ if (!function_exists('hmib_test_allow_devices')) {
 
 
 if (!function_exists('raise_message')) {
+	// Records each message, so a test can check what the user is told.
 	function raise_message($id, $text = '', $level = 0) {
+		$GLOBALS['__test_raised_messages'][] = array($id, $text, $level);
 	}
 }
 
@@ -680,6 +682,10 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 
 if (!defined('MESSAGE_LEVEL_ERROR')) {
 	define('MESSAGE_LEVEL_ERROR', 1);
+}
+
+if (!defined('MESSAGE_LEVEL_WARN')) {
+	define('MESSAGE_LEVEL_WARN', 2);
 }
 
 if (!defined('FILTER_VALIDATE_IS_NUMERIC_LIST')) {

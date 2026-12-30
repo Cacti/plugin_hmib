@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-30 06:21+0000\n"
+"POT-Creation-Date: 2026-12-30 06:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -817,7 +817,7 @@ msgstr ""
 msgid "Summary"
 msgstr ""
 
-#: hmib.php includes/health.php includes/summary.php
+#: hmib.php includes/health.php includes/summary.php setup.php
 msgid "Storage"
 msgstr ""
 
@@ -972,13 +972,13 @@ msgstr ""
 msgid "%s Hrs"
 msgstr ""
 
+#: hmib.php
+msgid "No Processes"
+msgstr ""
+
 #: hmib.php hmib_watch.php
 #, php-format
 msgid "%s MB"
-msgstr ""
-
-#: hmib.php
-msgid "No Processes"
 msgstr ""
 
 #: hmib.php hmib_watch.php
@@ -1156,7 +1156,7 @@ msgstr ""
 msgid "Unlimited"
 msgstr ""
 
-#: hmib.php includes/alarms.php includes/summary.php
+#: hmib.php includes/alarms.php includes/summary.php setup.php
 msgid "CPU"
 msgstr ""
 
@@ -1197,7 +1197,7 @@ msgstr ""
 msgid "No storage volumes detected."
 msgstr ""
 
-#: hmib.php hmib_watch.php includes/alarms.php includes/summary.php
+#: hmib.php hmib_watch.php includes/alarms.php includes/summary.php setup.php
 msgid "Memory"
 msgstr ""
 
@@ -1577,12 +1577,12 @@ msgid "Columns found:"
 msgstr ""
 
 #: hmib_types.php
-#, php-format
-msgid "Missing required field(s): %s"
+msgid "HEADER LINE PROCESSING ERROR"
 msgstr ""
 
 #: hmib_types.php
-msgid "HEADER LINE PROCESSING ERROR"
+#, php-format
+msgid "Missing required field(s): %s"
 msgstr ""
 
 #: hmib_types.php
@@ -1595,11 +1595,11 @@ msgid "Name: %s, Version: %s, sysDescr: %s, sysObjectID: %s"
 msgstr ""
 
 #: hmib_types.php
-msgid "the name must not be empty and the id must be empty or a whole number"
+msgid "INSERT FAILED:"
 msgstr ""
 
 #: hmib_types.php
-msgid "INSERT FAILED:"
+msgid "the name must not be empty and the id must be empty or a whole number"
 msgstr ""
 
 #: hmib_types.php
@@ -1620,12 +1620,12 @@ msgid "UPDATE FAILED:"
 msgstr ""
 
 #: hmib_types.php
-#, php-format
-msgid "the id %d is that of the OS Type '%s' (%s), which has other patterns. Leave the id empty to have a new one assigned."
+msgid "INSERT REFUSED:"
 msgstr ""
 
 #: hmib_types.php
-msgid "INSERT REFUSED:"
+#, php-format
+msgid "the id %d is that of the OS Type '%s' (%s), which has other patterns. Leave the id empty to have a new one assigned."
 msgstr ""
 
 #: hmib_types.php
@@ -2937,6 +2937,11 @@ msgstr ""
 
 #: setup.php
 msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
+
+#: setup.php
+#, php-format
+msgid "The %s Warning Level (%s) is not below its Critical Level (%s), so it never raises a warning. Set it lower than the Critical Level, or leave it blank to turn it off."
 msgstr ""
 
 #: setup.php

@@ -99,6 +99,84 @@ it('drops every table it owns on uninstall', function () {
 	expect(preg_grep('/hmib_remote_collection/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
 });
 
+it('removes the run times and heartbeats on uninstall, and keeps the saved settings', function () {
+	plugin_hmib_uninstall();
+
+	$sql = "DELETE FROM settings WHERE name LIKE 'hmib\\_%\\_lastrun' OR name LIKE 'hmib\\_%\\_lastrun\\_%' OR name LIKE 'hmib\\_poller\\_heartbeat\\_%'";
+
+	expect(array_column($GLOBALS['__test_db_calls'], 'sql'))->toContain($sql);
+
+	// What the patterns match, as MySQL's LIKE does: % any text, _ one character, \_ an underscore.
+	$like = function (string $name): bool {
+		foreach (array('hmib\_%\_lastrun', 'hmib\_%\_lastrun\_%', 'hmib\_poller\_heartbeat\_%') as $pattern) {
+			$regex = '';
+
+			for ($i = 0; $i < strlen($pattern); $i++) {
+				$char = $pattern[$i];
+
+				if ($char === '\\') {
+					$regex .= preg_quote($pattern[++$i], '/');
+				} else {
+					$regex .= $char === '%' ? '.*' : ($char === '_' ? '.' : preg_quote($char, '/'));
+				}
+			}
+
+			if (preg_match('/\A' . $regex . '\z/s', $name)) {
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	foreach (array('hmib_autodiscovery_lastrun', 'hmib_autodiscovery_lastrun_2', 'hmib_automation_lastrun', 'hmib_watch_graphs_lastrun', 'hmib_hrSWRunPerf_lastrun', 'hmib_poller_heartbeat_1', 'hmib_poller_heartbeat_12') as $name) {
+		expect($like($name))->toBeTrue();
+	}
+
+	// No setting of the settings page is removed.
+	$GLOBALS['tabs']      = array();
+	$GLOBALS['settings']  = array();
+	$GLOBALS['item_rows'] = array(10 => '10');
+	test_set_current_page('settings.php');
+	hmib_config_settings();
+
+	$saved = array_keys($GLOBALS['settings']['hmib']);
+
+	expect($saved)->toContain('hmib_autodiscovery_freq')->toContain('hmib_automation_frequency');
+	expect(array_values(array_filter($saved, $like)))->toBe(array());
+	expect($like('hmib_autodiscovery_freq'))->toBeFalse();
+	expect($like('hmib_lastrun'))->toBeFalse();
+});
+
+it('imports no thold templates in the upgrade, whose core arrays may still be loading', function () {
+	hmib_test_mock_db('db_fetch_cell', 'plugin_config', '0.0.0');
+	// thold 2.0 or later, with its tables: hmib_thold_templates_import() would import.
+	hmib_test_mock_db('db_table_exists', 'thold_template', true);
+
+	expect(hmib_thold_ready())->toBeTrue();
+
+	// Every template is there, so an import would only look them up.
+	$looked = 0;
+
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM thold_template', function ($sql, $params) use (&$looked) {
+		$looked++;
+
+		return array_map(fn ($hash) => array('id' => 1, 'hash' => $hash), $params);
+	});
+
+	hmib_check_upgrade();
+
+	expect($looked)->toBe(0);
+	expect(preg_grep('/thold_template/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
+
+	// The next main poller run imports them.
+	$poller = plugin_test_read_source('poller_hmib.php');
+
+	expect(preg_match('/^function hmib_threshold_mode_sync\(.*?^}\n/ms', plugin_test_read_source('includes/alarms.php'), $sync))->toBe(1);
+	expect($sync[0])->toContain('if (hmib_is_main()) {' . "\n\t\t\thmib_thold_templates_import();");
+	expect($poller)->toContain("\thmib_threshold_mode_sync();\n");
+});
+
 it('skips the version check on pages that do not need it', function () {
 	test_set_current_page('graphs.php');
 
