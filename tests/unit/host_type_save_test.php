@@ -28,7 +28,12 @@ beforeEach(function () {
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_db_calls']   = array();
 	$GLOBALS['__hmib_lookups']    = array();
+	$GLOBALS['__affected_rows']   = 1;
 	$_SESSION                     = array();
+});
+
+afterEach(function () {
+	unset($GLOBALS['__affected_rows']);
 });
 
 /**
@@ -81,14 +86,6 @@ it('refuses to create a type with the patterns of another type', function () {
 
 	expect(hmib_host_type_save(0, 'Haiku', 'R1', 'Linux', '.1.3.6'))->toBe(0);
 	expect($GLOBALS['__hmib_lookups'])->toBe(array(array('.1.3.6', 'Linux', 0)));
-});
-
-it('creates a type whose patterns no other type has', function () {
-	hmib_test_types_taken(array());
-
-	// the bootstrap's sql_save() returns 1 for a row without an id
-	expect(hmib_host_type_save(0, 'Haiku', 'R1', 'Haiku', '.1.3.6'))->toBe(1);
-	expect($GLOBALS['__hmib_lookups'])->toBe(array(array('.1.3.6', 'Haiku', 0)));
 });
 
 it('saves an edit that keeps its own patterns', function () {
@@ -168,6 +165,15 @@ it('makes no copy whose patterns would be longer than their 100 characters', fun
 	expect(hmib_test_type_inserts())->toBe(array());
 });
 
+it('counts the characters of the patterns of a copy, not their bytes', function () {
+	hmib_test_dup_source('Linux', str_repeat("\u{e9}", 93));
+	hmib_test_types_taken(array());
+
+	hmib_duplicate_host_type(18, 0, '<description> (1)');
+
+	expect(hmib_test_type_inserts()[0]['params'][2])->toBe('--dup--' . str_repeat("\u{e9}", 93));
+});
+
 it('makes no copy whose name would be longer than the 40 characters of its column, or empty', function (string $name, string $title) {
 	hmib_test_dup_source($name);
 	hmib_test_types_taken(array());
@@ -206,7 +212,7 @@ it('reports a copy the database refused', function () {
 	hmib_duplicate_host_type(18, 0, '<description> (1)');
 
 	expect(hmib_test_type_inserts())->toHaveCount(1);
-	expect(plugin_test_read_source('hmib_types.php'))->toMatch('/array_values\(\$save\)\)\) \{\s*raise_message\(2\);/');
+	expect(plugin_test_read_source('hmib_types.php'))->toMatch('/if \(!hmib_host_type_insert\(\$save\)\) \{\s*raise_message\(2\);/');
 });
 
 it('escapes a typed name for the message only where core does not', function () {

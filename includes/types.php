@@ -22,6 +22,9 @@
  +-------------------------------------------------------------------------+
 */
 
+// The largest OS type id an import takes: the id column goes to 4294967295, and at its end no new type gets an id.
+const HMIB_HOST_TYPE_MAX_ID = 2147483647;
+
 /**
  * Assigns a host type to the devices that have none, the one the poller would
  * give them: the last type in id order whose sysObjectID pattern starts the
@@ -96,6 +99,33 @@ function hmib_host_type_conflict(string $sysObjectID, string $sysDescrMatch, int
 		[$sysObjectID, $sysDescrMatch, $host_type_id]);
 
 	return is_array($row) ? $row : [];
+}
+
+/**
+ * Adds an OS type. A plain INSERT, as core's sql_save() would update a type
+ * that took the same patterns meanwhile. The id column has no unique index
+ * (older versions could store one id twice), so an id given is checked in the
+ * statement itself.
+ *
+ * @param array $type The trusted column names => values; with an 'id' only to
+ *                    ask for that one.
+ *
+ * @return bool False when nothing was added: the database refused the row, such
+ *              as for the patterns of another type, or another type has the id.
+ */
+function hmib_host_type_insert(array $type): bool {
+	$marks  = implode(', ', array_fill(0, cacti_sizeof($type), '?'));
+	$params = array_values($type);
+	$source = 'VALUES (' . $marks . ')';
+
+	if (isset($type['id'])) {
+		$source   = 'SELECT ' . $marks . ' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM plugin_hmib_hrSystemTypes WHERE id = ?)';
+		$params[] = $type['id'];
+	}
+
+	return db_execute_prepared('INSERT INTO plugin_hmib_hrSystemTypes
+		(`' . implode('`, `', array_keys($type)) . '`) ' . $source,
+		$params) && db_affected_rows() > 0;
 }
 
 /**

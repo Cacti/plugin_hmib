@@ -19,6 +19,7 @@
  */
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/types.php';
 	hmib_test_define_function('hmib_types.php', 'hmib_csv_field');
 	hmib_test_define_function('hmib_types.php', 'hmib_csv_value');
 	hmib_test_define_function('hmib_types.php', 'hmib_host_type_import_processor');
@@ -28,21 +29,27 @@ beforeEach(function () {
 	hmib_test_reset_db_mocks();
 	$GLOBALS['__test_db_calls'] = array();
 	$GLOBALS['__test_request']  = array();
+	$GLOBALS['__affected_rows'] = 1;
 });
 
 afterEach(function () {
 	$GLOBALS['__test_request'] = array();
+	unset($GLOBALS['__affected_rows']);
 });
 
 /**
  * Runs the import of the given lines.
  *
- * @param string[] $lines The file, one line each, with their line ends.
+ * @param string[] $lines The file, in parts that are joined as they are.
  *
  * @return string[] The messages it reports.
  */
 function hmib_test_import(array $lines): array {
-	return hmib_host_type_import_processor($lines);
+	$file = fopen('php://memory', 'w+');
+	fwrite($file, implode('', $lines));
+	rewind($file);
+
+	return hmib_host_type_import_processor($file);
 }
 
 /** The statements that write to the OS types. */
@@ -74,7 +81,7 @@ it('accepts a header without an id column and gives the new type a new id', func
 	$writes = hmib_test_import_writes();
 
 	expect($writes)->toHaveCount(1);
-	expect(preg_replace('/\s+/', ' ', $writes[0]['sql']))->toContain('(name, version, sysDescrMatch, sysObjectID) VALUES (?, ?, ?, ?)');
+	expect(preg_replace('/\s+/', ' ', $writes[0]['sql']))->toContain('(`name`, `version`, `sysDescrMatch`, `sysObjectID`) VALUES (?, ?, ?, ?)');
 	expect($writes[0]['params'])->toBe(array('Haiku', 'R1', 'Haiku', '.1.3.6'));
 });
 
@@ -82,7 +89,7 @@ it('reads a header that starts with a byte order mark', function () {
 	$result = hmib_test_import(array("\xEF\xBB\xBFid,name,version,sysDescrMatch,sysObjectID\r\n", "7,Haiku,R1,Haiku,.1.3.6\r\n"));
 
 	expect($result[0])->toContain('HEADER LINE PROCESSED OK');
-	expect(hmib_test_import_writes()[0]['params'])->toBe(array(7, 'Haiku', 'R1', 'Haiku', '.1.3.6'));
+	expect(hmib_test_import_writes()[0]['params'])->toBe(array(7, 'Haiku', 'R1', 'Haiku', '.1.3.6', 7));
 });
 
 it('names the required columns a header lacks and imports nothing', function () {
@@ -99,33 +106,48 @@ it('refuses a new type whose id another type has', function (bool $update) {
 	}
 
 	hmib_test_import_id_taken(18, array('name' => 'Linux', 'version' => 'Linux'));
+	// the statement itself finds the id taken, and adds nothing
+	$GLOBALS['__affected_rows'] = 0;
 
 	$result = hmib_test_import(array("id,name,version,sysDescrMatch,sysObjectID\n", "18,Haiku,R1,Haiku,.1.3.6\n"));
 
-	expect(hmib_test_import_writes())->toBe(array());
+	expect(preg_replace('/\s+/', ' ', hmib_test_import_writes()[0]['sql']))->toEndWith('WHERE NOT EXISTS (SELECT 1 FROM plugin_hmib_hrSystemTypes WHERE id = ?)');
 	expect($result[1])->toContain('INSERT REFUSED');
 })->with(array('without updates' => array(false), 'with updates' => array(true)));
 
-it('refuses the second of two new rows with one id', function () {
-	$inserted = false;
+it('refuses a row that lacks a required field, or both patterns', function (string $row, string $why) {
+	$result = hmib_test_import(array("id,name,version,sysDescrMatch,sysObjectID\n", $row));
 
-	hmib_test_mock_db('db_execute_prepared', function ($sql) use (&$inserted) {
-		if (strpos($sql, 'INSERT') !== false) {
-			$inserted = true;
-		}
+	expect($result[1])->toContain('INSERT FAILED')->toContain($why);
+	expect(hmib_test_import_writes())->toBe(array());
+})->with(array(
+	'no patterns'       => array(",\"My OS\",1\n", 'too few fields'),
+	'no sysObjectID'    => array(',Haiku,R1,Haiku', 'too few fields'),
+	'both empty'        => array(",Haiku,R1,,\n", 'must not both be empty'),
+	'both only spaces'  => array(",Haiku,R1,\" \",\" \"\n", 'must not both be empty'),
+	'id over the limit' => array("2147483648,Haiku,R1,Haiku,.1.3.6\n", 'up to'),
+	'huge id'           => array("99999999999999999999,Haiku,R1,Haiku,.1.3.6\n", 'up to'),
+));
 
-		return false;
-	}, true);
+it('takes a row with one empty pattern, and the largest id', function () {
+	hmib_test_import(array("id,name,version,sysDescrMatch,sysObjectID\n", "2147483647,Haiku,R1,Haiku,\n", ",Plan 9,4,,.1.3.8\n"));
 
-	hmib_test_mock_db('db_fetch_row_prepared', function ($sql) use (&$inserted) {
-		return $inserted && strpos($sql, 'WHERE id = ?') !== false;
-	}, array('name' => 'Haiku', 'version' => 'R1'));
+	expect(array_column(hmib_test_import_writes(), 'params'))->toBe(array(
+		array(2147483647, 'Haiku', 'R1', 'Haiku', '', 2147483647),
+		array('Plan 9', '4', '', '.1.3.8'),
+	));
+});
 
-	$result = hmib_test_import(array("id,name,version,sysDescrMatch,sysObjectID\n", "30,Haiku,R1,Haiku,.1.3.6\n", "30,Other,1,Other,.1.3.7\n"));
+it('reads a value with line breaks as one value', function () {
+	$descr = "Cisco IOS Software\r\nCopyright (c)\n\nby Cisco";
 
-	expect(cacti_sizeof(hmib_test_import_writes()))->toBe(1);
-	expect($result[1])->toContain('INSERT SUCCEEDED');
-	expect($result[2])->toContain('INSERT REFUSED');
+	hmib_test_import(array("name,version,sysDescrMatch,sysObjectID\n", implode(',', array_map('hmib_csv_field', array('IOS', '15', $descr, '.1.3.9'))) . "\n", "Haiku,R1,Haiku,.1.3.6\n"));
+
+	expect(array_column(hmib_test_import_writes(), 'params'))->toBe(array(array('IOS', '15', $descr, '.1.3.9'), array('Haiku', 'R1', 'Haiku', '.1.3.6')));
+});
+
+it('reports nothing for an empty file', function () {
+	expect(hmib_test_import(array()))->toBe(array());
 });
 
 it('keeps its own id when the id of a new row is free', function () {
@@ -133,7 +155,7 @@ it('keeps its own id when the id of a new row is free', function () {
 
 	$writes = hmib_test_import_writes();
 
-	expect(preg_replace('/\s+/', ' ', $writes[0]['sql']))->toContain('(id, name, version, sysDescrMatch, sysObjectID) VALUES (?, ?, ?, ?, ?)');
+	expect(preg_replace('/\s+/', ' ', $writes[0]['sql']))->toContain('(`id`, `name`, `version`, `sysDescrMatch`, `sysObjectID`) SELECT ?, ?, ?, ?, ? FROM DUAL');
 	expect($writes[0]['params'][0])->toBe(100001);
 });
 
@@ -239,6 +261,7 @@ it('lists the id column in the notes on the import page', function () {
 	expect($body[0])->toContain('<strong>name</strong>');
 	expect($body[0])->toContain('<strong>sysDescrMatch</strong>');
 	expect($body[0])->toContain('<strong>sysObjectID</strong>');
+	expect($body[0])->toContain('at the start of a value is taken off');
 });
 
 it('reports a row the database refused', function (bool $exists, string $message) {

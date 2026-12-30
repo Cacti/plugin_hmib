@@ -10,7 +10,8 @@
 /*
  * Runs the repair of rescan_types() against MariaDB: the Devices of a deleted
  * OS type, and of the placeholder types a rescan deletes, get no type, so that
- * they are matched again; Devices of a type that exists keep it.
+ * they are matched again; Devices of a type that exists keep it. Also adds OS
+ * types while another request adds one with the same patterns or id.
  */
 
 require_once __DIR__ . '/../support/db.php';
@@ -22,6 +23,7 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
 	require_once __DIR__ . '/../../includes/types.php';
 	hmib_test_define_function('hmib_types.php', 'rescan_types');
+	hmib_test_define_function('hmib_types.php', 'hmib_host_type_save');
 });
 
 beforeEach(function () {
@@ -91,4 +93,36 @@ it('matches again the Devices of a deleted type and of the placeholder types it 
 	expect($types[9002])->toBe(0);
 	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE id = 40')->fetchColumn())->toBe(0);
 	expect((int) hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE name = 'New Type' AND sysObjectID = '.1.3.77'")->fetchColumn())->toBe(1);
+});
+
+it('creates a type and returns its id', function () {
+	hmib_fx_type(22, '.1.3.99', 'Linux', 'Linux', '1');
+
+	$id = hmib_host_type_save(0, 'Haiku', 'R1', 'Haiku', '.1.3.98');
+
+	expect($id)->toBeGreaterThan(22);
+	expect(hmib_test_sql('SELECT name FROM plugin_hmib_hrSystemTypes WHERE id = ?', array($id))->fetchColumn())->toBe('Haiku');
+});
+
+it('leaves a type alone that took the same patterns after the check', function () {
+	hmib_fx_type(22, '.1.3.99', 'Linux', 'Linux', '1');
+	// the check ran before the other request added its type
+	hmib_test_mock_db('db_fetch_row_prepared', 'AND id != ?', array());
+	hmib_test_connect()->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
+
+	try {
+		expect(hmib_host_type_save(0, 'Haiku', 'R1', 'Linux', '.1.3.99'))->toBe(0);
+	} finally {
+		hmib_test_connect()->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	}
+
+	expect(hmib_test_sql('SELECT id, name FROM plugin_hmib_hrSystemTypes')->fetchAll(PDO::FETCH_KEY_PAIR))->toEqual(array(22 => 'Linux'));
+});
+
+it('adds a type with an id only while no other type has that id', function () {
+	$type = array('id' => 40, 'name' => 'Haiku', 'version' => 'R1', 'sysDescrMatch' => 'Haiku', 'sysObjectID' => '.1.3.98');
+
+	expect(hmib_host_type_insert($type))->toBeTrue();
+	expect(hmib_host_type_insert(array_merge($type, array('sysDescrMatch' => 'Plan 9'))))->toBeFalse();
+	expect(hmib_test_sql('SELECT id, sysDescrMatch FROM plugin_hmib_hrSystemTypes')->fetchAll(PDO::FETCH_KEY_PAIR))->toEqual(array(40 => 'Haiku'));
 });

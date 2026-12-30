@@ -119,10 +119,10 @@ function form_save(): void {
 	if (isset_request_var('save_component_import')) {
 		if (($_FILES['import_file']['tmp_name'] != 'none') && ($_FILES['import_file']['tmp_name'] != '')) {
 			// file upload
-			$csv_data = file($_FILES['import_file']['tmp_name']) ?: [];
+			$csv_file = fopen($_FILES['import_file']['tmp_name'], 'r');
 
 			// obtain debug information if it's set
-			$debug_data = hmib_host_type_import_processor($csv_data);
+			$debug_data = $csv_file !== false ? hmib_host_type_import_processor($csv_file) : [];
 
 			if (cacti_sizeof($debug_data) > 0) {
 				$_SESSION['import_debug_info'] = $debug_data;
@@ -204,8 +204,8 @@ function hmib_host_type_save(int $host_type_id, string $name, string $version, s
 			'sysObjectID'   => $sysObjectID
 		];
 
-		$host_type_id = (int) sql_save($save, 'plugin_hmib_hrSystemTypes');
-		$saved        = $host_type_id > 0;
+		$saved        = hmib_host_type_insert($save);
+		$host_type_id = $saved ? (int) db_fetch_insert_id() : 0;
 	} else {
 		$saved = db_execute_prepared('UPDATE plugin_hmib_hrSystemTypes
 			SET name = ?, version = ?, sysDescrMatch = ?, sysObjectID = ?
@@ -327,7 +327,7 @@ function hmib_duplicate_host_type(int $host_type_id, int $dup_id, string $host_t
 			}
 		}
 
-		if ($copy > 100 || strlen($save['sysDescrMatch']) > 100 || strlen($save['sysObjectID']) > 100) {
+		if ($copy > 100 || mb_strlen($save['sysDescrMatch']) > 100 || mb_strlen($save['sysObjectID']) > 100) {
 			raise_message('hmib_type_duplicate', __('The OS Type \'%s\' was not duplicated: its copy would need match patterns longer than 100 characters, or too many copies of it exist. Rename the existing copies first.', hmib_message_value((string) $host_type['name']), 'hmib'), MESSAGE_LEVEL_ERROR);
 
 			return;
@@ -346,13 +346,7 @@ function hmib_duplicate_host_type(int $host_type_id, int $dup_id, string $host_t
 			}
 		}
 
-		// A plain INSERT: core's sql_save() would update a type that took these patterns meanwhile
-		$columns = array_keys($save);
-
-		if (!db_execute_prepared('INSERT INTO plugin_hmib_hrSystemTypes
-			(`' . implode('`, `', $columns) . '`)
-			VALUES (' . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ')',
-			array_values($save))) {
+		if (!hmib_host_type_insert($save)) {
 			raise_message(2);
 		}
 	}
@@ -604,7 +598,7 @@ function hmib_csv_field(mixed $value): string {
  * One value of a host type CSV import: takes off the leading quote that
  * hmib_csv_field() added in the export, and nothing else.
  *
- * @param string $value The field as str_getcsv() parsed it.
+ * @param string $value The field as fgetcsv() parsed it.
  *
  * @return string The value to store.
  */
@@ -794,6 +788,8 @@ function hmib_host_type_import(): void {
 			<strong>sysDescrMatch</strong> - <?php print __('A unique set of characters from the snmp sysDescr that uniquely identify this device', 'hmib'); ?><br>
 			<strong>sysObjectID</strong> - <?php print __('The vendor specific snmp sysObjectID that distinguishes this device from the next', 'hmib'); ?><br>
 			<br>
+			<?php print __('A \' at the start of a value is taken off when =, +, -, @ or another \' follows it, as an Export adds one there. To import a value that starts that way itself, add one more \'.', 'hmib'); ?><br>
+			<br>
 			<strong><?php print __('The primary key for this table is a combination of the following two fields:', 'hmib'); ?></strong>
 			<br><br>
 			sysDescrMatch, sysObjectID
@@ -813,10 +809,11 @@ function hmib_host_type_import(): void {
 }
 
 /**
- * Parses an uploaded Host Type CSV import file (array of raw lines,
- * header row plus data rows), recognizing only the id, name, version,
- * sysDescrMatch and sysObjectID column headings, in any order (any other
- * heading is ignored). name, sysDescrMatch and sysObjectID are required.
+ * Parses an uploaded Host Type CSV import file (header row plus data
+ * rows; a quoted value may hold line breaks), recognizing only the id,
+ * name, version, sysDescrMatch and sysObjectID column headings, in any
+ * order (any other heading is ignored). name, sysDescrMatch and
+ * sysObjectID are required.
  * A byte order mark before the header is ignored, and the leading quote
  * the export adds to a value that starts like a formula is taken off.
  *
@@ -825,29 +822,34 @@ function hmib_host_type_import(): void {
  * and version; the id of an existing type is never changed, as Devices
  * and watch rules refer to it. A new row keeps its id unless another
  * type has that id: then it is refused, as two types must not share an
- * id. A new row without an id is given one. Called from form_save() when
- * a Host Type CSV file is uploaded via the import form.
+ * id. A new row without an id is given one. A row too short to have all
+ * the required columns, or with two empty patterns, is refused: its type
+ * would match every Device. Called from form_save() when a Host Type CSV
+ * file is uploaded via the import form.
  *
- * @param array $host_types Reference, the raw CSV file lines (including
- *                          the header row) to import.
+ * @param resource $csv_file The CSV file, open for reading at its start.
  *
  * @return array A list of human-readable per-row result/debug messages
  *               (HTML, every value escaped) describing what was
  *               imported, for display on the next page load.
  */
-function hmib_host_type_import_processor(array &$host_types): array {
+function hmib_host_type_import_processor($csv_file): array {
 	$columns      = ['id', 'name', 'version', 'sysDescrMatch', 'sysObjectID'];
 	$required     = ['name', 'sysDescrMatch', 'sysObjectID'];
 	$return_array = [];
-	$lines        = array_values($host_types);
+	$positions    = [];
 
-	if (!cacti_sizeof($lines)) {
-		return $return_array;
+	// skip a byte order mark
+	if (fread($csv_file, 3) !== "\xEF\xBB\xBF") {
+		rewind($csv_file);
 	}
 
-	// the first line is the header row: map each recognized column name to its position
-	$header    = str_getcsv(rtrim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $lines[0]), "\r\n"), ',', '"', '');
-	$positions = [];
+	// the first row is the header: map each recognized column name to its position
+	$header = fgetcsv($csv_file, null, ',', '"', '');
+
+	if ($header === false) {
+		return $return_array;
+	}
 
 	foreach ($header as $position => $column) {
 		$column = trim((string) $column);
@@ -868,17 +870,15 @@ function hmib_host_type_import_processor(array &$host_types): array {
 
 	$return_array[] = '<strong>' . __esc('HEADER LINE PROCESSED OK', 'hmib') . '</strong>:  <br>' . __esc('Columns found:', 'hmib') . ' ' . $found . '<br>';
 
-	$line_count = cacti_sizeof($lines);
+	$min_fields = 1 + max($positions['name'], $positions['sysDescrMatch'], $positions['sysObjectID']);
 
-	for ($i = 1; $i < $line_count; $i++) {
-		$line = rtrim((string) $lines[$i], "\r\n");
-
-		if (trim($line) === '') {
+	while (($fields = fgetcsv($csv_file, null, ',', '"', '')) !== false) {
+		// a blank line
+		if (cacti_sizeof($fields) === 1 && trim((string) $fields[0]) === '') {
 			continue;
 		}
 
-		$fields = str_getcsv($line, ',', '"', '');
-		$row    = ['id' => '', 'version' => ''];
+		$row = array_fill_keys($columns, '');
 
 		foreach ($positions as $column => $position) {
 			$row[$column] = hmib_csv_value((string) ($fields[$position] ?? ''));
@@ -890,8 +890,18 @@ function hmib_host_type_import_processor(array &$host_types): array {
 		$id    = trim($row['id']);
 		$label = __esc('Name: %s, Version: %s, sysDescr: %s, sysObjectID: %s', $row['name'], $row['version'], $row['sysDescrMatch'], $row['sysObjectID'], 'hmib');
 
-		if (($id !== '' && !ctype_digit($id)) || $row['name'] === '') {
-			$return_array[] = '<strong>' . __esc('INSERT FAILED:', 'hmib') . '</strong> ' . $label . ' - ' . __esc('the name must not be empty and the id must be empty or a whole number', 'hmib');
+		$error = '';
+
+		if (cacti_sizeof($fields) < $min_fields) {
+			$error = __esc('the row has too few fields', 'hmib');
+		} elseif (($id !== '' && !ctype_digit($id)) || (int) $id > HMIB_HOST_TYPE_MAX_ID || $row['name'] === '') {
+			$error = __esc('the name must not be empty and the id must be empty or a whole number up to %d', HMIB_HOST_TYPE_MAX_ID, 'hmib');
+		} elseif (trim($row['sysDescrMatch']) === '' && trim($row['sysObjectID']) === '') {
+			$error = __esc('sysDescrMatch and sysObjectID must not both be empty: the type would match every Device', 'hmib');
+		}
+
+		if ($error !== '') {
+			$return_array[] = '<strong>' . __esc('INSERT FAILED:', 'hmib') . '</strong> ' . $label . ' - ' . $error;
 
 			continue;
 		}
@@ -936,31 +946,21 @@ function hmib_host_type_import_processor(array &$host_types): array {
 			continue;
 		}
 
-		if ((int) $id > 0) {
-			$owner = db_fetch_row_prepared('SELECT name, version
-				FROM plugin_hmib_hrSystemTypes
-				WHERE id = ?',
-				[(int) $id]);
+		$new = array_diff_key($row, ['id' => '']);
 
-			if (is_array($owner) && cacti_sizeof($owner)) {
-				$return_array[] = '<strong>' . __esc('INSERT REFUSED:', 'hmib') . '</strong> ' . $label . ' - ' . __esc('the id %d is that of the OS Type \'%s\' (%s), which has other patterns. Leave the id empty to have a new one assigned.', (int) $id, $owner['name'], $owner['version'], 'hmib');
+		if (hmib_host_type_insert((int) $id > 0 ? ['id' => (int) $id] + $new : $new)) {
+			$return_array[] = __esc('INSERT SUCCEEDED:', 'hmib') . ' ' . $label;
 
-				continue;
-			}
-
-			$saved = db_execute_prepared('INSERT INTO plugin_hmib_hrSystemTypes
-				(id, name, version, sysDescrMatch, sysObjectID)
-				VALUES (?, ?, ?, ?, ?)',
-				[(int) $id, $row['name'], $row['version'], $row['sysDescrMatch'], $row['sysObjectID']]);
-		} else {
-			$saved = db_execute_prepared('INSERT INTO plugin_hmib_hrSystemTypes
-				(name, version, sysDescrMatch, sysObjectID)
-				VALUES (?, ?, ?, ?)',
-				[$row['name'], $row['version'], $row['sysDescrMatch'], $row['sysObjectID']]);
+			continue;
 		}
 
-		if ($saved) {
-			$return_array[] = __esc('INSERT SUCCEEDED:', 'hmib') . ' ' . $label;
+		$owner = db_fetch_row_prepared('SELECT name, version
+			FROM plugin_hmib_hrSystemTypes
+			WHERE id = ?',
+			[(int) $id]);
+
+		if (is_array($owner) && cacti_sizeof($owner)) {
+			$return_array[] = '<strong>' . __esc('INSERT REFUSED:', 'hmib') . '</strong> ' . $label . ' - ' . __esc('the id %d is that of the OS Type \'%s\' (%s), which has other patterns. Leave the id empty to have a new one assigned.', (int) $id, $owner['name'], $owner['version'], 'hmib');
 		} else {
 			$return_array[] = '<strong>' . __esc('INSERT FAILED:', 'hmib') . '</strong> ' . $label;
 		}

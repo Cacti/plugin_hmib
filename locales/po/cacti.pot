@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-30 06:37+0000\n"
+"POT-Creation-Date: 2026-12-30 13:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1561,6 +1561,10 @@ msgid "The vendor specific snmp sysObjectID that distinguishes this device from 
 msgstr ""
 
 #: hmib_types.php
+msgid "A ' at the start of a value is taken off when =, +, -, @ or another ' follows it, as an Export adds one there. To import a value that starts that way itself, add one more '."
+msgstr ""
+
+#: hmib_types.php
 msgid "The primary key for this table is a combination of the following two fields:"
 msgstr ""
 
@@ -1595,11 +1599,20 @@ msgid "Name: %s, Version: %s, sysDescr: %s, sysObjectID: %s"
 msgstr ""
 
 #: hmib_types.php
-msgid "INSERT FAILED:"
+msgid "the row has too few fields"
 msgstr ""
 
 #: hmib_types.php
-msgid "the name must not be empty and the id must be empty or a whole number"
+#, php-format
+msgid "the name must not be empty and the id must be empty or a whole number up to %d"
+msgstr ""
+
+#: hmib_types.php
+msgid "sysDescrMatch and sysObjectID must not both be empty: the type would match every Device"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT FAILED:"
 msgstr ""
 
 #: hmib_types.php
@@ -1620,16 +1633,16 @@ msgid "UPDATE FAILED:"
 msgstr ""
 
 #: hmib_types.php
+msgid "INSERT SUCCEEDED:"
+msgstr ""
+
+#: hmib_types.php
 msgid "INSERT REFUSED:"
 msgstr ""
 
 #: hmib_types.php
 #, php-format
 msgid "the id %d is that of the OS Type '%s' (%s), which has other patterns. Leave the id empty to have a new one assigned."
-msgstr ""
-
-#: hmib_types.php
-msgid "INSERT SUCCEEDED:"
 msgstr ""
 
 #: hmib_types.php

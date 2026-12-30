@@ -506,3 +506,15 @@ it('names the watch rules of an OS type before it deletes the type', function ()
 	expect($confirm['body'])->toContain('These watch rules apply')->toContain('<li>nginx</li>');
 	expect($confirm['body'])->not->toContain('<li>iis</li>');
 });
+
+it('imports a pattern with a line break it exported, and refuses a truncated row', function () {
+	hmib_fx_type(31, '.1.3.9', "Cisco IOS\r\nCopyright", 'IOS', '15');
+
+	$export = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?export=true')['body'];
+	$before = hmib_e2e_types();
+
+	hmib_test_sql('DELETE FROM plugin_hmib_hrSystemTypes');
+
+	expect(hmib_e2e_import($export . ",\"My OS\",1\n")['text'])->toContain('too few fields');
+	expect(hmib_e2e_types())->toBe($before);
+});
