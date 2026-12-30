@@ -25,14 +25,14 @@ const config = {
 	view: 'running',
 	query: '',
 	fields: {
-		any: {...text, label: 'Device or Process', hint: 'Device, Hostname, Process', operators: ['contains']},
+		device: {...text, label: 'Device', operators: ['contains']},
 		process: {...text, label: 'Process', suggest: true},
 		device_id: {...text, label: 'Device ID', type: 'integer', operators: ['=', '>']},
 		status: {...text, label: 'Status', type: 'choice', operators: ['=', '!='], choices: [['1', 'Running'], ['2', '<b>Runnable</b>']]},
 		time: {...text, label: 'Time', type: 'date', operators: ['last', '>=']}
 	},
 	presets: {last: [['3600', '1 hour'], ['604800', '1 week']], during: [['this_day', 'Today']]},
-	saved: {7: {name: 'Mine', query: {version: 1, conditions: [{join: 'AND', negative: false, field: 'any', operator: 'contains', value: 'mine'}]}, global: false, default: true}, 8: {name: 'All', query: '', global: true, default: false}},
+	saved: {7: {name: 'Mine', query: {version: 1, conditions: [{join: 'AND', negative: false, field: 'device', operator: 'contains', value: 'mine'}]}, global: false, default: true}, 8: {name: 'All', query: '', global: true, default: false}},
 	admin: false,
 	labels: {save: 'Save', delete: 'Delete', cancel: 'Cancel', name: 'Name', default: 'Default', global: 'Global', failed: 'Failed', operators: {}, and: 'AND', or: 'OR', not: 'NOT', group: 'Group', match: 'Match', exclude: 'Exclude', too_long: 'Too long'}
 };
@@ -92,9 +92,6 @@ async function run(widgets) {
 		await settled();
 	};
 
-	// The empty box of the first field says where it looks.
-	assert.strictEqual(await page.getAttribute('.hmibSearchText', 'placeholder'), 'Device, Hostname, Process');
-
 	// An untouched builder is a search for everything.
 	assert.strictEqual(await serialize(), '');
 
@@ -109,8 +106,8 @@ async function run(widgets) {
 	await click('.hmibSearchAdd >> nth=3');
 	await page.fill('.hmibSearchGroup .hmibSearchText', 'd');
 	assert.deepStrictEqual(await serialize(), [
-		row('any', 'contains', 'web'), row('any', 'contains', 'a'), row('any', 'contains', 'b', 'OR'), row('any', 'contains', 'c', 'AND', true),
-		{join: 'AND', negative: false, rows: [row('any', 'contains', 'd')]}
+		row('device', 'contains', 'web'), row('device', 'contains', 'a'), row('device', 'contains', 'b', 'OR'), row('device', 'contains', 'c', 'AND', true),
+		{join: 'AND', negative: false, rows: [row('device', 'contains', 'd')]}
 	]);
 
 	// The remove buttons take their own row; the last leaves an empty one.
@@ -145,10 +142,10 @@ async function run(widgets) {
 	assert.deepStrictEqual(await serialize(), [row('status', '=', '99')]);
 
 	// The connector and the group's own choice are read from their selects.
-	await load([row('any', 'contains', 'a'), {join: 'AND', negative: false, rows: [row('any', 'contains', 'b')]}]);
+	await load([row('device', 'contains', 'a'), {join: 'AND', negative: false, rows: [row('device', 'contains', 'b')]}]);
 	await pick('.hmibSearchGroupRow > .hmibSearchConnector select', 'OR');
 	await pick('.hmibSearchGroupRow > div:eq(1) select', '1');
-	assert.deepStrictEqual((await serialize())[1], {join: 'OR', negative: true, rows: [row('any', 'contains', 'b')]});
+	assert.deepStrictEqual((await serialize())[1], {join: 'OR', negative: true, rows: [row('device', 'contains', 'b')]});
 
 	// A value that is missing or no number stops the search.
 	await load([row('device_id', '=', '')]);
@@ -167,7 +164,7 @@ async function run(widgets) {
 	assert.deepStrictEqual([sent.get('action'), sent.get('page'), sent.get('rows'), sent.get('header')], ['running', '1', '-1', 'false']);
 
 	// A search too long for an address is refused, not cut.
-	await load([row('any', 'contains', 'é'.repeat(1100))]);
+	await load([row('device', 'contains', 'é'.repeat(1100))]);
 	await page.evaluate(() => hmibSearch.apply());
 	assert.deepStrictEqual(await loaded(), []);
 	assert.strictEqual(await page.textContent('#hmib_search_error'), 'Too long');
@@ -180,15 +177,15 @@ async function run(widgets) {
 	assert.deepStrictEqual(await loaded(), ['hmib.php?action=running&clear=true&header=false']);
 
 	// A status pill narrows the search, whatever it was, and only runs once per page.
-	await load([row('any', 'contains', 'a'), row('any', 'contains', 'b', 'OR')]);
+	await load([row('device', 'contains', 'a'), row('device', 'contains', 'b', 'OR')]);
 	await init();
-	await load([row('any', 'contains', 'a'), row('any', 'contains', 'b', 'OR'), row('status', '=', '1')]);
+	await load([row('device', 'contains', 'a'), row('device', 'contains', 'b', 'OR'), row('status', '=', '1')]);
 	await page.click('.hmibStatusFilter');
 	const pill = await loaded();
 
 	assert.strictEqual(pill.length, 1);
 	assert.deepStrictEqual(JSON.parse(new URL(pill[0], 'http://cacti/').searchParams.get('query')).conditions, [
-		{join: 'AND', negative: false, rows: [row('any', 'contains', 'a'), row('any', 'contains', 'b', 'OR')]}, row('status', '=', '2')
+		{join: 'AND', negative: false, rows: [row('device', 'contains', 'a'), row('device', 'contains', 'b', 'OR')]}, row('status', '=', '2')
 	]);
 
 	// A saved search is listed at once. Save starts with what was chosen, and shows a refusal.
@@ -206,7 +203,7 @@ async function run(widgets) {
 	const dialog = (index) => page.evaluate((index) => $('.ui-dialog-buttonset button').eq(index).trigger('click'), index);
 
 	await pick('#saved', '7');
-	assert.deepStrictEqual(JSON.parse(new URL((await loaded())[0], 'http://cacti/').searchParams.get('query')).conditions, [row('any', 'contains', 'mine')]);
+	assert.deepStrictEqual(JSON.parse(new URL((await loaded())[0], 'http://cacti/').searchParams.get('query')).conditions, [row('device', 'contains', 'mine')]);
 	await answer({error: '<b>No</b>'});
 	await page.click('#search_save');
 	assert.strictEqual(await page.inputValue('.hmibSearchDialog [name=name]'), 'Mine');
@@ -223,7 +220,7 @@ async function run(widgets) {
 	const [posted] = await page.evaluate(() => window.posted);
 
 	assert.deepStrictEqual([posted.action, posted.view, posted.name, posted.default, posted.global, posted.__csrf_magic], ['search_save', 'running', 'Other', 'on', '', 'token']);
-	assert.deepStrictEqual(JSON.parse(posted.query).conditions, [row('any', 'contains', 'mine')]);
+	assert.deepStrictEqual(JSON.parse(posted.query).conditions, [row('device', 'contains', 'mine')]);
 	assert.strictEqual(await page.locator('.hmibSearchDialog').count(), 0);
 	assert.strictEqual((await loaded()).length, 1);
 

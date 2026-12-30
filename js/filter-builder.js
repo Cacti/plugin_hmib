@@ -135,7 +135,7 @@ var hmibSearch = (function() {
 		}
 
 		var $input = $('<input>', {type: 'text', 'class': 'hmibSearchText', maxlength: 2048, required: true})
-			.attr({'aria-label': label, placeholder: field.type === 'date' ? 'YYYY-MM-DD HH:MM:SS' : field.hint || config.labels.placeholder})
+			.attr({'aria-label': label, placeholder: field.type === 'date' ? 'YYYY-MM-DD HH:MM:SS' : config.labels.placeholder})
 			.val(row.value)
 			.on('input change', function() {
 				row.value = $input.val();

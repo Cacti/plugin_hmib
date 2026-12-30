@@ -129,7 +129,7 @@ it('gives every choice field its values', function (string $view) {
 })->with(array_keys(HMIB_SEARCH_TEST_FROM));
 
 it('matches wildcards as they are', function () {
-	expect(hmib_search_test_devices(array(array('any', 'contains', '%_'))))->toBe(array(9002));
+	expect(hmib_search_test_devices(array(array('device', 'contains', '%_'))))->toBe(array(9002));
 	expect(hmib_search_test_devices(array(array('device', 'begins', 'al'))))->toBe(array(9001));
 });
 
@@ -187,7 +187,7 @@ it('turns the parameters of a link into conditions', function (string $view, arr
 	'one site'            => array('devices', array('site' => '7'), array(array('site', '=', '7'))),
 	'sites'               => array('devices', array('site' => '7,9'), array(array(array('site', '=', '7'), array('site', '=', '9')))),
 	'all sites'           => array('devices', array('site' => '-1,7'), array()),
-	'text'                => array('devices', array('filter' => ' web%<b> '), array(array('any', 'contains', 'web%<b>'))),
+	'text'                => array('devices', array('filter' => ' web%<b> '), array(array(array('device', 'contains', 'web%<b>'), array('hostname', 'contains', 'web%<b>')))),
 	'not of this list'    => array('history', array('status' => '3'), null),
 	'no access chosen'    => array('storage', array('access' => '0'), array()),
 	'access'              => array('storage', array('access' => '2'), array(array('access', '=', '2'))),
@@ -216,8 +216,8 @@ it('creates the table of the saved searches once', function () {
 });
 
 it('keeps a search for its owner, replaces it by name, and lets only the owner delete it', function () {
-	$web = hmib_search_document(array(array('any', 'contains', 'web')));
-	$db  = hmib_search_document(array(array('any', 'contains', 'db')));
+	$web = hmib_search_document(array(array('device', 'contains', 'web')));
+	$db  = hmib_search_document(array(array('device', 'contains', 'db')));
 
 	// Users of no realm: not administrators.
 	hmib_set_permission_user(90001);
@@ -249,7 +249,7 @@ it('keeps a search for its owner, replaces it by name, and lets only the owner d
 });
 
 it('lets only an administrator save or delete a global search, which everyone may use', function () {
-	$web = hmib_search_document(array(array('any', 'contains', 'web')));
+	$web = hmib_search_document(array(array('device', 'contains', 'web')));
 
 	$GLOBALS['__test_config']['auth_method'] = 1;
 	hmib_set_permission_user(90001);

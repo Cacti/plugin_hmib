@@ -152,10 +152,10 @@ it('shows kernel threads for a search on the process', function () {
 });
 
 it('prints a search as data, never as HTML', function () {
-	$page = hmib_e2e_find('running', array(array('any', 'contains', '\'"><script>alert(1)</script>')));
+	$page = hmib_e2e_find('running', array(array('process', 'contains', '\'"><script>alert(1)</script>')));
 
 	expect($page['body'])->not->toContain('<script>alert(1)');
-	expect(hmib_e2e_conditions($page))->toBe(array(array('any', 'contains', '\'"><script>alert(1)</script>')));
+	expect(hmib_e2e_conditions($page))->toBe(array(array('process', 'contains', '\'"><script>alert(1)</script>')));
 });
 
 it('shows a restricted user no other Device, whatever the search or suggestion', function (string $action, string $extra = '') {
@@ -169,7 +169,7 @@ it('shows a restricted user no other Device, whatever the search or suggestion',
 
 	$GLOBALS['__hmib_e2e']['cookies']['search'] = hmib_e2e_login($GLOBALS['__hmib_e2e']['server'], 'hmibe2esearch', $password);
 
-	$rows = hmib_e2e_rows(hmib_e2e_find($action, array(array('device_id', '=', '9001'), array('device_id', '=', '9002', 'OR'), array('any', 'contains', 'beta', 'OR')), $extra, 'search'));
+	$rows = hmib_e2e_rows(hmib_e2e_find($action, array(array('device_id', '=', '9001'), array('device_id', '=', '9002', 'OR'), array('device', 'contains', 'beta', 'OR')), $extra, 'search'));
 
 	expect($rows)->toContain('alpha-host');
 	expect($rows)->not->toContain('beta');
@@ -218,18 +218,28 @@ it('changes the saved searches by POST only', function () {
 	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_searches')->fetchColumn())->toBe(0);
 });
 
-it('names the fields a plain search looks at', function (string $action, string $label, string $hint) {
-	$any = hmib_e2e_search(hmib_e2e_find($action, null))['fields']['any'];
-
-	expect(array($any['label'], $any['hint']))->toBe(array($label, $hint));
+it('starts each list on its main field', function (string $action, string $field) {
+	expect(array_key_first(hmib_e2e_search(hmib_e2e_find($action, null))['fields']))->toBe($field);
 })->with(array(
-	'devices'         => array('devices', 'Device or Hostname', 'Device, Hostname'),
-	'storage'         => array('storage', 'Device or Storage', 'Device, Hostname, Storage Description'),
-	'hardware'        => array('hardware', 'Device or Hardware', 'Device, Hostname, Hardware Description'),
-	'running'         => array('running', 'Device or Process', 'Device, Hostname, Process, Parameters'),
-	'history'         => array('history', 'Device or Process', 'Device, Hostname, Process'),
-	'events'          => array('events', 'Device or Process', 'Device, Hostname, Process'),
-	'alarms'          => array('events&view=alarms', 'Device or Alarm', 'Device, Hostname, Summary, Subject'),
-	'software'        => array('software', 'Device or Package', 'Device, Hostname, Package, Installed'),
-	'software events' => array('events&view=software', 'Device or Package', 'Device, Hostname, Package'),
+	array('devices', 'device'),
+	array('storage', 'volume'),
+	array('hardware', 'hardware'),
+	array('running', 'process'),
+	array('history', 'process'),
+	array('events', 'process'),
+	array('events&view=alarms', 'subject'),
+	array('events&view=software', 'package'),
+	array('software', 'package'),
 ));
+
+it('finds a process of a Device with two conditions', function () {
+	$both = hmib_e2e_rows(hmib_e2e_find('running', array(array('process', 'contains', 'proc'), array('device', 'contains', 'alpha'))));
+
+	expect($both)->toContain('alphaproc')->not->toContain('betaproc');
+});
+
+it('looks for the text of an old link in the Device and the main field', function (string $filter) {
+	$rows = hmib_e2e_rows(hmib_e2e_find('running', null, '&filter=' . $filter));
+
+	expect($rows)->toContain('alphaproc')->not->toContain('betaproc');
+})->with(array('alpha-host', 'alphaproc'));

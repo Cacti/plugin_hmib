@@ -58,7 +58,7 @@ function hmib_search_fields(string $view): array {
 		'time' => $date(__('Time', 'hmib'), 'ev.time'),
 	];
 
-	// What each list shows of its own, the first being the text a plain search looks at too.
+	// What each list shows of its own, its main text first.
 	switch ($view) {
 		case 'devices':
 			$own = [
@@ -133,6 +133,7 @@ function hmib_search_fields(string $view): array {
 		case 'alarms':
 			$own = [
 				'subject'      => $text(__('Subject', 'hmib'), 'CONVERT(al.subject USING utf8mb4)'),
+				'summary'      => $text(__('Summary', 'hmib'), 'al.summary'),
 				'kind'         => $choice(__('Kind', 'hmib'), 'al.kind'),
 				'severity'     => $choice(__('Severity', 'hmib'), 'al.severity'),
 				'last_changed' => $date(__('Last Changed', 'hmib'), 'al.last_changed'),
@@ -147,32 +148,13 @@ function hmib_search_fields(string $view): array {
 			$own = $events('process', __('Process', 'hmib')) + ['event' => $choice(__('Event', 'hmib'), 'ev.event')];
 	}
 
-	$first = reset($own);
-	$main  = [$first['columns'][0] => $first['label']];
+	$device = [
+		'device'   => $text(__('Device', 'hmib'), 'host.description'),
+		'hostname' => $text(__('Hostname', 'hmib'), 'host.hostname'),
+	];
 
-	// Named after what it looks at, each column with its label for the hint in its empty box.
-	[$label, $columns] = match ($view) {
-		'devices'         => [__('Device or Hostname', 'hmib'), []],
-		'storage'         => [__('Device or Storage', 'hmib'), $main],
-		'hardware'        => [__('Device or Hardware', 'hmib'), $main],
-		'running'         => [__('Device or Process', 'hmib'), $main + ['hrswr.parameters' => $own['parameters']['label']]],
-		'software'        => [__('Device or Package', 'hmib'), $main + ["IFNULL(hrswi.date, '')" => $own['installed']['label']]],
-		'software_events' => [__('Device or Package', 'hmib'), $main],
-		'alarms'          => [__('Device or Alarm', 'hmib'), ['al.summary' => __('Summary', 'hmib')] + $main],
-		default           => [__('Device or Process', 'hmib'), $main],
-	};
-
-	$columns = ['host.description' => __('Device', 'hmib'), 'host.hostname' => __('Hostname', 'hmib')] + $columns;
-
-	return ['any' => [
-		'label'     => $label,
-		'hint'      => implode(', ', $columns),
-		'type'      => 'string',
-		'columns'   => array_keys($columns),
-		'operators' => ['contains'],
-	]] + $own + [
-		'device'    => $text(__('Device', 'hmib'), 'host.description'),
-		'hostname'  => $text(__('Hostname', 'hmib'), 'host.hostname'),
+	// A new condition starts on the first field.
+	return ($view == 'devices' ? $device : []) + $own + $device + [
 		'device_id' => ['label' => __('Device ID', 'hmib'), 'type' => 'integer', 'columns' => ['host.id'], 'operators' => $compare],
 		'ostype'    => $choice(__('OS Type', 'hmib'), 'IFNULL(hrst.id, 0)'),
 		'template'  => $choice(__('Template', 'hmib'), 'host.host_template_id'),
@@ -346,7 +328,7 @@ function hmib_search_from_link(string $view): ?string {
 	$rows   = [];
 	$spans  = ['1' => '86400', '7' => '604800', '30' => '2592000', '90' => '3months'];
 	$links  = [
-		'filter'      => ['any', 'contains'],
+		'filter'      => ['device', 'contains'],
 		'process'     => ['process', '='],
 		'type'        => ['type', '='],
 		'status'      => ['status', '='],
@@ -373,7 +355,11 @@ function hmib_search_from_link(string $view): ?string {
 			continue;
 		}
 
-		if ($name == 'site') {
+		if ($name == 'filter') {
+			// The text of an old link was looked for in any of these.
+			$main   = ['devices' => [], 'running' => ['process', 'parameters'], 'alarms' => ['subject', 'summary']][$view] ?? [array_key_first($fields)];
+			$rows[] = array_map(fn (string $field): array => [$field, 'contains', $value], array_merge(['device', 'hostname'], $main));
+		} elseif ($name == 'site') {
 			$sites = array_map(fn (int $site): array => ['site', '=', (string) $site], hmib_summary_site_list($value));
 
 			if (cacti_sizeof($sites)) {
@@ -521,8 +507,14 @@ function hmib_search_device(array $rows): int {
  */
 function hmib_search_highlight(array $rows): string {
 	foreach ($rows as $row) {
-		if (($row['operator'] ?? '') == 'contains' && !($row['negative'] ?? false)) {
-			return (string) $row['value'];
+		if ($row['negative'] ?? false) {
+			continue;
+		}
+
+		$text = isset($row['rows']) ? hmib_search_highlight($row['rows']) : ($row['operator'] == 'contains' ? (string) $row['value'] : '');
+
+		if ($text !== '') {
+			return $text;
 		}
 	}
 

@@ -26,7 +26,7 @@ it('names the Device only when every row is of it', function (array $rows, int $
 })->with(array(
 	'none'          => array(array(), 0),
 	'one'           => array(array(hmib_search_row('device_id', '=', '49')), 49),
-	'and more'      => array(array(hmib_search_row('any', 'contains', 'x'), hmib_search_row('device_id', '=', '49')), 49),
+	'and more'      => array(array(hmib_search_row('device', 'contains', 'x'), hmib_search_row('device_id', '=', '49')), 49),
 	'or another'    => array(array(hmib_search_row('device_id', '=', '49'), hmib_search_row('device_id', '=', '50', 'OR')), 0),
 	'not'           => array(array(hmib_search_row('device_id', '=', '49', 'AND', true)), 0),
 	'other compare' => array(array(hmib_search_row('device_id', '>', '49')), 0),
@@ -34,15 +34,16 @@ it('names the Device only when every row is of it', function (array $rows, int $
 ));
 
 it('finds a field also inside a group', function () {
-	$rows = array(hmib_search_row('any', 'contains', 'x'), array('join' => 'OR', 'negative' => false, 'rows' => array(hmib_search_row('status', '=', '3'))));
+	$rows = array(hmib_search_row('device', 'contains', 'x'), array('join' => 'OR', 'negative' => false, 'rows' => array(hmib_search_row('status', '=', '3'))));
 
 	expect(hmib_search_uses($rows, array('type', 'status')))->toBeTrue();
 	expect(hmib_search_uses($rows, array('process')))->toBeFalse();
 });
 
 it('highlights the first text that is looked for', function () {
-	expect(hmib_search_highlight(array(hmib_search_row('device', 'contains', 'no', 'AND', true), hmib_search_row('any', 'contains', 'web'))))->toBe('web');
+	expect(hmib_search_highlight(array(hmib_search_row('device', 'contains', 'no', 'AND', true), hmib_search_row('device', 'contains', 'web'))))->toBe('web');
 	expect(hmib_search_highlight(array(hmib_search_row('device', '=', 'web'))))->toBe('');
+	expect(hmib_search_highlight(array(hmib_search_row('device', '=', 'web'), array('join' => 'AND', 'negative' => false, 'rows' => array(hmib_search_row('device', 'contains', 'db'))))))->toBe('db');
 });
 
 it('starts the event lists with the last week', function () {

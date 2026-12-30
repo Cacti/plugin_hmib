@@ -443,7 +443,7 @@ it('links a row to the Device only for a user who may edit Devices', function (s
 	expect(hmib_e2e_page($action, '', 'viewer')['body'])->not->toContain($link);
 })->with(array('devices', 'running', 'history', 'hardware', 'storage', 'software'));
 
-it('offers the OS types and templates of the Devices, and what a link chose as conditions', function (string $action) {
+it('offers the OS types and templates of the Devices, and what a link chose as conditions', function (string $action, array $text) {
 	$template = hmib_fx_template_row('host_template', str_repeat('e', 32), "Server's <b>");
 
 	hmib_test_sql('UPDATE host SET host_template_id = ? WHERE id = 9001', array($template));
@@ -454,10 +454,17 @@ it('offers the OS types and templates of the Devices, and what a link chose as c
 	hmib_e2e_assert_clean($page);
 	expect($search['fields']['ostype']['choices'])->toBe(array(array('0', 'Unknown'), array('1', 'Linux [5]')));
 	expect($search['fields']['template']['choices'])->toBe(array(array((string) $template, "Server's <b>")));
-	expect(hmib_e2e_conditions($page))->toBe(array(array('any', 'contains', 'no&match'), array('device_id', '=', '9001'), array('ostype', '=', '1'), array('template', '=', (string) $template)));
+	expect(hmib_e2e_conditions($page))->toBe(array(array_map(fn ($field) => array($field, 'contains', 'no&match'), $text), array('device_id', '=', '9001'), array('ostype', '=', '1'), array('template', '=', (string) $template)));
 	expect($page['body'])->toContain("<option value='20' selected>");
 	expect($page['body'])->not->toContain('Server\'s <b>');
-})->with(array('devices', 'running', 'history', 'hardware', 'storage', 'software'));
+})->with(array(
+	array('devices', array('device', 'hostname')),
+	array('running', array('device', 'hostname', 'process', 'parameters')),
+	array('history', array('device', 'hostname', 'process')),
+	array('hardware', array('device', 'hostname', 'hardware')),
+	array('storage', array('device', 'hostname', 'volume')),
+	array('software', array('device', 'hostname', 'package')),
+));
 
 it('sorts the Use History tab by every column of a shift-click multi-column sort', function () {
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun_last_seen (host_id, name) VALUES (9001, ?), (9001, ?), (9002, ?)', array('aaa-proc', 'zzz-proc', 'mmm-proc'));

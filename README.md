@@ -369,11 +369,11 @@ The Devices, Storage, Hardware, Processes, Use History, Process Events and
 Inventory lists have the same search.  It is a list of conditions, each a field,
 an operator and a value:
 
-* Type some text and press Enter to look for it in the main columns.  The first
-  field is named after them, such as 'Device or Process', and its empty box
-  lists each one.
+* Each list starts on its main field, such as Process.  Type some text and press
+  Enter to search it, or choose another field first.
 
-* AND, OR and NOT add a condition, and Group adds conditions in parentheses.
+* For a Device and a process, enter the process, click AND, and choose Device in
+  the new condition.  AND, OR and NOT add a condition, and Group adds conditions in parentheses.
   Without a group, AND is done before OR.
 
 * Choose a field such as Process, CPU %, Status or Site for a more exact search.
