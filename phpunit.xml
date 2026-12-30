@@ -41,6 +41,7 @@
             <file>includes/remote_sync.php</file>
             <file>includes/QueryBuilder.php</file>
             <file>includes/search.php</file>
+            <file>includes/saved_searches.php</file>
             <file>includes/summary.php</file>
             <file>includes/thresholds.php</file>
             <file>includes/thold.php</file>

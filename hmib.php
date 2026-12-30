@@ -128,6 +128,12 @@ if (get_request_var('action') == 'search_values') {
 	exit;
 }
 
+if (in_array(get_request_var('action'), ['search_save', 'search_delete'], true)) {
+	header('Content-Type: application/json; charset=UTF-8');
+	print hmib_searches_ajax((string) get_request_var('action'));
+	exit;
+}
+
 general_header();
 
 // Shared card chrome + chart-widget primitives. On Cacti 1.2.32+ these ship in
@@ -273,7 +279,7 @@ function hmib_filter_select(string $id, string $label, array $options): void {
 
 /**
  * Prints the filter box of a Host MIB list: the query builder with the current
- * search, the list's other options, Entries, Go and Clear.
+ * search, the list's other options, Entries, Go, Clear and the saved searches.
  *
  * @param string        $view   The list, see hmib_search_fields().
  * @param string        $action The page action of the list.
@@ -302,12 +308,30 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 		];
 	}
 
+	$default = (int) read_user_setting('hmib_default_search_' . $view, 0);
+	$chosen  = '';
+	$saved   = [];
+	$groups  = [__('My Searches', 'hmib') => [], __('Global Searches', 'hmib') => []];
+
+	foreach (hmib_searches($view) as $row) {
+		$global            = $row['is_global'] === 'on';
+		$saved[$row['id']] = ['name' => $row['name'], 'query' => json_decode($row['query'], true) ?? '', 'global' => $global, 'default' => (int) $row['id'] === $default];
+
+		$groups[$global ? __('Global Searches', 'hmib') : __('My Searches', 'hmib')][$row['id']] = $row['name'];
+
+		if ($chosen === '' && $row['query'] === $search['query']) {
+			$chosen = (string) $row['id'];
+		}
+	}
+
 	$builder = [
 		'action'  => $action,
 		'view'    => $view,
 		'fields'  => $fields,
 		'presets' => array_map($list, \Cacti\Hmib\QueryBuilder::presets()),
 		'query'   => cacti_sizeof($search['rows']) ? ['version' => 1, 'conditions' => $search['rows']] : '',
+		'saved'   => (object) $saved,
+		'admin'   => hmib_searches_admin(),
 		'labels'  => [
 			'operators' => [
 				'contains'     => __('contains', 'hmib'),
@@ -345,6 +369,15 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 			'number'      => __('Enter a number that is not negative', 'hmib'),
 			'date'        => __('Enter a date as YYYY-MM-DD HH:MM:SS; the time is optional', 'hmib'),
 			'remove'      => __('Remove condition', 'hmib'),
+			'save'        => __('Save Search', 'hmib'),
+			'name'        => __('Name', 'hmib'),
+			'replaces'    => __('A saved search with the same name is replaced.', 'hmib'),
+			'default'     => __('Start this list with it', 'hmib'),
+			'global'      => __('Global: everyone may use it', 'hmib'),
+			'delete'      => __('Delete Search', 'hmib'),
+			'delete_sure' => __('Delete this saved search?', 'hmib'),
+			'cancel'      => __('Cancel', 'hmib'),
+			'failed'      => __('The request failed. Please try again.', 'hmib'),
 			'too_long'    => __('This search is too long. Remove some of its conditions.', 'hmib')
 		]
 	];
@@ -370,6 +403,35 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 							<span>
 								<button id='refresh' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Go', 'hmib'); ?></button>
 								<button id='clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
+							</span>
+						</td>
+					</tr>
+				</table>
+				<table class='filterTable hmibSearchOption' role='presentation'>
+					<tr>
+						<td>
+							<label for='saved'><?php print __('Saved Searches', 'hmib'); ?></label>
+						</td>
+						<td>
+							<select id='saved'>
+								<option value=''><?php print __('None', 'hmib'); ?></option>
+								<?php
+	foreach (array_filter($groups) as $label => $names) {
+		print "<optgroup label='" . html_escape($label) . "'>";
+
+		foreach ($names as $id => $name) {
+			print "<option value='" . $id . "'" . ((string) $id === $chosen ? ' selected' : '') . '>' . html_escape($name) . '</option>';
+		}
+
+		print '</optgroup>';
+	}
+	?>
+							</select>
+						</td>
+						<td>
+							<span>
+								<button id='search_save' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Save', 'hmib'); ?></button>
+								<button id='search_delete' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Delete', 'hmib'); ?></button>
 							</span>
 						</td>
 					</tr>

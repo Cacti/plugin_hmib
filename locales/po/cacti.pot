@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 23:16+0000\n"
+"POT-Creation-Date: 2026-12-30 02:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: hmib.php hmib_types.php includes/summary.php
+#: hmib.php hmib_types.php includes/search.php includes/summary.php
 msgid "Unknown"
 msgstr ""
 
@@ -65,7 +65,7 @@ msgstr ""
 msgid "Testing"
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Down"
 msgstr ""
 
@@ -81,42 +81,200 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: hmib.php hmib_watch.php
-msgid "All"
+#: hmib.php
+msgid "Global Searches"
+msgstr ""
+
+#: hmib.php
+msgid "My Searches"
+msgstr ""
+
+#: hmib.php
+msgid "contains"
+msgstr ""
+
+#: hmib.php
+msgid "does not contain"
+msgstr ""
+
+#: hmib.php
+msgid "begins with"
+msgstr ""
+
+#: hmib.php
+msgid "does not begin with"
+msgstr ""
+
+#: hmib.php
+msgid "ends with"
+msgstr ""
+
+#: hmib.php
+msgid "does not end with"
+msgstr ""
+
+#: hmib.php
+msgid "in the last"
+msgstr ""
+
+#: hmib.php
+msgid "not in the last"
+msgstr ""
+
+#: hmib.php
+msgid "in the range"
+msgstr ""
+
+#: hmib.php
+msgid "not in the range"
+msgstr ""
+
+#: hmib.php
+msgid "AND"
+msgstr ""
+
+#: hmib.php
+msgid "OR"
+msgstr ""
+
+#: hmib.php
+msgid "NOT"
+msgstr ""
+
+#: hmib.php
+msgid "Group"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must match too"
+msgstr ""
+
+#: hmib.php
+msgid "Add an alternative condition"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must not match"
+msgstr ""
+
+#: hmib.php
+msgid "Add a group of conditions"
+msgstr ""
+
+#: hmib.php
+msgid "AND / OR"
+msgstr ""
+
+#: hmib.php
+msgid "Match group"
+msgstr ""
+
+#: hmib.php
+msgid "Exclude group"
+msgstr ""
+
+#: hmib.php
+msgid "Field"
+msgstr ""
+
+#: hmib.php
+msgid "Operator"
+msgstr ""
+
+#: hmib.php
+msgid "Value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a number that is not negative"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a date as YYYY-MM-DD HH:MM:SS; the time is optional"
+msgstr ""
+
+#: hmib.php
+msgid "Remove condition"
+msgstr ""
+
+#: hmib.php
+msgid "Save Search"
 msgstr ""
 
 #: hmib.php hmib_types.php hmib_watch.php
-msgid "OS Type"
-msgstr ""
-
-#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
-#: includes/summary.php
-msgid "Device"
+msgid "Name"
 msgstr ""
 
 #: hmib.php
-msgid "Template"
+msgid "A saved search with the same name is replaced."
 msgstr ""
 
 #: hmib.php
-msgid "Last 24 Hours"
+msgid "Start this list with it"
 msgstr ""
 
 #: hmib.php
-#, php-format
-msgid "Last %d Days"
+msgid "Global: everyone may use it"
+msgstr ""
+
+#: hmib.php
+msgid "Delete Search"
+msgstr ""
+
+#: hmib.php
+msgid "Delete this saved search?"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Cancel"
+msgstr ""
+
+#: hmib.php
+msgid "The request failed. Please try again."
+msgstr ""
+
+#: hmib.php
+msgid "This search is too long. Remove some of its conditions."
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Default"
+msgstr ""
+
+#: hmib.php
+msgid "Entries"
+msgstr ""
+
+#: hmib.php
+msgid "Saved Searches"
+msgstr ""
+
+#: hmib.php
+msgid "None"
+msgstr ""
+
+#: hmib.php
+msgid "Save"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Delete"
 msgstr ""
 
 #: hmib.php
 msgid "Alarms"
 msgstr ""
 
-#: hmib.php
-msgid "Process Events"
-msgstr ""
-
 #: hmib.php includes/summary.php
 msgid "Software Changes"
+msgstr ""
+
+#: hmib.php
+msgid "Process Events"
 msgstr ""
 
 #: hmib.php
@@ -131,28 +289,12 @@ msgstr ""
 msgid "Stability"
 msgstr ""
 
-#: hmib.php includes/summary.php
-msgid "Process"
-msgstr ""
-
-#: hmib.php
-msgid "Event"
-msgstr ""
-
-#: hmib.php
-msgid "Range"
-msgstr ""
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Default"
-msgstr ""
-
-#: hmib.php
-msgid "Entries"
-msgstr ""
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hostname"
+msgstr ""
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Process"
 msgstr ""
 
 #: hmib.php includes/summary.php
@@ -179,12 +321,16 @@ msgstr ""
 msgid "Last Event"
 msgstr ""
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Time"
 msgstr ""
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Package"
+msgstr ""
+
+#: hmib.php includes/search.php
+msgid "Event"
 msgstr ""
 
 #: hmib.php
@@ -259,19 +405,24 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: hmib.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
+#: includes/search.php includes/summary.php
+msgid "Device"
+msgstr ""
+
+#: hmib.php includes/intropage.php includes/search.php
 msgid "Kind"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Subject"
 msgstr ""
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/search.php
 msgid "Severity"
 msgstr ""
 
-#: hmib.php hmib_watch.php
+#: hmib.php hmib_watch.php includes/search.php
 msgid "Status"
 msgstr ""
 
@@ -303,7 +454,7 @@ msgstr ""
 msgid "Running Process History"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Last Seen"
 msgstr ""
 
@@ -335,11 +486,11 @@ msgstr ""
 msgid "Show"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Path"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Parameters"
 msgstr ""
 
@@ -347,19 +498,19 @@ msgstr ""
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPU %"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "CPU (Hrs)"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Memory (MB)"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Mem %"
 msgstr ""
 
@@ -379,7 +530,7 @@ msgstr ""
 msgid "Restarts and stops of this process in the last 7 days."
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Type"
 msgstr ""
 
@@ -387,7 +538,7 @@ msgstr ""
 msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Processes"
 msgstr ""
 
@@ -423,15 +574,15 @@ msgstr ""
 msgid "Hardware Inventory"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Description"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Type"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Errors"
 msgstr ""
 
@@ -475,43 +626,27 @@ msgstr ""
 msgid "Storage Inventory"
 msgstr ""
 
-#: hmib.php
-msgid "Access"
-msgstr ""
-
-#: hmib.php
-msgid "Read-only"
-msgstr ""
-
-#: hmib.php
-msgid "Read-write"
-msgstr ""
-
-#: hmib.php includes/summary.php
-msgid "Volumes"
-msgstr ""
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Description"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Type"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Filesystem"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Percent Used"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Used (MB)"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Total (MB)"
 msgstr ""
 
@@ -519,9 +654,17 @@ msgstr ""
 msgid "Alloc (KB)"
 msgstr ""
 
+#: hmib.php includes/summary.php
+msgid "Volumes"
+msgstr ""
+
 #: hmib.php
 #, php-format
 msgid "Read-only since %s"
+msgstr ""
+
+#: hmib.php includes/search.php
+msgid "Read-only"
 msgstr ""
 
 #: hmib.php
@@ -530,18 +673,6 @@ msgstr ""
 
 #: hmib.php
 msgid "Device Filter"
-msgstr ""
-
-#: hmib.php includes/summary.php
-msgid "Recovering"
-msgstr ""
-
-#: hmib.php includes/summary.php
-msgid "Up"
-msgstr ""
-
-#: hmib.php includes/summary.php setup.php
-msgid "Disabled"
 msgstr ""
 
 #: hmib.php setup.php
@@ -560,7 +691,7 @@ msgstr ""
 msgid "Uptime(d:h:m)"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Users"
 msgstr ""
 
@@ -569,7 +700,7 @@ msgstr ""
 msgid "CPU %%"
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPUs"
 msgstr ""
 
@@ -638,20 +769,12 @@ msgstr ""
 msgid "Software Inventory"
 msgstr ""
 
-#: hmib.php
-msgid "Any Time"
-msgstr ""
-
-#: hmib.php
-msgid "Changed"
+#: hmib.php includes/events.php includes/search.php
+msgid "Installed"
 msgstr ""
 
 #: hmib.php
 msgid "Applications"
-msgstr ""
-
-#: hmib.php includes/events.php
-msgid "Installed"
 msgstr ""
 
 #: hmib.php
@@ -722,6 +845,18 @@ msgstr ""
 
 #: hmib.php hmib_types.php
 msgid "Version"
+msgstr ""
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Up"
+msgstr ""
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Recovering"
+msgstr ""
+
+#: hmib.php includes/search.php includes/summary.php setup.php
+msgid "Disabled"
 msgstr ""
 
 #: hmib.php includes/summary.php
@@ -1050,10 +1185,6 @@ msgstr ""
 msgid "Installed Packages"
 msgstr ""
 
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Name"
-msgstr ""
-
 #: hmib.php
 msgid "No installed software inventory collected."
 msgstr ""
@@ -1123,7 +1254,7 @@ msgstr ""
 msgid "Drag to reorder card"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/saved_searches.php
 msgid "Invalid request. Please try again."
 msgstr ""
 
@@ -1244,7 +1375,7 @@ msgstr ""
 msgid "Selected"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "No Site"
 msgstr ""
 
@@ -1258,24 +1389,11 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
-msgid "Site"
-msgstr ""
-
-#: hmib.php
-#, php-format
-msgid "%d Selected"
-msgstr ""
-
-#: hmib.php
 msgid "Scope"
 msgstr ""
 
 #: hmib.php
 msgid "All Types"
-msgstr ""
-
-#: hmib_types.php hmib_watch.php
-msgid "Delete"
 msgstr ""
 
 #: hmib_types.php
@@ -1308,10 +1426,6 @@ msgstr ""
 
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
-msgstr ""
-
-#: hmib_types.php hmib_watch.php
-msgid "Cancel"
 msgstr ""
 
 #: hmib_types.php hmib_watch.php
@@ -1487,6 +1601,10 @@ msgstr ""
 
 #: hmib_types.php
 msgid "No Host Types Found"
+msgstr ""
+
+#: hmib_types.php hmib_watch.php includes/search.php
+msgid "OS Type"
 msgstr ""
 
 #: hmib_types.php
@@ -2042,11 +2160,11 @@ msgstr ""
 msgid "Deleted OS Type"
 msgstr ""
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "No"
 msgstr ""
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "Yes"
 msgstr ""
 
@@ -2056,6 +2174,101 @@ msgstr ""
 
 #: hmib_watch.php
 msgid "Rules"
+msgstr ""
+
+#: hmib_watch.php
+msgid "All"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d minutes"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d hour"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d hours"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d days"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d weeks"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d months"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d year"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d years"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Day Shift"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Year"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Year"
 msgstr ""
 
 #: includes/alarms.php
@@ -2230,7 +2443,7 @@ msgstr ""
 msgid "Removed"
 msgstr ""
 
-#: includes/events.php
+#: includes/events.php includes/search.php
 msgid "Change"
 msgstr ""
 
@@ -2327,6 +2540,66 @@ msgstr ""
 
 #: includes/intropage.php
 msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Enter a name of 1 to 128 characters."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "This search is not valid, so it is not saved."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Only a Host MIB administrator may save a search for everyone."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "The search could not be saved. Please try again."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "You may not delete this search, or it is already deleted."
+msgstr ""
+
+#: includes/search.php
+msgid "Site"
+msgstr ""
+
+#: includes/search.php
+msgid "Access"
+msgstr ""
+
+#: includes/search.php
+msgid "First Seen"
+msgstr ""
+
+#: includes/search.php
+msgid "Changed"
+msgstr ""
+
+#: includes/search.php
+msgid "Last Changed"
+msgstr ""
+
+#: includes/search.php
+msgid "Any Text"
+msgstr ""
+
+#: includes/search.php
+msgid "Device ID"
+msgstr ""
+
+#: includes/search.php
+msgid "Template"
+msgstr ""
+
+#: includes/search.php
+msgid "Read-write"
+msgstr ""
+
+#: includes/search.php
+msgid "This search is not valid, so nothing is listed. Correct it, or press Clear."
 msgstr ""
 
 #: includes/summary.php

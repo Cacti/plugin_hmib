@@ -32,7 +32,9 @@ const config = {
 		time: {...text, label: 'Time', type: 'date', operators: ['last', '>=']}
 	},
 	presets: {last: [['3600', '1 hour'], ['604800', '1 week']], during: [['this_day', 'Today']]},
-	labels: {operators: {}, and: 'AND', or: 'OR', not: 'NOT', group: 'Group', match: 'Match', exclude: 'Exclude', too_long: 'Too long'}
+	saved: {7: {name: 'Mine', query: {version: 1, conditions: [{join: 'AND', negative: false, field: 'any', operator: 'contains', value: 'mine'}]}, global: false, default: true}, 8: {name: 'All', query: '', global: true, default: false}},
+	admin: false,
+	labels: {save: 'Save', delete: 'Delete', cancel: 'Cancel', name: 'Name', default: 'Default', global: 'Global', failed: 'Failed', operators: {}, and: 'AND', or: 'OR', not: 'NOT', group: 'Group', match: 'Match', exclude: 'Exclude', too_long: 'Too long'}
 };
 
 const row = (field, operator, value, join = 'AND', negative = false) => ({join, negative, field, operator, value});
@@ -42,10 +44,13 @@ async function run(widgets) {
 	const page    = await browser.newPage();
 	const errors  = [];
 
+	page.setDefaultTimeout(5000);
+
 	page.on('pageerror', (error) => errors.push(error.message));
 
 	await page.setContent('<form id="hmib_search_form"><div id="hmib_search"></div><div id="hmib_search_error"></div>'
-		+ '<div class="hmibSearchOption"><select id="rows"><option value="-1">Default</option><option value="30">30</option></select><select id="view"><option>events</option><option>alarms</option></select></div>'
+		+ '<div class="hmibSearchOption"><select id="rows"><option value="-1">Default</option><option value="30">30</option></select><select id="view"><option>events</option><option>alarms</option></select><select id="saved"><option value="">None</option><option value="7">Mine</option><option value="8">All</option></select></div>'
+		+ '<button type="button" id="search_save">Save</button><button type="button" id="search_delete">Delete</button>'
 		+ '<button id="refresh">Go</button><button type="button" id="clear">Clear</button></form><a class="hmibStatusFilter" href="#" data-status="2">x</a>');
 
 	for (const file of ['jquery.js', 'jquery-ui.js', 'jquery.timepicker.js'].concat(widgets)) {
@@ -58,7 +63,14 @@ async function run(widgets) {
 		$('#hmib_search').attr('data-config', JSON.stringify(config));
 	}, config);
 	await page.addScriptTag({path: path.join(__dirname, '../../js/filter-builder.js')});
-	await page.evaluate(() => hmibSearch.init());
+	// A page of Cacti brings new elements; these stay, so their handlers go.
+	const init = (saved = '') => page.evaluate((saved) => {
+		$('#hmib_search_form').add('#hmib_search_form *').off();
+		$('#saved').val(saved);
+		hmibSearch.init();
+	}, saved);
+
+	await init();
 
 	const load      = (conditions) => page.evaluate((query) => hmibSearch.load(query), conditions ? {version: 1, conditions} : '');
 	const serialize = async () => {
@@ -166,7 +178,7 @@ async function run(widgets) {
 
 	// A status pill narrows the search, whatever it was, and only runs once per page.
 	await load([row('any', 'contains', 'a'), row('any', 'contains', 'b', 'OR')]);
-	await page.evaluate(() => hmibSearch.init());
+	await init();
 	await load([row('any', 'contains', 'a'), row('any', 'contains', 'b', 'OR'), row('status', '=', '1')]);
 	await page.click('.hmibStatusFilter');
 	const pill = await loaded();
@@ -175,6 +187,55 @@ async function run(widgets) {
 	assert.deepStrictEqual(JSON.parse(new URL(pill[0], 'http://cacti/').searchParams.get('query')).conditions, [
 		{join: 'AND', negative: false, rows: [row('any', 'contains', 'a'), row('any', 'contains', 'b', 'OR')]}, row('status', '=', '2')
 	]);
+
+	// A saved search is listed at once. Save starts with what was chosen, and shows a refusal.
+	const answer = (value) => page.evaluate((value) => {
+		window.posted = [];
+		window.csrfMagicToken = 'token';
+		$.post = (url, data) => {
+			window.posted.push(data);
+
+			return value ? $.Deferred().resolve(value) : $.Deferred().reject();
+		};
+	}, value);
+
+	// Without the stylesheet of jQuery UI, the dialog covers its own buttons.
+	const dialog = (index) => page.evaluate((index) => $('.ui-dialog-buttonset button').eq(index).trigger('click'), index);
+
+	await pick('#saved', '7');
+	assert.deepStrictEqual(JSON.parse(new URL((await loaded())[0], 'http://cacti/').searchParams.get('query')).conditions, [row('any', 'contains', 'mine')]);
+	await answer({error: '<b>No</b>'});
+	await page.click('#search_save');
+	assert.strictEqual(await page.inputValue('.hmibSearchDialog [name=name]'), 'Mine');
+	assert.strictEqual(await page.locator('.hmibSearchDialog [name=global]').count(), 0);
+	await page.fill('.hmibSearchDialog [name=name]', 'Other');
+	await page.press('.hmibSearchDialog [name=name]', 'Enter');
+	assert.strictEqual(await page.textContent('.hmibSearchProblem'), '<b>No</b>');
+	await answer(null);
+	await dialog(0);
+	assert.strictEqual(await page.textContent('.hmibSearchProblem'), 'Failed');
+	assert.deepStrictEqual(await loaded(), []);
+	await answer({ok: true});
+	await dialog(0);
+	const [posted] = await page.evaluate(() => window.posted);
+
+	assert.deepStrictEqual([posted.action, posted.view, posted.name, posted.default, posted.global, posted.__csrf_magic], ['search_save', 'running', 'Other', 'on', '', 'token']);
+	assert.deepStrictEqual(JSON.parse(posted.query).conditions, [row('any', 'contains', 'mine')]);
+	assert.strictEqual(await page.locator('.hmibSearchDialog').count(), 0);
+	assert.strictEqual((await loaded()).length, 1);
+
+	// Delete asks first, and is not offered for what the user may not delete.
+	assert.strictEqual(await page.locator('#search_delete').isVisible(), false);
+	await init('8');
+	assert.strictEqual(await page.locator('#search_delete').isVisible(), false);
+	await init('7');
+	await answer({ok: true});
+	await page.click('#search_delete');
+	await dialog(1);
+	assert.deepStrictEqual(await page.evaluate(() => window.posted), []);
+	await page.click('#search_delete');
+	await dialog(0);
+	assert.deepStrictEqual(await page.evaluate(() => window.posted), [{__csrf_magic: 'token', action: 'search_delete', id: '7'}]);
 
 	assert.deepStrictEqual(errors, []);
 	await browser.close();

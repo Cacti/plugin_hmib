@@ -41,6 +41,7 @@ require_once(__DIR__ . '/includes/database.php');
 require_once(__DIR__ . '/includes/health.php');
 require_once(__DIR__ . '/includes/locks.php');
 require_once(__DIR__ . '/includes/events.php');
+require_once(__DIR__ . '/includes/saved_searches.php');
 require_once(__DIR__ . '/includes/thresholds.php');
 require_once(__DIR__ . '/includes/thold.php');
 require_once(__DIR__ . '/includes/remote.php');
@@ -672,6 +673,7 @@ function process_hosts(): void {
 	hmib_filesystems_setup();
 	hmib_process_events_setup();
 	hmib_software_events_setup();
+	hmib_searches_setup();
 	hmib_type_frequency_setup();
 	hmib_hrsystem_setup();
 	hmib_alarms_setup();

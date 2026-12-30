@@ -28,6 +28,8 @@ const HMIB_E2E_SEARCH_TABLES = array(
 	'plugin_hmib_hrDevices',
 	'plugin_hmib_hrStorage',
 	'plugin_hmib_alarms',
+	'plugin_hmib_searches',
+	'settings_user',
 );
 
 beforeAll(fn () => hmib_e2e_suite_open());
@@ -180,3 +182,38 @@ it('shows a restricted user no other Device, whatever the search or suggestion',
 	array('devices'), array('storage'), array('hardware'), array('running'), array('history'), array('software'),
 	array('events', '&view=events'), array('events', '&view=stability'), array('events', '&view=software'), array('events', '&view=alarms'),
 ));
+
+it('saves, starts with and deletes a search', function () {
+	$post  = fn (array $fields, string $role = 'admin', bool $token = true) => json_decode(hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib.php?action=devices&header=false', $fields, $role, array(), $token)['body'], true);
+	$query = hmib_e2e_query(array(array('device', '=', 'beta-host')));
+	$save  = array('action' => 'search_save', 'view' => 'devices', 'name' => ' Mine <b> ', 'query' => $query, 'global' => 'on', 'default' => 'on');
+
+	expect($post($save))->toBe(array('ok' => true));
+
+	// Clear goes to the default; a link still beats it.
+	$page = hmib_e2e_find('devices', null, '&clear=true');
+
+	expect(hmib_e2e_rows($page))->toContain('beta-host')->not->toContain('alpha-host');
+	expect($page['body'])->toMatch("/<optgroup label='Global Searches'><option value='\\d+' selected>Mine &lt;b&gt;<\\/option>/");
+	expect(hmib_e2e_rows(hmib_e2e_find('devices', null, '&reset=1&device=9001')))->toContain('alpha-host')->not->toContain('beta-host');
+	expect(hmib_e2e_rows(hmib_e2e_find('devices', null, '&query=')))->toContain('alpha-host')->toContain('beta-host');
+
+	// Another user sees it, but may not change it, and has their own default.
+	$other = hmib_e2e_find('devices', null, '', 'viewer');
+	$id    = array_key_first(hmib_e2e_search($other)['saved']);
+
+	expect(hmib_e2e_search($other)['admin'])->toBeFalse();
+	expect(hmib_e2e_conditions($other))->toBe(array());
+	expect($post(array('action' => 'search_delete', 'id' => $id), 'viewer'))->toHaveKey('error');
+	expect($post($save, 'viewer'))->toHaveKey('error');
+
+	expect($post(array('action' => 'search_delete', 'id' => $id)))->toBe(array('ok' => true));
+	expect(hmib_e2e_search(hmib_e2e_find('devices', null, '&clear=true')))->toMatchArray(array('saved' => array(), 'query' => ''));
+});
+
+it('changes the saved searches by POST only', function () {
+	$answer = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=search_save&view=devices&name=x&query=');
+
+	expect(json_decode($answer['body'], true))->toHaveKey('error');
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_searches')->fetchColumn())->toBe(0);
+});

@@ -24,6 +24,7 @@
 
 require_once(__DIR__ . '/QueryBuilder.php');
 require_once(__DIR__ . '/permissions.php');
+require_once(__DIR__ . '/saved_searches.php');
 
 use Cacti\Hmib\QueryBuilder;
 
@@ -33,13 +34,15 @@ use Cacti\Hmib\QueryBuilder;
  * fields of the list.
  */
 
+/** The lists that can be searched, see hmib_search_fields(). */
+const HMIB_SEARCH_VIEWS = ['devices', 'storage', 'hardware', 'running', 'history', 'events', 'stability', 'software_events', 'alarms', 'software'];
+
 /**
  * The fields a list can be searched on. Their columns are the trusted SQL the
  * list's own query knows. Text that can be NULL is made empty, so that "is not"
  * and "does not contain" keep the rows without it.
  *
- * @param string $view The list: devices, storage, hardware, running, history,
- *                     events, stability, software_events, alarms or software.
+ * @param string $view The list, one of HMIB_SEARCH_VIEWS.
  *
  * @return array The fields by name, as QueryBuilder takes them, with their label.
  */
@@ -307,14 +310,15 @@ function hmib_search_document(array $rows): string {
 }
 
 /**
- * The search a list starts with: the last week for events, else everything.
+ * The search a list starts with: the user's own default, else the last week for
+ * events and everything for the others.
  *
  * @param string $view The list, see hmib_search_fields().
  *
  * @return string The filter document; empty for everything.
  */
 function hmib_search_default(string $view): string {
-	return in_array($view, ['events', 'stability', 'software_events'], true) ? hmib_search_document([['time', 'last', '604800']]) : '';
+	return hmib_search_user_default($view) ?? (in_array($view, ['events', 'stability', 'software_events'], true) ? hmib_search_document([['time', 'last', '604800']]) : '');
 }
 
 /**
@@ -439,22 +443,22 @@ function hmib_search_request(string $view, string $session): string {
  * @param string $view  The list, see hmib_search_fields().
  * @param string $query The filter document; empty for everything.
  *
- * @return array{sql: string, params: array, error: string, rows: array} The SQL
- *         starts with ' AND ' unless it is empty; rows has the valid conditions.
+ * @return array{query: string, sql: string, params: array, error: string, rows: array}
+ *         The SQL starts with ' AND ' unless it is empty; rows has the valid conditions.
  */
 function hmib_search_where(string $view, string $query): array {
 	if ($query === '') {
-		return ['sql' => '', 'params' => [], 'error' => '', 'rows' => []];
+		return ['query' => '', 'sql' => '', 'params' => [], 'error' => '', 'rows' => []];
 	}
 
 	try {
 		$filter = QueryBuilder::compile($query, hmib_search_fields($view));
 	} catch (InvalidArgumentException $error) {
-		return ['sql' => ' AND 1 = 0', 'params' => [], 'error' => __('This search is not valid, so nothing is listed. Correct it, or press Clear.', 'hmib'), 'rows' => []];
+		return ['query' => $query, 'sql' => ' AND 1 = 0', 'params' => [], 'error' => __('This search is not valid, so nothing is listed. Correct it, or press Clear.', 'hmib'), 'rows' => []];
 	}
 
 	// In parentheses, or an OR would get around the Devices the user may see.
-	return ['sql' => ' AND (' . $filter['sql'] . ')', 'params' => $filter['params'], 'error' => '', 'rows' => QueryBuilder::decode($query)];
+	return ['query' => $query, 'sql' => ' AND (' . $filter['sql'] . ')', 'params' => $filter['params'], 'error' => '', 'rows' => QueryBuilder::decode($query)];
 }
 
 /**

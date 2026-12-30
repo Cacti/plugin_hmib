@@ -147,6 +147,7 @@ function hmib_tables_create(): void {
 	hmib_collector_status_setup();
 	hmib_process_events_setup();
 	hmib_software_events_setup();
+	hmib_searches_setup();
 	hmib_alarms_setup();
 	hmib_watch_setup();
 

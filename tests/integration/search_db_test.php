@@ -18,7 +18,7 @@
 require_once __DIR__ . '/../support/db.php';
 require_once __DIR__ . '/../support/fixtures.php';
 
-const HMIB_SEARCH_TEST_TABLES = array('host', 'sites', 'settings', 'plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_hrStorage');
+const HMIB_SEARCH_TEST_TABLES = array('host', 'sites', 'settings', 'plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun', 'plugin_hmib_hrSWInstalled', 'plugin_hmib_hrStorage', 'plugin_hmib_searches');
 
 /** The tables of each list, as its page joins them. */
 const HMIB_SEARCH_TEST_FROM = array(
@@ -74,7 +74,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	unset($GLOBALS['__test_pdo'], $GLOBALS['__test_request']);
+	unset($GLOBALS['__test_pdo'], $GLOBALS['__test_request'], $GLOBALS['__test_user_settings']);
+	hmib_set_permission_user(null);
 
 	if (hmib_test_connect() !== null) {
 		hmib_test_restore(HMIB_SEARCH_TEST_TABLES);
@@ -203,3 +204,95 @@ it('refuses a link whose value fits no field, instead of dropping the filter', f
 
 	expect(hmib_search_where('devices', (string) hmib_search_from_link('devices')))->toMatchArray(array('sql' => ' AND 1 = 0', 'params' => array(), 'rows' => array()));
 })->with(array(array(array('device' => array('1'))), array(array('device' => '1 OR 1=1'))));
+
+it('creates the table of the saved searches once', function () {
+	hmib_test_sql('DROP TABLE plugin_hmib_searches');
+
+	hmib_searches_setup();
+	hmib_test_sql("INSERT INTO plugin_hmib_searches (name, query) VALUES ('kept', '')");
+	hmib_searches_setup();
+
+	expect(hmib_test_sql('SELECT name FROM plugin_hmib_searches')->fetchAll(PDO::FETCH_COLUMN))->toBe(array('kept'));
+});
+
+it('keeps a search for its owner, replaces it by name, and lets only the owner delete it', function () {
+	$web = hmib_search_document(array(array('any', 'contains', 'web')));
+	$db  = hmib_search_document(array(array('any', 'contains', 'db')));
+
+	// Users of no realm: not administrators.
+	hmib_set_permission_user(90001);
+	expect(hmib_search_store('devices', "Bob's <b>", $web, false, true))->toBe('');
+	expect(hmib_search_store('devices', "Bob's <b>", $db, false, true))->toBe('');
+
+	$own = hmib_searches('devices');
+
+	expect($own)->toHaveCount(1);
+	expect(array($own[0]['name'], $own[0]['query'], $own[0]['is_global']))->toBe(array("Bob's <b>", $db, ''));
+	expect(hmib_searches('running'))->toBe(array());
+	expect(hmib_search_default('devices'))->toBe($db);
+
+	hmib_set_permission_user(90002);
+	expect(hmib_searches('devices'))->toBe(array());
+	// Another user's search is no default, should its id be in the setting.
+	expect(hmib_search_default('devices'))->toBe('');
+	expect(hmib_search_delete((int) $own[0]['id']))->not->toBe('');
+	expect(hmib_search_store('devices', "Bob's <b>", $web, false, false))->toBe('');
+
+	hmib_set_permission_user(90001);
+	expect(hmib_searches('devices')[0]['query'])->toBe($db);
+	// Saved again without the default, it is none.
+	expect(hmib_search_store('devices', "Bob's <b>", $db, false, false))->toBe('');
+	expect(hmib_search_default('devices'))->toBe('');
+	expect(hmib_search_delete((int) $own[0]['id']))->toBe('');
+	expect(hmib_searches('devices'))->toBe(array());
+	expect(hmib_search_delete((int) $own[0]['id']))->not->toBe('');
+});
+
+it('lets only an administrator save or delete a global search, which everyone may use', function () {
+	$web = hmib_search_document(array(array('any', 'contains', 'web')));
+
+	$GLOBALS['__test_config']['auth_method'] = 1;
+	hmib_set_permission_user(90001);
+	expect(hmib_search_store('devices', 'All', $web, true, false))->toContain('administrator');
+
+	// Without authentication, everyone is one.
+	$GLOBALS['__test_config']['auth_method'] = 0;
+	expect(hmib_search_store('devices', 'All', $web, true, false))->toBe('');
+	hmib_set_permission_user(90003);
+	expect(hmib_search_store('devices', 'All', '', true, false))->toBe('');
+	$GLOBALS['__test_config']['auth_method'] = 1;
+
+	$global = hmib_searches('devices');
+
+	expect($global)->toHaveCount(1);
+	expect(array($global[0]['query'], $global[0]['is_global']))->toBe(array('', 'on'));
+	expect(hmib_search_delete((int) $global[0]['id']))->not->toBe('');
+
+	$GLOBALS['__test_config']['auth_method'] = 0;
+	expect(hmib_search_delete((int) $global[0]['id']))->toBe('');
+	unset($GLOBALS['__test_config']['auth_method']);
+});
+
+it('refuses to save what is no search, or has no name', function (string $view, string $name, string $query) {
+	expect(hmib_search_store($view, $name, $query, false, false))->not->toBe('');
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_searches')->fetchColumn())->toBe(0);
+})->with(array(
+	'no name'      => array('devices', '', ''),
+	'long name'    => array('devices', str_repeat('é', 129), ''),
+	'unknown list' => array('passwords', 'x', ''),
+	'no search'    => array('devices', 'x', '{"version":1}'),
+));
+
+it('says so when a search could not be saved', function () {
+	hmib_test_mock_db('db_execute_prepared', 'INSERT INTO plugin_hmib_searches', false);
+
+	expect(hmib_search_store('devices', 'x', '', false, true))->toContain('could not be saved');
+	expect(hmib_search_default('devices'))->toBe('');
+});
+
+it('passes over a default that is no longer valid', function () {
+	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, view, name, query) VALUES (77, 'events', 'old', '{\"version\":0}')");
+	$GLOBALS['__test_user_settings']['hmib_default_search_events'] = '77';
+
+	expect(hmib_search_default('events'))->toBe(hmib_search_document(array(array('time', 'last', '604800'))));
+});

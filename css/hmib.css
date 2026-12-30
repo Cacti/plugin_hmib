@@ -953,6 +953,20 @@ a.hmibDashTileLink:focus-visible {
 	padding: 4px;
 }
 
+.hmibSearchDialog > div > * {
+	margin: 6px 0;
+}
+
+.hmibSearchDialog input[type='text'] {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+}
+
+.hmibSearchDialog .hmibSearchProblem {
+	font-weight: bold;
+}
+
 .ui-autocomplete.hmibSearchSuggestions {
 	height: auto !important;
 	max-height: 250px;

@@ -318,7 +318,7 @@ var hmibSearch = (function() {
 
 		var url = 'hmib.php?action=' + config.action + '&page=1&query=' + query;
 
-		$('#hmib_search_form').find('.hmibSearchOption select').each(function() {
+		$('#hmib_search_form').find('.hmibSearchOption select:not(#saved)').each(function() {
 			url += '&' + $(this).attr('id') + '=' + encodeURIComponent($(this).val());
 		});
 
@@ -352,6 +352,87 @@ var hmibSearch = (function() {
 		draw($('#hmib_search'), rows);
 	}
 
+	/* Ask in a dialog; done is called with the dialog and may keep it open. */
+	function ask(title, $content, text, done) {
+		var buttons = [{
+			text: text,
+			click: function() {
+				done($(this));
+			}
+		}, {
+			text: config.labels.cancel,
+			click: function() {
+				$(this).dialog('close');
+			}
+		}];
+
+		$('<div>', {'class': 'hmibSearchDialog'}).append($content, $('<p>', {'class': 'hmibSearchProblem', role: 'alert'})).dialog({
+			title: title,
+			modal: true,
+			resizable: false,
+			width: Math.min(420, $(window).width() - 20),
+			buttons: buttons,
+			close: function() {
+				$(this).dialog('destroy').remove();
+			}
+		}).on('keydown', 'input', function(event) {
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				done($(event.delegateTarget));
+			}
+		});
+	}
+
+	/* Post a change of the saved searches, then list again what is in the builder. */
+	function change($dialog, data) {
+		$.post('hmib.php', $.extend({__csrf_magic: csrfMagicToken}, data), null, 'json').done(function(answer) {
+			if (answer.error) {
+				$dialog.find('.hmibSearchProblem').text(answer.error);
+			} else {
+				$dialog.dialog('close');
+				apply();
+			}
+		}).fail(function() {
+			$dialog.find('.hmibSearchProblem').text(config.labels.failed);
+		});
+	}
+
+	function save() {
+		var query = serialize();
+		var saved = config.saved[$('#saved').val()] || {name: '', global: false, 'default': false};
+
+		if (query === null) {
+			return;
+		}
+
+		var check = function(name, on) {
+			var id = 'hmib_search_' + name;
+
+			// The markup of a Cacti check box, which some themes only draw so.
+			return $('<div>').append(
+				$('<label>', {'class': 'checkboxSwitch'}).append($('<input>', {type: 'checkbox', 'class': 'formCheckbox', id: id, name: name}).prop('checked', on), $('<span>', {'class': 'checkboxSlider checkboxRound'})),
+				$('<label>', {'class': 'checkboxLabel checkboxLabelWanted', 'for': id}).text(config.labels[name])
+			);
+		};
+		var $name = $('<input>', {type: 'text', name: 'name', maxlength: 128}).val(saved.name);
+
+		ask(config.labels.save, $('<div>').append(
+			$('<label>').text(config.labels.name + ' ').append($name),
+			$('<p>').text(config.labels.replaces),
+			check('default', saved['default']),
+			config.admin ? check('global', saved.global) : ''
+		), $('#search_save').text(), function($dialog) {
+			change($dialog, {
+				action: 'search_save',
+				view: config.view,
+				name: $name.val(),
+				query: query,
+				'default': $dialog.find('[name=default]').is(':checked') ? 'on' : '',
+				global: $dialog.find('[name=global]').is(':checked') ? 'on' : ''
+			});
+		});
+	}
+
 	function init() {
 		config = $('#hmib_search').data('config');
 
@@ -360,7 +441,7 @@ var hmibSearch = (function() {
 		$('#hmib_search_form').on('submit', function(event) {
 			event.preventDefault();
 			apply();
-		}).on('change', '.hmibSearchOption select:not(#view)', apply);
+		}).on('change', '.hmibSearchOption select:not(#view, #saved)', apply);
 
 		// Another view has other fields: the server keeps the search only if it fits them.
 		$('#view').on('change', function() {
@@ -369,6 +450,26 @@ var hmibSearch = (function() {
 
 		$('#clear').on('click', function() {
 			loadPageNoHeader('hmib.php?action=' + config.action + '&clear=true&header=false');
+		});
+
+		$('#saved').on('change', function() {
+			var saved = config.saved[$(this).val()];
+
+			if (saved) {
+				load(saved.query);
+				apply();
+			}
+		});
+
+		$('#search_save').on('click', save);
+
+		// A global search is for the administrators to delete.
+		var chosen = $('#saved').val();
+
+		$('#search_delete').toggle(chosen !== '' && (config.admin || !config.saved[chosen].global)).on('click', function() {
+			ask(config.labels['delete'], $('<p>').text(config.labels.delete_sure).append($('<b>').text(' ' + config.saved[chosen].name)), $(this).text(), function($dialog) {
+				change($dialog, {action: 'search_delete', id: chosen});
+			});
 		});
 
 		// The Status pills of the Hardware list.

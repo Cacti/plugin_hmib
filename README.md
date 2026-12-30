@@ -341,17 +341,17 @@ The Host MIB tab has these pages:
   the Device's RAM, how long each has been running (days:hours:minutes), and
   its restarts and stops of the last 7 days, which link to its Process Events.
   SNMP does not report when a process started, so the time counts from the
-  collection that first found its process id.  The Status filter finds the not
+  collection that first found its process id.  A search on Status finds the not
   runnable processes (on Linux, waiting on disk or stopped) and the invalid
   ones (zombies, and idle kernel threads); kernel threads are hidden unless
-  the Kernel Threads filter shows them, or a Status or Process is chosen, as
+  Kernel Threads shows them, or the search has a Status, Type or Process, as
   Net-SNMP reports a zombie as a kernel thread.  Under the table are the number of processes, how many are not
   runnable or invalid, their memory and, for one Device, their CPU % and
   memory %.
 
-* Storage, Hardware, Inventory (installed software).  The Inventory's Changed
-  filter lists only the software installed or upgraded in the last day, 7 days
-  or 30 days (see 'Software changes').
+* Storage, Hardware, Inventory (installed software).  In the Inventory, a
+  search on Changed lists only the software installed or upgraded in that time
+  (see 'Software changes').
 
 * Use History: for each Device and process name, when the process was last seen
   and for how long (days:hours:minutes) it has been seen running.  'Process
@@ -362,6 +362,38 @@ The Host MIB tab has these pages:
   (see 'Software changes') and the Alarms view (see 'Alerting').
 
 * Graphs: Graphs of the Host MIB Devices.
+
+### Searching the lists
+
+The Devices, Storage, Hardware, Processes, Use History, Process Events and
+Inventory lists have the same search.  It is a list of conditions, each a field,
+an operator and a value:
+
+* Type some text and press Enter to look for it in the main columns ('Any
+  Text').
+
+* AND, OR and NOT add a condition, and Group adds conditions in parentheses.
+  Without a group, AND is done before OR.
+
+* Choose a field such as Process, CPU %, Status or Site for a more exact search.
+  Device, Hostname, Device ID, Process and Package suggest values as you type.
+
+* A date field takes 'in the last' (30 minutes to 2 years), 'in the range'
+  (such as this week or the previous month) or a date.  Process Events and
+  Software Changes start with the last week.
+
+* A number that was not measured, such as the CPU % of a process seen once,
+  matches no comparison.
+
+Go or Enter runs the search, and Clear goes back to how the list starts.  The
+search is in the address of the page, so it can be bookmarked or sent to a
+colleague, and links made before this search existed still work.  A search that
+is not valid lists nothing, and says so.
+
+Save keeps a search under a name, for that list.  It is yours alone unless you
+make it global, which needs the Host MIB Admin realm; everyone can then use it.
+'Start this list with it' makes it what the list opens with, and what Clear goes
+back to, for you.  To change a saved search, save it again with the same name.
 
 ### Operating system types
 
@@ -500,8 +532,8 @@ successful run is kept, so a failing collector shows how old its data is.
   whose card layout was saved before this card existed get it added once at the
   end; removing it keeps it removed.
 
-* The Processes, Storage, Hardware and Inventory lists, when filtered to one
-  Device and empty, say why when that Device's collector got no data.
+* The Processes, Storage, Hardware and Inventory lists, when searched for one
+  Device ID and empty, say why when that Device's collector got no data.
 
 * Poll Now, on the Device Dashboard toolbar, collects every table of the Device
   straight away, whatever the collection frequencies, then updates its CPU,
@@ -572,9 +604,8 @@ replaced.  Other systems show installs and removals only, and a downgrade shows
 as an upgrade.  The first collection of a Device records nothing, and a failed
 collection is not compared.
 
-The Process Events tab's Software Changes view lists the changes, with the same
-Device, OS type, template, range and search filters, and an Event filter of
-Installed, Upgraded or Removed.  Both dashboards have a Software Changes card:
+The Process Events tab's Software Changes view lists the changes; a search on
+Change finds those Installed, Upgraded or Removed.  Both dashboards have a Software Changes card:
 the Device Dashboard's shows the Device's latest changes, and the Fleet
 Dashboard's those of the last 30 days across the Devices in scope.  'Process
 Event Retention' also deletes older software changes.
@@ -989,7 +1020,7 @@ plugin_hmib_hrProcessor, plugin_hmib_hrSWInstalled, plugin_hmib_hrSWRun,
 plugin_hmib_hrSWRun_ignore, plugin_hmib_hrSWRun_last_seen,
 plugin_hmib_hrSWRun_events, plugin_hmib_hrSWRun_state, plugin_hmib_hrStorage,
 plugin_hmib_hrFS, plugin_hmib_hrSWInstalled_events, plugin_hmib_hrSystem,
-plugin_hmib_hrSystemTypes, plugin_hmib_types,
+plugin_hmib_hrSystemTypes, plugin_hmib_types, plugin_hmib_searches,
 plugin_hmib_collector_status, plugin_hmib_alarms, plugin_hmib_alarm_outbox and
 plugin_hmib_watch are InnoDB tables; plugin_hmib_processes, which tracks the
 collector processes, is a MEMORY table.
