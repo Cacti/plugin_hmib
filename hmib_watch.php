@@ -57,6 +57,13 @@ switch (get_nfilter_request_var('action')) {
 		hmib_watch_form_actions();
 
 		break;
+	case 'ajax_processes':
+		// Process names come from the Devices: never let a browser read them as HTML.
+		header('Content-Type: application/json; charset=UTF-8');
+		header('X-Content-Type-Options: nosniff');
+		print hmib_watch_process_names();
+
+		break;
 	case 'baseline':
 		hmib_watch_baseline_actions();
 
@@ -94,6 +101,32 @@ function hmib_watch_severity_labels(): array {
 }
 
 /**
+ * The names of the processes running now that contain the term, for the Process Name
+ * field: those of the chosen Device and OS type, on the Devices the user may see.
+ *
+ * @return string A JSON array of at most 200 names.
+ */
+function hmib_watch_process_names(): string {
+	$term    = isset_request_var('term') ? (string) get_nfilter_request_var('term') : '';
+	$host_id = isset_request_var('host_id') ? (int) get_filter_request_var('host_id') : 0;
+	$type_id = isset_request_var('host_type_id') ? (int) get_filter_request_var('host_type_id') : 0;
+
+	// Binary, as names that differ in case only are different processes to a rule.
+	$rows = db_fetch_assoc_prepared("SELECT DISTINCT CAST(hrswr.name AS BINARY) AS name
+		FROM plugin_hmib_hrSWRun AS hrswr
+		LEFT JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = hrswr.host_id
+		WHERE hrswr.name != ''
+		AND hrswr.name LIKE ?
+		AND ? IN (0, hrswr.host_id)
+		AND ? IN (0, hrs.host_type)" . hmib_host_filter_sql('hrswr.host_id') . '
+		ORDER BY hrswr.name
+		LIMIT 200',
+		['%' . addcslashes($term, '\\%_') . '%', $host_id, $type_id]);
+
+	return (string) json_encode(array_column($rows ?: [], 'name'), JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+/**
  * One rule, when the user may manage it: a rule of one Device needs access to
  * that Device.
  *
@@ -112,7 +145,7 @@ function hmib_watch_get_rule(int $rule_id): array {
 }
 
 /**
- * What the memory fields of a rule may hold: the values of a list, or the lowest and
+ * What the memory and restart fields of a rule may hold: the values of a list, or the lowest and
  * highest number and whether it is a duration. 0, shown as blank, is always allowed.
  *
  * @return array<string, array>
@@ -144,6 +177,8 @@ function hmib_watch_memory_limits(): array {
 		'baseline_time'      => [60, $year, true],
 		'baseline_learn'     => [3600, 90 * 86400, true],
 		'baseline_severity'  => [HMIB_WATCH_SEVERITIES],
+		'restart_uptime'     => [60, 86400, true],
+		'restart_severity'   => [HMIB_WATCH_SEVERITIES],
 	];
 }
 
@@ -279,6 +314,9 @@ function hmib_watch_form_save(): void {
 
 	$save['email'] = (string) $emails;
 
+	// Not a memory check: its fields are always read.
+	$checks['restart'] = true;
+
 	foreach (hmib_watch_memory_limits() as $field => $limit) {
 		$typed[$field] = $text($field);
 
@@ -312,8 +350,13 @@ function hmib_watch_form_save(): void {
 
 	$valid['memory'] = !$memory || cacti_sizeof(hmib_watch_memory_kinds($save)) > 0;
 
-	// A rule that only watches memory, or only graphs, need not ask for any process.
-	$valid['min_count'] = $save['min_count'] >= (cacti_sizeof(hmib_watch_memory_kinds($save)) || $save['graph'] === 'on' ? 0 : 1) && $save['min_count'] <= 1000;
+	// Restarts are watched on chosen processes, not on every one.
+	$catch_all = $save['restart_uptime'] > 0 && $save['match_type'] === 'wildcard' && trim($save['name'], '*?') === '';
+
+	$valid['name'] = $valid['name'] && !$catch_all;
+
+	// A rule that only watches memory or restarts, or only graphs, need not ask for any process.
+	$valid['min_count'] = $save['min_count'] >= (cacti_sizeof(hmib_watch_memory_kinds($save)) || $save['restart_uptime'] > 0 || $save['graph'] === 'on' ? 0 : 1) && $save['min_count'] <= 1000;
 
 	// keeps what was typed for the form to show again
 	foreach ($typed as $field => $value) {
@@ -327,6 +370,8 @@ function hmib_watch_form_save(): void {
 	if (in_array(false, $valid, true)) {
 		if (str_contains($save['name'], '/')) {
 			raise_message('hmib_watch_slash', __('A process name cannot contain "/": only the part before the first "/" of a reported name is kept.', 'hmib'), MESSAGE_LEVEL_ERROR);
+		} elseif ($catch_all) {
+			raise_message('hmib_watch_catch_all', __('A Minimum Uptime needs the name of a process: this wildcard matches every process.', 'hmib'), MESSAGE_LEVEL_ERROR);
 		} elseif (!$valid['memory']) {
 			raise_message('hmib_watch_memory', __('Turn on at least one memory check, or turn off Watch Memory.', 'hmib'), MESSAGE_LEVEL_ERROR);
 		} else {
@@ -354,6 +399,10 @@ function hmib_watch_form_save(): void {
 
 	if (cacti_sizeof($old)) {
 		hmib_watch_memory_rule_changed($old, $save);
+
+		if ($save['restart_uptime'] === 0 || $save['name'] !== $old['name'] || $save['match_type'] !== $old['match_type']) {
+			hmib_alarms_close(['process_restart'], __('rule changed', 'hmib'), null, (string) $id);
+		}
 	}
 
 	if ($save['enabled'] !== 'on') {
@@ -810,7 +859,7 @@ function hmib_watch_edit(): void {
 		'name' => [
 			'method'        => 'textbox',
 			'friendly_name' => __('Process Name', 'hmib'),
-			'description'   => __('The process to watch, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed.', 'hmib'),
+			'description'   => __('The process to watch, as the Device reports it (case-sensitive). Click to choose one that runs now on the Device or OS type below, or type its name. A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed.', 'hmib'),
 			'value'         => '|arg1:name|',
 			'max_length'    => '64'
 		],
@@ -841,7 +890,7 @@ function hmib_watch_edit(): void {
 		'min_count' => [
 			'method'        => 'textbox',
 			'friendly_name' => __('Minimum Running', 'hmib'),
-			'description'   => __('Raise an alarm when fewer matching processes than this run, 1 to 1000. Use 0 for a rule that only watches memory or only adds graphs.', 'hmib'),
+			'description'   => __('Raise an alarm when fewer matching processes than this run, 1 to 1000. Use 0 for a rule that only watches memory or restarts, or only adds graphs.', 'hmib'),
 			'value'         => '|arg1:min_count|',
 			'default'       => '1',
 			'max_length'    => '4',
@@ -855,6 +904,8 @@ function hmib_watch_edit(): void {
 			'default'       => 'major',
 			'array'         => hmib_watch_severity_labels()
 		],
+		'restart_uptime' => hmib_watch_number_field('restart_uptime', __('Minimum Uptime', 'hmib'), __('Raise an alarm when a matching process restarts or starts, until it has been up this long, such as 15m, up to 24h. Restarts in this time after a Device reboot raise none. Leave blank for no alarm.', 'hmib'), '', 7),
+		'restart_severity' => hmib_watch_severity_field('restart_severity', __('Restart Severity', 'hmib'), __('The severity of the alarm for a restart or a low uptime.', 'hmib'), 'warning'),
 		'enabled' => [
 			'method'        => 'checkbox',
 			'friendly_name' => __('Enabled', 'hmib'),
@@ -1013,6 +1064,22 @@ function hmib_watch_edit(): void {
 			}
 		}).first().trigger('change');
 
+		$('#name').autocomplete({
+			minLength: 0,
+			source: function(request, response) {
+				$.getJSON('hmib_watch.php', {
+					action: 'ajax_processes',
+					host_id: $('#host_id').val(),
+					host_type_id: $('#host_type_id').val(),
+					term: request.term
+				}, response).fail(function() {
+					response([]);
+				});
+			}
+		}).on('click', function() {
+			$(this).autocomplete('search', '');
+		}).autocomplete('widget').css({ 'max-height': '20em', 'overflow-y': 'auto' });
+
 		// No process is too few when none is asked for.
 		$('#min_count').on('input change', function() {
 			$('#row_severity').toggle($(this).val().trim() !== '0');
@@ -1069,6 +1136,7 @@ function hmib_watch_list(): void {
 		'device'     => [__('Device', 'hmib'), 'ASC'],
 		'min_count'  => [__('Minimum', 'hmib'), 'DESC'],
 		'severity'   => [__('Severity', 'hmib'), 'ASC'],
+		'restart_uptime' => [__('Minimum Uptime', 'hmib'), 'DESC'],
 		'nosort'     => [__('Memory', 'hmib'), 'ASC'],
 		'notify'     => [__('Notifications', 'hmib'), 'ASC'],
 		'enabled'    => [__('Enabled', 'hmib'), 'ASC']
@@ -1090,7 +1158,7 @@ function hmib_watch_list(): void {
 		$sql_order
 		$sql_limit", $sql_params);
 
-	$nav = html_nav_bar('hmib_watch.php', MAX_DISPLAY_PAGES, get_request_var('page'), $row_limit, $total_rows, 10, __('Watch Rules', 'hmib'), 'page', 'main');
+	$nav = html_nav_bar('hmib_watch.php', MAX_DISPLAY_PAGES, get_request_var('page'), $row_limit, $total_rows, 11, __('Watch Rules', 'hmib'), 'page', 'main');
 
 	form_start('hmib_watch.php');
 
@@ -1116,6 +1184,7 @@ function hmib_watch_list(): void {
 			form_selectable_ecell($device, $id);
 			form_selectable_cell($rule['min_count'], $id);
 			form_selectable_ecell($severities[$rule['severity']] ?? $rule['severity'], $id);
+			form_selectable_cell(hmib_duration_text((int) $rule['restart_uptime']) ?: '-', $id);
 			form_selectable_ecell(hmib_watch_memory_text($rule) ?: '-', $id);
 			form_selectable_cell($rule['notify'] === 'on' ? __('Yes', 'hmib') : __('No', 'hmib'), $id);
 			form_selectable_cell($rule['enabled'] === 'on' ? __('Yes', 'hmib') : __('No', 'hmib'), $id);
@@ -1123,7 +1192,7 @@ function hmib_watch_list(): void {
 			form_end_row();
 		}
 	} else {
-		print "<tr><td colspan='10'><em>" . __('No Watch Rules Found', 'hmib') . '</em></td></tr>';
+		print "<tr><td colspan='11'><em>" . __('No Watch Rules Found', 'hmib') . '</em></td></tr>';
 	}
 
 	html_end_box(false);

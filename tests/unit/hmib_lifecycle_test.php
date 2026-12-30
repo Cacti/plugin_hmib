@@ -157,9 +157,9 @@ it('adds the frequency columns and drops the global last run settings on upgrade
 	}));
 
 	expect(array_column(array_column($deleted, 'params'), 0))->toBe(array_map(fn ($name) => 'hmib_' . $name . '_lastrun', $collectors));
-	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array('ifIndex', 'diskMedia', 'diskRemovable', 'diskCapacity', 'event_id', 'email', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
+	expect(array_column(array_column($GLOBALS['__test_added_columns'], 1), 'name'))->toBe(array_merge(array('ifIndex', 'diskMedia', 'diskRemovable', 'diskCapacity', 'event_id', 'email', 'last_start', 'memory_measure', 'memory_warmup', 'growth_percent', 'growth_min_mb', 'growth_period', 'growth_severity', 'sustained_mb', 'sustained_time',
 		'sustained_severity', 'repeated_mb', 'repeated_count', 'repeated_window', 'repeated_severity', 'graph', 'notify', 'email',
-		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'first_seen', 'cpu_percent', 'perf_time'), array_map(fn ($name) => $name . '_freq', $collectors), array('hrMemorySize', 'poller_id')));
+		'rapid_percent', 'rapid_min_mb', 'rapid_time', 'rapid_severity', 'rapid_manual', 'baseline_percent', 'baseline_min_mb', 'baseline_time', 'baseline_learn', 'baseline_severity', 'restart_uptime', 'restart_severity', 'first_seen', 'cpu_percent', 'perf_time'), array_map(fn ($name) => $name . '_freq', $collectors), array('hrMemorySize', 'poller_id')));
 	expect(end($GLOBALS['__test_added_columns'])[0])->toBe('plugin_hmib_processes');
 });
 

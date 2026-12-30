@@ -162,12 +162,12 @@ function hmib_process_events_diff(array $state, array $current, int $now): array
 				$events[] = ['name' => $name, 'event' => 'start', 'before' => count($prev), 'after' => count($cur), 'up_seconds' => null];
 			}
 
-			$new_state[$name] = ['pids' => $cur, 'up' => true, 'since' => $now, 'new' => $entry['new']];
+			$new_state[$name] = ['pids' => $cur, 'up' => true, 'since' => $entry['since'] ?: $now, 'new' => $entry['new']];
 
 			continue;
 		}
 
-		$new_state[$name] = ['pids' => $cur, 'up' => false, 'since' => 0, 'new' => $entry['new']];
+		$new_state[$name] = ['pids' => $cur, 'up' => false, 'since' => $now, 'new' => $entry['new']];
 	}
 
 	if ($up_before >= HMIB_EVENTS_REBOOT_MIN && $went_down >= HMIB_EVENTS_REBOOT_SHARE * $up_before) {

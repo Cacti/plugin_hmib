@@ -32,7 +32,7 @@
 require_once(__DIR__ . '/remote.php');
 require_once(__DIR__ . '/remote_sync.php');
 
-const HMIB_ALARM_KINDS = ['process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage', 'filesystem_read_only'];
+const HMIB_ALARM_KINDS = ['process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', 'device_reboot', 'collection_failed', 'cpu', 'memory', 'storage', 'filesystem_read_only'];
 
 const HMIB_THRESHOLD_KINDS = ['cpu', 'memory', 'storage'];
 
@@ -63,6 +63,7 @@ function hmib_alarms_setup(): void {
 		`suppressed` tinyint(3) unsigned NOT NULL default '0',
 		`raise_delivered` tinyint(3) unsigned NOT NULL default '0',
 		`first_raised` timestamp NULL default NULL,
+		`last_start` int(10) unsigned NOT NULL default '0',
 		`last_changed` timestamp NOT NULL default CURRENT_TIMESTAMP,
 		PRIMARY KEY (`id`),
 		UNIQUE KEY `alarm_key` (`alarm_key`),
@@ -102,6 +103,9 @@ function hmib_alarms_setup(): void {
 
 	// The addresses a row was emailed to, so the rest of its episode goes there too.
 	api_plugin_db_add_column('hmib', 'plugin_hmib_alarm_outbox', ['name' => 'email', 'type' => 'varchar(255)', 'NULL' => false, 'default' => '']);
+
+	// When the newest process of a restart alarm started, as it can be gone at the next collection.
+	api_plugin_db_add_column('hmib', 'plugin_hmib_alarms', ['name' => 'last_start', 'type' => 'int(10) unsigned', 'NULL' => false, 'default' => '0', 'after' => 'first_raised']);
 
 	// The index goes last: while it is missing, an interrupted fill is done again.
 	if (!db_index_exists('plugin_hmib_alarm_outbox', 'event_id')) {
@@ -267,7 +271,7 @@ function hmib_alarm_in_transaction(): bool {
  * @param string   $kind    The alarm kind.
  * @param string   $subject The alarm subject.
  * @param bool     $create  Whether to create the row when it does not exist.
- * @param array    $detail  summary, details, metric, value, threshold, rule_name.
+ * @param array    $detail  summary, details, metric, value, threshold, rule_name, and last_start to store.
  * @param callable $change  Given the row, returns transition, streak, status and severity.
  *
  * @return string|null The transition written, or null.
@@ -321,6 +325,11 @@ function hmib_alarm_write(array $host, string $kind, string $subject, bool $crea
 
 		$sql    = 'UPDATE plugin_hmib_alarms SET status = ?, severity = ?, episode = ?, sequence = ?, streak = ?, value = ?, threshold = ?, summary = ?';
 		$params = [$next['status'], $next['severity'], $episode, $sequence, $next['streak'], $value, $threshold, $summary];
+
+		if (isset($detail['last_start'])) {
+			$sql .= ', last_start = ?';
+			$params[] = $detail['last_start'];
+		}
 
 		if ($transition !== null) {
 			$sql .= ', last_changed = FROM_UNIXTIME(?)';
@@ -624,7 +633,7 @@ function hmib_alarms_dispatch(int $poller_id, ?callable $submit = null, ?callabl
 		INNER JOIN plugin_hmib_alarms AS a
 		ON a.subject = w.id
 		WHERE (w.notify = '' OR w.email != '')
-		AND a.kind IN ('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline')") : [];
+		AND a.kind IN ('process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline')") : [];
 
 	// unknown, so nothing is sent that should not be; the next run tries again
 	if (!is_array($rules)) {

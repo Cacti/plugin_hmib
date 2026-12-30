@@ -554,6 +554,7 @@ hmib delivers alerts through the Alarm Manager plugin (event contract version
 | Alarm | Raised when | Severity | Recovers when |
 |-------|-------------|----------|---------------|
 | process_missing | a watch rule's process count is too low two collections in a row; see 'Watch lists' | the rule's | the count is met again |
+| process_restart | a watch rule's process restarted or started, and has been up for less than the rule's 'Minimum Uptime' | the rule's 'Restart Severity' | it has been up that long |
 | collection_failed | a collector fails (or a table comes back empty) 'Collection Failures Before Alerting' times in a row while Cacti shows the Device up | major | it succeeds |
 | memory_sustained, memory_baseline, memory_rapid, memory_growth, memory_repeated | a watch rule's memory check is met; see 'Process memory' | the rule's | see 'Process memory' |
 | device_reboot | the reboot rule of 'Process events' matches | warning | a single event, no recovery |
@@ -600,10 +601,14 @@ HMIB, Watch Lists ('Host MIB Admin' realm) names the processes that must
 be running.  A rule has:
 
 * a process name, as the Device reports it (case-sensitive, without any part
-  after a '/'), matched exactly or with the wildcards * and ?;
+  after a '/'), matched exactly or with the wildcards * and ?.  Click the field to
+  choose from the processes running now on the rule's Device or OS type, or type
+  the name of one that is not running;
 * an optional OS type and an optional Device, 'Any' by default;
 * the minimum number running (default 1), a severity (default major), and a
   description that is sent with the alarm;
+* optionally a 'Minimum Uptime', such as 15m (up to 24h), with its own severity;
+  blank, the default, is off.  See 'Process restarts';
 * optionally 'Watch Memory', off by default, which raises alarms on the memory
   of the matching processes: a static limit, a learned baseline, rapid growth,
   long-term growth and repeated use over a limit; see 'Process memory'.  Turning
@@ -622,6 +627,30 @@ when it has none.
 Rules are checked after each successful running-process collection.  A failed or
 empty one is never evaluated; a 'collection_failed' alarm covers that case.
 Deleting or disabling a rule recovers its open alarms.
+
+### Process restarts
+
+Only the processes you choose raise restart alarms: those of a watch rule with a
+'Minimum Uptime'.  A wildcard that matches every process is refused there.  The
+rule raises an alarm when a matching process restarts, or starts, and keeps it open until the process has been up that long.
+A process that keeps crashing so has one open alarm instead of one per restart.
+The summary says how long the process ran before.
+
+* Restarts are found as described in 'Process events', so a worker pool whose
+  workers change while its parent keeps running raises nothing.
+* A Minimum Uptime shorter than the 'Running Programs Frequency' still raises, and
+  recovers at the next collection.  The uptime counts from the collection that
+  first saw the process.
+* Processes that already ran when hmib first collected the Device raise nothing
+  until they restart, as their start is not known.
+* After a Device reboot (as 'Process events' finds it), starts within the Minimum
+  Uptime raise nothing; the device_reboot alarm covers it.
+* While no matching process runs, an open alarm stays open.  Set 'Minimum
+  Running' to 1 or more to be told that it is missing.
+* When a wildcard matches several processes and the one that restarted is gone, the
+  alarm stays open until the Minimum Uptime has passed without another start.
+* Use it for services.  A process that is meant to be short-lived, such as a cron
+  job, raises an alarm each time a collection finds it.
 
 ### Process memory
 

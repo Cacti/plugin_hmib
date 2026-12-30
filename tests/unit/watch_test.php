@@ -159,7 +159,7 @@ it('does not raise for two misses with a good collection between them', function
 it('writes no alarm when a read fails', function (string $fn, string $match) {
 	$processes = array('sshd');
 	hmib_test_watch_mocks(hmib_test_watch_rule(), $processes);
-	hmib_test_mock_db('db_fetch_assoc_prepared', 'w.id IS NULL', array(array('subject' => '9')));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'w.id IS NULL', array(array('kind' => 'process_missing', 'subject' => '9')));
 	hmib_test_mock_db($fn, $match, false);
 	$GLOBALS['__test_cacti_log'] = array();
 
@@ -227,7 +227,7 @@ it('judges nothing when no process rows can be read', function () {
 
 it('recovers alarms of rules that no longer apply to the Device, and of removed rules', function () {
 	$closed = array();
-	hmib_test_mock_db('db_fetch_assoc_prepared', 'w.id IS NULL', array(array('subject' => '9')));
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'w.id IS NULL', array(array('kind' => 'process_restart', 'subject' => '9')));
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'LEFT JOIN host AS h', function ($sql, $params) use (&$closed) {
 		$closed[] = $params;
 
@@ -237,8 +237,52 @@ it('recovers alarms of rules that no longer apply to the Device, and of removed 
 	hmib_watch_evaluate(hmib_test_watch_host(), 'ok');
 	hmib_watch_rule_removed(7);
 
-	expect($closed)->toBe(array(array('process_missing', 5, '9'), array('process_missing', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', '7')));
+	expect($closed)->toBe(array(array('process_restart', 5, '9'), array('process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', '7')));
 });
+
+it('judges how long the processes of a rule have been up', function (array $states, int $rebooted, ?bool $low) {
+	$rows = array_map(fn ($state) => array_combine(array('name', 'up', 'since', 'is_new'), $state), $states);
+	$rule = hmib_test_watch_rule(array('name' => 'php*', 'match_type' => 'wildcard', 'restart_uptime' => '900'));
+
+	expect(hmib_watch_restart_judge($rows, $rule, $rebooted, 10000)['low'] ?? null)->toBe($low);
+})->with(array(
+	'just restarted'              => array(array(array('php', 1, 10000, 1)), 0, true),
+	'up a little too short'       => array(array(array('php', 1, 9101, 1)), 0, true),
+	'up long enough'              => array(array(array('php', 1, 9100, 1)), 0, false),
+	'seen for the first time'     => array(array(array('php', 0, 10000, 1)), 0, true),
+	'not noted when first seen'   => array(array(array('php', 0, 0, 1)), 0, true),
+	'ran before hmib did'         => array(array(array('php', 1, 9900, 0)), 0, false),
+	'one of two restarted'        => array(array(array('php-a', 1, 100, 1), array('php-b', 1, 9900, 1)), 0, true),
+	'another process'             => array(array(array('nginx', 1, 10000, 1)), 0, null),
+	'nothing runs'                => array(array(), 0, null),
+	'started by a reboot'         => array(array(array('php', 1, 9900, 1)), 9900, null),
+	'started late after a reboot' => array(array(array('php', 1, 9900, 1)), 9200, null),
+	'restarted well after it'     => array(array(array('php', 1, 9900, 1)), 9000, true),
+	'up again after a reboot'     => array(array(array('php', 1, 9000, 1)), 9000, false),
+	'reboot and an old one'       => array(array(array('php-a', 1, 9900, 1), array('php-b', 1, 100, 1)), 9900, null),
+));
+
+it('reports the newest start of the processes that are not up long enough', function () {
+	$rows = array_map(fn ($since) => array('name' => 'php-' . $since, 'up' => 1, 'since' => $since, 'is_new' => 1), array(9500, 9900, 9700, 100));
+
+	expect(hmib_watch_restart_judge($rows, hmib_test_watch_rule(array('name' => 'php*', 'match_type' => 'wildcard', 'restart_uptime' => '900')), 0, 10000))
+		->toBe(array('low' => true, 'name' => 'php-9900', 'uptime' => 100));
+});
+
+it('writes no restart alarm when a read fails', function (string $fn, string $match) {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'plugin_hmib_hrSWRun_state', array(array('name' => 'nginx', 'up' => 1, 'since' => 10000, 'is_new' => 1)));
+	hmib_test_mock_db($fn, $match, false);
+	$GLOBALS['__test_cacti_log'] = array();
+
+	hmib_watch_restart_evaluate(hmib_test_watch_host(), array(hmib_test_watch_rule(array('restart_uptime' => '900', 'restart_severity' => 'minor'))), 10000);
+
+	expect(hmib_test_watch_events())->toBe(array());
+	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+})->with(array(
+	'state'  => array('db_fetch_assoc_prepared', 'plugin_hmib_hrSWRun_state'),
+	'reboot' => array('db_fetch_row_prepared', "event = 'reboot'"),
+	'alarms' => array('db_fetch_assoc_prepared', "kind = 'process_restart'"),
+));
 
 it('sends one reboot occurrence when the process events report a reboot', function () {
 	$GLOBALS['__test_config']    = array('hmib_hrSWRun_freq' => '60');

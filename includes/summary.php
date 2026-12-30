@@ -920,6 +920,7 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 function hmib_alarm_kind_label(string $kind): string {
 	$labels = [
 		'process_missing'   => __('Process Missing', 'hmib'),
+		'process_restart'   => __('Process Restart', 'hmib'),
 		'memory_growth'     => __('Process Memory Growth', 'hmib'),
 		'memory_sustained'  => __('Process Memory Over Static Limit', 'hmib'),
 		'memory_repeated'   => __('Process Memory Repeated', 'hmib'),
