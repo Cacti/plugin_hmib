@@ -427,10 +427,10 @@ function hmib_summary_pie(array $slices): string {
 		$parts[] = $slice['name'] . ': ' . $value;
 
 		// A stroke as wide as the circle is across fills it: r 25 and width 50, set in hmib.css.
+		// No <title> tooltip: Cacti's top-tab load drops the page after its second '</title>'. The legend has the text.
 		$arcs .= $count === 0 ? '' : '<circle class="ccDonutSeg ccDonutSeg--' . $tone . '" cx="50" cy="50" r="25" fill="none" pathLength="100"'
 			. ' stroke-dasharray="' . number_format($dash, 2, '.', '') . ' ' . number_format(100 - $dash, 2, '.', '') . '"'
-			. ' stroke-dashoffset="' . number_format(-$offset, 2, '.', '') . '">'
-			. '<title>' . html_escape($slice['name'] . ': ' . $value) . '</title></circle>';
+			. ' stroke-dashoffset="' . number_format(-$offset, 2, '.', '') . '"></circle>';
 
 		$legend .= '<div class="hmibPieRow">'
 			. '<span class="ccStackChip ccStackChip--' . $tone . '"></span>'

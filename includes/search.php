@@ -352,7 +352,8 @@ function hmib_search_from_link(string $view): ?string {
 		// An array fits no field, so the search is refused, not widened.
 		$value = is_scalar($value) ? trim((string) $value) : '[]';
 
-		if ($value === '' || $value === '-1' || $value === 'undefined') {
+		// A text has no value for All.
+		if ($value === '' || ($name != 'filter' && ($value === '-1' || $value === 'undefined'))) {
 			continue;
 		}
 
@@ -396,13 +397,14 @@ function hmib_search_from_link(string $view): ?string {
  * link, else the one the session has, else the default. It is kept in the
  * session, and a new search starts on the first page.
  *
- * @param string $view    The list, see hmib_search_fields().
- * @param string $session The list's session prefix after sess_hmib_; the views
- *                        of the Process Events tab share theirs.
+ * @param string    $view    The list, see hmib_search_fields().
+ * @param string    $session The list's session prefix after sess_hmib_; the views
+ *                           of the Process Events tab share theirs.
+ * @param bool|null $paged   Whether the request has a page of its own; null to look.
  *
  * @return string The filter document, not validated; empty for everything.
  */
-function hmib_search_request(string $view, string $session): string {
+function hmib_search_request(string $view, string $session, ?bool $paged = null): string {
 	$key    = 'sess_hmib_' . $session . '_query';
 	$stored = $_SESSION[$key] ?? null;
 	$query  = null;
@@ -422,10 +424,19 @@ function hmib_search_request(string $view, string $session): string {
 		}
 	}
 
-	$query ??= hmib_search_default($view);
+	if ($query === null) {
+		$query = hmib_search_default($view);
 
-	if (is_array($stored) && $stored[1] !== $query && !isset_request_var('page')) {
+		$_SESSION['sess_hmib_saved_' . $view] = (int) read_user_setting('hmib_default_search_' . $view, 0);
+	}
+
+	if (is_array($stored) && $stored[1] !== $query && !($paged ?? isset_request_var('page'))) {
 		set_request_var('page', '1');
+		$_SESSION['sess_hmib_' . $session . '_page'] = '1';
+	}
+
+	if (isset_request_var('saved')) {
+		$_SESSION['sess_hmib_saved_' . $view] = (int) get_filter_request_var('saved');
 	}
 
 	$_SESSION[$key] = [$view, $query];

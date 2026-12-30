@@ -361,6 +361,10 @@ it('folds the smallest OS types into one Other slice: six slices at most, fewer 
 	expect($status)->toContain('class="ccDonutSeg ccDonutSeg--up"')->toContain('stroke-dasharray="100.00 0.00"')
 		->not->toContain('ccDonutSeg--down')
 		->toContain('ccStackChip ccStackChip--down')->toContain('Down</span><span class="hmibPieValue">0 (0%)</span>');
+
+	// Cacti's top-tab load keeps only the page up to the second '</title>', so a
+	// slice tooltip cut the Fleet Dashboard off at its first pie.
+	expect($down)->not->toContain('</title>');
 });
 
 it('adds a card newer than a saved Fleet layout once, and keeps it removed after that', function () {

@@ -34,7 +34,7 @@ const config = {
 	presets: {last: [['3600', '1 hour'], ['604800', '1 week']], during: [['this_day', 'Today']]},
 	saved: {7: {name: 'Mine', query: {version: 1, conditions: [{join: 'AND', negative: false, field: 'device', operator: 'contains', value: 'mine'}]}, global: false, default: true}, 8: {name: 'All', query: '', global: true, default: false}},
 	admin: false,
-	labels: {save: 'Save', delete: 'Delete', cancel: 'Cancel', name: 'Name', default: 'Default', global: 'Global', failed: 'Failed', operators: {contains: 'contains', '=': '=', last: 'in the last', 'NOT contains': 'does not contain'}, save_button: 'Save', show: 'Edit', hide: 'Collapse', nothing: 'No conditions', and: 'AND', or: 'OR', not: 'NOT', group: 'Group', match: 'Match', exclude: 'Exclude', too_long: 'Too long'}
+	labels: {save: 'Save', delete: 'Delete', cancel: 'Cancel', name: 'Name', default: 'Default', global: 'Global', failed: 'Failed', operators: {contains: 'contains', '=': '=', '>=': '>=', last: 'in the last', 'NOT contains': 'does not contain', 'NOT last': 'not in the last'}, save_button: 'Save', show: 'Edit', hide: 'Collapse', nothing: 'No conditions', and: 'AND', or: 'OR', not: 'NOT', group: 'Group', match: 'Match', exclude: 'Exclude', too_long: 'Too long'}
 };
 
 const row = (field, operator, value, join = 'AND', negative = false) => ({join, negative, field, operator, value});
@@ -159,15 +159,14 @@ async function run(widgets) {
 	await click('.hmibSearchRemove');
 	assert.strictEqual(await serialize(), '');
 
-	// A stored search comes back as it was; a negated comparison as its opposite.
+	// A stored search comes back as it was.
 	const stored = [row('process', '=', "o'neil <img src=x onerror=window.hacked=1>"), {join: 'OR', negative: true, rows: [row('device_id', '>', '5'), row('status', '=', '2', 'OR')]}];
 
 	await load(stored);
 	assert.deepStrictEqual(await serialize(), stored);
 	assert.strictEqual(await page.evaluate(() => window.hacked), undefined);
 	assert.strictEqual(await page.locator('#hmib_search img, #hmib_search option b').count(), 0);
-	await load([row('device_id', '=', '5', 'AND', true)]);
-	assert.deepStrictEqual(await serialize(), [row('device_id', '!=', '5')]);
+	await load([row('device_id', '=', '5')]);
 
 	// A new field starts over; a choice and a preset have a value at once, a gone one is kept.
 	await pick('.hmibSearchRow select:first', 'status');
@@ -210,6 +209,23 @@ async function run(widgets) {
 	await page.evaluate(() => hmibSearch.apply());
 	assert.deepStrictEqual(await loaded(), []);
 	assert.strictEqual(await page.textContent('#hmib_search_error'), 'Too long');
+
+	// Nor is it saved, as it could never be chosen.
+	await page.evaluate(() => $('#hmib_search_error').text(''));
+	await page.click('#search_save');
+	assert.strictEqual(await page.locator('.hmibSearchDialog').count(), 0);
+	assert.strictEqual(await page.textContent('#hmib_search_error'), 'Too long');
+
+	// A search is not changed by opening it: "not changed since" is no such change, not some earlier change.
+	const negated = [row('time', '>=', '2026-01-01', 'AND', true), row('device_id', '=', '4', 'OR', true)];
+
+	await load(negated);
+	assert.deepStrictEqual(await serialize(), negated);
+	assert.strictEqual(await page.locator('.hmibSearchRow').first().locator('option:checked').nth(1).textContent(), 'NOT >=');
+	await page.evaluate(() => $('#hmib_search_toggle').trigger('click'));
+	assert.strictEqual((await folded())[3], 'Time NOT >= "2026-01-01" OR Device ID NOT = "4"');
+	await page.evaluate(() => $('#hmib_search_toggle').trigger('click'));
+	await load();
 
 	// Another view gets no search that its fields may not know.
 	await pick('#view', 'alarms');
@@ -254,7 +270,12 @@ async function run(widgets) {
 	const dialog = (index) => page.evaluate((index) => $('.ui-dialog-buttonset button').eq(index).trigger('click'), index);
 
 	await pick('#saved', '7');
-	assert.deepStrictEqual(JSON.parse(new URL((await loaded())[0], 'http://cacti/').searchParams.get('query')).conditions, [row('device', 'contains', 'mine')]);
+	const picked = new URL((await loaded())[0], 'http://cacti/').searchParams;
+
+	assert.deepStrictEqual(JSON.parse(picked.get('query')).conditions, [row('device', 'contains', 'mine')]);
+	assert.strictEqual(picked.get('saved'), '7');
+	await pick('#rows', '30');
+	assert.strictEqual(new URL((await loaded())[0], 'http://cacti/').searchParams.get('saved'), null);
 	await answer({error: '<b>No</b>'});
 	await page.click('#search_save');
 	assert.strictEqual(await page.inputValue('.hmibSearchDialog [name=name]'), 'Mine');

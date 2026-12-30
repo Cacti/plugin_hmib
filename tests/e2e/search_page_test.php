@@ -243,3 +243,44 @@ it('looks for the text of an old link in the Device and the main field', functio
 
 	expect($rows)->toContain('alphaproc')->not->toContain('betaproc');
 })->with(array('alpha-host', 'alphaproc'));
+
+it('looks for what means All elsewhere as the text of an old link', function (string $filter) {
+	expect(hmib_e2e_rows(hmib_e2e_find('running', null, '&filter=' . $filter)))->not->toContain('alphaproc')->not->toContain('betaproc');
+})->with(array('-1', 'undefined'));
+
+it('starts another search of the Process Events on the first page', function () {
+	for ($i = 0; $i < 12; $i++) {
+		hmib_fx_event(9001, 'other' . $i, 'stop', 60);
+	}
+
+	expect(hmib_e2e_rows(hmib_e2e_find('events', null, '&view=events&rows=10&page=2')))->toContain('alpha-host');
+	expect(hmib_e2e_rows(hmib_e2e_find('events', null, '&view=events&process=alphaproc')))->toContain('alphaproc');
+
+	// It stays there, also once the list is sorted.
+	hmib_e2e_find('events', null, '&view=events&reset=1&page=2');
+	hmib_e2e_find('events', null, '&view=events&process=alphaproc');
+	expect(hmib_e2e_rows(hmib_e2e_find('events', null, '&sort_column=time&sort_direction=ASC')))->toContain('alphaproc');
+	expect(hmib_e2e_rows(hmib_e2e_find('events', array(array('device', '=', 'alpha-host')), '&rows=10&page=2')))->toContain('alpha-host');
+});
+
+it('keeps the saved search that was chosen among those that are alike', function () {
+	$query = hmib_e2e_query(array(array('device', '=', 'beta-host')));
+
+	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, user_id, view, name, query, is_global) VALUES (71, 0, 'devices', 'A', ?, 'on'), (72, 0, 'devices', 'B', ?, 'on')", array($query, $query));
+
+	$chosen = fn (string $extra) => preg_match("/<option value='(\\d+)' selected>[AB]</", hmib_e2e_find('devices', array(array('device', '=', 'beta-host')), $extra)['body'], $match) ? $match[1] : '';
+
+	expect($chosen(''))->toBe('71');
+	expect($chosen('&saved=72'))->toBe('72');
+	expect($chosen(''))->toBe('72');
+
+	// The search that is just saved is the chosen one.
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib.php?action=devices&header=false', array('action' => 'search_save', 'view' => 'devices', 'name' => 'A', 'query' => $query, 'global' => 'on', 'default' => ''), 'admin');
+	expect($chosen(''))->toBe('71');
+
+	// Clear goes to the default search, and so chooses it.
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib.php?action=devices&header=false', array('action' => 'search_save', 'view' => 'devices', 'name' => 'B', 'query' => $query, 'global' => 'on', 'default' => 'on'), 'admin');
+	expect($chosen('&saved=71'))->toBe('71');
+	hmib_e2e_find('devices', null, '&clear=true');
+	expect($chosen(''))->toBe('72');
+});
