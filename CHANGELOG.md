@@ -1,6 +1,7 @@
 ChangeLog
 
 --- develop ---
+* issue: Opened from the Hmib tab, the Fleet Dashboard showed only the cards before its first pie chart, and part of that card, until the page was reloaded
 * feature: The Devices, Storage, Hardware, Processes, Use History, Process Events and Inventory lists are searched with a query builder: conditions of field, operator and value, joined with AND, OR and NOT and in groups, with relative dates such as 'in the last 1 week'. It takes the place of the drop down filters; links and bookmarks with the old filters still work. In the Devices list, a Device that runs a process several times is now listed once in a search for that process
 * feature: A search can be saved under a name, for yourself or, by a Host MIB administrator, for everyone, and be made what a list starts with
 * issue: Saved searches of the same name, which an earlier development version could keep, are renamed on upgrade to a name that no other search has, so none is lost; until the poller has done so after an update of the files, saving a search shows an error instead of adding a second one of its name
