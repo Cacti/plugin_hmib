@@ -58,6 +58,9 @@ switch (get_nfilter_request_var('action')) {
 
 		break;
 	case 'ajax_processes':
+		// Process names come from the Devices: never let a browser read them as HTML.
+		header('Content-Type: application/json; charset=UTF-8');
+		header('X-Content-Type-Options: nosniff');
 		print hmib_watch_process_names();
 
 		break;

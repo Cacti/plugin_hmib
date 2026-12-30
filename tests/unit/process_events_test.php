@@ -69,7 +69,7 @@ it('records a stop when every instance of a long-running process is gone, with h
 	expect(hmib_test_event_summary($events))->toBe(array('3:stop:nginx'));
 	expect($events[0]['before'])->toBe(2);
 	expect($events[0]['after'])->toBe(0);
-	expect($events[0]['up_seconds'])->toBe(600);
+	expect($events[0]['up_seconds'])->toBe(900);
 });
 
 it('records a restart when a long-running process runs on with none of its process ids', function () {
@@ -80,7 +80,7 @@ it('records a restart when a long-running process runs on with none of its proce
 	));
 
 	expect(hmib_test_event_summary($events))->toBe(array('2:restart:mysqld'));
-	expect($events[0]['up_seconds'])->toBe(300);
+	expect($events[0]['up_seconds'])->toBe(600);
 });
 
 it('records nothing for a worker pool whose processes change while some survive', function () {
@@ -113,6 +113,18 @@ it('records a start once a new process has run across two collections', function
 	));
 
 	expect(hmib_test_event_summary($events))->toBe(array('2:start:redis'));
+});
+
+it('counts how long a process has been up from the collection that first saw it', function () {
+	$first = hmib_process_events_diff(array('sshd' => array('pids' => array(1), 'up' => true, 'since' => 100, 'new' => false)), array('sshd' => array(1), 'redis' => array(400)), 1000)['state'];
+	expect($first['redis'])->toBe(array('pids' => array(400), 'up' => false, 'since' => 1000, 'new' => true));
+
+	$second = hmib_process_events_diff($first, array('sshd' => array(1), 'redis' => array(400)), 1300)['state'];
+	expect($second['redis'])->toBe(array('pids' => array(400), 'up' => true, 'since' => 1000, 'new' => true));
+
+	// stored by a version that did not note it yet
+	$first['redis']['since'] = 0;
+	expect(hmib_process_events_diff($first, array('sshd' => array(1), 'redis' => array(400)), 1300)['state']['redis']['since'])->toBe(1300);
 });
 
 it('records a start when a stopped service comes back', function () {

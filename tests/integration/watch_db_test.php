@@ -349,10 +349,10 @@ it('raises when a process restarts, keeps one alarm while it crashes and recover
 	hmib_test_restart_collect($t + 9900, array('sshd' => 1));
 	hmib_test_restart_collect($t + 10200, array('nginx' => 13));
 	hmib_test_restart_collect($t + 10500, array('nginx' => 13));
-	hmib_test_restart_collect($t + 11100, array('nginx' => 13));
+	hmib_test_restart_collect($t + 10800, array('nginx' => 13));
 	expect(hmib_test_restart_sent())->toBe(array('raised'));
 
-	hmib_test_restart_collect($t + 11400, array('nginx' => 13));
+	hmib_test_restart_collect($t + 11100, array('nginx' => 13));
 	expect(hmib_test_restart_sent())->toBe(array('raised', 'recovered'));
 
 	hmib_test_restart_collect($t + 11700, array('nginx' => 13));
@@ -390,6 +390,68 @@ it('raises for a process that starts for the first time, and not for a Device re
 	// a restart after that is one again
 	hmib_test_restart_collect($t + 10800, $others(200) + array('nginx' => 21));
 	expect(hmib_test_restart_sent())->toBe(array('raised', 'recovered', 'raised'));
+});
+
+it('counts the uptime from the collection that first saw the process', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	hmib_test_sql('UPDATE plugin_hmib_watch SET restart_uptime = 60');
+	$others = fn (int $pid): array => array('a' => $pid, 'b' => $pid + 1, 'c' => $pid + 2, 'd' => $pid + 3, 'e' => $pid + 4);
+	$t      = time() - 86400;
+
+	hmib_test_restart_collect($t, $others(100));
+	hmib_test_restart_collect($t + 300, $others(100));
+	hmib_test_restart_collect($t + 600, $others(100) + array('nginx' => 10));
+	hmib_test_restart_collect($t + 900, $others(100) + array('nginx' => 10));
+	expect(hmib_test_restart_sent())->toBe(array('raised', 'recovered'));
+
+	// first seen within the minimum uptime after a reboot, and up after it
+	hmib_test_sql('UPDATE plugin_hmib_watch SET restart_uptime = 900');
+	hmib_test_restart_collect($t + 9000, $others(200));
+	hmib_test_restart_collect($t + 9600, $others(200) + array('nginx' => 20));
+	hmib_test_restart_collect($t + 9900, $others(200) + array('nginx' => 20));
+	hmib_test_restart_collect($t + 10200, $others(200) + array('nginx' => 20));
+
+	expect(hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_hrSWRun_events WHERE event = 'reboot'")->fetchColumn())->toEqual(1);
+	expect(hmib_test_restart_sent())->toHaveCount(2);
+});
+
+it('keeps the alarm of a wildcard rule while the process that restarted is gone', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	hmib_test_sql("UPDATE plugin_hmib_watch SET name = 'php*', match_type = 'wildcard', restart_uptime = 900");
+	$t = time() - 86400;
+
+	hmib_test_restart_collect($t, array('php-a' => 1, 'php-b' => 2));
+	hmib_test_restart_collect($t + 300, array('php-a' => 1, 'php-b' => 2));
+	hmib_test_restart_collect($t + 600, array('php-a' => 1, 'php-b' => 3));
+	expect(hmib_test_restart_sent())->toBe(array('raised'));
+
+	// php-a is healthy all along, php-b crashes, comes back and crashes again
+	hmib_test_restart_collect($t + 900, array('php-a' => 1));
+	hmib_test_restart_collect($t + 1200, array('php-a' => 1, 'php-b' => 4));
+	hmib_test_restart_collect($t + 1500, array('php-a' => 1));
+	hmib_test_restart_collect($t + 1800, array('php-a' => 1));
+	expect(hmib_test_restart_sent())->toBe(array('raised'));
+
+	// no start for the whole minimum uptime: it is over
+	hmib_test_restart_collect($t + 2100, array('php-a' => 1));
+	expect(hmib_test_restart_sent())->toBe(array('raised', 'recovered'));
+});
+
+it('says how long the restarted process ran, not one whose name differs in case', function () {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	hmib_test_sql('UPDATE plugin_hmib_watch SET restart_uptime = 900');
+	$t = time() - 86400;
+
+	hmib_test_restart_collect($t, array('sshd' => 1, 'NGINX' => 2));
+	hmib_test_restart_collect($t + 300, array('sshd' => 1, 'NGINX' => 2));
+	hmib_test_restart_collect($t + 7200, array('sshd' => 1));
+	hmib_test_restart_collect($t + 7500, array('sshd' => 1, 'nginx' => 3));
+
+	expect(hmib_test_restart_sent())->toBe(array('raised'));
+	expect(hmib_test_sql('SELECT summary FROM plugin_hmib_alarms')->fetchColumn())->toContain('started less than');
 });
 
 it('evaluates restarts with the watch lists, and closes the alarm of a rule without a minimum uptime', function () {

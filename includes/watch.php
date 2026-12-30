@@ -299,10 +299,7 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
  * Device have an unknown start, and count as up long enough.
  *
  * A reboot starts everything again, so a start within restart_uptime after one
- * is not judged. Pure.
- *
- * shortcut: a wildcard rule recovers when the process that restarted is gone and
- * another match is up; keep the process name with the alarm if that turns up.
+ * is not judged. Of several processes the newest start counts. Pure.
  *
  * @param array $states   Rows of plugin_hmib_hrSWRun_state: name, up, since and is_new.
  * @param array $rule     The rule: name, match_type and restart_uptime.
@@ -315,6 +312,7 @@ function hmib_watch_evaluate(array $host, string $swrun_outcome): void {
 function hmib_watch_restart_judge(array $states, array $rule, int $rebooted, int $now): ?array {
 	$limit  = (int) $rule['restart_uptime'];
 	$held   = false;
+	$low    = null;
 	$result = null;
 
 	foreach ($states as $state) {
@@ -322,25 +320,29 @@ function hmib_watch_restart_judge(array $states, array $rule, int $rebooted, int
 			continue;
 		}
 
-		// Not up yet: seen for the first time in this collection.
-		$since   = $state['up'] ? (int) $state['since'] : $now;
+		// 0 is a process first seen by a version that did not note when.
+		$since   = (int) $state['since'] ?: $now;
 		$uptime  = max(0, $now - $since);
 		$verdict = ['low' => $state['is_new'] && $uptime < $limit, 'name' => (string) $state['name'], 'uptime' => $uptime];
 
 		if ($verdict['low'] && $since >= $rebooted + $limit) {
-			return $verdict;
+			$low = $low === null || $uptime < $low['uptime'] ? $verdict : $low;
 		}
 
 		$held   = $held || $verdict['low'];
 		$result = $verdict;
 	}
 
-	return $held ? null : $result;
+	return $low ?? ($held ? null : $result);
 }
 
 /**
  * Raises or recovers the restart alarm of each rule that has one, from the
  * process state that hmib_track_process_events() has just stored.
+ *
+ * An open alarm stays until restart_uptime after the newest start it saw, also
+ * when that process is gone: another match that is up says nothing about it. Not
+ * longer, as a wildcard can match processes that never come back.
  *
  * Must not be called inside a transaction.
  *
@@ -363,7 +365,7 @@ function hmib_watch_restart_evaluate(array $host, array $rules, ?int $now = null
 	// As in hmib_watch_evaluate(), every read comes before the first write.
 	$states = db_fetch_assoc_prepared('SELECT name, up, since, is_new FROM plugin_hmib_hrSWRun_state WHERE host_id = ?', [$host_id]);
 	$reboot = db_fetch_row_prepared("SELECT UNIX_TIMESTAMP(MAX(time)) AS time FROM plugin_hmib_hrSWRun_events WHERE host_id = ? AND event = 'reboot'", [$host_id]);
-	$live   = db_fetch_assoc_prepared("SELECT subject FROM plugin_hmib_alarms WHERE host_id = ? AND kind = 'process_restart' AND status = 'raised'", [$host_id]);
+	$live   = db_fetch_assoc_prepared("SELECT subject, last_start FROM plugin_hmib_alarms WHERE host_id = ? AND kind = 'process_restart' AND status = 'raised'", [$host_id]);
 
 	if (!is_array($states) || !is_array($reboot) || !is_array($live)) {
 		cacti_log('WARNING: Restart alarms of Device[' . $host_id . '] not evaluated: a database read failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
@@ -371,25 +373,26 @@ function hmib_watch_restart_evaluate(array $host, array $rules, ?int $now = null
 		return;
 	}
 
-	$live = array_flip(array_column($live, 'subject'));
+	$live = array_column($live, 'last_start', 'subject');
 
 	foreach ($rules as $rule) {
 		$verdict = hmib_watch_restart_judge($states, $rule, (int) ($reboot['time'] ?? 0), $now);
 
-		// Up long enough and no open alarm: no transaction needed.
-		if ($verdict === null || (!$verdict['low'] && !isset($live[$rule['id']]))) {
+		// Up long enough and no open alarm, or one that has to wait: no transaction needed.
+		if ($verdict === null || (!$verdict['low'] && (!isset($live[$rule['id']]) || $live[$rule['id']] + $rule['restart_uptime'] > $now))) {
 			continue;
 		}
 
 		$limit = hmib_process_event_duration((int) $rule['restart_uptime']);
 
 		if ($verdict['low']) {
+			// Compared as binary too, as the table's collation ignores case.
 			$ended = db_fetch_row_prepared("SELECT up_seconds
 				FROM plugin_hmib_hrSWRun_events
-				WHERE host_id = ? AND name = ? AND event IN ('stop', 'restart')
+				WHERE host_id = ? AND name = ? AND BINARY name = ? AND event IN ('stop', 'restart')
 				ORDER BY time DESC, id DESC
 				LIMIT 1",
-				[$host_id, $verdict['name']]);
+				[$host_id, $verdict['name'], $verdict['name']]);
 
 			$summary = isset($ended['up_seconds'])
 				? __('%s: "%s" restarted after running for %s', $host['description'], $verdict['name'], hmib_process_event_duration((int) $ended['up_seconds']), 'hmib')
@@ -405,7 +408,7 @@ function hmib_watch_restart_evaluate(array $host, array $rules, ?int $now = null
 			'value'     => $verdict['uptime'],
 			'threshold' => (int) $rule['restart_uptime'],
 			'rule_name' => $rule['name'],
-		]);
+		] + ($verdict['low'] ? ['last_start' => $now - $verdict['uptime']] : []));
 	}
 }
 

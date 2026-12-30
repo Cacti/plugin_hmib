@@ -416,6 +416,10 @@ it('offers the processes that run in the scope of the rule', function () {
 		return $names;
 	};
 
+	$headers = hmib_e2e_watch_page('hmib_watch.php?action=ajax_processes&term=qa_')['headers'];
+	expect($headers['content-type'])->toBe(array('application/json; charset=UTF-8'));
+	expect($headers['x-content-type-options'])->toContain('nosniff');
+
 	expect($names('term=qa_'))->toBe(array('<i>qa_x</i>', 'QA_nginx', 'qa_nginx'));
 	expect($names('term=qa&host_id=9002'))->toBe(array('<i>qa_x</i>', 'qaXcron'));
 	expect($names('term=qa&host_type_id=3&host_id=0'))->toBe(array('QA_nginx', 'qa_nginx'));

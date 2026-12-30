@@ -249,7 +249,8 @@ it('judges how long the processes of a rule have been up', function (array $stat
 	'just restarted'              => array(array(array('php', 1, 10000, 1)), 0, true),
 	'up a little too short'       => array(array(array('php', 1, 9101, 1)), 0, true),
 	'up long enough'              => array(array(array('php', 1, 9100, 1)), 0, false),
-	'seen for the first time'     => array(array(array('php', 0, 0, 1)), 0, true),
+	'seen for the first time'     => array(array(array('php', 0, 10000, 1)), 0, true),
+	'not noted when first seen'   => array(array(array('php', 0, 0, 1)), 0, true),
 	'ran before hmib did'         => array(array(array('php', 1, 9900, 0)), 0, false),
 	'one of two restarted'        => array(array(array('php-a', 1, 100, 1), array('php-b', 1, 9900, 1)), 0, true),
 	'another process'             => array(array(array('nginx', 1, 10000, 1)), 0, null),
@@ -260,6 +261,13 @@ it('judges how long the processes of a rule have been up', function (array $stat
 	'up again after a reboot'     => array(array(array('php', 1, 9000, 1)), 9000, false),
 	'reboot and an old one'       => array(array(array('php-a', 1, 9900, 1), array('php-b', 1, 100, 1)), 9900, null),
 ));
+
+it('reports the newest start of the processes that are not up long enough', function () {
+	$rows = array_map(fn ($since) => array('name' => 'php-' . $since, 'up' => 1, 'since' => $since, 'is_new' => 1), array(9500, 9900, 9700, 100));
+
+	expect(hmib_watch_restart_judge($rows, hmib_test_watch_rule(array('name' => 'php*', 'match_type' => 'wildcard', 'restart_uptime' => '900')), 0, 10000))
+		->toBe(array('low' => true, 'name' => 'php-9900', 'uptime' => 100));
+});
 
 it('writes no restart alarm when a read fails', function (string $fn, string $match) {
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'plugin_hmib_hrSWRun_state', array(array('name' => 'nginx', 'up' => 1, 'since' => 10000, 'is_new' => 1)));

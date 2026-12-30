@@ -639,13 +639,16 @@ The summary says how long the process ran before.
 * Restarts are found as described in 'Process events', so a worker pool whose
   workers change while its parent keeps running raises nothing.
 * A Minimum Uptime shorter than the 'Running Programs Frequency' still raises, and
-  recovers at the next collection.
+  recovers at the next collection.  The uptime counts from the collection that
+  first saw the process.
 * Processes that already ran when hmib first collected the Device raise nothing
   until they restart, as their start is not known.
 * After a Device reboot (as 'Process events' finds it), starts within the Minimum
   Uptime raise nothing; the device_reboot alarm covers it.
 * While no matching process runs, an open alarm stays open.  Set 'Minimum
   Running' to 1 or more to be told that it is missing.
+* When a wildcard matches several processes and the one that restarted is gone, the
+  alarm stays open until the Minimum Uptime has passed without another start.
 * Use it for services.  A process that is meant to be short-lived, such as a cron
   job, raises an alarm each time a collection finds it.
 
