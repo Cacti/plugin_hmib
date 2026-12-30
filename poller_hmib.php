@@ -1763,6 +1763,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			'hrSWRun'       => ['name'],
 			'hrSWRunPerf'   => ['perfMemory', 'perfCPU'],
 		];
+		$no_data  = fn (array $columns): string => __('No data for column %s', implode(', ', $columns), 'hmib');
 
 		foreach ($tree as $mname => $oid) {
 			// baseOID is a container node, not a pollable branch.
@@ -1815,7 +1816,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		// storage and memory alarms would recover, and watched processes go missing, falsely.
 		if (!$walk_failed && cacti_sizeof($empty_columns) && cacti_sizeof($hostMib)) {
 			$walk_failed = true;
-			$walk_error  = __('No data for column %s', implode(', ', $empty_columns), 'hmib');
+			$walk_error  = $no_data($empty_columns);
 		}
 
 		if ($walk_failed) {
@@ -2033,13 +2034,20 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			}
 		}
 
-		// Mounts seldom change during a walk, so one without its path or access is a
-		// partial walk, which would date, recover or close it falsely. Processes do
-		// come and go between the walks of their columns, so their rows are not checked.
-		if ($name == 'hrFS') {
+		// Mounts and packages seldom change during a walk, so a mount without its path
+		// or access, or a package without its name, is a partial walk. It would date,
+		// recover or close the mount, or record the package as removed, falsely. Processes
+		// do come and go between the walks of their columns, so their rows are not checked.
+		if ($name == 'hrFS' || $name == 'hrSWInstalled') {
 			foreach ($new_array as $item) {
-				if (cacti_sizeof(array_diff($required['hrFS'], array_keys($item)))) {
+				$missing = array_diff($required[$name], array_keys($item));
+
+				if (cacti_sizeof($missing)) {
 					debug("Partial $name data from '" . $host['description'] . "', keeping the stored rows");
+
+					if ($record) {
+						hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $no_data($missing), $host['hmib_attempt_start'] ?? null);
+					}
 
 					return 'failed';
 				}
