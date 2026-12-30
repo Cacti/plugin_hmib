@@ -741,53 +741,29 @@ function process_hosts(): void {
 		AND host.snmp_version>0
 		AND " . hmib_poller_hosts_sql($params), $params);
 
-	// Remove entries from down and disabled hosts, every poller's
+	// Remove entries from down and disabled hosts, every poller's. The Devices
+	// are read once, so a Device that comes back meanwhile loses both its rows
+	// and their last attempts, or neither.
 	if (hmib_is_main()) {
-		db_execute("DELETE FROM plugin_hmib_hrSWRun
-			WHERE host_id IN(
-				SELECT id
-				FROM host
-				WHERE disabled='on'
-				OR host.status=1
-			)");
+		$gone = db_fetch_assoc("SELECT id FROM host WHERE disabled='on' OR host.status=1");
 
-		db_execute("DELETE FROM plugin_hmib_hrDevices
-			WHERE host_id IN(
-				SELECT id
-				FROM host
-				WHERE disabled='on'
-				OR host.status=1
-			)");
+		foreach (array_chunk(array_column(is_array($gone) ? $gone : [], 'id'), 1000) as $ids) {
+			$in = implode(', ', array_fill(0, cacti_sizeof($ids), '?'));
 
-		db_execute("DELETE FROM plugin_hmib_hrStorage
-			WHERE host_id IN(
-				SELECT id
-				FROM host
-				WHERE disabled='on'
-				OR host.status=1
-			)");
+			db_execute_prepared("DELETE FROM plugin_hmib_hrSWRun WHERE host_id IN ($in)", $ids);
+			db_execute_prepared("DELETE FROM plugin_hmib_hrDevices WHERE host_id IN ($in)", $ids);
+			db_execute_prepared("DELETE FROM plugin_hmib_hrStorage WHERE host_id IN ($in)", $ids);
+			db_execute_prepared("DELETE FROM plugin_hmib_hrProcessor WHERE host_id IN ($in)", $ids);
 
-		db_execute("DELETE FROM plugin_hmib_hrProcessor
-			WHERE host_id IN(
-				SELECT id
-				FROM host
-				WHERE disabled='on'
-				OR host.status=1
-			)");
-
-		/* Last, after the rows: without their last attempt, the collectors of the
-		 * rows deleted above are due at the first run after the Device is back,
-		 * instead of after their frequency. The system and installed software
-		 * collections keep their rows, and so their times.
-		 */
-		db_execute("DELETE FROM plugin_hmib_collector_status
-			WHERE collector IN ('hrSWRun', 'hrSWRunPerf', 'hrDevices', 'hrStorage', 'hrProcessor')
-			AND host_id IN(
-				SELECT id
-				FROM host
-				WHERE disabled='on'
-				OR host.status=1
-			)");
+			/* Last, after the rows: without their last attempt, the collectors of the
+			 * rows deleted above are due at the first run after the Device is back,
+			 * instead of after their frequency. The system and installed software
+			 * collections keep their rows, and so their times.
+			 */
+			db_execute_prepared("DELETE FROM plugin_hmib_collector_status
+				WHERE collector IN ('hrSWRun', 'hrSWRunPerf', 'hrDevices', 'hrStorage', 'hrProcessor')
+				AND host_id IN ($in)", $ids);
+		}
 	}
 
 	$concurrent_processes = read_config_option('hmib_concurrent_processes');
@@ -1387,14 +1363,18 @@ function checkHost(int $host_id): bool {
 
 		if ($due('hrSWRunPerf')) {
 			cacti_log(sprintf('Running Running Process Performance Collection for Device[%s]', $host['id']), false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
+
+			// Read before the collection records its own outcome.
+			$perf_before = db_fetch_cell_prepared("SELECT status FROM plugin_hmib_collector_status WHERE host_id = ? AND collector = 'hrSWRunPerf'", [$host_id]);
+
 			$outcomes['hrSWRunPerf'] = collect_hrSWRunPerf($host);
 
 			// Each scheduled collection stands for one collection interval of
 			// use. A Poll Now is extra, so it only refreshes last_seen: counting
-			// the interval again would add use time for every click. Nor does the
-			// first one of a Device, or the first after it was down: no interval
-			// of use came before it.
-			$perf_seconds = empty($manual) && isset($attempts['hrSWRunPerf']) ? max(0, hmib_collector_frequency('hrSWRunPerf', $type_row)) : 0;
+			// the interval again would add use time for every click. Nor does a
+			// collection that failed, or the first good one of a Device, after it
+			// was down or after a failed one: no sample of use came before it.
+			$perf_seconds = empty($manual) && $perf_before === 'ok' && $outcomes['hrSWRunPerf'] === 'ok' ? max(0, hmib_collector_frequency('hrSWRunPerf', $type_row)) : 0;
 		}
 
 		if ($due('hrSWInstalled')) {
@@ -1488,6 +1468,16 @@ function hmib_collect_device(int $host_id, string $poll_token, bool $manual): vo
 	// The main run updates these for every Device; a manual poll does it for
 	// its own Device so the Dashboard shows the new totals straight away.
 	if ($manual) {
+		// After a source update that keeps the version, memUsed takes NULL only
+		// once the main run changed it; a Poll Now can come first.
+		$setup_locked = db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_setup_', DATABASE()), 60)") == 1;
+
+		hmib_hrsystem_setup();
+
+		if ($setup_locked) {
+			db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_setup_', DATABASE()))");
+		}
+
 		hmib_update_summaries($host_id);
 	}
 
@@ -1599,20 +1589,23 @@ function collect_hrSystem(array &$host): bool {
 
 		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error, $host['hmib_attempt_start'] ?? null);
 
-		// The RAM size sits outside the hrSystem group. An agent that does not
-		// answer it keeps the last size, and the summaries fall back to hrStorage.
+		// The RAM size sits outside the hrSystem group. Core answers U both for a
+		// timeout and, over php-snmp, for an object the agent lacks, so only the
+		// snmpget binary's '' tells that the agent does not report it (0: the
+		// summaries take hrStorage's RAM row). Any other answer keeps the last size.
 		$memory = cacti_snmp_get($host['hostname'], $host['snmp_community'], $hrSystem['hrMemorySize'], $host['snmp_version'],
 			$host['snmp_username'], $host['snmp_password'],
 			$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
 			$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
 			read_config_option('snmp_retries'));
 
-		if (is_numeric($memory) && $memory > 0) {
-			$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => $memory];
+		if ((is_numeric($memory) && $memory > 0) || $memory === '') {
+			$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => $memory === '' ? 0 : $memory];
 		}
 
 		$set_string = '';
 		$set_params = [];
+		$found      = [];
 
 		// Locate the values names
 		if (cacti_sizeof($hostMib)) {
@@ -1637,10 +1630,18 @@ function collect_hrSystem(array &$host): bool {
 				// $key comes from the fixed $hrSystem column map, never from the device.
 				// A time is stored by its Unix time, as the session's time zone is Cacti's, not PHP's.
 				if (!empty($key)) {
+					$found[]     = $key;
 					$set_string .= (strlen($set_string) ? ', ' : '') . $key . ($key == 'date' ? ' = FROM_UNIXTIME(?)' : ' = ?');
 					$set_params[] = is_string($mib['value']) ? trim($mib['value']) : $mib['value'];
 				}
 			}
+		}
+
+		// A full answer without hrSystemUptime: the agent no longer reports it, so
+		// the Fleet card takes the agent's uptime instead of a frozen one.
+		if ($error === '' && isset($hrSystem['uptime']) && !in_array('uptime', $found, true)) {
+			$set_string  .= (strlen($set_string) ? ', ' : '') . 'uptime = ?';
+			$set_params[] = 0;
 		}
 
 		// Update the values

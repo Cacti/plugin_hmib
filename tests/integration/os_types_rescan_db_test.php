@@ -17,7 +17,7 @@
 require_once __DIR__ . '/../support/db.php';
 require_once __DIR__ . '/../support/fixtures.php';
 
-const HMIB_OS_RESCAN_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes');
+const HMIB_OS_RESCAN_TEST_TABLES = array('plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_watch');
 
 beforeAll(function () {
 	require_once __DIR__ . '/../../setup.php';
@@ -49,6 +49,7 @@ beforeEach(function () {
 	$GLOBALS['__test_pdo']        = hmib_test_connect();
 	$GLOBALS['database_sessions'] = array('::' => $GLOBALS['__test_pdo']);
 	$_SESSION                     = array();
+	$GLOBALS['__test_raised_messages'] = array();
 });
 
 afterEach(function () {
@@ -91,8 +92,22 @@ it('matches again the Devices of a deleted type and of the placeholder types it 
 
 	expect($types[9001])->toBe(22);
 	expect($types[9002])->toBe(0);
-	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE id = 40')->fetchColumn())->toBe(0);
-	expect((int) hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE name = 'New Type' AND sysObjectID = '.1.3.77'")->fetchColumn())->toBe(1);
+	// The placeholder made again for the same patterns keeps its id, which watch rules refer to.
+	expect(hmib_test_sql("SELECT id FROM plugin_hmib_hrSystemTypes WHERE name = 'New Type' AND sysObjectID = '.1.3.77'")->fetchAll(PDO::FETCH_COLUMN))->toBe(array(40));
+	expect(array_column($GLOBALS['__test_raised_messages'], 0))->not->toContain('hmib_rescan_rules');
+});
+
+it('names the watch rules of a placeholder it removes, as its Devices have another type now', function () {
+	hmib_fx_type(22, '.1.3.99', 'Linux', 'Linux', '1');
+	hmib_fx_type(45, '.1.3.99', 'Linux box', 'New Type', 'Unknown');
+	hmib_fx_system(9001, 45, 'Linux box', '.1.3.99');
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (name, host_type_id, enabled) VALUES ('sshd', 45, 'on')");
+
+	rescan_types();
+
+	expect(hmib_test_rescan_types()[9001])->toBe(22);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE id = 45')->fetchColumn())->toBe(0);
+	expect(array_column($GLOBALS['__test_raised_messages'], 0))->toContain('hmib_rescan_rules');
 });
 
 it('creates a type and returns its id', function () {

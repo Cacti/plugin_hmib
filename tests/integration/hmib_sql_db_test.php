@@ -520,7 +520,7 @@ it('keeps the last CPU % of a process, and the counter it was measured to, when 
 	expect((float) hmib_test_sql('SELECT cpu_percent FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetchColumn())->toBeGreaterThanOrEqual(98.0)->toBeLessThanOrEqual(100.0);
 })->with('sql modes');
 
-it('stores the RAM size the agent reports, and keeps it when the agent does not answer it', function (string $mode) {
+it('stores the RAM size the agent reports, keeps it when the agent does not answer it, and clears it when the agent lacks it', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
 	hmib_test_sql("INSERT INTO plugin_hmib_hrSystem (host_id, sysName) VALUES (6, 'six')");
@@ -558,6 +558,12 @@ it('stores the RAM size the agent reports, and keeps it when the agent does not 
 			expect(hmib_test_collect_hrSystem($host))->toBeTrue();
 			expect($memory())->toBe(8160760);
 		}
+
+		// The snmpget binary answers '' for an object the agent lacks: it reports no size.
+		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => '');
+
+		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+		expect($memory())->toBe(0);
 	} finally {
 		$GLOBALS['__walks'] = array();
 		$GLOBALS['__gets']  = array();

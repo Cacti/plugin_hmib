@@ -199,6 +199,28 @@ it('leaves the version of an existing type when the file has no version column',
 	expect(hmib_test_import_writes()[0]['params'])->toBe(array('Renamed', '.1.3.6', 'Linux'));
 });
 
+it('leaves the version of an existing type when its row ends before the version, and clears it for an empty one', function () {
+	$GLOBALS['__test_request']['allow_update'] = 'on';
+
+	hmib_test_import_existing('.1.3.6', 'Linux', array('id' => '18', 'name' => 'Linux', 'version' => 'Linux'));
+
+	hmib_test_import(array("name,sysDescrMatch,sysObjectID,version\n", "Renamed,Linux,.1.3.6\n", "Renamed,Linux,.1.3.6,\n"));
+
+	$writes = hmib_test_import_writes();
+
+	expect($writes[0]['params'])->toBe(array('Renamed', '.1.3.6', 'Linux'));
+	expect($writes[1]['params'])->toBe(array('Renamed', '', '.1.3.6', 'Linux'));
+});
+
+it('names the watch rules that apply again to the id of a deleted type it adds', function () {
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'FROM plugin_hmib_watch', array(array('id' => 4, 'name' => 'sshd', 'enabled' => 'on', 'host_type_id' => 100001)));
+
+	$result = hmib_test_import(array("id,name,version,sysDescrMatch,sysObjectID\n", "100001,Haiku,R1,Haiku,.1.3.6\n", ",Plan 9,4,Plan,.1.3.8\n"));
+
+	expect($result[1])->toContain('INSERT SUCCEEDED')->toContain('these watch rules apply to it again');
+	expect($result[2])->not->toContain('watch rules');
+});
+
 it('stores the name trimmed, as the edit form does, and refuses a blank one', function () {
 	$result = hmib_test_import(array("name,version,sysDescrMatch,sysObjectID\n", "\"  Haiku \",R1,Haiku,.1.3.6\n", "\"   \",R1,Plan9,.1.3.7\n"));
 

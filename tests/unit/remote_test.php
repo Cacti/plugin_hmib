@@ -1018,11 +1018,16 @@ it('makes the collectors of a down or disabled Device due again, after deleting 
 	$GLOBALS['__test_db_calls'] = array();
 	$GLOBALS['__test_config']   = array();
 
-	hmib_test_process_hosts(1, array());
+	// Device 1 is up, 2 is down, 3 is disabled: read once, so a Device that comes back
+	// meanwhile keeps both its rows and their last attempts.
+	hmib_test_process_hosts(1, array(), function () {
+		hmib_test_mock_db('db_fetch_assoc', 'OR host.status=1', array(array('id' => '2'), array('id' => '3')));
+	});
 
-	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => strpos($call['sql'], 'OR host.status=1') !== false));
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'WHERE host_id IN (?, ?)') || str_contains($call['sql'], 'AND host_id IN (?, ?)')));
 
 	expect($deletes)->toHaveCount(5);
+	expect(array_unique(array_map('json_encode', array_column($deletes, 'params'))))->toBe(array(json_encode(array('2', '3'))));
 	expect($deletes[4]['sql'])->toContain('DELETE FROM plugin_hmib_collector_status');
 
 	// The statements on SQLite: Device 1 is up, 2 is down, 3 is disabled.
@@ -1046,7 +1051,7 @@ it('makes the collectors of a down or disabled Device due again, after deleting 
 	}
 
 	foreach ($deletes as $delete) {
-		$pdo->exec($delete['sql']);
+		$pdo->prepare($delete['sql'])->execute($delete['params']);
 	}
 
 	$left = function (int $host_id) use ($pdo): array {

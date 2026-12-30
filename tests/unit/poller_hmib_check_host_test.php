@@ -36,6 +36,7 @@ function hmib_test_just_attempted(string ...$collectors) {
 }
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/database.php';
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
 	require_once __DIR__ . '/../../includes/events.php';
@@ -149,8 +150,10 @@ it('marks a Poll Now done after collecting and updating the Device summaries', f
 	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
 	$GLOBALS['__summaries']                        = 0;
 
+	// A source update that kept the version: memUsed cannot be NULL yet.
+	hmib_test_mock_db('db_fetch_row', "Field = 'memUsed'", array('Field' => 'memUsed', 'Null' => 'NO'));
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'cpuPercent', function () {
-		$GLOBALS['__summaries']++;
+		$GLOBALS['__summaries'] += cacti_sizeof(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'MODIFY `memUsed` FLOAT NULL'))) ? 1 : 100;
 
 		return array();
 	});
@@ -164,6 +167,7 @@ it('marks a Poll Now done after collecting and updating the Device summaries', f
 	expect(array_map(function ($call) {
 		return strtok($call['params'][0], ':');
 	}, $marks))->toBe(array('running', 'done'));
+	// The summaries ran once, after the column takes NULL.
 	expect($GLOBALS['__summaries'])->toBe(1);
 });
 
@@ -220,19 +224,27 @@ it('treats a missing last run or frequency as not due unless the run is forced',
 	expect(runCollector(100.0, 90.0, 60))->toBeTrue();
 });
 
-it('adds the performance interval to the time seen total when the performance collector ran, but not the first time', function (bool $ran_before, int $added) {
+it('adds the performance interval to the time seen total when the performance collector ran, but not the first time', function (?string $before, string $now, int $added) {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
+	$GLOBALS['__perf_outcome'] = $now;
 
-	if ($ran_before) {
+	if ($before !== null) {
 		hmib_test_just_attempted('hrSWRunPerf');
+		hmib_test_mock_db('db_fetch_cell_prepared', "collector = 'hrSWRunPerf'", $before);
 		$GLOBALS['start'] += 300;
 	}
 
 	checkHost(5);
+	unset($GLOBALS['__perf_outcome']);
 
 	expect($GLOBALS['__collected'])->toContain('hrSWRunPerf');
 	expect(hmib_test_last_seen_call()['params'])->toBe(array($added, '5', hmib_test_batch_prefix()));
-})->with(array('ran before' => array(true, 300), 'new, or was down' => array(false, 0)));
+})->with(array(
+	'ran before'                        => array('ok', 'ok', 300),
+	'new, or was down'                  => array(null, 'ok', 0),
+	'first good one after a failed one' => array('failed', 'ok', 0),
+	'failed now'                        => array('ok', 'failed', 0),
+));
 
 it('refreshes the time seen of every process on a Poll Now without adding use time, poll after poll', function () {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
@@ -393,6 +405,7 @@ it('collects at the frequency of the Device OS type, and adds that interval to t
 	hmib_test_mock_db('db_fetch_row_prepared', 'plugin_hmib_hrSystemTypes', array('hrDevices_freq' => '-1', 'hrSWRunPerf_freq' => '3600', 'hrStorage_freq' => '60'));
 
 	hmib_test_just_attempted('hrSWRunPerf');
+	hmib_test_mock_db('db_fetch_cell_prepared', "collector = 'hrSWRunPerf'", 'ok');
 	$GLOBALS['start'] += 3600;
 
 	checkHost(5);

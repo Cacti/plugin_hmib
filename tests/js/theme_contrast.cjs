@@ -51,14 +51,18 @@ for (const theme of ['midwinter', 'paper-plane']) {
 }
 
 const statuses = ['deviceUp', 'deviceDown', 'deviceRecovering', 'deviceError', 'deviceUnknown', 'deviceDisabled'];
+const badges = (where) => '<table class="hmibDashTable hmibDashKv"><tbody>'
+	+ statuses.map((s) => '<tr><th>Status</th><td><span class="deviceStatus ' + s + '" data-probe="' + s + where + '">' + s.replace('device', '') + '</span></td></tr>').join('')
+	+ '</tbody></table>';
 const body = '<div id="cactiContent" class="cactiContent"><div id="navigation_right" class="cactiConsoleContentArea"><div id="main">'
 	+ '<div id="hmib_dashboard_toolbar" class="ccToolbar"><div class="hmibPollNow"><button type="button" id="hmib_dashboard_poll" class="ui-button ui-corner-all ui-widget"><i class="fas fa-satellite-dish"></i> Poll Now</button></div>'
 	+ '<button type="button" id="hmib_dashboard_refresh_now" class="ccTool hmibDashRefreshNow"><i class="fas fa-sync-alt"></i></button></div>'
 	+ '<div id="hmib_dashboard" class="ccGrid"><div class="ccCard ccW4" id="card"><div class="ccCardHeader"><h3 class="ccTitle">System</h3><button type="button" class="ccDrag"><i class="fas fa-bars"></i></button>'
 	+ '<span class="ccTools"><button type="button" class="ccTool" data-tool="maximize"><i class="fas fa-window-maximize"></i></button><button type="button" class="ccTool" data-tool="refresh"><i class="fas fa-sync-alt"></i></button></span></div>'
-	+ '<div class="ccCardBody"><table class="hmibDashTable hmibDashKv"><tbody>'
-	+ statuses.map((s) => '<tr><th>Status</th><td><span class="deviceStatus ' + s + '" data-probe="' + s + '">' + s.replace('device', '') + '</span></td></tr>').join('')
-	+ '</tbody></table></div></div></div></div></div></div>';
+	+ '<div class="ccCardBody">' + badges('') + '</div></div></div></div></div></div>'
+	// The maximized card: jQuery UI moves the dialog under <body>, on the theme's dialog surface.
+	+ '<div class="ui-dialog ui-widget ui-widget-content"><div id="hmib_dashboard_dialog" class="hmibDashDialog ui-dialog-content ui-widget-content">'
+	+ '<div class="ccDialogBody">' + badges(' in the dialog') + '</div></div></div>';
 
 async function measure(page) {
 	return page.evaluate(() => {

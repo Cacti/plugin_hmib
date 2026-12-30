@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-30 13:08+0000\n"
+"POT-Creation-Date: 2026-12-30 14:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -1493,6 +1493,11 @@ msgstr ""
 
 #: hmib_types.php
 #, php-format
+msgid "The Rescan removed the New Type placeholders of these watch rules, as their Devices now have another OS Type. The rules match no Device until you give them another OS Type under Watch Lists: %s"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
 msgid "There were %d Device Types Added!"
 msgstr ""
 
@@ -1630,6 +1635,11 @@ msgstr ""
 
 #: hmib_types.php
 msgid "UPDATE FAILED:"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "these watch rules apply to it again: %s"
 msgstr ""
 
 #: hmib_types.php

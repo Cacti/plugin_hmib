@@ -683,6 +683,13 @@ function rescan_types(): void {
 	$new_name    = __('New Type', 'hmib');
 	$new_version = __('Unknown', 'hmib');
 
+	// Watch rules refer to the placeholders by id: one made again below gets its id back.
+	$placeholders = db_fetch_assoc_prepared('SELECT id, sysDescrMatch, sysObjectID
+		FROM plugin_hmib_hrSystemTypes
+		WHERE name = ?
+		AND version = ?',
+		[$new_name, $new_version]);
+
 	// delete all unknown entries
 	db_execute_prepared('DELETE FROM plugin_hmib_hrSystemTypes
 		WHERE name = ?
@@ -713,6 +720,29 @@ function rescan_types(): void {
 		[$new_name, $new_version]);
 
 	$new_types = db_affected_rows();
+	$retired   = [];
+
+	foreach (is_array($placeholders) ? $placeholders : [] as $old) {
+		db_execute_prepared('UPDATE plugin_hmib_hrSystemTypes
+			SET id = ?
+			WHERE name = ?
+			AND version = ?
+			AND sysDescrMatch = ?
+			AND sysObjectID = ?',
+			[$old['id'], $new_name, $new_version, $old['sysDescrMatch'], $old['sysObjectID']]);
+
+		if (db_affected_rows() > 0) {
+			$new_types--;
+		} else {
+			$retired[] = $old['id'];
+		}
+	}
+
+	$rules = hmib_host_type_watch_rules($retired);
+
+	if (cacti_sizeof($rules)) {
+		raise_message('hmib_rescan_rules', __('The Rescan removed the New Type placeholders of these watch rules, as their Devices now have another OS Type. The rules match no Device until you give them another OS Type under Watch Lists: %s', implode(', ', array_map('hmib_message_value', array_column($rules, 'name'))), 'hmib'), MESSAGE_LEVEL_WARN);
+	}
 
 	if ($new_types > 0) {
 		$_SESSION['hmib_message'] = __('There were %d Device Types Added!', $new_types, 'hmib');
@@ -919,11 +949,11 @@ function hmib_host_type_import_processor($csv_file): array {
 				continue;
 			}
 
-			// only the columns the file has
+			// only the columns the file and the row have
 			$set    = ['name = ?'];
 			$params = [$row['name']];
 
-			if (isset($positions['version'])) {
+			if (isset($positions['version'], $fields[$positions['version']])) {
 				$set[]    = 'version = ?';
 				$params[] = $row['version'];
 			}
@@ -949,7 +979,11 @@ function hmib_host_type_import_processor($csv_file): array {
 		$new = array_diff_key($row, ['id' => '']);
 
 		if (hmib_host_type_insert((int) $id > 0 ? ['id' => (int) $id] + $new : $new)) {
-			$return_array[] = __esc('INSERT SUCCEEDED:', 'hmib') . ' ' . $label;
+			// The watch rules of a deleted type with this id apply to the new one.
+			$rules = (int) $id > 0 ? hmib_host_type_watch_rules([(int) $id]) : [];
+			$again = cacti_sizeof($rules) ? ' - ' . __esc('these watch rules apply to it again: %s', implode(', ', array_column($rules, 'name')), 'hmib') : '';
+
+			$return_array[] = __esc('INSERT SUCCEEDED:', 'hmib') . ' ' . $label . $again;
 
 			continue;
 		}

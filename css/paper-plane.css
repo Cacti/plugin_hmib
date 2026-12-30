@@ -83,37 +83,37 @@
 
 /*
  * Paper-plane's Device status badges (.deviceStatus.device*) set dark text with
- * !important for its light tables. The Device Dashboard cards and their dialog
- * are dark, where that text was hard to read, so give the badges there light
- * text of the same hues. The tinted background and border stay the theme's.
+ * !important for its light tables. The Device Dashboard cards are dark, where
+ * that text was hard to read, so give the badges there light text of the same
+ * hues. The tinted background and border stay the theme's. The maximized card's
+ * dialog is light (the theme's .ui-dialog-content), so it keeps the dark text.
  */
 
-.ccCard .deviceStatus.deviceUp,
-#hmib_dashboard_dialog .deviceStatus.deviceUp {
+.ccCard .deviceStatus.deviceUp {
 	color: #81c784 !important;
 }
 
-.ccCard .deviceStatus.deviceDown,
-#hmib_dashboard_dialog .deviceStatus.deviceDown {
+.ccCard .deviceStatus.deviceDown {
 	color: #ef9a9a !important;
 }
 
-.ccCard .deviceStatus.deviceRecovering,
-#hmib_dashboard_dialog .deviceStatus.deviceRecovering {
+.ccCard .deviceStatus.deviceRecovering {
 	color: #ffb74d !important;
 }
 
-.ccCard .deviceStatus.deviceError,
-#hmib_dashboard_dialog .deviceStatus.deviceError {
+.ccCard .deviceStatus.deviceError {
 	color: #ce93d8 !important;
 }
 
-.ccCard .deviceStatus.deviceUnknown,
-#hmib_dashboard_dialog .deviceStatus.deviceUnknown {
+.ccCard .deviceStatus.deviceUnknown {
 	color: #90caf9 !important;
 }
 
-.ccCard .deviceStatus.deviceDisabled,
-#hmib_dashboard_dialog .deviceStatus.deviceDisabled {
+.ccCard .deviceStatus.deviceDisabled {
 	color: #bdbdbd !important;
+}
+
+/* The theme's own Recovering orange is 3.3:1 on its tint; darker, it reaches 4.5:1. */
+#hmib_dashboard_dialog .deviceStatus.deviceRecovering {
+	color: #a04000 !important;
 }
