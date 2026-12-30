@@ -1034,10 +1034,10 @@ it('makes the collectors of a down or disabled Device due again, after deleting 
 
 	$collectors = array('hrSystem', 'hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor');
 
-	foreach (array('hrSWRun', 'hrDevices', 'hrStorage', 'hrProcessor') as $table) {
-		$pdo->exec("CREATE TABLE plugin_hmib_$table (host_id INTEGER)");
-		$pdo->exec("INSERT INTO plugin_hmib_$table VALUES (1), (2), (3)");
-	}
+	$pdo->exec('CREATE TABLE plugin_hmib_hrSWRun AS SELECT id AS host_id FROM host');
+	$pdo->exec('CREATE TABLE plugin_hmib_hrDevices AS SELECT id AS host_id FROM host');
+	$pdo->exec('CREATE TABLE plugin_hmib_hrStorage AS SELECT id AS host_id FROM host');
+	$pdo->exec('CREATE TABLE plugin_hmib_hrProcessor AS SELECT id AS host_id FROM host');
 
 	foreach (array(1, 2, 3) as $host_id) {
 		foreach ($collectors as $collector) {

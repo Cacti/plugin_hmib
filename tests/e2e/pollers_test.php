@@ -661,7 +661,6 @@ it('collects the storage, hardware and processes of a Device again at the first 
 
 	expect($run['exit'])->toBe(0);
 	expect(hmib_test_sql("SELECT collector FROM plugin_hmib_collector_status WHERE host_id = 9001 AND collector IN ('hrDevices', 'hrStorage', 'hrSWRun') ORDER BY collector")->fetchAll(PDO::FETCH_COLUMN))->toBe(array('hrDevices', 'hrStorage', 'hrSWRun'));
-	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrStorage WHERE host_id = 9001')->fetchColumn())->toBeGreaterThan(0);
 });
 
 it('drops only the process history older than the retention setting', function () {

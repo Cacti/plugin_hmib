@@ -169,21 +169,10 @@ it('counts only the volumes on the Fleet Storage card, not RAM, swap, buffers or
 });
 
 it('takes the same rows for a volume in SQL as hmib_storage_candidates()', function () {
-	$pdo = new PDO('sqlite::memory:');
-	$pdo->exec('CREATE TABLE t (type INTEGER)');
-
-	$insert = $pdo->prepare('INSERT INTO t VALUES (?)');
-
-	for ($type = 0; $type <= 60; $type++) {
-		$insert->execute(array($type));
-	}
-
-	$sql = array_map('intval', $pdo->query('SELECT type FROM t WHERE ' . hmib_storage_volume_sql('type') . ' ORDER BY type')->fetchAll(PDO::FETCH_COLUMN));
-
 	$rows = array_map(fn (int $type): array => array('type' => $type, 'description' => 'v' . $type, 'size' => 1), range(0, 60));
 	$php  = array_map(fn (array $row): int => $row['type'], hmib_storage_candidates($rows, null));
 
-	expect($sql)->toBe($php);
+	expect(hmib_storage_volume_sql('type'))->toBe('type IN (' . implode(', ', $php) . ')');
 	expect($php)->toContain(14)->toContain(51)->not->toContain(12)->not->toContain(13)->not->toContain(11)->not->toContain(38)->not->toContain(39);
 });
 
