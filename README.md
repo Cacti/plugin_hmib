@@ -391,6 +391,40 @@ type's 'Vendor snmp Object ID'.
   sysDescrMatch and sysObjectID) is skipped unless 'Allow Existing Rows to be
   Updated?' is checked.
 
+#### Current operating systems
+
+An install, and the upgrade from a version before 4.1.0, add OS types for the
+current operating systems, each after the more generic types it refines:
+
+* Windows: the role from the sysObjectID (workstation, server or domain
+  controller) and the release from the build: Windows 10 1607 to 22H2,
+  Windows 11 21H2 to 26H2, and Windows Server 2012 R2 to 2025 and 23H2.
+* Linux, from the kernel release that Net-SNMP reports in sysDescr: the
+  RHEL family by major release (8, 9, 10), with CentOS Stream, Oracle Linux
+  UEK and Rocky Linux from CIQ kernels apart; Fedora; Ubuntu 20.04 to 26.04
+  (including HWE kernels); Debian 11 to 14; SLES 12 SP5 and SLES / openSUSE
+  Leap 15 SP4 to 16.1.
+* FreeBSD 13 to 15, OpenBSD, NetBSD, DragonFly BSD, macOS 15 to 27, Oracle
+  Solaris 10 to 11.4, illumos, OmniOS, SmartOS, AIX 7.2 and 7.3 with
+  Net-SNMP, and VMware ESXi 8 and 9. pfSense, TrueNAS and McAfee Network DLP
+  keep their own type, as does Proxmox VE with the tag below.
+
+RHEL, Rocky Linux, AlmaLinux and Oracle Linux with the Red Hat kernel run the
+same kernel, as do SLES and openSUSE Leap, so a kernel alone does not tell them
+apart. [examples/hmib-sysdescr.sh](examples/hmib-sysdescr.sh) makes Net-SNMP
+append `[os=<ID> <VERSION_ID>]` from /etc/os-release to the kernel information
+in sysDescr, for example `[os=rocky 9.6]`, and the OS types then name the
+distribution and its release. The script's header shows how to install it; it
+runs each time snmpd starts.
+
+[examples/hmib_os_types.csv](examples/hmib_os_types.csv) holds the same OS types
+for 'Import', to add them to a version before 4.1.0. Import it without 'Allow
+Existing Rows to be Updated?'. Its ids start at 100001 and follow its order, so
+check first that no OS type has an id that high. The upgrade to 4.1.0 then
+finds them all and adds none of its own. The poller gives the Devices their new
+type after their next collection; `php plugins/hmib/associate_os_type.php` does
+it at once.
+
 ### Collection frequencies per OS type
 
 The OS type edit form under HMIB, OS Types, has a 'Collection Frequencies'

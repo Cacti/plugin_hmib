@@ -508,8 +508,19 @@ function hmib_validate_request_vars(): void {
 		]
 	];
 
-	validate_store_request_vars($filters, 'sess_hmib_ht');
+	validate_store_request_vars($filters, 'sess_hmib_ht', hmib_host_type_sort_columns());
 	// ================= input validation =================
+}
+
+/**
+ * The columns the OS type list can be sorted on. Passed to
+ * validate_store_request_vars() so that Cacti 1.2.30 and later keep a
+ * shift-click secondary sort on them (earlier versions ignore it).
+ *
+ * @return string[]
+ */
+function hmib_host_type_sort_columns(): array {
+	return ['name', 'version', 'totals', 'sysObjectID', 'sysDescrMatch'];
 }
 
 /**
@@ -1111,12 +1122,31 @@ function hmib_get_host_types(string &$sql_where, int $rows, bool $apply_limits =
 			OR plugin_hmib_hrSystemTypes.sysDescrMatch LIKE ' . db_qstr('%' . get_request_var('filter') . '%') . ')';
 	}
 
+	$columns     = hmib_host_type_sort_columns();
+	$sort_column = get_request_var('sort_column');
+
 	// the column reaches the ORDER BY, so only a column this table shows is used
-	if (!in_array(get_request_var('sort_column'), ['name', 'version', 'totals', 'sysObjectID', 'sysDescrMatch'], true)) {
-		set_request_var('sort_column', 'name');
+	if (!in_array($sort_column, $columns, true)) {
+		$sort_column = 'name';
+		set_request_var('sort_column', $sort_column);
 	}
 
-	$sql_order = 'ORDER BY `' . get_request_var('sort_column') . '` ' . (get_request_var('sort_direction') == 'DESC' ? 'DESC' : 'ASC');
+	$sql_order = [];
+
+	// a shift-click sort is kept by core per page as column => direction, in click order
+	if (function_exists('get_order_string_page') && is_array($_SESSION['sort_data'][get_order_string_page(false)] ?? null)) {
+		foreach ($_SESSION['sort_data'][get_order_string_page(false)] as $sort_column => $sort_direction) {
+			if (in_array($sort_column, $columns, true)) {
+				$sql_order[] = '`' . $sort_column . '` ' . (strtoupper((string) $sort_direction) === 'DESC' ? 'DESC' : 'ASC');
+			}
+		}
+	}
+
+	if (!cacti_sizeof($sql_order)) {
+		$sql_order[] = '`' . $sort_column . '` ' . (get_request_var('sort_direction') == 'DESC' ? 'DESC' : 'ASC');
+	}
+
+	$sql_order = 'ORDER BY ' . implode(', ', $sql_order);
 
 	if ($apply_limits) {
 		$sql_limit = ' LIMIT ' . ($rows * (get_request_var('page') - 1)) . ',' . $rows;
