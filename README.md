@@ -363,8 +363,10 @@ The Host MIB tab has these pages:
   (see 'Software changes').
 
 * Use History: for each Device and process name, when the process was last seen
-  and for how long (days:hours:minutes) it has been seen running.  'Process
-  History Retention' deletes the rows of processes not seen for that long.
+  and for how long (days:hours:minutes) it has been seen running: each scheduled
+  performance collection adds one interval, except the first one of a Device and
+  the first after it was down.  'Process History Retention' deletes the rows of
+  processes not seen for that long.
 
 * Process Events: when long-running processes started, stopped or restarted,
   and when a Device rebooted (see 'Process events'), the Software Changes view
@@ -429,10 +431,13 @@ type's 'Vendor snmp Object ID'.
   line per type.
 
 * 'Import' reads the same format.  The header line must contain the columns
-  `id`, `sysDescrMatch` and `sysObjectID`; `name` and `version` are optional and
-  other columns are ignored.  A row that already exists (the same id,
-  sysDescrMatch and sysObjectID) is skipped unless 'Allow Existing Rows to be
-  Updated?' is checked.
+  `name`, `sysDescrMatch` and `sysObjectID`; `id` and `version` are optional and
+  other columns are ignored.  A row with the sysDescrMatch and sysObjectID of an
+  existing type is skipped, or updates its name and version when 'Allow Existing
+  Rows to be Updated?' is checked; the type keeps its id.  A new row is refused
+  when another type has its id, and any row with too few fields, no name or
+  neither pattern is.  An Export adds a `'` before a value that starts with `=`,
+  `+`, `-`, `@` or `'`, and an Import takes it off.
 
 #### Current operating systems
 
