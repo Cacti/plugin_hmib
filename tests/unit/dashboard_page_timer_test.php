@@ -66,4 +66,18 @@ describe('dashboard page timer', function () {
 
 		expect($status)->toBe(0, implode("\n", $output));
 	});
+
+	it('passes a card chosen in select2 on to the card controller', function () use ($read) {
+		expect($read('js/hmib_dashboard.js'))->toContain('hmibDashBridgeAddSelect(document.getElementById(opts.addId));');
+
+		$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+
+		if ($node === '') {
+			$this->markTestSkipped('Node.js is not installed');
+		}
+
+		exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../js/add_card_select.cjs') . ' 2>&1', $output, $status);
+
+		expect($status)->toBe(0, implode("\n", $output));
+	});
 });

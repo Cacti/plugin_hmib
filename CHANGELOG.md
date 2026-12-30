@@ -57,6 +57,7 @@ ChangeLog
 * issue: A Device's time (hrSystemDate) and the install dates of its packages (hrSWInstalledDate) were stored as the time of the collection: an agent answers them as hex octets, which the plugin could not read. They are now read in every form an agent answers them, with their time zone, and a date the agent does not know is left empty (Unknown on the Device Dashboard), not set to the collection time. The upgrade lets these columns be empty and stops the database from setting them to the time each row is written
 * issue: The uptime of a Device kept only its days: a walk answers it as days:hours:minutes:seconds, and the plugin stored the first number. The views read that number as hundredths of a second, so the Devices view showed an uptime of 000:00:00. The uptime is now stored in hundredths of a second
 * feature: The Device Dashboard shows the boot parameters a Device reports, and how full its process table is when the Device has a process limit
+* issue: On Cacti 1.2, choosing a card in the 'Add a card' list of the Device and Fleet Dashboards did nothing, because the list is a select2 there
 
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result

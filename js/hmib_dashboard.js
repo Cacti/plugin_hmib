@@ -438,6 +438,7 @@ function hmibDashInit(opts) {
 		};
 
 		CactiCards.init(grid, adapter);
+		hmibDashBridgeAddSelect(document.getElementById(opts.addId));
 		syncAddOptions();
 		hmibDashBindSort(grid, 'hmibsort');
 
@@ -717,12 +718,31 @@ function initHmibSummaryDashboard() {
 	});
 }
 
-/* Lets the Node regression test (tests/js/page_timer_guard.cjs) load the guard. */
+/**
+ * Passes a choice in the 'Add a card' list on to the card controller. Cacti
+ * 1.2 turns the list into a select2, which announces a choice with a jQuery
+ * event; the controller listens for the browser's own change event.
+ */
+function hmibDashBridgeAddSelect(select) {
+	if (!select) {
+		return;
+	}
+
+	$(select).off('change.hmibAdd').on('change.hmibAdd', function(event) {
+		// The controller has already seen a browser event
+		if (!event.originalEvent && select.value) {
+			select.dispatchEvent(new Event('change', {bubbles: true}));
+		}
+	});
+}
+
+/* Lets the Node regression tests in tests/js load these functions. */
 if (typeof module !== 'undefined' && module.exports) {
 	module.exports = {
-		hmibDashGuardPageTimer: hmibDashGuardPageTimer,
-		hmibSiteFilterValue:    hmibSiteFilterValue,
-		hmibSiteFilterResolve:  hmibSiteFilterResolve,
-		hmibSiteFilterInit:     hmibSiteFilterInit
+		hmibDashBridgeAddSelect: hmibDashBridgeAddSelect,
+		hmibDashGuardPageTimer:  hmibDashGuardPageTimer,
+		hmibSiteFilterValue:     hmibSiteFilterValue,
+		hmibSiteFilterResolve:   hmibSiteFilterResolve,
+		hmibSiteFilterInit:      hmibSiteFilterInit
 	};
 }
