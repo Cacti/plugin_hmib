@@ -105,15 +105,19 @@ it('inserts distinct, truncated, non-empty placeholder types with the key collis
 it('reports the number of types that were added', function () {
 	$GLOBALS['__affected_rows'] = 3;
 
+	$GLOBALS['__test_raised_messages'] = array();
+
 	rescan_types();
 
-	expect($_SESSION['hmib_message'])->toContain('Device Types Added');
+	expect(end($GLOBALS['__test_raised_messages']))->toBe(array('hmib_message', 'There were %d Device Types Added!', MESSAGE_LEVEL_INFO));
 });
 
 it('reports when no new types were found', function () {
+	$GLOBALS['__test_raised_messages'] = array();
+
 	rescan_types();
 
-	expect($_SESSION['hmib_message'])->toBe('No New Host Types Found!');
+	expect(end($GLOBALS['__test_raised_messages']))->toBe(array('hmib_message', 'No New Host Types Found!', MESSAGE_LEVEL_INFO));
 });
 
 it('binds the placeholder name and version when it clears the old placeholder types', function () {

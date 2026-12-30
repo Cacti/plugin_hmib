@@ -204,12 +204,16 @@ it('leaves the version of an existing type when its row ends before the version,
 
 	hmib_test_import_existing('.1.3.6', 'Linux', array('id' => '18', 'name' => 'Linux', 'version' => 'Linux'));
 
-	hmib_test_import(array("name,sysDescrMatch,sysObjectID,version\n", "Renamed,Linux,.1.3.6\n", "Renamed,Linux,.1.3.6,\n"));
+	$GLOBALS['__test_format_i18n'] = true;
+	$result = hmib_test_import(array("name,sysDescrMatch,sysObjectID,version\n", "Renamed,Linux,.1.3.6\n", "Renamed,Linux,.1.3.6,\n"));
+	unset($GLOBALS['__test_format_i18n']);
 
 	$writes = hmib_test_import_writes();
 
 	expect($writes[0]['params'])->toBe(array('Renamed', '.1.3.6', 'Linux'));
 	expect($writes[1]['params'])->toBe(array('Renamed', '', '.1.3.6', 'Linux'));
+	expect($result[1])->toContain('Version: Linux,');
+	expect($result[2])->toContain('Version: ,');
 });
 
 it('names the watch rules that apply again to the id of a deleted type it adds', function () {

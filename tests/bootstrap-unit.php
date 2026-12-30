@@ -532,7 +532,7 @@ if (!function_exists('__')) {
 
 if (!function_exists('__esc')) {
 	function __esc($text, ...$args) {
-		return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		return htmlspecialchars(__($text, ...$args), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 }
 
@@ -680,8 +680,13 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 	define('POLLER_VERBOSITY_NONE', 6);
 }
 
+// As core's include/global_constants.php.
+if (!defined('MESSAGE_LEVEL_INFO')) {
+	define('MESSAGE_LEVEL_INFO', 1);
+}
+
 if (!defined('MESSAGE_LEVEL_ERROR')) {
-	define('MESSAGE_LEVEL_ERROR', 1);
+	define('MESSAGE_LEVEL_ERROR', 3);
 }
 
 if (!defined('MESSAGE_LEVEL_WARN')) {

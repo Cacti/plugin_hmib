@@ -129,7 +129,9 @@ it('rescans by POST: assigns known types, adds one placeholder type, keeps typed
 
 	$response = hmib_e2e_rescan();
 
-	expect($response['status'])->toBe(302);
+	// No redirect: the page loads itself after the post, and shows the messages.
+	expect($response['status'])->toBe(200);
+	expect($response['headers'])->not->toHaveKey('location');
 
 	$assigned = hmib_e2e_assignments();
 

@@ -69,7 +69,8 @@ switch (get_nfilter_request_var('action')) {
 	default:
 		if (isset_request_var('scan') && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			rescan_types();
-			header('Location: hmib_types.php?header=false');
+			// No redirect: the ajax post would follow it and use up the messages
+			// that the page load after it shows.
 			exit;
 		}
 
@@ -744,12 +745,11 @@ function rescan_types(): void {
 		raise_message('hmib_rescan_rules', __('The Rescan removed the New Type placeholders of these watch rules, as their Devices now have another OS Type. The rules match no Device until you give them another OS Type under Watch Lists: %s', implode(', ', array_map('hmib_message_value', array_column($rules, 'name'))), 'hmib'), MESSAGE_LEVEL_WARN);
 	}
 
+	// With its text: hmib_config_arrays() ran before the rescan, when the message was not known yet.
 	if ($new_types > 0) {
-		$_SESSION['hmib_message'] = __('There were %d Device Types Added!', $new_types, 'hmib');
-		raise_message('hmib_message');
+		raise_message('hmib_message', __('There were %d Device Types Added!', $new_types, 'hmib'), MESSAGE_LEVEL_INFO);
 	} else {
-		$_SESSION['hmib_message'] = __('No New Host Types Found!', 'hmib');
-		raise_message('hmib_message');
+		raise_message('hmib_message', __('No New Host Types Found!', 'hmib'), MESSAGE_LEVEL_INFO);
 	}
 }
 
@@ -956,6 +956,9 @@ function hmib_host_type_import_processor($csv_file): array {
 			if (isset($positions['version'], $fields[$positions['version']])) {
 				$set[]    = 'version = ?';
 				$params[] = $row['version'];
+			} else {
+				// the result names the version that stays
+				$label = __esc('Name: %s, Version: %s, sysDescr: %s, sysObjectID: %s', $row['name'], $existing['version'], $row['sysDescrMatch'], $row['sysObjectID'], 'hmib');
 			}
 
 			$params[] = $row['sysObjectID'];
