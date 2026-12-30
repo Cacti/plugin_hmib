@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 23:16+0000\n"
+"POT-Creation-Date: 2026-12-30 03:01+0000\n"
 "PO-Revision-Date: 2026-11-25 06:55+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Ukrainian\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Error"
 msgstr "Помилка"
 
-#: hmib.php hmib_types.php includes/summary.php
+#: hmib.php hmib_types.php includes/search.php includes/summary.php
 msgid "Unknown"
 msgstr "Невідомо"
 
@@ -65,7 +65,7 @@ msgstr "Застереження"
 msgid "Testing"
 msgstr "Тестування"
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Down"
 msgstr "Оффлайн"
 
@@ -81,48 +81,251 @@ msgstr "Очистити"
 msgid "Search"
 msgstr "Пошук"
 
-#: hmib.php hmib_watch.php
-msgid "All"
-msgstr "Всі"
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "OS Type"
-msgstr "Тип ОС"
-
-#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
-#: includes/summary.php
-msgid "Device"
-msgstr "Пристрій"
-
 #: hmib.php
-msgid "Template"
-msgstr "Шаблон"
-
-#: hmib.php
-msgid "Last 24 Hours"
-msgstr ""
-
-#: hmib.php
-#, fuzzy, php-format
-#| msgid "%d Days"
-msgid "Last %d Days"
-msgstr "%d днів"
-
-#: hmib.php
-msgid "Alarms"
+msgid "Global Searches"
 msgstr ""
 
 #: hmib.php
 #, fuzzy
-#| msgid "Processes"
-msgid "Process Events"
-msgstr "Процеси"
+#| msgid "Search"
+msgid "My Searches"
+msgstr "Пошук"
+
+#: hmib.php
+msgid "contains"
+msgstr ""
+
+#: hmib.php
+msgid "does not contain"
+msgstr ""
+
+#: hmib.php
+msgid "begins with"
+msgstr ""
+
+#: hmib.php
+msgid "does not begin with"
+msgstr ""
+
+#: hmib.php
+msgid "ends with"
+msgstr ""
+
+#: hmib.php
+msgid "does not end with"
+msgstr ""
+
+#: hmib.php
+msgid "in the last"
+msgstr ""
+
+#: hmib.php
+msgid "not in the last"
+msgstr ""
+
+#: hmib.php
+msgid "in the range"
+msgstr ""
+
+#: hmib.php
+msgid "not in the range"
+msgstr ""
+
+#: hmib.php
+msgid "AND"
+msgstr ""
+
+#: hmib.php
+msgid "OR"
+msgstr ""
+
+#: hmib.php
+msgid "NOT"
+msgstr ""
+
+#: hmib.php
+msgid "Group"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must match too"
+msgstr ""
+
+#: hmib.php
+msgid "Add an alternative condition"
+msgstr ""
+
+#: hmib.php
+msgid "Add a condition that must not match"
+msgstr ""
+
+#: hmib.php
+msgid "Add a group of conditions"
+msgstr ""
+
+#: hmib.php
+msgid "AND / OR"
+msgstr ""
+
+#: hmib.php
+msgid "Match group"
+msgstr ""
+
+#: hmib.php
+msgid "Exclude group"
+msgstr ""
+
+#: hmib.php
+msgid "Field"
+msgstr ""
+
+#: hmib.php
+msgid "Operator"
+msgstr ""
+
+#: hmib.php
+msgid "Value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a value"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a number that is not negative"
+msgstr ""
+
+#: hmib.php
+msgid "Enter a date as YYYY-MM-DD HH:MM:SS; the time is optional"
+msgstr ""
+
+#: hmib.php
+msgid "Remove condition"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Edit Device"
+msgid "Edit filters"
+msgstr "Редагувати пристрій"
+
+#: hmib.php
+msgid "Collapse filters"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Location"
+msgid "No conditions"
+msgstr "Місцезнаходження"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Save Search"
+msgstr "Пошук"
+
+#: hmib.php
+msgid "Save"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Name"
+msgstr "Ім'я"
+
+#: hmib.php
+msgid "A saved search with the same name is replaced."
+msgstr ""
+
+#: hmib.php
+msgid "Start this list with it"
+msgstr ""
+
+#: hmib.php
+msgid "Global: everyone may use it"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Delete Host Type(s)"
+msgid "Delete Search"
+msgstr "Видалити тип(и) вузлів"
+
+#: hmib.php
+msgid "Delete this saved search?"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Cancel"
+msgstr "Скасувати"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Invalid request. Please try again."
+msgid "The request failed. Please try again."
+msgstr "Неприпустимий запит. Спробуйте ще раз."
+
+#: hmib.php
+msgid "This search is too long. Remove some of its conditions."
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Saved Searches"
+msgstr "Пошук"
+
+#: hmib.php
+msgid "None"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Management"
+msgid "Manage"
+msgstr "Управління"
+
+#: hmib.php
+msgid "Manage saved searches"
+msgstr ""
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Delete"
+msgstr "Видалити"
+
+#: hmib.php hmib_types.php hmib_watch.php
+msgid "Default"
+msgstr "За замовчуванням"
+
+#: hmib.php
+msgid "Rows"
+msgstr ""
+
+#: hmib.php
+#, fuzzy
+#| msgid "Search"
+msgid "Search help"
+msgstr "Пошук"
+
+#: hmib.php
+msgid "Choose a field, an operator and a value. Use AND for a row that must match too, such as a Process and a Device, and OR for an alternative. AND is done before OR; put conditions in a group to change that. NOT excludes what matches. Dates use YYYY-MM-DD HH:MM:SS."
+msgstr ""
+
+#: hmib.php
+msgid "Alarms"
+msgstr ""
 
 #: hmib.php includes/summary.php
 #, fuzzy
 #| msgid "Software Inventory"
 msgid "Software Changes"
 msgstr "Інвентаризація програмного забезпечення"
+
+#: hmib.php
+#, fuzzy
+#| msgid "Processes"
+msgid "Process Events"
+msgstr "Процеси"
 
 #: hmib.php
 msgid "View"
@@ -136,29 +339,13 @@ msgstr ""
 msgid "Stability"
 msgstr ""
 
-#: hmib.php includes/summary.php
-msgid "Process"
-msgstr "Процес"
-
-#: hmib.php
-msgid "Event"
-msgstr ""
-
-#: hmib.php
-msgid "Range"
-msgstr ""
-
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Default"
-msgstr "За замовчуванням"
-
-#: hmib.php
-msgid "Entries"
-msgstr "Записи"
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hostname"
 msgstr "Ім'я хоста"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Process"
+msgstr "Процес"
 
 #: hmib.php includes/summary.php
 msgid "Restarts"
@@ -186,13 +373,17 @@ msgstr ""
 msgid "Last Event"
 msgstr "Востаннє виявлено"
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Time"
 msgstr ""
 
-#: hmib.php includes/events.php
+#: hmib.php includes/events.php includes/search.php
 msgid "Package"
 msgstr "Пакет"
+
+#: hmib.php includes/search.php
+msgid "Event"
+msgstr ""
 
 #: hmib.php
 msgid "Before"
@@ -274,23 +465,28 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: hmib.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/events.php includes/intropage.php
+#: includes/search.php includes/summary.php
+msgid "Device"
+msgstr "Пристрій"
+
+#: hmib.php includes/intropage.php includes/search.php
 msgid "Kind"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 #, fuzzy
 #| msgid "SNMP ObjectID"
 msgid "Subject"
 msgstr "SNMP ObjectID"
 
-#: hmib.php hmib_watch.php includes/intropage.php
+#: hmib.php hmib_watch.php includes/intropage.php includes/search.php
 #, fuzzy
 #| msgid "Never"
 msgid "Severity"
 msgstr "Ніколи"
 
-#: hmib.php hmib_watch.php
+#: hmib.php hmib_watch.php includes/search.php
 msgid "Status"
 msgstr "Статус"
 
@@ -326,7 +522,7 @@ msgstr "Апаратного забезпечення не знайдено"
 msgid "Running Process History"
 msgstr "Історія запущених процесів"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Last Seen"
 msgstr "Востаннє виявлено"
 
@@ -360,11 +556,11 @@ msgstr ""
 msgid "Show"
 msgstr "Показати більше"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Path"
 msgstr "Шлях"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Parameters"
 msgstr "Параметри"
 
@@ -372,19 +568,19 @@ msgstr "Параметри"
 msgid "Average CPU between the last two performance collections, as a share of all of the Device's processors."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPU %"
 msgstr "ЦП %"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "CPU (Hrs)"
 msgstr "ЦП (год)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Memory (MB)"
 msgstr "Пам'ять (МБ)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Mem %"
 msgstr ""
 
@@ -406,7 +602,7 @@ msgstr ""
 msgid "Restarts and stops of this process in the last 7 days."
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Type"
 msgstr "Тип"
 
@@ -414,7 +610,7 @@ msgstr "Тип"
 msgid "On Linux: Runnable is sleeping, Not Runnable is waiting on disk (D) or stopped (T), Invalid is a zombie (Z) or an idle kernel thread (I). Zombies count as kernel threads, which a chosen Status shows."
 msgstr ""
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "Processes"
 msgstr "Процеси"
 
@@ -460,15 +656,15 @@ msgstr ""
 msgid "Hardware Inventory"
 msgstr "Інвентаризація апаратного забезпечення"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Description"
 msgstr "Опис апаратного забезпечення"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Hardware Type"
 msgstr "Тип обладнання"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Errors"
 msgstr "Помилки"
 
@@ -514,47 +710,29 @@ msgstr "Натисніть, щоб відфільтрувати за цим ст
 msgid "Storage Inventory"
 msgstr "Інвентаризація сховищ"
 
-#: hmib.php
-#, fuzzy
-#| msgid "Process"
-msgid "Access"
-msgstr "Процес"
-
-#: hmib.php
-msgid "Read-only"
-msgstr ""
-
-#: hmib.php
-msgid "Read-write"
-msgstr ""
-
-#: hmib.php includes/summary.php
-msgid "Volumes"
-msgstr "Томи"
-
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Description"
 msgstr "Опис сховища"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Storage Type"
 msgstr "Тип сховища"
 
-#: hmib.php
+#: hmib.php includes/search.php
 #, fuzzy
 #| msgid "System Name"
 msgid "Filesystem"
 msgstr "Системне ім'я"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Percent Used"
 msgstr "Використано у відсотках"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Used (MB)"
 msgstr "Використано (МБ)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Total (MB)"
 msgstr "Усього (МБ)"
 
@@ -562,9 +740,17 @@ msgstr "Усього (МБ)"
 msgid "Alloc (KB)"
 msgstr "Виділено (КБ)"
 
+#: hmib.php includes/summary.php
+msgid "Volumes"
+msgstr "Томи"
+
 #: hmib.php
 #, php-format
 msgid "Read-only since %s"
+msgstr ""
+
+#: hmib.php includes/search.php
+msgid "Read-only"
 msgstr ""
 
 #: hmib.php
@@ -574,18 +760,6 @@ msgstr "Пристроїв зберігання даних не знайдено
 #: hmib.php
 msgid "Device Filter"
 msgstr "Фільтр пристроїв"
-
-#: hmib.php includes/summary.php
-msgid "Recovering"
-msgstr "Відновлення"
-
-#: hmib.php includes/summary.php
-msgid "Up"
-msgstr "Онлайн"
-
-#: hmib.php includes/summary.php setup.php
-msgid "Disabled"
-msgstr "Вимкнен"
 
 #: hmib.php setup.php
 msgid "Actions"
@@ -605,7 +779,7 @@ msgstr ""
 msgid "Uptime(d:h:m)"
 msgstr "Час роботи (д:г:хв)"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Users"
 msgstr "Користувачі"
 
@@ -615,7 +789,7 @@ msgstr "Користувачі"
 msgid "CPU %%"
 msgstr "ЦП %%%"
 
-#: hmib.php includes/summary.php
+#: hmib.php includes/search.php includes/summary.php
 msgid "CPUs"
 msgstr "Процесори"
 
@@ -686,25 +860,13 @@ msgstr "Системна інформація для цього пристрою
 msgid "Software Inventory"
 msgstr "Інвентаризація програмного забезпечення"
 
-#: hmib.php
-#, fuzzy
-#| msgid "System Time"
-msgid "Any Time"
-msgstr "Системний час"
-
-#: hmib.php
-#, fuzzy
-#| msgid "Last Seen"
-msgid "Changed"
-msgstr "Востаннє виявлено"
+#: hmib.php includes/events.php includes/search.php
+msgid "Installed"
+msgstr "Встановлена"
 
 #: hmib.php
 msgid "Applications"
 msgstr "Програми"
-
-#: hmib.php includes/events.php
-msgid "Installed"
-msgstr "Встановлена"
 
 #: hmib.php
 msgid "No Software Packages Found"
@@ -714,7 +876,7 @@ msgstr "Пакетів програмного забезпечення не зн
 msgid "Fleet Dashboard"
 msgstr "Панель керування парком пристроїв"
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "Summary"
 msgstr "Резюме"
 
@@ -775,6 +937,18 @@ msgstr "Зведена статистика за типами пристроїв
 #: hmib.php hmib_types.php
 msgid "Version"
 msgstr "Версія"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Up"
+msgstr "Онлайн"
+
+#: hmib.php includes/search.php includes/summary.php
+msgid "Recovering"
+msgstr "Відновлення"
+
+#: hmib.php includes/search.php includes/summary.php setup.php
+msgid "Disabled"
+msgstr "Вимкнен"
 
 #: hmib.php includes/summary.php
 msgid "Logins"
@@ -1039,7 +1213,7 @@ msgstr "Користувачі в системі"
 #: hmib.php
 #, fuzzy, php-format
 #| msgid "%s MB"
-msgid "%s of %s (%s%%)"
+msgid "%s of %s (%s)"
 msgstr "%s МБ"
 
 #: hmib.php
@@ -1113,10 +1287,6 @@ msgstr "Апаратних пристроїв не виявлено."
 msgid "Installed Packages"
 msgstr "Установлені пакунки"
 
-#: hmib.php hmib_types.php hmib_watch.php
-msgid "Name"
-msgstr "Ім'я"
-
 #: hmib.php
 msgid "No installed software inventory collected."
 msgstr "Дані про встановлене програмне забезпечення не зібрано."
@@ -1153,10 +1323,6 @@ msgid "Last Run"
 msgstr "Востаннє виявлено"
 
 #: hmib.php
-msgid "Rows"
-msgstr ""
-
-#: hmib.php
 #, fuzzy
 #| msgid "Last Seen"
 msgid "Last Success"
@@ -1190,7 +1356,7 @@ msgstr "Видалити зі сторінки"
 msgid "Drag to reorder card"
 msgstr "Перетягніть для зміни порядку картки"
 
-#: hmib.php
+#: hmib.php includes/saved_searches.php
 msgid "Invalid request. Please try again."
 msgstr "Неприпустимий запит. Спробуйте ще раз."
 
@@ -1313,7 +1479,7 @@ msgstr "Всі типи"
 msgid "Selected"
 msgstr ""
 
-#: hmib.php
+#: hmib.php includes/search.php
 msgid "No Site"
 msgstr ""
 
@@ -1327,28 +1493,12 @@ msgid "Site %s (deleted)"
 msgstr ""
 
 #: hmib.php
-#, fuzzy
-#| msgid "All Types"
-msgid "Site"
-msgstr "Всі типи"
-
-#: hmib.php
-#, fuzzy, php-format
-#| msgid "No device selected."
-msgid "%d Selected"
-msgstr "Пристрій не вибрано."
-
-#: hmib.php
 msgid "Scope"
 msgstr "Область дії"
 
 #: hmib.php
 msgid "All Types"
 msgstr "Всі типи"
-
-#: hmib_types.php hmib_watch.php
-msgid "Delete"
-msgstr "Видалити"
 
 #: hmib_types.php
 msgid "Duplicate"
@@ -1381,10 +1531,6 @@ msgstr "Частота процесора"
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
 msgstr "Натисніть 'Продовжити', щоб видалити наведені нижче типи хостів"
-
-#: hmib_types.php hmib_watch.php
-msgid "Cancel"
-msgstr "Скасувати"
 
 #: hmib_types.php hmib_watch.php
 msgid "Continue"
@@ -1565,6 +1711,10 @@ msgstr "Відповідність опису системи SNMP"
 msgid "No Host Types Found"
 msgstr "Типів хостів не знайдено"
 
+#: hmib_types.php hmib_watch.php includes/search.php
+msgid "OS Type"
+msgstr "Тип ОС"
+
 #: hmib_types.php
 msgid "Rescan"
 msgstr "Повторне сканування"
@@ -1635,7 +1785,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Growth over %d%% in %s"
+msgid "Growth over %s in %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1650,12 +1800,12 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Up %d%% in %s"
+msgid "Up %s in %s"
 msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "%d%% above baseline for %s"
+msgid "%s above baseline for %s"
 msgstr ""
 
 #: hmib_watch.php
@@ -1779,7 +1929,7 @@ msgstr ""
 
 #: hmib_watch.php
 #, php-format
-msgid "Learning, %d%% done"
+msgid "Learning, %s done"
 msgstr ""
 
 #: hmib_watch.php
@@ -2172,11 +2322,11 @@ msgstr ""
 msgid "Deleted OS Type"
 msgstr "Видалити тип(и) вузлів"
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "No"
 msgstr ""
 
-#: hmib_watch.php
+#: hmib_watch.php includes/search.php
 msgid "Yes"
 msgstr ""
 
@@ -2188,6 +2338,106 @@ msgstr "Пристроїв не знайдено"
 
 #: hmib_watch.php
 msgid "Rules"
+msgstr ""
+
+#: hmib_watch.php
+msgid "All"
+msgstr "Всі"
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Minutes"
+msgid "%d minutes"
+msgstr "%d хвилин"
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d hour"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Hours"
+msgid "%d hours"
+msgstr "%d Годин"
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d days"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d weeks"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d months"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, php-format
+msgid "%d year"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy, php-format
+#| msgid "%d Years"
+msgid "%d years"
+msgstr "%d років"
+
+#: includes/QueryBuilder.php
+msgid "Day Shift"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "This Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+#, fuzzy
+#| msgid "%d Year"
+msgid "This Year"
+msgstr "%d Рік"
+
+#: includes/QueryBuilder.php
+msgid "Previous Day"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Week"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Month"
+msgstr ""
+
+#: includes/QueryBuilder.php
+msgid "Previous Year"
 msgstr ""
 
 #: includes/alarms.php
@@ -2260,19 +2510,21 @@ msgid "collector no longer checked"
 msgstr ""
 
 #: includes/alarms.php
-#, php-format
-msgid "warning %.1f%%"
-msgstr ""
+#, fuzzy, php-format
+#| msgid "Warning"
+msgid "warning %s"
+msgstr "Застереження"
 
 #: includes/alarms.php
 #, php-format
-msgid "critical %.1f%%"
+msgid "critical %s"
 msgstr ""
 
 #: includes/alarms.php
-#, php-format
-msgid "%s at %.1f%% on %s (%s)"
-msgstr ""
+#, fuzzy, php-format
+#| msgid "%s MB"
+msgid "%s at %s on %s (%s)"
+msgstr "%s МБ"
 
 #: includes/alarms.php
 msgid "no longer reported or monitored"
@@ -2309,17 +2561,17 @@ msgstr ""
 
 #: includes/baseline.php includes/watch.php
 #, php-format
-msgid "memory of %s changed by %s%% in %s, from %s MB to %s MB"
+msgid "memory of %s changed by %s in %s, from %s MB to %s MB"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% below its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s below its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
 #, php-format
-msgid "Now %s%% above its baseline of %s MB (usually %s to %s MB)"
+msgid "Now %s above its baseline of %s MB (usually %s to %s MB)"
 msgstr ""
 
 #: includes/baseline.php
@@ -2371,7 +2623,7 @@ msgstr ""
 msgid "Removed"
 msgstr ""
 
-#: includes/events.php
+#: includes/events.php includes/search.php
 #, fuzzy
 #| msgid "Last Seen"
 msgid "Change"
@@ -2482,6 +2734,76 @@ msgstr ""
 
 #: includes/intropage.php
 msgid "You do not have permission to view the Host MIB Fleet Dashboard."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Enter a name of 1 to 128 characters."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "This search is not valid, so it is not saved."
+msgstr ""
+
+#: includes/saved_searches.php
+msgid "Only a Host MIB administrator may save a search for everyone."
+msgstr ""
+
+#: includes/saved_searches.php
+#, fuzzy
+#| msgid "Invalid request. Please try again."
+msgid "The search could not be saved. Please try again."
+msgstr "Неприпустимий запит. Спробуйте ще раз."
+
+#: includes/saved_searches.php
+msgid "You may not delete this search, or it is already deleted."
+msgstr ""
+
+#: includes/search.php
+#, fuzzy
+#| msgid "All Types"
+msgid "Site"
+msgstr "Всі типи"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Process"
+msgid "Access"
+msgstr "Процес"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "First Seen"
+msgstr "Востаннє виявлено"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Changed"
+msgstr "Востаннє виявлено"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Last Seen"
+msgid "Last Changed"
+msgstr "Востаннє виявлено"
+
+#: includes/search.php
+#, fuzzy
+#| msgid "Device"
+msgid "Device ID"
+msgstr "Пристрій"
+
+#: includes/search.php
+msgid "Template"
+msgstr "Шаблон"
+
+#: includes/search.php
+msgid "Read-write"
+msgstr ""
+
+#: includes/search.php
+msgid "This search is not valid, so nothing is listed. Correct it, or press Clear."
 msgstr ""
 
 #: includes/summary.php
@@ -3159,6 +3481,24 @@ msgstr "(Редагувати)"
 msgid "Host MIB Watch Lists"
 msgstr "Графіки Host MIB"
 
+#, fuzzy, php-format
+#~| msgid "%d Days"
+#~ msgid "Last %d Days"
+#~ msgstr "%d днів"
+
+#~ msgid "Entries"
+#~ msgstr "Записи"
+
+#, fuzzy
+#~| msgid "System Time"
+#~ msgid "Any Time"
+#~ msgstr "Системний час"
+
+#, fuzzy, php-format
+#~| msgid "No device selected."
+#~ msgid "%d Selected"
+#~ msgstr "Пристрій не вибрано."
+
 #~ msgid "Total CPU [h]:"
 #~ msgstr "Загальний час CPU [год]:"
 
@@ -3178,9 +3518,6 @@ msgstr "Графіки Host MIB"
 #~| msgid "Max Memory"
 #~ msgid "Sustained Memory"
 #~ msgstr "Макс. пам'ять"
-
-#~ msgid "Management"
-#~ msgstr "Управління"
 
 #~ msgid "Choose an action:"
 #~ msgstr "Виберіть дію:"
