@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-29 22:35+0000\n"
+"POT-Creation-Date: 2026-12-29 23:16+0000\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Croatian <developers@cacti.net>\n"
@@ -1662,7 +1662,15 @@ msgid "A process name cannot contain \"/\": only the part before the first \"/\"
 msgstr ""
 
 #: hmib_watch.php
+msgid "A Minimum Uptime needs the name of a process: this wildcard matches every process."
+msgstr ""
+
+#: hmib_watch.php
 msgid "Turn on at least one memory check, or turn off Watch Memory."
+msgstr ""
+
+#: hmib_watch.php includes/watch.php
+msgid "rule changed"
 msgstr ""
 
 #: hmib_watch.php
@@ -1810,7 +1818,7 @@ msgid "Deleted Device (%d)"
 msgstr "Uređaj %d"
 
 #: hmib_watch.php
-msgid "The process to watch, as the Device reports it (case-sensitive). A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
+msgid "The process to watch, as the Device reports it (case-sensitive). Click to choose one that runs now on the Device or OS type below, or type its name. A wildcard rule may use * and ?. Only the part before any / of a reported name is kept, so / is not allowed."
 msgstr ""
 
 #: hmib_watch.php
@@ -1838,11 +1846,31 @@ msgid "Minimum Running"
 msgstr "U tijeku"
 
 #: hmib_watch.php
-msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000. Use 0 for a rule that only watches memory or only adds graphs."
+msgid "Raise an alarm when fewer matching processes than this run, 1 to 1000. Use 0 for a rule that only watches memory or restarts, or only adds graphs."
 msgstr ""
 
 #: hmib_watch.php
 msgid "The severity of the alarm for too few processes."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Running"
+msgid "Minimum Uptime"
+msgstr "U tijeku"
+
+#: hmib_watch.php
+msgid "Raise an alarm when a matching process restarts or starts, until it has been up this long, such as 15m, up to 24h. Restarts in this time after a Device reboot raise none. Leave blank for no alarm."
+msgstr ""
+
+#: hmib_watch.php
+#, fuzzy
+#| msgid "Never"
+msgid "Restart Severity"
+msgstr "Nikad"
+
+#: hmib_watch.php
+msgid "The severity of the alarm for a restart or a low uptime."
 msgstr ""
 
 #: hmib_watch.php
@@ -2551,6 +2579,12 @@ msgstr "Procesi"
 
 #: includes/summary.php
 #, fuzzy
+#| msgid "Processes"
+msgid "Process Restart"
+msgstr "Procesi"
+
+#: includes/summary.php
+#, fuzzy
 #| msgid "Top Processes by Memory"
 msgid "Process Memory Growth"
 msgstr "Najzahtjevniji procesi po memoriji"
@@ -2609,6 +2643,21 @@ msgid "%s: %d of %d required \"%s\" processes running"
 msgstr ""
 
 #: includes/watch.php
+#, php-format
+msgid "%s: \"%s\" restarted after running for %s"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: \"%s\" started less than %s ago"
+msgstr ""
+
+#: includes/watch.php
+#, php-format
+msgid "%s: \"%s\" has been running for at least %s"
+msgstr ""
+
+#: includes/watch.php
 msgid "Alerts are sent to Alarm Manager. Its alarm rules choose who is notified."
 msgstr ""
 
@@ -2654,10 +2703,6 @@ msgstr ""
 #: includes/watch.php
 #, php-format
 msgid "memory of %s was over %d MB %d times in %s, now %s MB"
-msgstr ""
-
-#: includes/watch.php
-msgid "rule changed"
 msgstr ""
 
 #: includes/watch.php
