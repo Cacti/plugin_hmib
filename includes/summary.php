@@ -283,11 +283,13 @@ function hmib_summary_stats(int $ostype, array $sites = []): array {
 		$params = $ostype >= 0 ? [$ostype] : [];
 		$where .= hmib_summary_site_sql($sites, 'hrs.host_id', $params, $where != '' ? ' AND ' : ' WHERE ');
 
-		// hrSystemUptime (uptime) and the polled sysUpTime (sysUptime) are frequently
-		// unreported (0) by agents, which left the uptime distribution all zeros. The
-		// Cacti core host table maintains snmp_sysUpTimeInstance (hundredths of a
-		// second) on every poll independent of any time range, so source the uptime
-		// distribution from there directly.
+		// The uptime of the host is hrSystemUptime (uptime), as on the Devices tab.
+		// The SNMP agent's sysUpTime restarts with the agent, not the host, so it
+		// only stands in where the host does not report hrSystemUptime: the polled
+		// sysUpTime (sysUptime), then core's snmp_sysUpTimeInstance, which Cacti
+		// keeps on every poll. All three are hundredths of a second.
+		$uptime = 'CASE WHEN hrs.uptime > 0 THEN hrs.uptime WHEN hrs.sysUptime > 0 THEN hrs.sysUptime ELSE h.snmp_sysUpTimeInstance END';
+
 		$row = db_fetch_row_prepared("SELECT
 			COUNT(*) AS devices,
 			SUM(host_status = 3) AS up,
@@ -310,9 +312,9 @@ function hmib_summary_stats(int $ostype, array $sites = []): array {
 			MIN(CASE WHEN host_status >= 2 THEN processes END) AS minProc,
 			AVG(CASE WHEN host_status >= 2 THEN processes END) AS avgProc,
 			MAX(CASE WHEN host_status >= 2 THEN processes END) AS maxProc,
-			MIN(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS minUptime,
-			AVG(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS avgUptime,
-			MAX(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS maxUptime
+			MIN(CASE WHEN host_status >= 2 THEN $uptime END) AS minUptime,
+			AVG(CASE WHEN host_status >= 2 THEN $uptime END) AS avgUptime,
+			MAX(CASE WHEN host_status >= 2 THEN $uptime END) AS maxUptime
 			FROM plugin_hmib_hrSystem AS hrs
 			INNER JOIN host AS h
 			ON h.id = hrs.host_id

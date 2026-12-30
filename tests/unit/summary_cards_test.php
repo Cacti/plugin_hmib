@@ -131,6 +131,24 @@ it('scopes the aggregates to the selected sites', function () {
 	expect($seen[2][1])->toBe(array(5));
 });
 
+it('takes the uptime distribution from hrSystemUptime, and the agent\'s uptime only where the host reports none', function () {
+	$sql = '';
+
+	hmib_test_mock_db('db_fetch_row_prepared', 'FROM plugin_hmib_hrSystem AS hrs', function ($query) use (&$sql) {
+		$sql = $query;
+
+		return hmib_summary_test_stats();
+	});
+
+	hmib_summary_stats(213);
+
+	$uptime = 'CASE WHEN hrs.uptime > 0 THEN hrs.uptime WHEN hrs.sysUptime > 0 THEN hrs.sysUptime ELSE h.snmp_sysUpTimeInstance END';
+
+	foreach (array('MIN' => 'minUptime', 'AVG' => 'avgUptime', 'MAX' => 'maxUptime') as $function => $alias) {
+		expect($sql)->toContain("$function(CASE WHEN host_status >= 2 THEN $uptime END) AS $alias");
+	}
+});
+
 it('renders every Fleet card body from the aggregates', function () {
 	hmib_summary_test_mock(
 		hmib_summary_test_stats(array('minSwap' => '1', 'avgSwap' => '95', 'maxSwap' => '99', 'down' => '1')),

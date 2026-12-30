@@ -80,3 +80,40 @@
 	border-color: rgba(21, 101, 192, 0.5);
 	color: #0d47a1;
 }
+
+/*
+ * Paper-plane's Device status badges (.deviceStatus.device*) set dark text with
+ * !important for its light tables. The Device Dashboard cards and their dialog
+ * are dark, where that text was hard to read, so give the badges there light
+ * text of the same hues. The tinted background and border stay the theme's.
+ */
+
+.ccCard .deviceStatus.deviceUp,
+#hmib_dashboard_dialog .deviceStatus.deviceUp {
+	color: #81c784 !important;
+}
+
+.ccCard .deviceStatus.deviceDown,
+#hmib_dashboard_dialog .deviceStatus.deviceDown {
+	color: #ef9a9a !important;
+}
+
+.ccCard .deviceStatus.deviceRecovering,
+#hmib_dashboard_dialog .deviceStatus.deviceRecovering {
+	color: #ffb74d !important;
+}
+
+.ccCard .deviceStatus.deviceError,
+#hmib_dashboard_dialog .deviceStatus.deviceError {
+	color: #ce93d8 !important;
+}
+
+.ccCard .deviceStatus.deviceUnknown,
+#hmib_dashboard_dialog .deviceStatus.deviceUnknown {
+	color: #90caf9 !important;
+}
+
+.ccCard .deviceStatus.deviceDisabled,
+#hmib_dashboard_dialog .deviceStatus.deviceDisabled {
+	color: #bdbdbd !important;
+}

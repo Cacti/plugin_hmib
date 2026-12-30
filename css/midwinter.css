@@ -81,3 +81,18 @@
 	border-color: #2130c0;
 	color: #ffffff;
 }
+
+/*
+ * Midwinter colours every Font Awesome glyph with --text-color-highlight
+ * (css/media/core.css), a near-white that its light colour mode keeps. On the
+ * light grey card headers and the white toolbar that left the card tools, the
+ * drag handle and the Poll Now icon almost invisible. In light mode they take
+ * the colour of their button instead, as on every other theme. The dark mode
+ * keeps the theme's own colour, which reads well on its dark cards.
+ */
+
+html[data-theme-color='light'] .ccTool .fas,
+html[data-theme-color='light'] .ccDrag .fas,
+html[data-theme-color='light'] .hmibPollNow .fas {
+	color: inherit;
+}

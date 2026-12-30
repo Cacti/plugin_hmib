@@ -2847,8 +2847,8 @@ function hmib_summary(): void {
 
 			form_selectable_cell(__('%s Hrs', number_format_i18n($row['avgCpu'] / 360000, 2), 'hmib'), $id, '', 'right');
 			form_selectable_cell(__('%s Hrs', number_format_i18n($row['maxCpu'] / 360000, 2), 'hmib'), $id, '', 'right');
-			form_selectable_cell(__('%s MB', number_format_i18n($row['avgMemory'] / 1000,2), 'hmib'), $id, '', 'right');
-			form_selectable_cell(__('%s MB', number_format_i18n($row['maxMemory'] / 1000,2), 'hmib'), $id, '', 'right');
+			form_selectable_cell(hmib_format_kbytes_as_mb($row['avgMemory']), $id, '', 'right');
+			form_selectable_cell(hmib_format_kbytes_as_mb($row['maxMemory']), $id, '', 'right');
 
 			$id++;
 
@@ -2891,6 +2891,20 @@ function hmib_get_device_status_url(int $count, int $host_type, int $status): st
 	} else {
 		return $count;
 	}
+}
+
+/**
+ * Formats a memory size in KBytes (hrSWRunPerfMem units) as MB for a column
+ * headed in MB: divided by 1024, with two decimals and no K/M/G prefix of
+ * its own, so 1,116 KB reads "1.09 MB" and not "1.09 K MB".
+ *
+ * @param mixed $kbytes The size in KBytes, as the database returns it.
+ *
+ * @return string The size in MB, such as "1.09 MB".
+ */
+function hmib_format_kbytes_as_mb($kbytes): string {
+	// A base unit of -1 stops number_format_i18n() from scaling the value and adding a prefix.
+	return __('%s MB', number_format_i18n((float) $kbytes / 1024, 2, -1), 'hmib');
 }
 
 /**
