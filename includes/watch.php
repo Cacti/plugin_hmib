@@ -847,7 +847,7 @@ function hmib_watch_memory_judge(array $rule, int $host_id, array $seen, ?array 
 
 			$verdicts['memory_growth'] = [
 				'met'       => $growth['percent'] > $rule['growth_percent'] * $share && $growth['to'] - $growth['from'] >= $rule['growth_min_mb'] * 1024 * $share,
-				'summary'   => __('memory of %s changed by %s%% in %s, from %s MB to %s MB', $subject, hmib_watch_memory_number($growth['percent']), hmib_duration_text((int) $rule['growth_period']), hmib_watch_memory_number($growth['from'] / 1024), hmib_watch_memory_number($growth['to'] / 1024), 'hmib'),
+				'summary'   => __('memory of %s changed by %s in %s, from %s MB to %s MB', $subject, hmib_watch_memory_number($growth['percent']) . '%', hmib_duration_text((int) $rule['growth_period']), hmib_watch_memory_number($growth['from'] / 1024), hmib_watch_memory_number($growth['to'] / 1024), 'hmib'),
 				'details'   => $details,
 				'metric'    => 'process_memory_growth_percent',
 				'value'     => round($growth['percent'], 1),

@@ -1135,9 +1135,9 @@ function hmib_get_host_types(string &$sql_where, int $rows, bool $apply_limits =
 
 	// a shift-click sort is kept by core per page as column => direction, in click order
 	if (function_exists('get_order_string_page') && is_array($_SESSION['sort_data'][get_order_string_page(false)] ?? null)) {
-		foreach ($_SESSION['sort_data'][get_order_string_page(false)] as $sort_column => $sort_direction) {
-			if (in_array($sort_column, $columns, true)) {
-				$sql_order[] = '`' . $sort_column . '` ' . (strtoupper((string) $sort_direction) === 'DESC' ? 'DESC' : 'ASC');
+		foreach ($_SESSION['sort_data'][get_order_string_page(false)] as $column => $sort_direction) {
+			if (in_array($column, $columns, true)) {
+				$sql_order[] = '`' . $column . '` ' . (strtoupper((string) $sort_direction) === 'DESC' ? 'DESC' : 'ASC');
 			}
 		}
 	}

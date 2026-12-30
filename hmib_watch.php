@@ -235,13 +235,13 @@ function hmib_watch_severity_field(string $field, string $name, string $descript
  */
 function hmib_watch_memory_text(array $rule): string {
 	$texts = [
-		'memory_growth'    => __('Growth over %d%% in %s', $rule['growth_percent'], hmib_duration_text((int) $rule['growth_period']), 'hmib'),
+		'memory_growth'    => __('Growth over %s in %s', $rule['growth_percent'] . '%', hmib_duration_text((int) $rule['growth_period']), 'hmib'),
 		'memory_sustained' => __('Over %d MB for %s', $rule['sustained_mb'], hmib_duration_text((int) $rule['sustained_time']), 'hmib'),
 		'memory_repeated'  => __('Over %d MB %d times in %s', $rule['repeated_mb'], $rule['repeated_count'], hmib_duration_text((int) $rule['repeated_window']), 'hmib'),
 	];
 
-	$texts['memory_rapid']    = __('Up %d%% in %s', $rule['rapid_percent'], hmib_duration_text((int) $rule['rapid_time']), 'hmib');
-	$texts['memory_baseline'] = __('%d%% above baseline for %s', $rule['baseline_percent'], hmib_duration_text((int) $rule['baseline_time']), 'hmib');
+	$texts['memory_rapid']    = __('Up %s in %s', $rule['rapid_percent'] . '%', hmib_duration_text((int) $rule['rapid_time']), 'hmib');
+	$texts['memory_baseline'] = __('%s above baseline for %s', $rule['baseline_percent'] . '%', hmib_duration_text((int) $rule['baseline_time']), 'hmib');
 
 	return implode('; ', array_intersect_key($texts, array_flip(hmib_watch_memory_kinds($rule))));
 }
@@ -711,7 +711,7 @@ function hmib_watch_baseline_list(array $rule): void {
 
 		form_alternate_row('line' . $id, true);
 		form_selectable_ecell($row['device'], $id);
-		form_selectable_ecell($labels[$status] ?? __('Learning, %d%% done', min(99, floor($row['seconds'] / $rule['baseline_learn'] * 100)), 'hmib'), $id);
+		form_selectable_ecell($labels[$status] ?? __('Learning, %s done', min(99, floor($row['seconds'] / $rule['baseline_learn'] * 100)) . '%', 'hmib'), $id);
 		form_selectable_ecell($known ? __('%s MB', hmib_watch_memory_number($row['kb'] / 1024), 'hmib') : '-', $id);
 		form_selectable_ecell($known ? __('%s to %s MB', hmib_watch_memory_number($row['low'] / 1024), hmib_watch_memory_number($row['high'] / 1024), 'hmib') : '-', $id);
 		form_selectable_ecell($row['last_kb'] > 0 ? __('%s MB', hmib_watch_memory_number($row['last_kb'] / 1024), 'hmib') : '-', $id);

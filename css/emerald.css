@@ -80,3 +80,16 @@
 	border-color: rgba(96, 140, 210, 0.5);
 	color: #8fb6e8;
 }
+
+/* The search takes its colours from jQuery UI's widgets, which this theme leaves
+ * as Dark's. !important wins over the values js/filter-builder.js sets. */
+.hmibSearchPanel,
+.hmibSearchDialog {
+	--search-surface: var(--dp-panel, #0e1c14) !important;
+	--search-card: var(--dp-panel-alt, #12231a) !important;
+	--search-text: var(--dp-text, #b8c9be) !important;
+	--search-muted: #91a698 !important;
+	--search-border: var(--dp-border-strong, #2a4733) !important;
+	--search-accent: var(--dp-accent, #6fe05f) !important;
+	--search-tint: var(--dp-elevated, #172b20) !important;
+}

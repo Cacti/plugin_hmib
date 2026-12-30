@@ -1053,11 +1053,11 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 		$text = [];
 
 		if (isset($on['warning'])) {
-			$text[] = __('warning %.1f%%', $on['warning'], 'hmib');
+			$text[] = __('warning %s', sprintf('%.1f%%', $on['warning']), 'hmib');
 		}
 
 		if (isset($on['critical'])) {
-			$text[] = __('critical %.1f%%', $on['critical'], 'hmib');
+			$text[] = __('critical %s', sprintf('%.1f%%', $on['critical']), 'hmib');
 		}
 
 		$seen = [];
@@ -1076,7 +1076,7 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 
 			// One CPU mean per collection flaps: CPU raises on the second in a row.
 			hmib_alarm_apply($host, $metric, $subject, $want, [
-				'summary'   => __('%s at %.1f%% on %s (%s)', $label, $percent, $host['description'], implode(', ', $text), 'hmib'),
+				'summary'   => __('%s at %s on %s (%s)', $label, sprintf('%.1f%%', $percent), $host['description'], implode(', ', $text), 'hmib'),
 				'metric'    => $metric . '_percent',
 				'value'     => round($percent, 2),
 				// the level crossed, or for a recovery the lowest one that is on

@@ -911,14 +911,12 @@ function hmib_summary_card_body(string $key, int $ostype, array $sites = [], ?in
 }
 
 /**
- * The translated name of an alarm kind.
+ * The names of the alarm kinds.
  *
- * @param string $kind One of HMIB_ALARM_KINDS.
- *
- * @return string The name, or the kind itself when unknown.
+ * @return array<string, string> The translated names by kind.
  */
-function hmib_alarm_kind_label(string $kind): string {
-	$labels = [
+function hmib_alarm_kinds(): array {
+	return [
 		'process_missing'   => __('Process Missing', 'hmib'),
 		'process_restart'   => __('Process Restart', 'hmib'),
 		'memory_growth'     => __('Process Memory Growth', 'hmib'),
@@ -933,8 +931,17 @@ function hmib_alarm_kind_label(string $kind): string {
 		'storage'           => __('Storage', 'hmib'),
 		'filesystem_read_only' => __('Read-only Filesystem', 'hmib'),
 	];
+}
 
-	return $labels[$kind] ?? $kind;
+/**
+ * The translated name of an alarm kind.
+ *
+ * @param string $kind One of HMIB_ALARM_KINDS.
+ *
+ * @return string The name, or the kind itself when unknown.
+ */
+function hmib_alarm_kind_label(string $kind): string {
+	return hmib_alarm_kinds()[$kind] ?? $kind;
 }
 
 /**
@@ -958,6 +965,21 @@ function hmib_alarm_state(string $severity): string {
 }
 
 /**
+ * The names of the alarm severities, most severe first.
+ *
+ * @return array<string, string> The translated names by severity.
+ */
+function hmib_alarm_severities(): array {
+	return [
+		'critical' => __('Critical', 'hmib'),
+		'major'    => __('Major', 'hmib'),
+		'minor'    => __('Minor', 'hmib'),
+		'warning'  => __('Warning', 'hmib'),
+		'info'     => __('Info', 'hmib'),
+	];
+}
+
+/**
  * The pill HTML of an alarm severity.
  *
  * @param string $severity One of HMIB_ALARM_SEVERITIES.
@@ -965,13 +987,7 @@ function hmib_alarm_state(string $severity): string {
  * @return string
  */
 function hmib_alarm_severity_pill(string $severity): string {
-	$labels = [
-		'critical' => __('Critical', 'hmib'),
-		'major'    => __('Major', 'hmib'),
-		'minor'    => __('Minor', 'hmib'),
-		'warning'  => __('Warning', 'hmib'),
-		'info'     => __('Info', 'hmib'),
-	];
+	$labels  = hmib_alarm_severities();
 	$classes = ['down' => 'ccPill--down', 'recovering' => 'ccPill--warn', '' => 'ccPill--none'];
 
 	return '<span class="ccPill ' . $classes[hmib_alarm_state($severity)] . '">' . html_escape($labels[$severity] ?? $severity) . '</span>';

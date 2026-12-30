@@ -306,7 +306,7 @@ function hmib_baseline_rapid_verdict(array $rule, int $host_id, array $seen, ?ar
 		return $verdict;
 	}
 
-	$verdict['summary'] = __('memory of %s changed by %s%% in %s, from %s MB to %s MB', $seen['subject'], hmib_watch_memory_number($climb['percent']), hmib_duration_text((int) $rule['rapid_time']), hmib_watch_memory_number($climb['from'] / 1024), hmib_watch_memory_number($climb['to'] / 1024), 'hmib');
+	$verdict['summary'] = __('memory of %s changed by %s in %s, from %s MB to %s MB', $seen['subject'], hmib_watch_memory_number($climb['percent']) . '%', hmib_duration_text((int) $rule['rapid_time']), hmib_watch_memory_number($climb['from'] / 1024), hmib_watch_memory_number($climb['to'] / 1024), 'hmib');
 
 	if ($normal !== null) {
 		$verdict['summary'] .= '. ' . hmib_baseline_text($normal, $kb);
@@ -329,14 +329,14 @@ function hmib_baseline_rapid_verdict(array $rule, int $host_id, array $seen, ?ar
  */
 function hmib_baseline_text(array $row, int $kb): string {
 	$percent = ($kb - $row['kb']) / max(1, $row['kb']) * 100;
-	$change  = hmib_watch_memory_number(abs($percent));
+	$change  = hmib_watch_memory_number(abs($percent)) . '%';
 	$normal  = hmib_watch_memory_number($row['kb'] / 1024);
 	$low     = hmib_watch_memory_number($row['low'] / 1024);
 	$high    = hmib_watch_memory_number($row['high'] / 1024);
 
 	return $percent < 0
-		? __('Now %s%% below its baseline of %s MB (usually %s to %s MB)', $change, $normal, $low, $high, 'hmib')
-		: __('Now %s%% above its baseline of %s MB (usually %s to %s MB)', $change, $normal, $low, $high, 'hmib');
+		? __('Now %s below its baseline of %s MB (usually %s to %s MB)', $change, $normal, $low, $high, 'hmib')
+		: __('Now %s above its baseline of %s MB (usually %s to %s MB)', $change, $normal, $low, $high, 'hmib');
 }
 
 /**

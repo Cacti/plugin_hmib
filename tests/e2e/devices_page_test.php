@@ -443,85 +443,27 @@ it('links a row to the Device only for a user who may edit Devices', function (s
 	expect(hmib_e2e_page($action, '', 'viewer')['body'])->not->toContain($link);
 })->with(array('devices', 'running', 'history', 'hardware', 'storage', 'software'));
 
-it('offers in the Device filter only the devices of the chosen OS type', function (string $action) {
-	hmib_fx_type(2, '.1.3.7', 'Windows', 'Windows', '10');
-	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET host_type = 2 WHERE host_id = 9002');
-
-	$template = hmib_fx_template_row('host_template', str_repeat('e', 32), 'Server <b>');
+it('offers the OS types and templates of the Devices, and what a link chose as conditions', function (string $action, array $text) {
+	$template = hmib_fx_template_row('host_template', str_repeat('e', 32), "Server's <b>");
 
 	hmib_test_sql('UPDATE host SET host_template_id = ? WHERE id = 9001', array($template));
 
-	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&clear=true');
-
-	$all  = hmib_e2e_page($action);
-	$page = hmib_e2e_page($action, '&ostype=1');
-
-	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&clear=true');
+	$page   = hmib_e2e_page($action, 'no%26match&ostype=1&device=9001&template=' . $template . '&rows=20');
+	$search = hmib_e2e_search($page);
 
 	hmib_e2e_assert_clean($page);
-
-	foreach (array('all' => $all, 'linux' => $page) as $name => $response) {
-		preg_match_all("/<option value='([^']*)'[^>]*>([^<]*)<\\/option>/", preg_replace('/^.*?<select id=.device.>(.*?)<\\/select>.*$/s', '$1', $response['body']), $options);
-
-		$devices[$name] = array_combine($options[1], $options[2]);
-	}
-
-	expect($devices['all'])->toBe(array('-1' => 'All', '9001' => 'alpha', '9002' => 'beta'));
-	expect($devices['linux'])->toBe(array('-1' => 'All', '9001' => 'alpha'));
-	expect($page['body'])->toContain("<option value='1' selected>Linux [5]</option>");
-	expect($page['body'])->toContain("<option value='" . $template . "' >Server &lt;b&gt;</option>");
-})->with(array('running', 'history', 'hardware', 'storage', 'software'));
-
-it('labels each filter field once and keeps the chosen values', function (string $action, array $chosen) {
-	$type = hmib_test_sql("SELECT id FROM plugin_hmib_types WHERE description != '' ORDER BY id LIMIT 1")->fetchColumn();
-
-	hmib_fx_history(9001, 'alphad', 3600);
-	hmib_fx_history(9001, "<b>it's</b>", 3600);
-	hmib_fx_process(9001, 2, "<b>it's</b>");
-	hmib_fx_software(9001, 1, 'alpha-tools');
-	hmib_fx_hw_device(9001, 1, 'alpha disk');
-	hmib_fx_storage(9001, 1, '/alpha', 1000, 500);
-	hmib_test_sql('UPDATE plugin_hmib_hrSWInstalled SET type = 4');
-	hmib_test_sql('UPDATE plugin_hmib_hrDevices SET type = ?', array($type));
-	hmib_test_sql('UPDATE plugin_hmib_hrStorage SET type = ?', array($type));
-
-	$chosen = str_replace('{type}', (string) $type, $chosen + array('rows' => '20', 'filter' => 'nomatch'));
-
-	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&clear=true');
-
-	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&' . http_build_query($chosen));
-
-	hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib.php?action=' . $action . '&header=false&clear=true');
-
-	hmib_e2e_assert_clean($page);
-
-	$html = new DOMDocument();
-	$html->loadHTML($page['body'], LIBXML_NOERROR);
-
-	$xpath = new DOMXPath($html);
-
-	foreach ($chosen as $id => $value) {
-		$field = $xpath->query("//*[@id='" . $id . "']");
-
-		expect($field)->toHaveCount(1);
-		expect($xpath->query("//label[@for='" . $id . "']"))->toHaveCount(1);
-		expect($id == 'filter' ? $field[0]->getAttribute('value') : $xpath->evaluate('string(option[@selected]/@value)', $field[0]))->toBe($value);
-	}
-
-	expect($xpath->query('//option/b'))->toHaveCount(0);
-
-	if (isset($chosen['process'])) {
-		expect($xpath->query('//*[@id="process"]/option[text()="<b>it\'s</b>" and @value="<b>it\'s</b>"]'))->toHaveCount(1);
-	}
-
-	expect($xpath->query("//button[@id='refresh' or @id='clear']"))->toHaveCount(2);
+	expect($search['fields']['ostype']['choices'])->toBe(array(array('0', 'Unknown'), array('1', 'Linux [5]')));
+	expect($search['fields']['template']['choices'])->toBe(array(array((string) $template, "Server's <b>")));
+	expect(hmib_e2e_conditions($page))->toBe(array(array_map(fn ($field) => array($field, 'contains', 'no&match'), $text), array('device_id', '=', '9001'), array('ostype', '=', '1'), array('template', '=', (string) $template)));
+	expect($page['body'])->toContain("<option value='20' selected>");
+	expect($page['body'])->not->toContain('Server\'s <b>');
 })->with(array(
-	'devices'  => array('devices', array('process' => 'alphad', 'status' => '-2')),
-	'running'  => array('running', array('process' => 'alphad')),
-	'history'  => array('history', array('process' => 'alphad')),
-	'hardware' => array('hardware', array('type' => '{type}', 'status' => '3')),
-	'storage'  => array('storage', array('type' => '{type}')),
-	'software' => array('software', array('type' => '4', 'change_days' => '7')),
+	array('devices', array('device', 'hostname')),
+	array('running', array('device', 'hostname', 'process', 'parameters')),
+	array('history', array('device', 'hostname', 'process')),
+	array('hardware', array('device', 'hostname', 'hardware')),
+	array('storage', array('device', 'hostname', 'volume')),
+	array('software', array('device', 'hostname', 'package')),
 ));
 
 it('sorts the Use History tab by every column of a shift-click multi-column sort', function () {

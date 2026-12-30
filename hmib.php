@@ -32,6 +32,7 @@ include('./include/auth.php');
 require_once(__DIR__ . '/setup.php');
 require_once(__DIR__ . '/includes/permissions.php');
 require_once(__DIR__ . '/includes/summary.php');
+require_once(__DIR__ . '/includes/search.php');
 
 set_default_action('summary_dashboard');
 
@@ -118,6 +119,18 @@ if (get_request_var('action') == 'summary_layout') {
 if (get_request_var('action') == 'summary_refresh') {
 	header('Content-Type: application/json; charset=UTF-8');
 	print hmib_summary_refresh_save();
+	exit;
+}
+
+if (get_request_var('action') == 'search_values') {
+	header('Content-Type: application/json; charset=UTF-8');
+	print json_encode(hmib_search_suggestions((string) get_nfilter_request_var('view'), (string) get_nfilter_request_var('field'), (string) get_nfilter_request_var('term')), JSON_INVALID_UTF8_SUBSTITUTE);
+	exit;
+}
+
+if (in_array(get_request_var('action'), ['search_save', 'search_delete'], true)) {
+	header('Content-Type: application/json; charset=UTF-8');
+	print hmib_searches_ajax((string) get_request_var('action'));
 	exit;
 }
 
@@ -241,152 +254,213 @@ function hmib_filter_search(): void {
  * Prints the label and drop down cells of one filter, with the value of the
  * request variable of the same name selected.
  *
- * @param string      $id      The id of the drop down and its request variable.
- * @param string      $label   The translated label.
- * @param array       $options The translated names by value.
- * @param string|null $first   The name of the first option, -1; All when null.
+ * @param string $id      The id of the drop down and its request variable.
+ * @param string $label   The translated label.
+ * @param array  $options The translated names by value.
  *
  * @return void
  */
-function hmib_filter_select(string $id, string $label, array $options, ?string $first = null): void {
+function hmib_filter_select(string $id, string $label, array $options): void {
 	?>
-	<td>
+	<span class='hmibSearchOption'>
 		<label for='<?php print $id; ?>'><?php print $label; ?></label>
-	</td>
-	<td>
 		<select id='<?php print $id; ?>'>
 			<?php
-	foreach (['-1' => $first ?? __('All', 'hmib')] + $options as $value => $name) {
+	foreach ($options as $value => $name) {
 		print "<option value='" . html_escape((string) $value) . "'" . ((string) get_request_var($id) === (string) $value ? ' selected' : '') . '>' . html_escape((string) $name) . '</option>';
 	}
 	?>
 		</select>
-	</td>
+	</span>
 	<?php
 }
 
 /**
- * Prints the OS Type, Device and Template filter cells the Host MIB tabs
- * share. Each list offers only what has Host MIB data, and the Device list
- * follows the chosen OS type.
+ * Prints the filter box of a Host MIB list: the query builder with the current
+ * search, the list's other options, Entries, Go, Clear and the saved searches.
  *
- * @param bool $device Whether to include the Device filter.
+ * @param string        $view   The list, see hmib_search_fields().
+ * @param string        $action The page action of the list.
+ * @param string        $title  The title of the box.
+ * @param array         $search The compiled search, see hmib_search_where().
+ * @param callable|null $extra  Prints the filter cells of the list's own options.
  *
  * @return void
+ *
+ * @global array $config    Cacti's global configuration, for url_path.
+ * @global array $item_rows Cacti's standard row-count option list.
  */
-function hmib_filter_type_device_template(bool $device = true): void {
-	?>
-	<td>
-		<label for='ostype'><?php print __('OS Type', 'hmib'); ?></label>
-	</td>
-	<td>
-		<select id='ostype'>
-			<option value='-1'<?php if (get_request_var('ostype') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-			<option value='0'<?php if (get_request_var('ostype') == '0') {?> selected<?php }?>><?php print __('Unknown', 'hmib'); ?></option>
-			<?php
-			$ostypes = db_fetch_assoc("SELECT DISTINCT id, CONCAT_WS('', name, ' [', version, ']') AS name
-				FROM plugin_hmib_hrSystemTypes AS hrst
-				INNER JOIN plugin_hmib_hrSystem AS hrs
-				ON hrst.id=hrs.host_type
-				WHERE name!=''" . hmib_host_filter_sql('hrs.host_id') . ' ORDER BY name');
+function hmib_search_form(string $view, string $action, string $title, array $search, ?callable $extra = null): void {
+	global $config, $item_rows;
 
-	if (cacti_sizeof($ostypes)) {
-		foreach ($ostypes as $t) {
-			print "<option value='" . (int) $t['id'] . "' " . (get_request_var('ostype') == $t['id'] ? 'selected' : '') . '>' . html_escape($t['name']) . '</option>';
+	$list   = fn (array $labels): array => array_map(fn ($value, $label): array => [(string) $value, (string) $label], array_keys($labels), $labels);
+	$fields = [];
+
+	foreach (hmib_search_fields($view) as $name => $field) {
+		$fields[$name] = [
+			'label'     => $field['label'],
+			'type'      => $field['type'],
+			'operators' => $field['operators'],
+			'choices'   => $field['type'] == 'choice' ? $list(hmib_search_choices($view, $name)) : [],
+			'suggest'   => in_array($name, ['device', 'hostname', 'device_id', 'process', 'package'], true)
+		];
+	}
+
+	$default = (int) read_user_setting('hmib_default_search_' . $view, 0);
+	$chosen  = '';
+	$saved   = [];
+	$groups  = [__('My Searches', 'hmib') => [], __('Global Searches', 'hmib') => []];
+
+	foreach (hmib_searches($view) as $row) {
+		$global            = $row['is_global'] === 'on';
+		$saved[$row['id']] = ['name' => $row['name'], 'query' => json_decode($row['query'], true) ?? '', 'global' => $global, 'default' => (int) $row['id'] === $default];
+
+		$groups[$global ? __('Global Searches', 'hmib') : __('My Searches', 'hmib')][$row['id']] = $row['name'];
+
+		if ($chosen === '' && $row['query'] === $search['query']) {
+			$chosen = (string) $row['id'];
 		}
 	}
-	?>
-		</select>
-	</td>
-	<?php
 
-	if ($device) {
-		?>
+	$builder = [
+		'action'  => $action,
+		'view'    => $view,
+		'fields'  => $fields,
+		'presets' => array_map($list, \Cacti\Hmib\QueryBuilder::presets()),
+		'query'   => cacti_sizeof($search['rows']) ? ['version' => 1, 'conditions' => $search['rows']] : '',
+		'saved'   => (object) $saved,
+		'admin'   => hmib_searches_admin(),
+		'labels'  => [
+			'operators' => [
+				'contains'     => __('contains', 'hmib'),
+				'NOT contains' => __('does not contain', 'hmib'),
+				'begins'       => __('begins with', 'hmib'),
+				'NOT begins'   => __('does not begin with', 'hmib'),
+				'ends'         => __('ends with', 'hmib'),
+				'NOT ends'     => __('does not end with', 'hmib'),
+				'last'         => __('in the last', 'hmib'),
+				'NOT last'     => __('not in the last', 'hmib'),
+				'during'       => __('in the range', 'hmib'),
+				'NOT during'   => __('not in the range', 'hmib'),
+				'='            => '=',
+				'!='           => '!=',
+				'>'            => '>',
+				'>='           => '>=',
+				'<'            => '<',
+				'<='           => '<='
+			],
+			'and'         => __('AND', 'hmib'),
+			'or'          => __('OR', 'hmib'),
+			'not'         => __('NOT', 'hmib'),
+			'group'       => __('Group', 'hmib'),
+			'add_and'     => __('Add a condition that must match too', 'hmib'),
+			'add_or'      => __('Add an alternative condition', 'hmib'),
+			'add_not'     => __('Add a condition that must not match', 'hmib'),
+			'add_group'   => __('Add a group of conditions', 'hmib'),
+			'connector'   => __('AND / OR', 'hmib'),
+			'match'       => __('Match group', 'hmib'),
+			'exclude'     => __('Exclude group', 'hmib'),
+			'field'       => __('Field', 'hmib'),
+			'operator'    => __('Operator', 'hmib'),
+			'value'       => __('Value', 'hmib'),
+			'placeholder' => __('Enter a value', 'hmib'),
+			'number'      => __('Enter a number that is not negative', 'hmib'),
+			'date'        => __('Enter a date as YYYY-MM-DD HH:MM:SS; the time is optional', 'hmib'),
+			'remove'      => __('Remove condition', 'hmib'),
+			'show'        => __('Edit filters', 'hmib'),
+			'hide'        => __('Collapse filters', 'hmib'),
+			'nothing'     => __('No conditions', 'hmib'),
+			'save'        => __('Save Search', 'hmib'),
+			'save_button' => __('Save', 'hmib'),
+			'name'        => __('Name', 'hmib'),
+			'replaces'    => __('A saved search with the same name is replaced.', 'hmib'),
+			'default'     => __('Start this list with it', 'hmib'),
+			'global'      => __('Global: everyone may use it', 'hmib'),
+			'delete'      => __('Delete Search', 'hmib'),
+			'delete_sure' => __('Delete this saved search?', 'hmib'),
+			'cancel'      => __('Cancel', 'hmib'),
+			'failed'      => __('The request failed. Please try again.', 'hmib'),
+			'too_long'    => __('This search is too long. Remove some of its conditions.', 'hmib')
+		]
+	];
+
+	html_start_box($title, '100%', false, 3, 'center', '');
+
+	?>
+	<tr class='even'>
 		<td>
-			<label for='device'><?php print __('Device', 'hmib'); ?></label>
-		</td>
-		<td>
-			<select id='device'>
-				<option value='-1'<?php if (get_request_var('device') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
+			<form id='hmib_search_form' class='hmibSearchPanel' action='hmib.php' novalidate>
+				<button type='button' id='hmib_search_toggle' class='ui-button ui-corner-all ui-widget' aria-controls='hmib_search_content'><span></span><i class='fa' aria-hidden='true'></i></button>
+				<div class='hmibSearchSaved'>
+					<label for='saved'><?php print __('Saved Searches', 'hmib'); ?></label>
+					<select id='saved'>
+						<option value=''><?php print __('None', 'hmib'); ?></option>
+						<?php
+	foreach (array_filter($groups) as $label => $names) {
+		print "<optgroup label='" . html_escape($label) . "'>";
+
+		foreach ($names as $id => $name) {
+			print "<option value='" . $id . "'" . ((string) $id === $chosen ? ' selected' : '') . '>' . html_escape($name) . '</option>';
+		}
+
+		print '</optgroup>';
+	}
+	?>
+					</select>
+					<details class='hmibSearchMenu'>
+						<summary title='<?php print __esc('Manage saved searches', 'hmib'); ?>'><?php print __('Manage', 'hmib'); ?></summary>
+						<div>
+							<button id='search_save' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Save Search', 'hmib'); ?></button>
+							<button id='search_delete' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Delete', 'hmib'); ?></button>
+						</div>
+					</details>
+				</div>
+				<div id='hmib_search_summary'></div>
+				<div id='hmib_search_content'>
+					<div id='hmib_search' role='group' aria-label='<?php print __esc('Search', 'hmib'); ?>' data-config='<?php print html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE)); ?>'></div>
+					<div class='hmibSearchBar'>
+						<button id='go' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Search', 'hmib'); ?></button>
+						<button id='search_clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
+						<?php hmib_filter_select('rows', __('Rows', 'hmib'), ['-1' => __('Default', 'hmib')] + $item_rows); ?>
+					</div>
+					<details class='hmibSearchHelp'>
+						<summary><?php print __('Search help', 'hmib'); ?></summary>
+						<?php print __('Choose a field, an operator and a value. Use AND for a row that must match too, such as a Process and a Device, and OR for an alternative. AND is done before OR; put conditions in a group to change that. NOT excludes what matches. Dates use YYYY-MM-DD HH:MM:SS.', 'hmib'); ?>
+					</details>
+				</div>
+				<div id='hmib_search_error' role='alert'><?php print html_escape($search['error']); ?></div>
 				<?php
-		if (get_request_var('ostype') > 0) {
-			$hosts = db_fetch_assoc_prepared('SELECT DISTINCT host.id, host.description
-				FROM plugin_hmib_hrSystem AS hrs
-				INNER JOIN host
-				ON hrs.host_id=host.id
-				WHERE hrs.host_type = ?' . hmib_host_filter_sql('hrs.host_id') . '
-				ORDER BY description',
-				[get_request_var('ostype')]);
-		} else {
-			$hosts = db_fetch_assoc('SELECT DISTINCT host.id, host.description
-				FROM plugin_hmib_hrSystem AS hrs
-				INNER JOIN host
-				ON hrs.host_id=host.id' . hmib_host_filter_sql('hrs.host_id', ' WHERE ') . '
-				ORDER BY description');
-		}
-
-		if (cacti_sizeof($hosts)) {
-			foreach ($hosts as $h) {
-				print "<option value='" . (int) $h['id'] . "' " . (get_request_var('device') == $h['id'] ? 'selected' : '') . '>' . html_escape($h['description']) . '</option>';
-			}
-		}
-		?>
-			</select>
+	if ($extra !== null) {
+		print "<div class='hmibSearchBar'>";
+		$extra();
+		print '</div>';
+	}
+	?>
+			</form>
+			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?> src='<?php print $config['url_path']; ?>plugins/hmib/js/filter-builder.js?v=<?php print filemtime(__DIR__ . '/js/filter-builder.js'); ?>'></script>
+			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
+			$(function() {
+				hmibSearch.init();
+			});
+			</script>
 		</td>
-		<?php
-	}
-
-	?>
-	<td>
-		<label for='template'><?php print __('Template', 'hmib'); ?></label>
-	</td>
-	<td>
-		<select id='template'>
-			<option value='-1'<?php if (get_request_var('template') == '-1') {?> selected<?php }?>><?php print __('All', 'hmib'); ?></option>
-			<?php
-	$templates = db_fetch_assoc('SELECT DISTINCT ht.id, ht.name
-		FROM host_template AS ht
-		INNER JOIN host
-		ON ht.id=host.host_template_id
-		INNER JOIN plugin_hmib_hrSystem AS hrs
-		ON host.id=hrs.host_id' . hmib_host_filter_sql('hrs.host_id', ' WHERE ') . '
-		ORDER BY name');
-
-	if (cacti_sizeof($templates)) {
-		foreach ($templates as $t) {
-			print "<option value='" . (int) $t['id'] . "' " . (get_request_var('template') == $t['id'] ? 'selected' : '') . '>' . html_escape($t['name']) . '</option>';
-		}
-	}
-	?>
-		</select>
-	</td>
+	</tr>
 	<?php
+
+	html_end_box();
 }
 
 /**
- * Keeps a requested process name as the agent reported it: names such as
- * (sd-pam) or c++ hold characters that sanitize_search_string() drops or
- * replaces. The name is only bound, compared or escaped, so only control
- * characters go, and it is cut to the 64 characters of hrSWRunName.
+ * Returns the request filters the Host MIB lists share: the rows and page, and
+ * the column to sort on. The search itself is in hmib_search_request().
  *
- * @param string $name The requested name.
- *
- * @return string The name to filter on.
- */
-function hmib_sanitize_process_name(string $name): string {
-	return mb_substr((string) preg_replace('/[\x00-\x1f\x7f]/', '', $name), 0, 64);
-}
-
-/**
- * Returns the request filters the Host MIB list views share: the rows and page,
- * and the Template, Device, OS type and Process filters.
- *
- * @param bool $device Whether the view filters on one Device.
+ * @param string $sort      The column the list is sorted on at first.
+ * @param string $direction ASC or DESC.
  *
  * @return array The filters, as validate_store_request_vars() takes them.
  */
-function hmib_view_filters(bool $device = true): array {
-	$filters = [
+function hmib_view_filters(string $sort, string $direction = 'ASC'): array {
+	return [
 		'rows' => [
 			'filter'  => FILTER_VALIDATE_INT,
 			'pageset' => true,
@@ -396,34 +470,17 @@ function hmib_view_filters(bool $device = true): array {
 			'filter'  => FILTER_VALIDATE_INT,
 			'default' => '1'
 		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'process' => [
+		'sort_column' => [
 			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '-1',
-			'options' => ['options' => 'hmib_sanitize_process_name']
+			'default' => $sort,
+			'options' => ['options' => 'sanitize_search_string']
+		],
+		'sort_direction' => [
+			'filter'  => FILTER_CALLBACK,
+			'default' => $direction,
+			'options' => ['options' => 'sanitize_search_string']
 		]
 	];
-
-	if (!$device) {
-		unset($filters['device']);
-	}
-
-	return $filters;
 }
 
 /**
@@ -437,226 +494,48 @@ function hmib_view_filters(bool $device = true): array {
  *
  * @global array $config    Cacti global configuration array; used to build
  *                          the Device edit links.
- * @global array $item_rows Cacti's standard row-count option list.
  */
 function hmib_events(): void {
-	global $config, $item_rows;
+	global $config;
 
 	// ================= input validation and session storage =================
-	$filters = hmib_view_filters() + [
-		'event' => [
-			'filter'  => FILTER_VALIDATE_REGEXP,
-			'options' => ['options' => ['regexp' => '/^(-1|start|stop|restart|reboot|installed|upgraded|removed)$/']],
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'range' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '7'
-		],
+	validate_store_request_vars(hmib_view_filters('time', 'DESC') + [
 		'view' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
 			'options' => ['options' => ['regexp' => '/^(events|stability|alarms|software)$/']],
 			'pageset' => true,
 			'default' => 'events'
-		],
-		'filter' => [
-			'filter'  => FILTER_DEFAULT,
-			'pageset' => true,
-			'default' => ''
-		],
-		'sort_column' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'time',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_direction' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'DESC',
-			'options' => ['options' => 'sanitize_search_string']
 		]
-	];
-
-	validate_store_request_vars($filters, 'sess_hmib_evt');
-	// ================= input validation =================
+	], 'sess_hmib_evt');
 
 	$view   = in_array(get_request_var('view'), ['stability', 'alarms', 'software'], true) ? get_request_var('view') : 'events';
-	$ranges = [
-		1   => __('Last 24 Hours', 'hmib'),
-		7   => __('Last %d Days', 7, 'hmib'),
-		30  => __('Last %d Days', 30, 'hmib'),
-		90  => __('Last %d Days', 90, 'hmib'),
-		0   => __('All', 'hmib'),
-	];
-	$range  = array_key_exists((int) get_request_var('range'), $ranges) ? (int) get_request_var('range') : 7;
-	$types  = $view == 'software' ? hmib_software_event_types() : hmib_process_event_types();
+	$fields = $view == 'software' ? 'software_events' : $view;
+	$search = hmib_search_where($fields, hmib_search_request($fields, 'evt'));
+	// ================= input validation =================
 
-	html_start_box(['alarms' => __('Alarms', 'hmib'), 'software' => __('Software Changes', 'hmib')][$view] ?? __('Process Events', 'hmib'), '100%', false, 3, 'center', '');
+	$titles = ['alarms' => __('Alarms', 'hmib'), 'software' => __('Software Changes', 'hmib')];
 
-	?>
-	<tr class='even'>
-		<td>
-			<form id='events' method='get' action='hmib.php?action=events'>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_type_device_template(); ?>
-						<?php hmib_filter_buttons(); ?>
-					</tr>
-				</table>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_search(); ?>
-						<td>
-							<label for='view'><?php print __('View', 'hmib'); ?></label>
-						</td>
-						<td>
-							<select id='view'>
-								<option value='events'<?php print $view == 'events' ? ' selected' : ''; ?>><?php print __('Events', 'hmib'); ?></option>
-								<option value='stability'<?php print $view == 'stability' ? ' selected' : ''; ?>><?php print __('Stability', 'hmib'); ?></option>
-								<option value='alarms'<?php print $view == 'alarms' ? ' selected' : ''; ?>><?php print __('Alarms', 'hmib'); ?></option>
-								<option value='software'<?php print $view == 'software' ? ' selected' : ''; ?>><?php print __('Software Changes', 'hmib'); ?></option>
-							</select>
-						</td>
-						<?php if ($view != 'alarms') { ?>
-						<?php
-	if ($view != 'software') {
-		$procs = db_fetch_assoc("SELECT DISTINCT name
-			FROM plugin_hmib_hrSWRun_events
-			WHERE name != ''" . hmib_host_filter_sql('host_id') . '
-			ORDER BY name');
-
-		hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
-	}
-	?>
-						<td>
-							<label for='event'><?php print __('Event', 'hmib'); ?></label>
-						</td>
-						<td>
-							<select id='event'>
-								<option value='-1'<?php print get_request_var('event') == '-1' ? ' selected' : ''; ?>><?php print __('All', 'hmib'); ?></option>
-								<?php
-	foreach ($types as $key => $type) {
-		print "<option value='" . $key . "'" . (get_request_var('event') == $key ? ' selected' : '') . '>' . html_escape($type['label']) . '</option>';
-	}
-	?>
-							</select>
-						</td>
-						<td>
-							<label for='range'><?php print __('Range', 'hmib'); ?></label>
-						</td>
-						<td>
-							<select id='range'>
-								<?php
-	foreach ($ranges as $days => $label) {
-		print "<option value='" . (int) $days . "'" . ($range == $days ? ' selected' : '') . '>' . html_escape($label) . '</option>';
-	}
-	?>
-							</select>
-						</td>
-						<?php } ?>
-						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
-					</tr>
-				</table>
-			</form>
-			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
-			function applyFilter() {
-				var strURL = 'hmib.php?action=events';
-				strURL += '&template=' + $('#template').val();
-				strURL += '&filter='   + encodeURIComponent($('#filter').val());
-				strURL += '&rows='     + $('#rows').val();
-				strURL += '&device='   + $('#device').val();
-				// Not every view has these filters.
-				$('#process, #event, #range').each(function() {
-					strURL += '&' + this.id + '=' + encodeURIComponent($(this).val());
-				});
-				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&view='     + $('#view').val();
-				strURL += '&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function clearFilter() {
-				loadPageNoHeader('hmib.php?action=events&clear=true&header=false');
-			}
-
-			$(function() {
-				$('#ostype, #device, #template, #process, #event, #range, #view, #rows').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').click(function() {
-					applyFilter();
-				});
-
-				$('#clear').click(function() {
-					clearFilter();
-				});
-
-				$('#events').submit(function(event) {
-					event.preventDefault();
-					applyFilter();
-				});
-			});
-			</script>
-		</td>
-	</tr>
-	<?php
-
-	html_end_box();
+	hmib_search_form($fields, 'events', $titles[$view] ?? __('Process Events', 'hmib'), $search, function (): void {
+		hmib_filter_select('view', __('View', 'hmib'), [
+			'events'    => __('Events', 'hmib'),
+			'stability' => __('Stability', 'hmib'),
+			'alarms'    => __('Alarms', 'hmib'),
+			'software'  => __('Software Changes', 'hmib')
+		]);
+	});
 
 	$num_rows   = get_request_var('rows') == '-1' ? (int) read_config_option('num_rows_table') : (int) get_request_var('rows');
 	$num_rows   = $num_rows > 0 ? $num_rows : 30;
 
 	if ($view == 'alarms') {
-		hmib_alarms_list($num_rows);
+		hmib_alarms_list($num_rows, $search);
 
 		return;
 	}
 
 	$sql_limit  = ' LIMIT ' . ($num_rows * (max(1, (int) get_request_var('page')) - 1)) . ',' . $num_rows;
-	$sql_where  = 'WHERE 1=1' . hmib_host_filter_sql('ev.host_id');
-	$sql_params = [];
-
-	if ($range > 0) {
-		$sql_where   .= ' AND ev.time >= NOW() - INTERVAL ? DAY';
-		$sql_params[] = $range;
-	}
-
-	if (get_request_var('template') != '-1') {
-		$sql_where   .= ' AND host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('device') != '-1') {
-		$sql_where   .= ' AND host.id = ?';
-		$sql_params[] = get_request_var('device');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where   .= ' AND hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ' AND hrst.id IS NULL';
-	}
-
-	if ($view != 'software' && get_request_var('process') != '-1') {
-		$sql_where   .= ' AND ev.name = ?';
-		$sql_params[] = get_request_var('process');
-	}
-
-	// The event kept from the other views is not one of this view's.
-	if (isset($types[get_request_var('event')])) {
-		$sql_where   .= ' AND ev.event = ?';
-		$sql_params[] = get_request_var('event');
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where   .= ' AND (host.description LIKE ? OR ev.name LIKE ? OR host.hostname LIKE ?)';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-	}
+	$sql_where  = 'WHERE 1=1' . hmib_host_filter_sql('ev.host_id') . $search['sql'];
+	$sql_params = $search['params'];
 
 	$sql_from = 'FROM ' . ($view == 'software' ? 'plugin_hmib_hrSWInstalled_events' : 'plugin_hmib_hrSWRun_events') . " AS ev
 		INNER JOIN host
@@ -733,6 +612,8 @@ function hmib_events(): void {
 
 	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=events');
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -748,12 +629,12 @@ function hmib_events(): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['description'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
+				form_selectable_cell(filter_value($row['description'], $highlight), $id);
 			}
 
-			form_selectable_cell(filter_value($name, get_request_var('filter')), $id);
+			form_selectable_cell(filter_value($name, $highlight), $id);
 
 			if ($view == 'stability') {
 				form_selectable_cell(number_format_i18n((int) $row['restarts'], 0), $id, '', 'right');
@@ -762,8 +643,8 @@ function hmib_events(): void {
 				form_selectable_cell(hmib_process_event_duration($row['avg_up'] !== null ? (int) round((float) $row['avg_up']) : null), $id, '', 'right');
 				form_selectable_cell(html_escape((string) $row['last_event']), $id, '', 'right');
 			} elseif ($view == 'software') {
-				form_selectable_cell(hmib_process_event_pill((string) $row['event'], $types), $id, '', 'center');
-				form_selectable_cell(filter_value($row['previous'], get_request_var('filter')), $id);
+				form_selectable_cell(hmib_process_event_pill((string) $row['event'], hmib_software_event_types()), $id, '', 'center');
+				form_selectable_cell(filter_value($row['previous'], $highlight), $id);
 			} else {
 				form_selectable_cell(hmib_process_event_pill((string) $row['event']), $id, '', 'center');
 				form_selectable_cell(hmib_process_event_duration($row['up_seconds'] !== null ? (int) $row['up_seconds'] : null), $id, '', 'right');
@@ -794,40 +675,19 @@ function hmib_events(): void {
  * then those that closed in the last 7 days, each with the delivery state of
  * its latest outbox row. The request variables were validated by hmib_events().
  *
- * @param int $num_rows Rows per page.
+ * @param int   $num_rows Rows per page.
+ * @param array $search   The compiled search, see hmib_search_where().
  *
  * @return void
  *
  * @global array $config Cacti global configuration array.
  */
-function hmib_alarms_list(int $num_rows): void {
+function hmib_alarms_list(int $num_rows, array $search): void {
 	global $config;
 
 	// A row with no sequence only counts a streak: nothing was ever raised.
-	$sql_where  = "WHERE (al.status = 'raised' OR (al.sequence > 0 AND al.last_changed >= NOW() - INTERVAL 7 DAY))" . hmib_host_filter_sql('al.host_id');
-	$sql_params = [];
-
-	if (get_request_var('template') != '-1') {
-		$sql_where   .= ' AND host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('device') != '-1') {
-		$sql_where   .= ' AND host.id = ?';
-		$sql_params[] = get_request_var('device');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where   .= ' AND hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ' AND hrst.id IS NULL';
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where .= ' AND (host.description LIKE ? OR host.hostname LIKE ? OR al.summary LIKE ? OR CONVERT(al.subject USING utf8mb4) LIKE ?)';
-		array_push($sql_params, ...array_fill(0, 4, '%' . get_request_var('filter') . '%'));
-	}
+	$sql_where  = "WHERE (al.status = 'raised' OR (al.sequence > 0 AND al.last_changed >= NOW() - INTERVAL 7 DAY))" . hmib_host_filter_sql('al.host_id') . $search['sql'];
+	$sql_params = $search['params'];
 
 	// LEFT JOIN: a Device whose SNMP never answered has alarms but no hrSystem row.
 	$sql_from = 'FROM plugin_hmib_alarms AS al
@@ -893,6 +753,8 @@ function hmib_alarms_list(int $num_rows): void {
 
 	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=events');
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -904,9 +766,9 @@ function hmib_alarms_list(int $num_rows): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['description'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
+				form_selectable_cell(filter_value($row['description'], $highlight), $id);
 			}
 
 			if ($open) {
@@ -946,11 +808,9 @@ function hmib_alarms_list(int $num_rows): void {
 
 /**
  * Renders the Running Process History view: validates/stores this
- * view's filter request variables (rows, page, template, device,
- * ostype, process, text filter, sort), renders the filter box (OS
- * type/device/template/process selectors and search field), then
- * queries and displays a sortable/paginated table of historical
- * running-process records matching the selected filters. Called from
+ * view's request variables (search, rows, page, sort), renders the
+ * filter box, then queries and displays a sortable/paginated table of
+ * historical running-process records matching the search. Called from
  * this script's main request-dispatch switch when action=history.
  *
  * @return void
@@ -958,9 +818,6 @@ function hmib_alarms_list(int $num_rows): void {
  * @global array $config              Reserved/declared for parity with
  *                                    other functions in this file; not
  *                                    used directly here.
- * @global array $item_rows           Cacti's standard row-count option
- *                                    list, used to populate the rows
- *                                    dropdown.
  * @global array $hmib_hrSWTypes      Reserved/declared for parity with
  *                                    other functions in this file; not
  *                                    used directly here.
@@ -969,99 +826,15 @@ function hmib_alarms_list(int $num_rows): void {
  *                                    used directly here.
  */
 function hmib_history(): void {
-	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
+	global $config, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
 
 	// ================= input validation and session storage =================
-	$filters = hmib_view_filters() + [
-		'filter' => [
-			'filter'  => FILTER_DEFAULT,
-			'pageset' => true,
-			'default' => ''
-		],
-		'sort_column' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'name',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_direction' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'ASC',
-			'options' => ['options' => 'sanitize_search_string']
-		]
-	];
+	$search = hmib_search_where('history', hmib_search_request('history', 'hist'));
 
-	validate_store_request_vars($filters, 'sess_hmib_hist');
+	validate_store_request_vars(hmib_view_filters('name'), 'sess_hmib_hist');
 	// ================= input validation =================
 
-	html_start_box(__('Running Process History', 'hmib'), '100%', false, 3, 'center', '');
-
-	?>
-	<tr class='even'>
-		<td>
-			<form id='history' method='get' action='hmib.php?action=history'>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_type_device_template(); ?>
-						<?php hmib_filter_buttons(); ?>
-					</tr>
-				</table>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_search(); ?>
-						<?php
-	$procs = db_fetch_assoc("SELECT DISTINCT name
-		FROM plugin_hmib_hrSWRun_last_seen AS hrswr
-		WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
-		ORDER BY name');
-
-	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
-	?>
-						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
-					</tr>
-				</table>
-			</form>
-			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
-			function applyFilter() {
-				var strURL = 'hmib.php?action=history';
-				strURL += '&template=' + $('#template').val();
-				strURL += '&filter='   + $('#filter').val();
-				strURL += '&rows='     + $('#rows').val();
-				strURL += '&device='   + $('#device').val();
-				strURL += '&process='  + encodeURIComponent($('#process').val());
-				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function clearFilter() {
-				var strURL = 'hmib.php?action=history&clear=true&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #rows').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').click(function() {
-					applyFilter();
-				});
-
-				$('#clear').click(function() {
-					clearFilter();
-				});
-
-				$('#history').submit(function(event) {
-					event.preventDefault();
-					applyFilter();
-				});
-			});
-			</script>
-		</td>
-	</tr>
-	<?php
-
-	html_end_box();
+	hmib_search_form('history', 'history', __('Running Process History', 'hmib'), $search);
 
 	if (get_request_var('rows') == '-1') {
 		$num_rows = read_config_option('num_rows_table');
@@ -1069,41 +842,10 @@ function hmib_history(): void {
 		$num_rows = get_request_var('rows');
 	}
 
-	$sql_where  = "WHERE hrswls.name!='' AND hrswls.name!='System Idle Process'" . hmib_host_filter_sql('hrswls.host_id');
-	$sql_params = [];
+	$sql_where  = "WHERE hrswls.name!='' AND hrswls.name!='System Idle Process'" . hmib_host_filter_sql('hrswls.host_id') . $search['sql'];
+	$sql_params = $search['params'];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_order  = hmib_summary_order_by('hist', ['name', 'description', 'hrswls.name', 'last_seen', 'total_time'], 'name');
-
-	if (get_request_var('template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('device') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.id = ?';
-		$sql_params[] = get_request_var('device');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
-	}
-
-	if (get_request_var('process') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswls.name = ?';
-		$sql_params[] = get_request_var('process');
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
-			'(host.description LIKE ? OR hrswls.name LIKE ? OR host.hostname LIKE ?)';
-
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-	}
 
 	$sql = "SELECT hrswls.*, host.hostname, host.description, host.disabled
 		FROM plugin_hmib_hrSWRun_last_seen AS hrswls
@@ -1162,6 +904,8 @@ function hmib_history(): void {
 
 	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=history');
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -1171,13 +915,13 @@ function hmib_history(): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['description'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
+				form_selectable_cell(filter_value($row['description'], $highlight), $id);
 			}
 
-			form_selectable_cell(filter_value($row['name'], get_request_var('filter')), $id);
-			form_selectable_cell(filter_value($row['last_seen'], get_request_var('filter')), $id, '', 'right');
+			form_selectable_cell(filter_value($row['name'], $highlight), $id);
+			form_selectable_cell(filter_value($row['last_seen'], $highlight), $id, '', 'right');
 			form_selectable_cell(hmib_get_runtime($row['total_time']), $id, '', 'right');
 
 			$id++;
@@ -1252,11 +996,9 @@ function hmib_running_cpu_param(): int {
 
 /**
  * Renders the Running Processes view: validates/stores this view's
- * filter request variables (rows, page, template, device, ostype,
- * process, status, kernel threads, text filter, sort), renders the filter
- * box, then queries and displays a sortable/paginated table of currently
- * running processes, busiest first, across devices matching the selected
- * filters, with the health line under it. Called from this script's main
+ * request variables (search, kernel threads, rows, page, sort), renders
+ * the filter box, then queries and displays a sortable/paginated table of currently
+ * running processes, busiest first, matching the search, with the health line under it. Called from this script's main
  * request-dispatch switch when action=running.
  *
  * @return void
@@ -1264,124 +1006,30 @@ function hmib_running_cpu_param(): int {
  * @global array $config              Cacti global configuration array;
  *                                    used to build device and process
  *                                    event links.
- * @global array $item_rows           Cacti's standard row-count option
- *                                    list, used to populate the rows
- *                                    dropdown.
  * @global array $hmib_hrSWTypes      Map of process type => label, for
  *                                    the Type column.
  * @global array $hmib_hrSWRunStatus  Map of process status => label, for
- *                                    the Status column and filter.
+ *                                    the Status column.
  */
 function hmib_running(): void {
-	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
+	global $config, $hmib_hrSWTypes, $hmib_hrSWRunStatus;
 
 	// ================= input validation and session storage =================
-	$filters = hmib_view_filters() + [
-		'filter' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'status' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
+	$search = hmib_search_where('running', hmib_search_request('running', 'run'));
+
+	validate_store_request_vars(hmib_view_filters('cpu_pct', 'DESC') + [
 		'kernel' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
 			'options' => ['options' => ['regexp' => '/^(-1|1)$/']],
 			'pageset' => true,
 			'default' => '-1'
-		],
-		'sort_column' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'cpu_pct',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_direction' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'DESC',
-			'options' => ['options' => 'sanitize_search_string']
 		]
-	];
-
-	validate_store_request_vars($filters, 'sess_hmib_run');
+	], 'sess_hmib_run');
 	// ================= input validation =================
 
-	html_start_box(__('Running Processes', 'hmib'), '100%', false, 3, 'center', '');
-
-	?>
-	<tr class='even'>
-		<td>
-			<form id='running' method='get' action='hmib.php?action=running'>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_type_device_template(); ?>
-						<?php hmib_filter_buttons(); ?>
-					</tr>
-				</table>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_search(); ?>
-						<?php
-	$procs = db_fetch_assoc("SELECT DISTINCT name
-		FROM plugin_hmib_hrSWRun_last_seen AS hrswr
-		WHERE name!='System Idle Time' AND name NOT LIKE '128%' AND (name IS NOT NULL AND name!='')" . hmib_host_filter_sql('hrswr.host_id') . '
-		ORDER BY name');
-
-	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
-	hmib_filter_select('status', __('Status', 'hmib'), $hmib_hrSWRunStatus);
-	hmib_filter_select('kernel', __('Kernel Threads', 'hmib'), ['1' => __('Show', 'hmib')], __('Hide', 'hmib'));
-	?>
-						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
-					</tr>
-				</table>
-			</form>
-			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
-			function applyFilter() {
-				var strURL = 'hmib.php?action=running';
-				strURL += '&template=' + $('#template').val();
-				strURL += '&filter='   + $('#filter').val();
-				strURL += '&rows='     + $('#rows').val();
-				strURL += '&device='   + $('#device').val();
-				strURL += '&process='  + encodeURIComponent($('#process').val());
-				strURL += '&status='   + $('#status').val();
-				strURL += '&kernel='   + $('#kernel').val();
-				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function clearFilter() {
-				var strURL = 'hmib.php?action=running&clear=true&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			$(function() {
-				$('#ostype, #device, #template, #process, #status, #kernel, #rows').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').click(function() {
-					applyFilter();
-				});
-
-				$('#clear').click(function() {
-					clearFilter();
-				});
-
-				$('#running').submit(function(event) {
-					event.preventDefault();
-					applyFilter();
-				});
-			});
-			</script>
-		</td>
-	</tr>
-	<?php
-
-	html_end_box();
+	hmib_search_form('running', 'running', __('Running Processes', 'hmib'), $search, function (): void {
+		hmib_filter_select('kernel', __('Kernel Threads', 'hmib'), ['-1' => __('Hide', 'hmib'), '1' => __('Show', 'hmib')]);
+	});
 
 	if (get_request_var('rows') == '-1') {
 		$num_rows = read_config_option('num_rows_table');
@@ -1390,50 +1038,17 @@ function hmib_running(): void {
 	}
 
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'" . hmib_host_filter_sql('hrswr.host_id');
-	$sql_params = [];
+	$sql_where  = "WHERE hrswr.name != '' AND hrswr.name != 'System Idle Process'" . hmib_host_filter_sql('hrswr.host_id') . $search['sql'];
+	$sql_params = $search['params'];
+	$device     = hmib_search_device($search['rows']);
 	// Ties, such as processes not measured yet, in one order, so pages neither repeat nor skip a row.
 	$sql_order  = hmib_summary_order_by('run', ['name', 'description', 'hrswr.name', 'path', 'parameters', 'cpu_pct', 'perfCpu', 'perfMemory', 'mem_pct', 'run_time', 'restarts', 'type', 'status'], 'cpu_pct') . ', hrswr.host_id, hrswr.`index`';
 
-	if (get_request_var('template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('device') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.id = ?';
-		$sql_params[] = get_request_var('device');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
-	}
-
-	foreach (['process' => 'hrswr.name', 'status' => 'hrswr.status'] as $var => $column) {
-		if (get_request_var($var) != '-1') {
-			$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . " $column = ?";
-			$sql_params[] = get_request_var($var);
-		}
-	}
-
 	// The agents report kernel threads as the operating system or a driver, and
-	// Net-SNMP a zombie too, its command line being empty: a chosen status or
-	// process shows them.
-	if (get_request_var('kernel') != '1' && get_request_var('status') == '-1' && get_request_var('process') == '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.type NOT IN (2, 3)';
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
-			' (host.description LIKE ? OR hrswr.name LIKE ? OR hrswr.parameters LIKE ? OR host.hostname LIKE ?)';
-
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
+	// Net-SNMP a zombie too, its command line being empty: a search on the
+	// status, type or process shows them.
+	if (get_request_var('kernel') != '1' && !hmib_search_uses($search['rows'], ['status', 'type', 'process'])) {
+		$sql_where .= ' AND hrswr.type NOT IN (2, 3)';
 	}
 
 	$sql_from = "FROM plugin_hmib_hrSWRun AS hrswr
@@ -1446,8 +1061,8 @@ function hmib_running(): void {
 
 	// The restarts are counted once per Device and name, so the join adds no rows,
 	// and of the chosen Device only, as its index then skips the rest of the fleet.
-	$ev_where  = get_request_var('device') != '-1' ? 'AND host_id = ?' : '';
-	$ev_params = $ev_where !== '' ? [get_request_var('device')] : [];
+	$ev_where  = $device > 0 ? 'AND host_id = ?' : '';
+	$ev_params = $ev_where !== '' ? [$device] : [];
 
 	$rows = db_fetch_assoc_prepared("SELECT hrswr.*, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(hrswr.first_seen) AS run_time,
 		" . hmib_running_cpu_sql() . " AS cpu_pct,
@@ -1533,6 +1148,8 @@ function hmib_running(): void {
 
 	$app_dq = hmib_app_data_query();
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -1542,15 +1159,15 @@ function hmib_running(): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['description'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
+				form_selectable_cell(filter_value($row['description'], $highlight), $id);
 			}
 
-			form_selectable_cell(filter_value($row['name'], get_request_var('filter')) . ' ' . hmib_get_graph_url($app_dq, 0, (int) $row['host_id'], $row['name']), $id);
+			form_selectable_cell(filter_value($row['name'], $highlight) . ' ' . hmib_get_graph_url($app_dq, 0, (int) $row['host_id'], $row['name']), $id);
 			// Cut to fit; the whole text is in the tooltip, which core escapes.
-			form_selectable_cell(filter_value($row['path'], get_request_var('filter')), $id, '', 'hmibEllipsis', $row['path']);
-			form_selectable_cell(filter_value($row['parameters'], get_request_var('filter')), $id, '', 'hmibEllipsis', $row['parameters']);
+			form_selectable_cell(filter_value($row['path'], $highlight), $id, '', 'hmibEllipsis', $row['path']);
+			form_selectable_cell(filter_value($row['parameters'], $highlight), $id, '', 'hmibEllipsis', $row['parameters']);
 			form_selectable_cell($row['cpu_pct'] === null ? '—' : number_format_i18n((float) $row['cpu_pct'], 1), $id, '', 'right');
 			// hrSWRunPerfCPU counts centiseconds: 360000 to the hour.
 			form_selectable_cell(number_format_i18n($row['perfCPU'] / 360000, 2), $id, '', 'right');
@@ -1574,7 +1191,7 @@ function hmib_running(): void {
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), cacti_sizeof($display_text), ['hrSWRun']);
+		print hmib_empty_list_row(__('No Running Software Found', 'hmib'), cacti_sizeof($display_text), ['hrSWRun'], $device);
 	}
 
 	html_end_box(false);
@@ -1583,7 +1200,7 @@ function hmib_running(): void {
 		print $nav;
 	}
 
-	running_legend(is_array($totals) ? $totals : [], (int) $total_rows, get_request_var('device') > 0);
+	running_legend(is_array($totals) ? $totals : [], (int) $total_rows, $device > 0);
 }
 
 /**
@@ -1622,8 +1239,7 @@ function running_legend(array $totals, int $total_rows, bool $one_device): void 
 
 /**
  * Renders the Hardware view: validates/stores this view's filter
- * request variables (rows, page, template, device, type, ostype,
- * process, sort), renders the filter box, then queries and displays a
+ * request variables (search, rows, page, sort), renders the filter box, then queries and displays a
  * sortable/paginated table of detected hardware devices (per
  * hrDevices) across devices matching the selected filters. Called from
  * this script's main request-dispatch switch when action=hardware.
@@ -1632,9 +1248,6 @@ function running_legend(array $totals, int $total_rows, bool $one_device): void 
  *
  * @global array $config             Cacti global configuration array;
  *                                   used to build device edit links.
- * @global array $item_rows          Cacti's standard row-count option
- *                                   list, used to populate the rows
- *                                   dropdown.
  * @global array $hmib_hrSWTypes     Reserved/declared for parity with
  *                                   other functions in this file; not
  *                                   used directly here.
@@ -1646,122 +1259,15 @@ function running_legend(array $totals, int $total_rows, bool $one_device): void 
  *                                   used directly here.
  */
 function hmib_hardware(): void {
-	global $config, $item_rows, $hmib_hrSWTypes, $hmib_hrDeviceStatus, $hmib_types;
+	global $config, $hmib_hrSWTypes, $hmib_hrDeviceStatus, $hmib_types;
 
 	// ================= input validation and session storage =================
-	$filters = hmib_view_filters() + [
-		'type' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'filter' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'status' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'sort_column' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'hrd.description',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_direction' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'ASC',
-			'options' => ['options' => 'sanitize_search_string']
-		]
-	];
+	$search = hmib_search_where('hardware', hmib_search_request('hardware', 'hw'));
 
-	validate_store_request_vars($filters, 'sess_hmib_hw');
+	validate_store_request_vars(hmib_view_filters('hrd.description'), 'sess_hmib_hw');
 	// ================= input validation =================
 
-	html_start_box(__('Hardware Inventory', 'hmib'), '100%', false, 3, 'center', '');
-
-	?>
-	<tr class='even'>
-		<td>
-			<form id='hardware' method='get'>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_type_device_template(); ?>
-						<?php hmib_filter_buttons(); ?>
-					</tr>
-				</table>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_search(); ?>
-						<?php
-	$types = db_fetch_assoc('SELECT DISTINCT hrd.type as type, ht.id as id, ht.description as description
-		FROM plugin_hmib_hrDevices as hrd
-		LEFT JOIN plugin_hmib_types as ht ON (hrd.type = ht.id)' . hmib_host_filter_sql('hrd.host_id', ' WHERE ') . '
-		ORDER BY description');
-
-	hmib_filter_select('type', __('Type', 'hmib'), array_column((array) $types, 'description', 'id'));
-	?>
-						<?php hmib_filter_select('status', __('Status', 'hmib'), $hmib_hrDeviceStatus); ?>
-						<?php hmib_filter_select('rows', __('Entries', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
-					</tr>
-				</table>
-			</form>
-			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
-			function applyFilter() {
-				var strURL = 'hmib.php?action=hardware';
-				strURL += '&template=' + $('#template').val();
-				strURL += '&filter='   + $('#filter').val();
-				strURL += '&rows='     + $('#rows').val();
-				strURL += '&device='   + $('#device').val();
-				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&type='     + $('#type').val();
-				strURL += '&status='   + $('#status').val();
-				strURL += '&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function hmibSetStatus(status) {
-				$('#status').val(status);
-				applyFilter();
-			}
-
-			function clearFilter() {
-				var strURL = 'hmib.php?action=hardware&clear=true&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #rows').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').click(function() {
-					applyFilter();
-				});
-
-				$('#clear').click(function() {
-					clearFilter();
-				});
-
-				$(document).off('click.hmibStatus', '.hmibStatusFilter').on('click.hmibStatus', '.hmibStatusFilter', function(event) {
-					event.preventDefault();
-					hmibSetStatus($(this).data('status'));
-				});
-
-				$('#hardware').submit(function(event) {
-					event.preventDefault();
-					applyFilter();
-				});
-			});
-			</script>
-		</td>
-	</tr>
-	<?php
-
-	html_end_box();
+	hmib_search_form('hardware', 'hardware', __('Hardware Inventory', 'hmib'), $search);
 
 	if (get_request_var('rows') == '-1') {
 		$num_rows = read_config_option('num_rows_table');
@@ -1769,46 +1275,10 @@ function hmib_hardware(): void {
 		$num_rows = get_request_var('rows');
 	}
 
-	$sql_where  = "WHERE (hrd.description IS NOT NULL AND hrd.description!='')" . hmib_host_filter_sql('hrd.host_id');
-	$sql_params = [];
+	$sql_where  = "WHERE (hrd.description IS NOT NULL AND hrd.description!='')" . hmib_host_filter_sql('hrd.host_id') . $search['sql'];
+	$sql_params = $search['params'];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_order  = hmib_summary_order_by('hw', ['hrd.description', 'host.description', 'type', 'status', 'errors'], 'hrd.description');
-
-	if (get_request_var('template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('device') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.id = ?';
-		$sql_params[] = get_request_var('device');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
-	}
-
-	if (get_request_var('type') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrd.type = ?';
-		$sql_params[] = get_request_var('type');
-	}
-
-	if (get_request_var('status') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrd.status = ?';
-		$sql_params[] = get_request_var('status');
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
-			' (host.description LIKE ? OR hrd.description LIKE ? OR host.hostname LIKE ?)';
-
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-	}
 
 	$sql = "SELECT hrd.*, host.hostname, host.description AS hd, host.disabled
 		FROM plugin_hmib_hrDevices AS hrd
@@ -1873,6 +1343,8 @@ function hmib_hardware(): void {
 	$media     = [3 => __('Hard Disk', 'hmib'), 4 => __('Floppy Disk', 'hmib'), 5 => __('Optical Disk', 'hmib'), 6 => __('Optical Disk', 'hmib'), 7 => __('Optical Disk', 'hmib'), 8 => __('RAM Disk', 'hmib')];
 	$removable = [1 => __('Removable', 'hmib'), 2 => __('Fixed', 'hmib')];
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -1882,12 +1354,12 @@ function hmib_hardware(): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['hd'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['hd'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(filter_value($row['hd'], get_request_var('filter')), $id);
+				form_selectable_cell(filter_value($row['hd'], $highlight), $id);
 			}
 
-			$text = filter_value($row['description'], get_request_var('filter'));
+			$text = filter_value($row['description'], $highlight);
 			$kind = $hmib_types[$row['type']] ?? __('Unknown', 'hmib');
 
 			if ($row['ifIndex'] > 0) {
@@ -1908,7 +1380,7 @@ function hmib_hardware(): void {
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Hardware Found', 'hmib'), 1, ['hrDevices']);
+		print hmib_empty_list_row(__('No Hardware Found', 'hmib'), 1, ['hrDevices'], hmib_search_device($search['rows']));
 	}
 
 	html_end_box(false);
@@ -1954,8 +1426,8 @@ function hmib_device_status_class(int $status): string {
 
 /**
  * Renders a single hrDeviceStatus value as a coloured, clickable status
- * pill. Clicking the pill sets the Hardware tab's Status filter to that
- * value (via hmibSetStatus()) and reapplies the filter.
+ * pill. Clicking the pill makes the Hardware tab's search look for that
+ * status (hmibSearch.set() in js/filter-builder.js).
  *
  * @param int $status The hrDeviceStatus code for the row.
  *
@@ -2020,9 +1492,6 @@ function hmib_device_status_legend(): void {
  *
  * @global array $config          Cacti global configuration array;
  *                                used to build device edit links.
- * @global array $item_rows       Cacti's standard row-count option
- *                                list, used to populate the rows
- *                                dropdown.
  * @global array $hmib_hrSWTypes  Reserved/declared for parity with
  *                                other functions in this file; not
  *                                used directly here.
@@ -2031,117 +1500,15 @@ function hmib_device_status_legend(): void {
  *                                used directly here.
  */
 function hmib_storage(): void {
-	global $config, $item_rows, $hmib_hrSWTypes, $hmib_types;
+	global $config, $hmib_hrSWTypes, $hmib_types;
 
 	// ================= input validation and session storage =================
-	$filters = hmib_view_filters() + [
-		'type' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'filter' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_column' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'hrsto.description',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_direction' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'ASC',
-			'options' => ['options' => 'sanitize_search_string']
-		]
-	];
+	$search = hmib_search_where('storage', hmib_search_request('storage', 'st'));
 
-	// Of the filesystem on the volume: 1 read-write, 2 read-only.
-	$filters['access'] = [
-		'filter'  => FILTER_VALIDATE_INT,
-		'pageset' => true,
-		'default' => '-1',
-	];
-
-	validate_store_request_vars($filters, 'sess_hmib_st');
+	validate_store_request_vars(hmib_view_filters('hrsto.description'), 'sess_hmib_st');
 	// ================= input validation =================
 
-	?>
-	<?php
-
-	html_start_box(__('Storage Inventory', 'hmib'), '100%', false, 3, 'center', '');
-
-	?>
-	<tr class='even'>
-		<td>
-			<form id='storage' method='get'>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_type_device_template(); ?>
-						<?php hmib_filter_buttons(); ?>
-					</tr>
-				</table>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_search(); ?>
-						<?php
-	$types = db_fetch_assoc('SELECT DISTINCT hrsto.type as type, ht.id as id, ht.description as description
-		FROM plugin_hmib_hrStorage AS hrsto
-		LEFT JOIN plugin_hmib_types as ht ON (hrsto.type = ht.id)' . hmib_host_filter_sql('hrsto.host_id', ' WHERE ') . '
-		ORDER BY description');
-
-	hmib_filter_select('type', __('Type', 'hmib'), array_column((array) $types, 'description', 'id'));
-	hmib_filter_select('access', __('Access', 'hmib'), ['1' => __('Read-write', 'hmib'), '2' => __('Read-only', 'hmib')]);
-	?>
-						<?php hmib_filter_select('rows', __('Volumes', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
-					</tr>
-				</table>
-			</form>
-			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
-			function applyFilter() {
-				var strURL = 'hmib.php?action=storage';
-				strURL += '&template=' + $('#template').val();
-				strURL += '&filter='   + $('#filter').val();
-				strURL += '&rows='     + $('#rows').val();
-				strURL += '&device='   + $('#device').val();
-				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&type='     + $('#type').val();
-				strURL += '&access='   + $('#access').val();
-				strURL += '&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function clearFilter() {
-				var strURL = 'hmib.php?action=storage&clear=true&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			$(function() {
-				$('#ostype, #device, #template, #process, #type, #access, #rows').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').click(function() {
-					applyFilter();
-				});
-
-				$('#clear').click(function() {
-					clearFilter();
-				});
-
-				$('#storage').submit(function(event) {
-					event.preventDefault();
-					applyFilter();
-				});
-			});
-			</script>
-		</td>
-	</tr>
-	<?php
-
-	html_end_box();
+	hmib_search_form('storage', 'storage', __('Storage Inventory', 'hmib'), $search);
 
 	if (get_request_var('rows') == '-1') {
 		$num_rows = read_config_option('num_rows_table');
@@ -2149,48 +1516,10 @@ function hmib_storage(): void {
 		$num_rows = get_request_var('rows');
 	}
 
-	$sql_where  = "WHERE (hrsto.description IS NOT NULL AND hrsto.description!='')" . hmib_host_filter_sql('hrsto.host_id');
-	$sql_params = [];
+	$sql_where  = "WHERE (hrsto.description IS NOT NULL AND hrsto.description!='')" . hmib_host_filter_sql('hrsto.host_id') . $search['sql'];
+	$sql_params = $search['params'];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
 	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'fs_type', 'failures', 'percent', 'used', 'size', 'allocationUnits'], 'hrsto.description');
-
-	if (get_request_var('template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('device') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.id = ?';
-		$sql_params[] = get_request_var('device');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
-	}
-
-	if (get_request_var('type') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrsto.type = ?';
-		$sql_params[] = get_request_var('type');
-	}
-
-	$access = (int) get_request_var('access');
-
-	if ($access > 0) {
-		$sql_where   .= ' AND hrfs.access = ?';
-		$sql_params[] = $access;
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
-			' (host.description LIKE ? OR hrsto.description LIKE ? OR host.hostname LIKE ?)';
-
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-	}
 
 	// The filesystem on each volume, one should the agent list two.
 	$sql_from = "FROM plugin_hmib_hrStorage AS hrsto
@@ -2269,6 +1598,8 @@ function hmib_storage(): void {
 
 	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=storage');
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -2278,13 +1609,13 @@ function hmib_storage(): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['hd'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['hd'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(filter_value($row['hd'], get_request_var('filter')), $id);
+				form_selectable_cell(filter_value($row['hd'], $highlight), $id);
 			}
 
 			// The source of a mounted share, and a mark on a read-only filesystem.
-			$volume = filter_value($row['description'], get_request_var('filter'));
+			$volume = filter_value($row['description'], $highlight);
 
 			if ((string) $row['remoteMountPoint'] !== '') {
 				$volume .= ' (' . html_escape($row['remoteMountPoint']) . ')';
@@ -2310,7 +1641,7 @@ function hmib_storage(): void {
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Storage Devices Found', 'hmib'), cacti_sizeof($display_text), ['hrStorage']);
+		print hmib_empty_list_row(__('No Storage Devices Found', 'hmib'), cacti_sizeof($display_text), ['hrStorage'], hmib_search_device($search['rows']));
 	}
 
 	html_end_box(false);
@@ -2331,134 +1662,17 @@ function hmib_storage(): void {
  *
  * @global array $config    Cacti global configuration array; used to
  *                          build device edit links.
- * @global array $item_rows Cacti's standard row-count option list, used
- *                          to populate the rows dropdown.
  */
 function hmib_devices(): void {
-	global $config, $item_rows;
+	global $config;
 
 	// ================= input validation and session storage =================
-	$filters = hmib_view_filters(false) + [
-		'status' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'site' => [
-			'filter'  => FILTER_VALIDATE_IS_NUMERIC_LIST,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'filter' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_column' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'description',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_direction' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'ASC',
-			'options' => ['options' => 'sanitize_search_string']
-		]
-	];
+	$search = hmib_search_where('devices', hmib_search_request('devices', 'devices'));
 
-	validate_store_request_vars($filters, 'sess_hmib_devices');
+	validate_store_request_vars(hmib_view_filters('description'), 'sess_hmib_devices');
 	// ================= input validation =================
 
-	$sites = hmib_summary_site_list(get_request_var('site'));
-
-	html_start_box(__('Device Filter', 'hmib'), '100%', false, 3, 'center', '');
-
-	?>
-	<tr class='even'>
-		<td>
-			<form id='devices' action='hmib.php?action=devices'>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_type_device_template(false); ?>
-						<?php
-	$procs = db_fetch_assoc("SELECT DISTINCT name
-		FROM plugin_hmib_hrSWRun
-		WHERE name != ''" . hmib_host_filter_sql('host_id') . '
-		ORDER BY name');
-
-	hmib_filter_select('process', __('Process', 'hmib'), array_column((array) $procs, 'name', 'name'));
-	?>
-						<?php hmib_filter_buttons(); ?>
-					</tr>
-				</table>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_search(); ?>
-						<?php
-	$statuses = db_fetch_assoc('SELECT DISTINCT status
-		FROM host
-		INNER JOIN plugin_hmib_hrSystem
-		ON host.id=plugin_hmib_hrSystem.host_id' . hmib_host_filter_sql('plugin_hmib_hrSystem.host_id', ' WHERE '));
-
-	$names = [
-		'0'  => __('Unknown', 'hmib'),
-		'1'  => __('Down', 'hmib'),
-		'2'  => __('Recovering', 'hmib'),
-		'3'  => __('Up', 'hmib'),
-		'-2' => __('Disabled', 'hmib')
-	];
-
-	hmib_filter_select('status', __('Status', 'hmib'), array_intersect_key($names, array_column((array) $statuses, 'status', 'status') + ['-2' => '-2']));
-	?>
-						<?php print hmib_devices_site_filter($sites); ?>
-						<?php hmib_filter_select('rows', __('Devices', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
-					</tr>
-				</table>
-			</form>
-			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
-			function applyFilter() {
-				var strURL  = 'hmib.php?action=devices';
-				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&status='   + $('#status').val();
-				strURL += '&site='     + $('#device_site').val();
-				strURL += '&process='  + encodeURIComponent($('#process').val());
-				strURL += '&template=' + $('#template').val();
-				strURL += '&filter='   + $('#filter').val();
-				strURL += '&rows='     + $('#rows').val();
-				strURL += '&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function clearFilter() {
-				var strURL = 'hmib.php?action=devices&clear=true&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			$(function() {
-				$('#ostype, #device, #template, #process, #type, #status, #device_site, #rows').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').click(function() {
-					applyFilter();
-				});
-
-				$('#clear').click(function() {
-					clearFilter();
-				});
-
-				$('#devices').submit(function(event) {
-					event.preventDefault();
-					applyFilter();
-				});
-			});
-			</script>
-		</td>
-	</tr>
-	<?php
-
-	html_end_box();
+	hmib_search_form('devices', 'devices', __('Device Filter', 'hmib'), $search);
 
 	if (get_request_var('rows') == '-1') {
 		$num_rows = read_config_option('num_rows_table');
@@ -2467,51 +1681,15 @@ function hmib_devices(): void {
 	}
 
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_where  = ltrim(hmib_host_filter_sql('hrs.host_id', ' WHERE '));
-	$sql_params = [];
+	$sql_where  = 'WHERE 1=1' . hmib_host_filter_sql('hrs.host_id') . $search['sql'];
+	$sql_params = $search['params'];
 	$sql_order  = hmib_summary_order_by('devices', ['description', 'host_status', 'uptime', 'users', 'cpuPercent', 'numCpus', 'processes', 'memSize', 'memUsed', 'swapSize', 'swapUsed'], 'description');
-
-	if (get_request_var('template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('status') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrs.host_status = ?';
-		$sql_params[] = get_request_var('status');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
-	}
-
-	$sql_where .= hmib_summary_site_sql($sites, 'hrs.host_id', $sql_params, $sql_where != '' ? ' AND ' : 'WHERE ');
-
-	if (get_request_var('process') != '' && get_request_var('process') != '-1') {
-		$sql_join = 'INNER JOIN plugin_hmib_hrSWRun AS hrswr ON host.id=hrswr.host_id';
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswr.name = ?';
-		$sql_params[] = get_request_var('process');
-	} else {
-		$sql_join = '';
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
-			'(host.description LIKE ? OR host.hostname LIKE ?)';
-
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-	}
 
 	$sql = "SELECT hrs.*, host.hostname, host.description, host.disabled
 		FROM plugin_hmib_hrSystem AS hrs
 		INNER JOIN host ON host.id=hrs.host_id
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
 		ON hrs.host_type=hrst.id
-		$sql_join
 		$sql_where
 		$sql_order
 		$sql_limit";
@@ -2523,7 +1701,6 @@ function hmib_devices(): void {
 		INNER JOIN host ON host.id=hrs.host_id
 		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
 		ON hrs.host_type=hrst.id
-		$sql_join
 		$sql_where", $sql_params);
 
 	$display_text = [
@@ -2632,6 +1809,8 @@ function hmib_devices(): void {
 
 	$collection = hmib_get_collection_summaries(array_column((array) $rows, 'host_id'));
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -2692,9 +1871,9 @@ function hmib_devices(): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['description'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(html_escape($row['description']), $id);
+				form_selectable_cell(filter_value($row['description'], $highlight), $id);
 			}
 
 			form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['host_status']), $id, '', 'center');
@@ -2732,11 +1911,11 @@ function hmib_devices(): void {
  * @param string   $message    The list's own empty message.
  * @param int      $colspan    The number of columns of the list.
  * @param string[] $collectors The collectors that feed the list.
+ * @param int      $device     The Device the list is searched for, or 0.
  *
  * @return string The row HTML.
  */
-function hmib_empty_list_row(string $message, int $colspan, array $collectors): string {
-	$device = (int) get_request_var('device');
+function hmib_empty_list_row(string $message, int $colspan, array $collectors, int $device): string {
 	$reason = $device > 0 ? hmib_collection_empty_reason($device, $collectors) : '';
 
 	return '<tr><td' . ($colspan > 1 ? ' colspan="' . $colspan . '"' : '') . '><em>' . html_escape($message) . '</em>'
@@ -2794,143 +1973,20 @@ function hmib_collection_pill(int $host_id, string $summary): string {
  *
  * @global array $config         Cacti global configuration array; used
  *                               to build device edit links.
- * @global array $item_rows      Cacti's standard row-count option list,
- *                               used to populate the rows dropdown.
  * @global array $hmib_hrSWTypes Reserved/declared for parity with other
  *                               functions in this file; not used
  *                               directly here.
  */
 function hmib_software(): void {
-	global $config, $item_rows, $hmib_hrSWTypes;
+	global $config, $hmib_hrSWTypes;
 
 	// ================= input validation and session storage =================
-	$filters = [
-		'rows' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1'
-		],
-		'page' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'default' => '1'
-		],
-		'template' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'device' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'type' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'ostype' => [
-			'filter'  => FILTER_VALIDATE_INT,
-			'pageset' => true,
-			'default' => '-1',
-		],
-		'filter' => [
-			'filter'  => FILTER_CALLBACK,
-			'pageset' => true,
-			'default' => '',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_column' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'name',
-			'options' => ['options' => 'sanitize_search_string']
-		],
-		'sort_direction' => [
-			'filter'  => FILTER_CALLBACK,
-			'default' => 'ASC',
-			'options' => ['options' => 'sanitize_search_string']
-		]
-	];
+	$search = hmib_search_where('software', hmib_search_request('software', 'sw'));
 
-	// The days within which a package was installed or upgraded.
-	$filters['change_days'] = ['filter' => FILTER_VALIDATE_REGEXP, 'options' => ['options' => ['regexp' => '/^(-1|1|7|30)$/']], 'pageset' => true, 'default' => '-1'];
-
-	validate_store_request_vars($filters, 'sess_hmib_sw');
+	validate_store_request_vars(hmib_view_filters('name'), 'sess_hmib_sw');
 	// ================= input validation =================
 
-	?>
-	<?php
-
-	html_start_box(__('Software Inventory', 'hmib'), '100%', false, 3, 'center', '');
-
-	?>
-	<tr class='even'>
-		<td>
-			<form id='software' method='get'>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_type_device_template(); ?>
-						<?php hmib_filter_buttons(); ?>
-					</tr>
-				</table>
-				<table class='filterTable' role='presentation'>
-					<tr>
-						<?php hmib_filter_search(); ?>
-						<?php
-	$types = db_fetch_assoc('SELECT DISTINCT type
-		FROM plugin_hmib_hrSWInstalled' . hmib_host_filter_sql('host_id', ' WHERE ') . '
-		ORDER BY type');
-
-	hmib_filter_select('change_days', __('Changed', 'hmib'), [1 => __('Last 24 Hours', 'hmib'), 7 => __('Last %d Days', 7, 'hmib'), 30 => __('Last %d Days', 30, 'hmib')], __('Any Time', 'hmib'));
-	hmib_filter_select('type', __('Type', 'hmib'), array_intersect_key($hmib_hrSWTypes, array_column((array) $types, 'type', 'type')));
-	?>
-						<?php hmib_filter_select('rows', __('Applications', 'hmib'), $item_rows, __('Default', 'hmib')); ?>
-					</tr>
-				</table>
-			</form>
-			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
-			function applyFilter() {
-				var strURL = 'hmib.php?action=software';
-				strURL += '&template=' + $('#template').val();
-				strURL += '&filter='   + $('#filter').val();
-				strURL += '&rows='     + $('#rows').val();
-				strURL += '&device='   + $('#device').val();
-				strURL += '&ostype='   + $('#ostype').val();
-				strURL += '&type='     + $('#type').val();
-				strURL += '&change_days=' + $('#change_days').val();
-				strURL += '&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			function clearFilter() {
-				var strURL = 'hmib.php?action=software&clear=true&header=false';
-				loadPageNoHeader(strURL);
-			}
-
-			$(function() {
-				$('#ostype, #device, #template, #process, #type, #change_days, #rows').change(function() {
-					applyFilter();
-				});
-
-				$('#refresh').click(function() {
-					applyFilter();
-				});
-
-				$('#clear').click(function() {
-					clearFilter();
-				});
-
-				$('#software').submit(function(event) {
-					event.preventDefault();
-					applyFilter();
-				});
-			});
-			</script>
-		</td>
-	</tr>
-	<?php
-
-	html_end_box();
+	hmib_search_form('software', 'software', __('Software Inventory', 'hmib'), $search);
 
 	if (get_request_var('rows') == '-1') {
 		$num_rows = read_config_option('num_rows_table');
@@ -2939,50 +1995,9 @@ function hmib_software(): void {
 	}
 
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_where  = ltrim(hmib_host_filter_sql('hrswi.host_id', ' WHERE '));
-	$sql_params = [];
+	$sql_where  = 'WHERE 1=1' . hmib_host_filter_sql('hrswi.host_id') . $search['sql'];
+	$sql_params = $search['params'];
 	$sql_order  = hmib_summary_order_by('sw', ['name', 'description', 'type', 'date'], 'name');
-
-	if (get_request_var('template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.host_template_id = ?';
-		$sql_params[] = get_request_var('template');
-	}
-
-	if (get_request_var('device') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' host.id = ?';
-		$sql_params[] = get_request_var('device');
-	}
-
-	if (get_request_var('ostype') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrs.host_type = ?';
-		$sql_params[] = get_request_var('ostype');
-	} elseif (get_request_var('ostype') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrst.id IS NULL';
-	}
-
-	if (get_request_var('type') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . ' hrswi.type = ?';
-		$sql_params[] = get_request_var('type');
-	}
-
-	// Installed or upgraded within the days chosen.
-	$changed = (int) get_request_var('change_days');
-
-	if ($changed > 0) {
-		$sql_params[] = $changed;
-		$sql_where   .= ($sql_where != '' ? ' AND' : 'WHERE') . " EXISTS (SELECT 1 FROM plugin_hmib_hrSWInstalled_events AS sev
-			WHERE sev.host_id = hrswi.host_id AND sev.name = hrswi.name AND sev.event != 'removed' AND sev.time >= NOW() - INTERVAL ? DAY)";
-	}
-
-	if (get_request_var('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') .
-			' (host.description LIKE ? OR hrswi.name LIKE ? OR hrswi.date LIKE ? OR host.hostname LIKE ?)';
-
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-		$sql_params[] = '%' . get_request_var('filter') . '%';
-	}
 
 	$sql = "SELECT hrswi.*, host.hostname, host.description, host.disabled
 		FROM plugin_hmib_hrSWInstalled AS hrswi
@@ -3035,6 +2050,8 @@ function hmib_software(): void {
 
 	html_header_sort($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), 1, 'hmib.php?action=software');
 
+	$highlight = hmib_search_highlight($search['rows']);
+
 	if (cacti_sizeof($rows)) {
 		$id = 0;
 
@@ -3044,21 +2061,21 @@ function hmib_software(): void {
 			if (api_plugin_user_realm_auth('host.php')) {
 				$host_url = $config['url_path'] . 'host.php?action=edit&id=' . $row['host_id'];
 
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter'), $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
+				form_selectable_cell(filter_value($row['description'], $highlight, $host_url), $id, '', '', __esc('Edit Device', 'hmib'));
 			} else {
-				form_selectable_cell(filter_value($row['description'], get_request_var('filter')), $id);
+				form_selectable_cell(filter_value($row['description'], $highlight), $id);
 			}
 
-			form_selectable_cell(filter_value($row['name'], get_request_var('filter')), $id);
+			form_selectable_cell(filter_value($row['name'], $highlight), $id);
 			form_selectable_cell((isset($hmib_hrSWTypes[$row['type']]) ? $hmib_hrSWTypes[$row['type']] : __('Unknown', 'hmib')), $id);
-			form_selectable_cell(filter_value($row['date'] ?? '', get_request_var('filter')), $id, '', 'right');
+			form_selectable_cell(filter_value($row['date'] ?? '', $highlight), $id, '', 'right');
 
 			$id++;
 
 			form_end_row();
 		}
 	} else {
-		print hmib_empty_list_row(__('No Software Packages Found', 'hmib'), 4, ['hrSWInstalled']);
+		print hmib_empty_list_row(__('No Software Packages Found', 'hmib'), 4, ['hrSWInstalled'], hmib_search_device($search['rows']));
 	}
 
 	html_end_box(false);
@@ -4676,7 +3693,7 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 
 			// How full the process table is: a Device that cannot start a process is slow, or worse.
 			if ($up && $max > 0) {
-				$kv(__('Process Table', 'hmib'), __('%s of %s (%s%%)', number_format_i18n((int) $system['processes'], 0), number_format_i18n($max, 0), number_format_i18n(100 * (int) $system['processes'] / $max, 1), 'hmib'));
+				$kv(__('Process Table', 'hmib'), __('%s of %s (%s)', number_format_i18n((int) $system['processes'], 0), number_format_i18n($max, 0), number_format_i18n(100 * (int) $system['processes'] / $max, 1) . '%', 'hmib'));
 			} else {
 				$kv(__('Maximum Processes', 'hmib'), $max > 0 ? number_format_i18n($max, 0) : __('Unlimited', 'hmib'));
 			}
@@ -5634,31 +4651,6 @@ function hmib_summary_site_filter(array $sites): string {
 	}
 
 	return $html . '</select>';
-}
-
-/**
- * The Site filter of the Devices tab: All, No Site and the sites from
- * hmib_summary_site_options(). A list of several sites, which a Fleet
- * Dashboard tile passes on, is offered as one "N Selected" choice.
- *
- * @param int[] $sites The selected site ids; empty for All Sites.
- *
- * @return string The label and select cells.
- */
-function hmib_devices_site_filter(array $sites): string {
-	$html = '<td><label for="device_site">' . __esc('Site', 'hmib') . '</label></td><td><select id="device_site">'
-		. '<option value="-1"' . (cacti_sizeof($sites) ? '' : ' selected') . '>' . __esc('All', 'hmib') . '</option>'
-		. '<option value="0"' . ($sites === [0] ? ' selected' : '') . '>' . __esc('No Site', 'hmib') . '</option>';
-
-	foreach (hmib_summary_site_options($sites) as $site) {
-		$html .= '<option value="' . (int) $site['id'] . '"' . ($sites === [(int) $site['id']] ? ' selected' : '') . '>' . html_escape($site['name']) . '</option>';
-	}
-
-	if (cacti_sizeof($sites) > 1) {
-		$html .= '<option value="' . implode(',', $sites) . '" selected>' . __esc('%d Selected', cacti_sizeof($sites), 'hmib') . '</option>';
-	}
-
-	return $html . '</select></td>';
 }
 
 /**
