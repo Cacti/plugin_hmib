@@ -323,16 +323,27 @@ function hmib_test_restart_collect(int $time, array $processes) {
 	hmib_watch_restart_evaluate(array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1), hmib_watch_rules_for_host(9001, 0), $time);
 }
 
+/** A Device with one watch rule, changed as given. Returns the time of its first collection. */
+function hmib_test_restart_rule(string $set): int {
+	hmib_fx_host(9001, 'one');
+	hmib_test_watch_insert(1, 0, 0);
+	hmib_test_sql("UPDATE plugin_hmib_watch SET $set");
+
+	return time() - 86400;
+}
+
+/** Five other processes, enough for a reboot to be told from a restart. */
+function hmib_test_restart_others(int $pid): array {
+	return array('a' => $pid, 'b' => $pid + 1, 'c' => $pid + 2, 'd' => $pid + 3, 'e' => $pid + 4);
+}
+
 /** The transitions of the restart alarm so far. */
 function hmib_test_restart_sent(): array {
 	return hmib_test_sql('SELECT transition FROM plugin_hmib_alarm_outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
 }
 
 it('raises when a process restarts, keeps one alarm while it crashes and recovers once it is up long enough', function () {
-	hmib_fx_host(9001, 'one');
-	hmib_test_watch_insert(1, 0, 0);
-	hmib_test_sql("UPDATE plugin_hmib_watch SET restart_uptime = 900, restart_severity = 'critical'");
-	$t = time() - 86400;
+	$t = hmib_test_restart_rule("restart_uptime = 900, restart_severity = 'critical'");
 
 	hmib_test_restart_collect($t, array('nginx' => 10));
 	hmib_test_restart_collect($t + 300, array('nginx' => 10));
@@ -360,67 +371,56 @@ it('raises when a process restarts, keeps one alarm while it crashes and recover
 });
 
 it('raises for a process that starts for the first time, and not for a Device reboot', function () {
-	hmib_fx_host(9001, 'one');
-	hmib_test_watch_insert(1, 0, 0);
-	hmib_test_sql('UPDATE plugin_hmib_watch SET restart_uptime = 900');
-	$others = fn (int $pid): array => array('a' => $pid, 'b' => $pid + 1, 'c' => $pid + 2, 'd' => $pid + 3, 'e' => $pid + 4);
-	$t      = time() - 86400;
+	$t = hmib_test_restart_rule('restart_uptime = 900');
 
-	hmib_test_restart_collect($t, $others(100));
-	hmib_test_restart_collect($t + 300, $others(100));
-	hmib_test_restart_collect($t + 600, $others(100) + array('nginx' => 10));
+	hmib_test_restart_collect($t, hmib_test_restart_others(100));
+	hmib_test_restart_collect($t + 300, hmib_test_restart_others(100));
+	hmib_test_restart_collect($t + 600, hmib_test_restart_others(100) + array('nginx' => 10));
 	expect(hmib_test_restart_sent())->toBe(array('raised'));
 	expect(hmib_test_sql('SELECT summary FROM plugin_hmib_alarms')->fetchColumn())->toContain('started less than');
 
-	hmib_test_restart_collect($t + 900, $others(100) + array('nginx' => 10));
-	hmib_test_restart_collect($t + 1800, $others(100) + array('nginx' => 10));
+	hmib_test_restart_collect($t + 900, hmib_test_restart_others(100) + array('nginx' => 10));
+	hmib_test_restart_collect($t + 1800, hmib_test_restart_others(100) + array('nginx' => 10));
 	expect(hmib_test_restart_sent())->toBe(array('raised', 'recovered'));
 
 	// a reboot, after which nginx comes up one collection later than the rest
-	hmib_test_restart_collect($t + 9000, $others(200));
-	hmib_test_restart_collect($t + 9300, $others(200) + array('nginx' => 20));
+	hmib_test_restart_collect($t + 9000, hmib_test_restart_others(200));
+	hmib_test_restart_collect($t + 9300, hmib_test_restart_others(200) + array('nginx' => 20));
 
 	foreach (array(9600, 9900, 10200, 10500) as $later) {
-		hmib_test_restart_collect($t + $later, $others(200) + array('nginx' => 20));
+		hmib_test_restart_collect($t + $later, hmib_test_restart_others(200) + array('nginx' => 20));
 	}
 
 	expect(hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_hrSWRun_events WHERE event = 'reboot'")->fetchColumn())->toEqual(1);
 	expect(hmib_test_restart_sent())->toHaveCount(2);
 
 	// a restart after that is one again
-	hmib_test_restart_collect($t + 10800, $others(200) + array('nginx' => 21));
+	hmib_test_restart_collect($t + 10800, hmib_test_restart_others(200) + array('nginx' => 21));
 	expect(hmib_test_restart_sent())->toBe(array('raised', 'recovered', 'raised'));
 });
 
 it('counts the uptime from the collection that first saw the process', function () {
-	hmib_fx_host(9001, 'one');
-	hmib_test_watch_insert(1, 0, 0);
-	hmib_test_sql('UPDATE plugin_hmib_watch SET restart_uptime = 60');
-	$others = fn (int $pid): array => array('a' => $pid, 'b' => $pid + 1, 'c' => $pid + 2, 'd' => $pid + 3, 'e' => $pid + 4);
-	$t      = time() - 86400;
+	$t = hmib_test_restart_rule('restart_uptime = 60');
 
-	hmib_test_restart_collect($t, $others(100));
-	hmib_test_restart_collect($t + 300, $others(100));
-	hmib_test_restart_collect($t + 600, $others(100) + array('nginx' => 10));
-	hmib_test_restart_collect($t + 900, $others(100) + array('nginx' => 10));
+	hmib_test_restart_collect($t, hmib_test_restart_others(100));
+	hmib_test_restart_collect($t + 300, hmib_test_restart_others(100));
+	hmib_test_restart_collect($t + 600, hmib_test_restart_others(100) + array('nginx' => 10));
+	hmib_test_restart_collect($t + 900, hmib_test_restart_others(100) + array('nginx' => 10));
 	expect(hmib_test_restart_sent())->toBe(array('raised', 'recovered'));
 
 	// first seen within the minimum uptime after a reboot, and up after it
 	hmib_test_sql('UPDATE plugin_hmib_watch SET restart_uptime = 900');
-	hmib_test_restart_collect($t + 9000, $others(200));
-	hmib_test_restart_collect($t + 9600, $others(200) + array('nginx' => 20));
-	hmib_test_restart_collect($t + 9900, $others(200) + array('nginx' => 20));
-	hmib_test_restart_collect($t + 10200, $others(200) + array('nginx' => 20));
+	hmib_test_restart_collect($t + 9000, hmib_test_restart_others(200));
+	hmib_test_restart_collect($t + 9600, hmib_test_restart_others(200) + array('nginx' => 20));
+	hmib_test_restart_collect($t + 9900, hmib_test_restart_others(200) + array('nginx' => 20));
+	hmib_test_restart_collect($t + 10200, hmib_test_restart_others(200) + array('nginx' => 20));
 
 	expect(hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_hrSWRun_events WHERE event = 'reboot'")->fetchColumn())->toEqual(1);
 	expect(hmib_test_restart_sent())->toHaveCount(2);
 });
 
 it('keeps the alarm of a wildcard rule while the process that restarted is gone', function () {
-	hmib_fx_host(9001, 'one');
-	hmib_test_watch_insert(1, 0, 0);
-	hmib_test_sql("UPDATE plugin_hmib_watch SET name = 'php*', match_type = 'wildcard', restart_uptime = 900");
-	$t = time() - 86400;
+	$t = hmib_test_restart_rule("name = 'php*', match_type = 'wildcard', restart_uptime = 900");
 
 	hmib_test_restart_collect($t, array('php-a' => 1, 'php-b' => 2));
 	hmib_test_restart_collect($t + 300, array('php-a' => 1, 'php-b' => 2));
@@ -440,10 +440,7 @@ it('keeps the alarm of a wildcard rule while the process that restarted is gone'
 });
 
 it('says how long the restarted process ran, not one whose name differs in case', function () {
-	hmib_fx_host(9001, 'one');
-	hmib_test_watch_insert(1, 0, 0);
-	hmib_test_sql('UPDATE plugin_hmib_watch SET restart_uptime = 900');
-	$t = time() - 86400;
+	$t = hmib_test_restart_rule('restart_uptime = 900');
 
 	hmib_test_restart_collect($t, array('sshd' => 1, 'NGINX' => 2));
 	hmib_test_restart_collect($t + 300, array('sshd' => 1, 'NGINX' => 2));
