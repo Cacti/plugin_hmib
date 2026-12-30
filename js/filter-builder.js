@@ -296,16 +296,16 @@ var hmibSearch = (function() {
 			.find('i').toggleClass('fa-chevron-up', open).toggleClass('fa-chevron-down', !open);
 	}
 
-	/* Whether the user left the builder unfolded; storage may be turned off. */
+	/* The builder is open unless the user folded it; storage may be turned off. */
 	function unfolded(open) {
 		try {
 			if (open !== undefined) {
 				localStorage.setItem('hmib.search.open', String(open));
 			}
 
-			return localStorage.getItem('hmib.search.open') === 'true';
+			return localStorage.getItem('hmib.search.open') !== 'false';
 		} catch (error) {
-			return false;
+			return true;
 		}
 	}
 

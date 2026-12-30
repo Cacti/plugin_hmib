@@ -367,8 +367,8 @@ The Host MIB tab has these pages:
 
 The Devices, Storage, Hardware, Processes, Use History, Process Events and
 Inventory lists have the same search.  It is a list of conditions, each a field,
-an operator and a value.  The list shows the search in words; 'Edit filters'
-opens it, and your browser remembers whether you left it open.
+an operator and a value.  'Collapse filters' folds it to the search in words and
+'Edit filters' opens it again; your browser remembers which you chose.
 
 * Each list starts on its main field, such as Process.  Type some text and press
   Enter to search it, or choose another field first.

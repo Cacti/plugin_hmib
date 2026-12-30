@@ -894,6 +894,23 @@ a.hmibDashTileLink:focus-visible {
 	line-height: 1.4;
 }
 
+/* A wide list scrolls by itself, so it cannot push the search off a small screen. */
+#main > .cactiTable:has(#hmib_search_form) ~ .cactiTable {
+	display: block;
+	contain: inline-size;
+	overflow-x: auto;
+}
+
+/* Sunrise keeps its tabs on one line, which is as wide as a list. */
+#main:has(#hmib_search_form) > .tabs ul {
+	flex-wrap: wrap;
+}
+
+/* Cacti's resize handle sticks out of the last column, which would always scroll. */
+#main > .cactiTable:has(#hmib_search_form) ~ .cactiTable th:last-child > .ui-resizable-e {
+	right: 0;
+}
+
 .hmibSearchPanel {
 	position: relative;
 	padding: 10px 12px;
@@ -950,6 +967,11 @@ a.hmibDashTileLink:focus-visible {
 	color: var(--search-muted);
 	font-size: 12px;
 	font-weight: 600;
+}
+
+.hmibSearchOption label {
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
 }
 
 .hmibSearchBar {

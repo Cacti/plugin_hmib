@@ -39,6 +39,30 @@ const config = {
 
 const row = (field, operator, value, join = 'AND', negative = false) => ({join, negative, field, operator, value});
 
+/* A wide list scrolls by itself: the page, and so the button of the builder, stays on the screen. */
+async function layout() {
+	const browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {});
+
+	for (const width of [412, 980, 1400]) {
+		const page = await browser.newPage({viewport: {width, height: 800}});
+
+		await page.setContent('<div style="overflow: hidden"><div id="main" style="display: table; width: 100%"><div class="cactiTable" style="display: table; width: 100%"><form id="hmib_search_form" class="hmibSearchPanel"><button type="button" id="hmib_search_toggle">Edit filters</button><div class="hmibSearchSaved"></div></form></div>'
+			+ '<div class="cactiTable" id="list" style="width: 100%"><table style="width: 100%"><tr><td><div style="width: 1600px">wide</div></td></tr></table></div></div></div>');
+		await page.addStyleTag({path: path.join(__dirname, '../../css/hmib.css')});
+
+		const [right, scrolls] = await page.evaluate(() => [
+			document.querySelector('#hmib_search_toggle').getBoundingClientRect().right,
+			document.querySelector('#list').scrollWidth > document.querySelector('#list').clientWidth
+		]);
+
+		assert.ok(right <= width, 'the button ends at ' + right + ' on a screen of ' + width);
+		assert.ok(scrolls, 'the list does not scroll at ' + width);
+		await page.close();
+	}
+
+	await browser.close();
+}
+
 async function run(widgets) {
 	const browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {});
 	const page    = await browser.newPage();
@@ -92,9 +116,11 @@ async function run(widgets) {
 		await settled();
 	};
 
-	// The builder starts folded to the search in words, here without storage to remember it.
+	// The builder starts open, here without storage to remember it, and folds to the search in words.
 	const folded = () => page.evaluate(() => [$('#hmib_search_content').is(':visible'), $('#hmib_search_toggle').attr('aria-expanded'), $('#hmib_search_toggle span').text(), $('#hmib_search_summary:visible').text()]);
 
+	assert.deepStrictEqual(await folded(), [true, 'true', 'Collapse', '']);
+	await page.click('#hmib_search_toggle');
 	assert.deepStrictEqual(await folded(), [false, 'false', 'Edit', 'No conditions']);
 	await load([row('device', 'contains', 'web', 'AND', true), row('status', '=', '2', 'OR'), {join: 'AND', negative: true, rows: [row('time', 'last', '3600')]}]);
 	await page.click('#hmib_search_toggle');
@@ -258,6 +284,8 @@ async function run(widgets) {
 }
 
 (async () => {
+	await layout();
+
 	// Cacti with select2 where the checkout has it, and Cacti 1.2.31 and older with jQuery UI only.
 	await run([]);
 
