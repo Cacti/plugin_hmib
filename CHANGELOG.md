@@ -58,6 +58,7 @@ ChangeLog
 * issue: The uptime of a Device kept only its days: a walk answers it as days:hours:minutes:seconds, and the plugin stored the first number. The views read that number as hundredths of a second, so the Devices view showed an uptime of 000:00:00. The uptime is now stored in hundredths of a second
 * feature: The Device Dashboard shows the boot parameters a Device reports, and how full its process table is when the Device has a process limit
 * issue: On Cacti 1.2, choosing a card in the 'Add a card' list of the Device and Fleet Dashboards did nothing, because the list is a select2 there
+* issue: The Restarts (7d) column of the Processes tab and the Stability view of Process Events added up processes whose names differ in case only, and the Stability view listed one of them; they are now counted apart, as the events are recorded
 
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result
