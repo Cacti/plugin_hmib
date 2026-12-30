@@ -317,9 +317,33 @@ it('renames all but the newest search of a name in a table of before the unique 
 
 	// Every search keeps its id, so it stays the default of who has it so.
 	expect(hmib_test_sql('SELECT id, name FROM plugin_hmib_searches ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR))->toBe(array(
-		80 => 'x_upgrade_80', 81 => 'x_upgrade_81', 82 => 'x', 83 => 'x', 84 => 'x', 85 => 'x_upgrade_85', 86 => 'x', 87 => str_repeat('é', 109) . '_upgrade_87', 88 => $long
+		80 => 'x_upgrade_80', 81 => 'x_upgrade_81', 82 => 'x', 83 => 'x', 84 => 'x', 85 => 'x_upgrade_85', 86 => 'x', 87 => str_repeat('é', 117) . '_upgrade_87', 88 => $long
 	));
 	expect(fn () => hmib_test_sql("INSERT INTO plugin_hmib_searches (user_id, view, name, query, is_global) VALUES (0, 'devices', 'x', '', 'on')"))->toThrow(PDOException::class);
+});
+
+it('renames to a name that no other search has, and saves nothing until the unique key is there', function () {
+	$long  = str_repeat('é', 117);
+	$names = 'SELECT id, name FROM plugin_hmib_searches ORDER BY id';
+
+	hmib_test_sql('ALTER TABLE plugin_hmib_searches DROP INDEX name, ADD INDEX user_view (user_id, view)');
+	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, user_id, view, name, query) VALUES
+		(79, 5, 'devices', 'x_UPGRADE_80', ''), (80, 5, 'devices', 'x', ''), (81, 5, 'devices', 'x', ''), (82, 5, 'devices', 'x_upgrade_80_2', ''),
+		(83, 5, 'devices', ?, ''), (84, 5, 'devices', ?, ''), (85, 5, 'devices', ?, '')", array($long . 'Servers', $long . 'Servers', $long . '_upgrade_83'));
+
+	$before = hmib_test_sql($names)->fetchAll(PDO::FETCH_KEY_PAIR);
+
+	hmib_set_permission_user(5);
+	expect(hmib_search_store('devices', 'x', '', false, true))->toContain('could not be saved');
+	expect(hmib_test_sql($names)->fetchAll(PDO::FETCH_KEY_PAIR))->toBe($before);
+
+	hmib_searches_setup();
+
+	$after = array_replace($before, array(80 => 'x_upgrade_80_3', 83 => str_repeat('é', 115) . '_upgrade_83_2'));
+
+	expect(hmib_test_sql($names)->fetchAll(PDO::FETCH_KEY_PAIR))->toBe($after);
+	expect(hmib_search_store('devices', 'x', '', false, false))->toBe('');
+	expect(hmib_test_sql($names)->fetchAll(PDO::FETCH_KEY_PAIR))->toBe($after);
 });
 
 it('passes over a default that is no longer valid', function () {
