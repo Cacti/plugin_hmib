@@ -630,6 +630,40 @@ it('purges the rows of removed devices and keeps process history by default', fu
 	expect(hmib_test_sql('SELECT CONCAT(host_id, name) FROM plugin_hmib_hrSWRun_last_seen ORDER BY name')->fetchAll(PDO::FETCH_COLUMN))->toBe(array('9001oldd', '9001sshd'));
 });
 
+it('collects the storage, hardware and processes of a Device again at the first run after it was down', function () {
+	hmib_e2e_worker_fixture();
+	hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, description) VALUES (9001, 1, ?)', array('/'));
+	hmib_test_sql('INSERT INTO plugin_hmib_hrDevices (host_id, `index`, description) VALUES (9001, 1, ?)', array('eth0'));
+
+	foreach (array('hrSystem', 'hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor') as $name) {
+		hmib_test_sql('REPLACE INTO settings (name, value) VALUES (?, ?)', array('hmib_' . $name . '_freq', '3600'));
+		hmib_test_sql("REPLACE INTO plugin_hmib_collector_status (host_id, collector, status, last_attempt) VALUES (9001, ?, 'ok', NOW())", array($name));
+	}
+
+	// The outage: the main run deletes the Device's rows and the times of their collectors.
+	hmib_test_sql('UPDATE host SET status = 1 WHERE id = 9001');
+
+	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('-M'), 120);
+
+	expect($run['exit'])->toBe(0);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrStorage WHERE host_id = 9001')->fetchColumn())->toBe(0);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrDevices WHERE host_id = 9001')->fetchColumn())->toBe(0);
+	expect(hmib_test_sql('SELECT collector FROM plugin_hmib_collector_status WHERE host_id = 9001 ORDER BY collector')->fetchAll(PDO::FETCH_COLUMN))->toBe(array('hrSWInstalled', 'hrSystem'));
+
+	// Back up: the next worker run collects them, though their frequency of an hour has not passed.
+	hmib_test_sql('UPDATE host SET status = 3, hostname = ?, snmp_community = ? WHERE id = 9001', array('localhost', 'public'));
+
+	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('--host-id=9001', '--start=' . time(), '--seed=4242', '--key=4243'));
+
+	if (hmib_test_sql('SELECT sysDescr FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn() === 'Linux') {
+		$this->markTestSkipped('No SNMP agent answered on this machine.');
+	}
+
+	expect($run['exit'])->toBe(0);
+	expect(hmib_test_sql("SELECT collector FROM plugin_hmib_collector_status WHERE host_id = 9001 AND collector IN ('hrDevices', 'hrStorage', 'hrSWRun') ORDER BY collector")->fetchAll(PDO::FETCH_COLUMN))->toBe(array('hrDevices', 'hrStorage', 'hrSWRun'));
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrStorage WHERE host_id = 9001')->fetchColumn())->toBeGreaterThan(0);
+});
+
 it('drops only the process history older than the retention setting', function () {
 	hmib_e2e_worker_fixture();
 	hmib_test_sql('INSERT INTO plugin_hmib_hrSWRun_last_seen (host_id, name, total_time, last_seen) VALUES

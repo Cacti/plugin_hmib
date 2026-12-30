@@ -774,6 +774,20 @@ function process_hosts(): void {
 				WHERE disabled='on'
 				OR host.status=1
 			)");
+
+		/* Last, after the rows: without their last attempt, the collectors of the
+		 * rows deleted above are due at the first run after the Device is back,
+		 * instead of after their frequency. The system and installed software
+		 * collections keep their rows, and so their times.
+		 */
+		db_execute("DELETE FROM plugin_hmib_collector_status
+			WHERE collector IN ('hrSWRun', 'hrSWRunPerf', 'hrDevices', 'hrStorage', 'hrProcessor')
+			AND host_id IN(
+				SELECT id
+				FROM host
+				WHERE disabled='on'
+				OR host.status=1
+			)");
 	}
 
 	$concurrent_processes = read_config_option('hmib_concurrent_processes');

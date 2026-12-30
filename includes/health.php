@@ -35,7 +35,10 @@
  *          host this is nearly always an SNMP view that hides the table
  *   failed the walk failed or timed out, or the database refused its rows; the
  *          rows of the last good walk are kept
- * A collector with no row has not run since the Device was added.
+ * A collector with no row has not run since the Device was added, or since the
+ * main poller deleted its rows and its row here while the Device was down or
+ * disabled (process_hosts() in poller_hmib.php), so that it runs again as soon
+ * as the Device is back.
  */
 
 /**
