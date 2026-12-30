@@ -2647,7 +2647,7 @@ function hmib_summary(): void {
 			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
 			function applyProcFilter() {
 				var strURL = 'hmib.php?action=summary&area=processes';
-				strURL += '&filter='  + $('#filter').val();
+				strURL += '&filter='  + encodeURIComponent($('#filter').val());
 				strURL += '&ptop='    + $('#ptop').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
