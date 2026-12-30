@@ -20,6 +20,7 @@ const HMIB_E2E_TYPE_TABLES = array(
 	'host',
 	'plugin_hmib_hrSystem',
 	'plugin_hmib_hrSystemTypes',
+	'plugin_hmib_watch',
 );
 
 const HMIB_E2E_CSV_HEADER = "id,name,version,sysDescrMatch,sysObjectID\n";
@@ -49,6 +50,8 @@ function hmib_e2e_rescan($role = 'admin', $token = true) {
 }
 
 function hmib_e2e_rescan_fixture() {
+	// host5 has type 9: a rescan sets a Device back to 0 only when its type is gone
+	hmib_fx_type(9, '.1.3.5', 'Windows 11', 'Windows 11', '11');
 	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
 	hmib_fx_type(21, '.1.3.50', "it's quoted", 'Quoted', '1');
 	hmib_fx_type(22, '.1.3.99', 'Linux', 'Linux', '1');
@@ -400,4 +403,106 @@ it('copies the frequencies when it duplicates a type', function () {
 	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array('action' => 'actions', 'drp_action' => '2', 'selected_items' => serialize(array('20')), 'title_format' => '<description> (copy)'));
 
 	expect(hmib_test_sql('SELECT hrStorage_freq FROM plugin_hmib_hrSystemTypes ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toEqual(array(7200, 7200));
+});
+
+it('matches again the Devices of a deleted type and of the placeholder types it replaces', function () {
+	hmib_fx_type(22, '.1.3.99', 'Linux', 'Linux', '1');
+	hmib_fx_type(40, '.1.3.77', 'Box', 'New Type', 'Unknown');
+
+	hmib_fx_host(9001, 'host1');
+	hmib_fx_system(9001, 41, 'Linux box', '.1.3.99');
+	hmib_fx_host(9002, 'host2');
+	hmib_fx_system(9002, 40, 'Box', '.1.3.77');
+	hmib_fx_host(9003, 'host3');
+	hmib_fx_system(9003, 22, 'Linux box', '.1.3.99');
+
+	hmib_e2e_rescan();
+
+	$assigned = hmib_e2e_assignments();
+	$types    = array_column(hmib_e2e_types(), 'id');
+
+	expect($assigned[9001])->toBe(22);
+	expect($assigned[9003])->toBe(22);
+	// its placeholder is added again, and the next poll gives it that type
+	expect($assigned[9002])->toBe(0);
+	expect($types)->not->toContain('40');
+});
+
+it('keeps both copies when a type is duplicated twice', function () {
+	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
+
+	foreach (array('<description> (1)', '<description> (2)') as $title) {
+		hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array('action' => 'actions', 'drp_action' => '2', 'selected_items' => serialize(array('20')), 'title_format' => $title));
+	}
+
+	expect(array_column(hmib_e2e_types(), 'name'))->toBe(array('Windows', 'Windows (1)', 'Windows (2)'));
+	expect(array_column(hmib_e2e_types(), 'sysDescrMatch'))->toBe(array('Windows', '--dup--Windows', '--dup2--Windows'));
+});
+
+it('refuses a save with the patterns of another type', function () {
+	hmib_fx_type(18, '.1.3.6', 'Linux', 'Linux', 'Linux');
+	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
+
+	$fields = array('action' => 'save', 'save_component_host_type' => '1', 'name' => 'Haiku', 'version' => '1', 'sysDescrMatch' => 'Linux', 'sysObjectID' => '.1.3.6');
+
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array_merge($fields, array('id' => '0')));
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array_merge($fields, array('id' => '20')));
+	hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array_merge($fields, array('id' => '20', 'name' => '', 'sysDescrMatch' => 'Windows', 'sysObjectID' => '.1.3.5')));
+
+	expect(hmib_e2e_types())->toBe(array(
+		array('id' => '18', 'name' => 'Linux', 'version' => 'Linux', 'sysDescrMatch' => 'Linux', 'sysObjectID' => '.1.3.6'),
+		array('id' => '20', 'name' => 'Windows', 'version' => '1', 'sysDescrMatch' => 'Windows', 'sysObjectID' => '.1.3.5'),
+	));
+});
+
+it('imports a file with a byte order mark and no id column', function () {
+	$result = hmib_e2e_import("\xEF\xBB\xBFname,version,sysDescrMatch,sysObjectID\r\nHaiku,R1,Haiku,.1.3.9\r\n");
+
+	expect($result['text'])->toContain('INSERT SUCCEEDED');
+	expect(array_column(hmib_e2e_types(), 'name'))->toBe(array('Haiku'));
+});
+
+it('refuses an imported type with the id of another type', function () {
+	hmib_fx_type(18, '.1.3.6', 'Linux', 'Linux', 'Linux');
+
+	$result = hmib_e2e_import(HMIB_E2E_CSV_HEADER . "18,Haiku,R1,Haiku,.1.3.9\n,Plan 9,4,Plan9,.1.3.8\n");
+
+	expect($result['text'])->toContain('INSERT REFUSED');
+
+	$types = hmib_e2e_types();
+
+	expect(array_column($types, 'name'))->toBe(array('Linux', 'Plan 9'));
+	expect((int) $types[1]['id'])->toBeGreaterThan(18);
+});
+
+it('imports the copy patterns it exported without a stray quote', function () {
+	hmib_fx_type(31, '--dup--.1.3.6', '--dup--Linux', '=Copy', '-1');
+
+	$export = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?export=true')['body'];
+	$before = hmib_e2e_types();
+
+	hmib_test_sql('DELETE FROM plugin_hmib_hrSystemTypes');
+	hmib_e2e_import($export);
+
+	expect(hmib_e2e_types())->toBe($before);
+});
+
+it('draws the import form with an id, as a multipart form', function () {
+	$page = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?action=import&header=false');
+
+	expect($page['status'])->toBe(200);
+	expect($page['body'])->toMatch("/<form class='cactiFormStart' id='hmib_import'[^>]*enctype='multipart\/form-data'/");
+	expect($page['body'])->not->toContain("$('#')");
+});
+
+it('names the watch rules of an OS type before it deletes the type', function () {
+	hmib_fx_type(18, '.1.3.6', 'Linux', 'Linux', 'Linux');
+	hmib_fx_type(20, '.1.3.5', 'Windows', 'Windows', '1');
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, host_type_id) VALUES (900001, 'nginx', 18), (900002, 'iis', 20)");
+
+	$confirm = hmib_e2e_post($GLOBALS['__hmib_e2e'], 'hmib_types.php', array('action' => 'actions', 'drp_action' => '1', 'chk_18' => 'on'));
+
+	expect($confirm['status'])->toBe(200);
+	expect($confirm['body'])->toContain('These watch rules apply')->toContain('<li>nginx</li>');
+	expect($confirm['body'])->not->toContain('<li>iis</li>');
 });

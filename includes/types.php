@@ -57,3 +57,108 @@ function hmib_assign_host_types(): void {
 			]);
 	}
 }
+
+/**
+ * Sets the Devices whose OS type no longer exists back to no type (0), so that
+ * a rescan or the next poll can match them again. Devices keep a deleted type
+ * otherwise: the poller only ever sets the type of a Device that matches one.
+ *
+ * Called from rescan_types() after it deleted the placeholder types.
+ *
+ * @return void
+ */
+function hmib_clear_missing_host_types(): void {
+	db_execute('UPDATE plugin_hmib_hrSystem AS hrs
+		LEFT JOIN plugin_hmib_hrSystemTypes AS hrst
+		ON hrst.id = hrs.host_type
+		SET hrs.host_type = 0
+		WHERE hrs.host_type != 0
+		AND hrst.id IS NULL');
+}
+
+/**
+ * The OS type, other than the one given, that has these match patterns. The
+ * pair of patterns is the key of plugin_hmib_hrSystemTypes, so a save with the
+ * patterns of another type would overwrite that type.
+ *
+ * @param string $sysObjectID   The sysObjectID pattern.
+ * @param string $sysDescrMatch The sysDescr pattern.
+ * @param int    $host_type_id  The type being saved, 0 for a new one.
+ *
+ * @return array The id, name and version of the other type; empty when there is none.
+ */
+function hmib_host_type_conflict(string $sysObjectID, string $sysDescrMatch, int $host_type_id = 0): array {
+	$row = db_fetch_row_prepared('SELECT id, name, version
+		FROM plugin_hmib_hrSystemTypes
+		WHERE sysObjectID = ?
+		AND sysDescrMatch = ?
+		AND id != ?',
+		[$sysObjectID, $sysDescrMatch, $host_type_id]);
+
+	return is_array($row) ? $row : [];
+}
+
+/**
+ * The watch rules that apply to one of the given OS types only. Once the type
+ * is deleted such a rule matches no Device and raises no alarm.
+ *
+ * @param array $host_type_ids The plugin_hmib_hrSystemTypes ids.
+ *
+ * @return array Rows with id, name, enabled and host_type_id, by name.
+ */
+function hmib_host_type_watch_rules(array $host_type_ids): array {
+	$ids = array_values(array_unique(array_filter(array_map('intval', $host_type_ids))));
+
+	if (!cacti_sizeof($ids)) {
+		return [];
+	}
+
+	$rules = db_fetch_assoc_prepared('SELECT id, name, enabled, host_type_id
+		FROM plugin_hmib_watch
+		WHERE host_type_id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')
+		ORDER BY name, id',
+		$ids);
+
+	return is_array($rules) ? $rules : [];
+}
+
+/**
+ * The warning the delete confirmation of OS types shows for the watch rules
+ * that apply to them only.
+ *
+ * @param array $rules Rows of hmib_host_type_watch_rules().
+ *
+ * @return string HTML; empty when there are no rules.
+ */
+function hmib_host_type_delete_warning(array $rules): string {
+	if (!cacti_sizeof($rules)) {
+		return '';
+	}
+
+	$items = '';
+
+	foreach ($rules as $rule) {
+		$items .= '<li>' . html_escape((string) $rule['name']) . ($rule['enabled'] === 'on' ? '' : ' ' . __esc('(disabled)', 'hmib')) . '</li>';
+	}
+
+	return '<p><strong>' . __esc('These watch rules apply to the OS Types above only. Once the types are deleted, the rules match no Device and raise no alarm until you give them another OS Type under Watch Lists:', 'hmib') . "</strong></p>
+					<ul class='itemList'>" . $items . '</ul>';
+}
+
+/**
+ * A value a user typed, such as an OS type name, for the text of a
+ * raise_message(). Cacti 1.2.32 and later escape that text and offer
+ * raise_message_html() for markup; older versions print it as HTML, so
+ * there the value is escaped here.
+ *
+ * @param string    $value        The value.
+ * @param bool|null $core_escapes Whether core escapes the message text; null
+ *                                to tell from core.
+ *
+ * @return string The value to put in the message.
+ */
+function hmib_message_value(string $value, ?bool $core_escapes = null): string {
+	$core_escapes ??= function_exists('raise_message_html');
+
+	return $core_escapes ? $value : html_escape($value);
+}

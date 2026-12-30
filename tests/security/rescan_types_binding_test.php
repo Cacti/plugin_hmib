@@ -47,7 +47,7 @@ it('binds the stored match patterns when assigning a type', function () {
 	rescan_types();
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return strpos($call['sql'], 'UPDATE plugin_hmib_hrSystem') !== false;
+		return strpos($call['sql'], 'SET host_type = ?') !== false;
 	}));
 
 	expect($updates)->toHaveCount(1);
@@ -68,7 +68,7 @@ it('only reassigns devices that are still unclassified', function () {
 	rescan_types();
 
 	$updates = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-		return strpos($call['sql'], 'UPDATE plugin_hmib_hrSystem') !== false;
+		return strpos($call['sql'], 'SET host_type = ?') !== false;
 	}));
 
 	expect($updates[0]['sql'])->toContain('host_type = 0');

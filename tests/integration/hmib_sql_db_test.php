@@ -191,7 +191,9 @@ it('counts Summary processes with the filter fragment the page appends', functio
 it('rescans host types without key errors, long values or reclassifying typed devices', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
+	// Device 5 has type 9: a rescan sets a Device back to 0 only when its type is gone
 	hmib_test_sql("INSERT INTO plugin_hmib_hrSystemTypes (id, sysObjectID, sysDescrMatch, name, version) VALUES
+		(9, '.1.3.5', 'Windows 11', 'Windows 11', '11'),
 		(20, '.1.3.5', 'Windows', 'Windows', '1'),
 		(21, '.1.3.50', \"it's quoted\", 'Quoted', '1'),
 		(22, '.1.3.99', 'Linux', 'Linux', '1')");

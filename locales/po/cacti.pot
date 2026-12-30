@@ -1424,6 +1424,11 @@ msgstr ""
 msgid "Duplicate"
 msgstr ""
 
+#: hmib_types.php
+#, php-format
+msgid "The OS Type '%s' (%s) already has this System Description Match and Vendor snmp Object ID. Change one of them."
+msgstr ""
+
 #: hmib_types.php setup.php
 msgid "Running Programs Frequency"
 msgstr ""
@@ -1446,6 +1451,16 @@ msgstr ""
 
 #: hmib_types.php setup.php
 msgid "Processor Frequency"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "The OS Type '%s' was not duplicated: its copy would need match patterns longer than 100 characters, or too many copies of it exist. Rename the existing copies first."
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "The OS Type '%s' was not duplicated: the name of its copy must be 1 to 40 characters long. Choose a shorter Host Type Prefix."
 msgstr ""
 
 #: hmib_types.php
@@ -1522,7 +1537,11 @@ msgid "Required File Format Notes"
 msgstr ""
 
 #: hmib_types.php
-msgid "The file must contain a header row with the following column headings."
+msgid "The file must contain a header row with the following column headings, in any order. The name, sysDescrMatch and sysObjectID columns are required. An Export writes a file in this format."
+msgstr ""
+
+#: hmib_types.php
+msgid "Optional. The id of a new Host Type. Leave it empty, or leave the column out, to have one assigned. A row whose id another Host Type already has is not imported. The id of an existing Host Type is never changed."
 msgstr ""
 
 #: hmib_types.php
@@ -1530,7 +1549,7 @@ msgid "A common name for the Host Type.  For example, Windows 7"
 msgstr ""
 
 #: hmib_types.php
-msgid "The OS version for the Host Type"
+msgid "Optional. The OS version for the Host Type"
 msgstr ""
 
 #: hmib_types.php
@@ -1546,11 +1565,71 @@ msgid "The primary key for this table is a combination of the following two fiel
 msgstr ""
 
 #: hmib_types.php
-msgid "Therefore, if you attempt to import duplicate device types, the existing data will be updated with the new information."
+msgid "Therefore, a row with the sysDescrMatch and sysObjectID of an existing Host Type is skipped, or updates its name and version when existing rows may be updated."
 msgstr ""
 
 #: hmib_types.php
 msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  When several Host Types match, the last one in the database is used.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
+msgstr ""
+
+#: hmib_types.php
+msgid "Columns found:"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "Missing required field(s): %s"
+msgstr ""
+
+#: hmib_types.php
+msgid "HEADER LINE PROCESSING ERROR"
+msgstr ""
+
+#: hmib_types.php
+msgid "HEADER LINE PROCESSED OK"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "Name: %s, Version: %s, sysDescr: %s, sysObjectID: %s"
+msgstr ""
+
+#: hmib_types.php
+msgid "the name must not be empty and the id must be empty or a whole number"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT FAILED:"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT SKIPPED, EXISTING:"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "(the id stays %d: Devices and watch rules use it)"
+msgstr ""
+
+#: hmib_types.php
+msgid "UPDATE SUCCEEDED:"
+msgstr ""
+
+#: hmib_types.php
+msgid "UPDATE FAILED:"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "the id %d is that of the OS Type '%s' (%s), which has other patterns. Leave the id empty to have a new one assigned."
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT REFUSED:"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT SUCCEEDED:"
 msgstr ""
 
 #: hmib_types.php
@@ -2749,6 +2828,14 @@ msgstr ""
 
 #: includes/summary.php
 msgid "Info"
+msgstr ""
+
+#: includes/types.php
+msgid "(disabled)"
+msgstr ""
+
+#: includes/types.php
+msgid "These watch rules apply to the OS Types above only. Once the types are deleted, the rules match no Device and raise no alarm until you give them another OS Type under Watch Lists:"
 msgstr ""
 
 #: includes/watch.php
