@@ -120,7 +120,9 @@ function hmib_e2e_php_options() {
 		return array();
 	}
 
-	return array('-d', 'auto_prepend_file=' . dirname(__DIR__) . '/bin/coverage-prepend.php', '-d', 'xdebug.mode=coverage');
+	// opcache compiles a file differently, so pcov would count other lines as
+	// executable than in the test process, which runs without it.
+	return array('-d', 'auto_prepend_file=' . dirname(__DIR__) . '/bin/coverage-prepend.php', '-d', 'pcov.directory=/', '-d', 'opcache.enable=0', '-d', 'opcache.enable_cli=0');
 }
 
 /**

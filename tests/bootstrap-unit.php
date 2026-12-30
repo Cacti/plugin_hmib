@@ -748,8 +748,8 @@ if (!function_exists('hmib_test_define_function')) {
 		try {
 			file_put_contents($path, "<?php\n" . $match[0]);
 
-			// Lets tests/support/coverage.php report the function's lines under the real file.
-			$GLOBALS['__hmib_function_map'][$path] = array($file, $start);
+			// Lets tests/support/coverage.php report the function's lines, its first to its last, under the real file.
+			$GLOBALS['__hmib_function_map'][$path] = array($file, $start, $start + substr_count($match[0], "\n") - 1);
 
 			require $path;
 		} finally {

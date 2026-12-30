@@ -134,7 +134,9 @@ function task_lock_load_captured(): void {
 		file_put_contents($path, '<?php namespace HmibShutdown; function register_shutdown_function(callable $callback) { $GLOBALS["__shutdown"][] = $callback; }' . "\n" . $match[0][0]);
 
 		// as hmib_test_define_function() does, so that the lines count for poller_hmib.php
-		$GLOBALS['__hmib_function_map'][$path] = array('poller_hmib.php', 1 + substr_count(substr($source, 0, $match[0][1]), "\n"));
+		$start = 1 + substr_count(substr($source, 0, $match[0][1]), "\n");
+
+		$GLOBALS['__hmib_function_map'][$path] = array('poller_hmib.php', $start, $start + substr_count($match[0][0], "\n") - 1);
 
 		require $path;
 	} finally {

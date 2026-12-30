@@ -15,6 +15,9 @@
 require_once __DIR__ . '/../support/fixtures.php';
 require_once __DIR__ . '/../support/e2e.php';
 
+// The pull request coverage jobs run the slow end-to-end files apart from the others.
+pest()->group('slow');
+
 const HMIB_E2E_WATCH_TABLES = array(
 	'host',
 	'plugin_hmib_hrSystemTypes',

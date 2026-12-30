@@ -124,6 +124,7 @@ ChangeLog
 * feature: Theme-align the action glyph colors on the Host MIB views via per-theme CSS instead of hardcoded inline colors
 * feature: Add page counter to the processes filter for the Summary tab
 * feature: Move the main hmib interface to prepared statements where possible
+* dev: CI checks the coverage of changed lines in three PHP 8.4 jobs that run in parallel (security, unit and integration tests; the slow end-to-end tests; the other end-to-end tests) and record it with pcov, and one job that merges what they recorded; every PHP job used to run the whole suite a second time with Xdebug. The PHP 8.2 to 8.6 jobs run the tests once, without coverage
 * dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9322, Cacti/cacti#9323): add the donut, progress ring, box plot, column chart, multi-line and waffle widgets, a stat change indicator, severity colours for the distribution and mini bars, and a shared series palette
 * dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9088, Cacti/cacti#9095): add the card_sparkline() trend line styles
 * dev: Sync js/cards.js with the Cacti core Card API controller (Cacti/cacti#8928): defer a card refresh until an in-flight grow or shrink settles so it no longer reverts the resize, target drops by row start so a taller card no longer captures a drop in a later row and a dragged card alone in its row no longer jumps up a row, and bind the add-card control once so a re-initialised grid receives added cards

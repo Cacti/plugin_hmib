@@ -14,13 +14,12 @@
  * hmib.php, hmib_types.php and the pollers and loads from a temporary file, so
  * the usual coverage report cannot attribute them to the real file. When
  * HMIB_COVERAGE_DIR names a directory, tests/bootstrap-unit.php calls
- * hmib_cov_register(): Xdebug coverage starts before each test and, afterwards,
+ * hmib_cov_register(): pcov coverage starts before each test and, afterwards,
  * the lines that ran are written, with the temporary files mapped back to the
  * source file and line, in the same format as tests/bin/coverage-prepend.php.
- * This replaces PHPUnit's own coverage run, so use it without --coverage-*, and
- * start PHP with -d auto_prepend_file=tests/bin/coverage-prepend.php and
- * HMIB_COVERAGE_PER_TEST=1 so that Xdebug's filter is set before the test
- * libraries load.
+ * This replaces PHPUnit's own coverage run, so use it without --coverage-*, set
+ * HMIB_COVERAGE_PER_TEST=1, and start PHP with -d pcov.directory=/ so that pcov
+ * measures the temporary files as well as the plugin.
  *
  * It only declares functions and does nothing when a web server executes it.
  */
@@ -39,7 +38,7 @@ if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
 function hmib_cov_enabled() {
 	$directory = getenv('HMIB_COVERAGE_DIR');
 
-	return getenv('HMIB_COVERAGE_PER_TEST') === '1' && $directory !== false && $directory !== '' && is_dir($directory) && is_writable($directory) && function_exists('xdebug_start_code_coverage');
+	return getenv('HMIB_COVERAGE_PER_TEST') === '1' && $directory !== false && $directory !== '' && is_dir($directory) && is_writable($directory) && function_exists('pcov\\start') && (bool) ini_get('pcov.enabled');
 }
 
 /**
@@ -48,7 +47,40 @@ function hmib_cov_enabled() {
  * @return void
  */
 function hmib_cov_start() {
-	xdebug_start_code_coverage(XDEBUG_CC_UNUSED | XDEBUG_CC_DEAD_CODE | XDEBUG_CC_BRANCH_CHECK);
+	\pcov\start();
+}
+
+/**
+ * Map the lines pcov collected to the plugin files they belong to.
+ *
+ * A function copy (see hmib_test_define_function()) reports its lines under
+ * the real file. Its other lines, such as the copy's own end of file, belong
+ * to no line of the function and are dropped.
+ *
+ * @param array  $collected pcov's lines, as file => line => 1 (run) or -1 (not run).
+ * @param string $plugin    The plugin directory, with a trailing slash.
+ *
+ * @return array file => array('lines' => line => 1 or -1)
+ */
+function hmib_cov_lines(array $collected, $plugin) {
+	$kept = array();
+
+	foreach ($collected as $file => $lines) {
+		$map                   = $GLOBALS['__hmib_function_map'][$file] ?? null;
+		[$real, $first, $last] = $map === null ? array(substr($file, strlen($plugin)), 1, PHP_INT_MAX) : $map;
+		$shift                 = $map === null ? 0 : $first - 2;
+
+		// A copy and the real file can both report a line: a run (1) beats a miss (-1).
+		foreach ($lines as $number => $state) {
+			$line = $number + $shift;
+
+			if ($line >= $first && $line <= $last) {
+				$kept[$real]['lines'][$line] = max($state, $kept[$real]['lines'][$line] ?? -1);
+			}
+		}
+	}
+
+	return $kept;
 }
 
 /**
@@ -59,39 +91,13 @@ function hmib_cov_start() {
  * @return void
  */
 function hmib_cov_dump($name) {
-	$coverage = xdebug_get_code_coverage();
-
-	xdebug_stop_code_coverage();
+	\pcov\stop();
 
 	$plugin = dirname(__DIR__, 2) . '/';
-	$kept   = array();
+	$files  = array_filter(\pcov\waiting(), fn ($file) => isset($GLOBALS['__hmib_function_map'][$file]) || (strncmp($file, $plugin, strlen($plugin)) === 0 && strncmp($file, $plugin . 'tests/', strlen($plugin) + 6) !== 0));
+	$kept   = hmib_cov_lines($files === array() ? array() : \pcov\collect(\pcov\inclusive, array_values($files)), $plugin);
 
-	foreach ($coverage as $file => $data) {
-		$map = $GLOBALS['__hmib_function_map'][$file] ?? null;
-
-		foreach (array_keys($data['functions'] ?? array()) as $function) {
-			unset($data['functions'][$function]['paths']);
-		}
-
-		if ($map !== null) {
-			$shift = $map[1] - 2;
-
-			foreach ($data['lines'] as $number => $state) {
-				$kept[$map[0]]['lines'][$number + $shift] = $state;
-			}
-
-			foreach ($data['functions'] as $function => $detail) {
-				foreach ($detail['branches'] ?? array() as $index => $branch) {
-					$branch['line_start'] += $shift;
-					$branch['line_end']   += $shift;
-
-					$kept[$map[0]]['functions'][$function]['branches'][$index] = $branch;
-				}
-			}
-		} elseif (strncmp($file, $plugin, strlen($plugin)) === 0 && strncmp($file, $plugin . 'tests/', strlen($plugin) + 6) !== 0) {
-			$kept[substr($file, strlen($plugin))] = $data;
-		}
-	}
+	\pcov\clear();
 
 	if ($kept !== array()) {
 		$tag = ltrim((string) preg_replace('/[^A-Za-z0-9_.-]/', '_', substr($name, 0, 120)), '.') ?: 'untagged';

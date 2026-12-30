@@ -127,7 +127,7 @@ function hmib_inert_load_plugin() {
 it('collects nothing and prints nothing when the test process does not ask for coverage', function () {
 	$directory = hmib_inert_directory();
 
-	[$out, $err] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'xdebug.mode=coverage'), array(), hmib_inert_load_plugin());
+	[$out, $err] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'pcov.directory=/'), array(), hmib_inert_load_plugin());
 
 	expect($out)->toBe('ok');
 	expect($err)->toBe('');
@@ -137,7 +137,7 @@ it('collects nothing and prints nothing when the test process does not ask for c
 });
 
 it('collects nothing when the named directory does not exist', function () {
-	[$out, $err] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'xdebug.mode=coverage'), array('HMIB_COVERAGE_DIR' => sys_get_temp_dir() . '/hmib-no-such-directory'), hmib_inert_load_plugin());
+	[$out, $err] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'pcov.directory=/'), array('HMIB_COVERAGE_DIR' => sys_get_temp_dir() . '/hmib-no-such-directory'), hmib_inert_load_plugin());
 
 	expect($out)->toBe('ok');
 	expect($err)->toBe('');
@@ -146,7 +146,7 @@ it('collects nothing when the named directory does not exist', function () {
 it('collects nothing when coverage is switched off in PHP', function () {
 	$directory = hmib_inert_directory();
 
-	[$out] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'xdebug.mode=off'), array('HMIB_COVERAGE_DIR' => $directory), hmib_inert_load_plugin());
+	[$out] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'pcov.enabled=0'), array('HMIB_COVERAGE_DIR' => $directory), hmib_inert_load_plugin());
 
 	expect($out)->toBe('ok');
 	expect(glob($directory . '/*'))->toBe(array());
@@ -155,15 +155,15 @@ it('collects nothing when coverage is switched off in PHP', function () {
 });
 
 it('writes one dump inside the named directory, tagged with a sanitised name', function () {
-	if (!function_exists('xdebug_start_code_coverage')) {
-		$this->markTestSkipped('Xdebug is not loaded.');
+	if (!function_exists('pcov\\start')) {
+		$this->markTestSkipped('pcov is not loaded.');
 	}
 
 	$directory = hmib_inert_directory();
 
 	file_put_contents($directory . '/current-test', '../outside name');
 
-	[$out] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'xdebug.mode=coverage'), array('HMIB_COVERAGE_DIR' => $directory), hmib_inert_load_plugin());
+	[$out] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'pcov.directory=/'), array('HMIB_COVERAGE_DIR' => $directory), hmib_inert_load_plugin());
 
 	$dumps = array_map('basename', glob($directory . '/*.json'));
 
@@ -181,9 +181,9 @@ it('writes one dump inside the named directory, tagged with a sanitised name', f
 it('does not read the coverage tag from outside the named directory', function () {
 	$directory = hmib_inert_directory();
 
-	[$out] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'xdebug.mode=coverage'), array('HMIB_COVERAGE_DIR' => $directory), hmib_inert_load_plugin());
+	[$out] = hmib_inert_run(array('-d', hmib_inert_prepend(), '-d', 'pcov.directory=/'), array('HMIB_COVERAGE_DIR' => $directory), hmib_inert_load_plugin());
 
-	if (function_exists('xdebug_start_code_coverage')) {
+	if (function_exists('pcov\\start')) {
 		expect(array_map('basename', glob($directory . '/*.json'))[0])->toStartWith('untagged.');
 	}
 

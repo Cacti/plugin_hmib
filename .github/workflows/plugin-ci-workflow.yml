@@ -53,6 +53,12 @@ jobs:
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
         os: [ubuntu-latest]
         experimental: [false]
+        shard: ['']
+        # On a pull request, three more jobs measure the coverage of changed
+        # lines with pcov, each for a part of the tests that takes about as
+        # long as the others, on one PHP version; the coverage job below merges
+        # what they measured. The end-to-end files in the 'slow' group run apart.
+        include: ${{ github.event_name == 'pull_request' && fromJSON('[{"php":"8.4","os":"ubuntu-latest","experimental":false,"shard":"unit","tests":"plugins/hmib/tests/security plugins/hmib/tests/unit plugins/hmib/tests/integration"},{"php":"8.4","os":"ubuntu-latest","experimental":false,"shard":"e2e-slow","tests":"--group=slow plugins/hmib/tests/e2e"},{"php":"8.4","os":"ubuntu-latest","experimental":false,"shard":"e2e","tests":"--exclude-group=slow plugins/hmib/tests/e2e"}]') || fromJSON('[]') }}
 
     services:
       mariadb:
@@ -70,7 +76,7 @@ jobs:
           --health-timeout=5s
           --health-retries=3
 
-    name: PHP ${{ matrix.php }} Integration Test on ${{ matrix.os }}
+    name: ${{ matrix.shard && format('PHP {0} Coverage of the {1} tests', matrix.php, matrix.shard) || format('PHP {0} Integration Test on {1}', matrix.php, matrix.os) }}
 
     steps:
     - name: Checkout Cacti
@@ -95,7 +101,7 @@ jobs:
         php-version: ${{ matrix.php }}
         tools: composer:2.10.3
         extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring, snmp
-        coverage: xdebug
+        coverage: ${{ matrix.shard && 'pcov' || 'none' }}
         ini-values: "post_max_size=256M, max_execution_time=60, date.timezone=America/New_York"
 
     - name: Check PHP version
@@ -189,7 +195,7 @@ jobs:
         find . -path './vendor' -prune -o -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
 
     - name: Verify translation template is up to date
-      if: github.event_name == 'pull_request'
+      if: github.event_name == 'pull_request' && !matrix.shard
       env:
         BASE_REF: ${{ github.event.pull_request.base.sha }}
       run: |
@@ -210,48 +216,36 @@ jobs:
         sudo chmod 664 ${{ github.workspace }}/cacti/log/cacti.log
 
     - name: Run Pest Unit Tests
+      if: ${{ !matrix.shard }}
       run: |
         cd ${{ github.workspace }}/cacti
-        "$CACTI_PEST_BIN" --configuration=plugins/hmib/phpunit.xml \
-          --coverage-clover=plugins/hmib/coverage/clover.xml
+        "$CACTI_PEST_BIN" --configuration=plugins/hmib/phpunit.xml
 
     # The page scripts and the pollers cannot be included in the test process,
     # so the end-to-end tests run them as real requests and subprocesses. This
-    # second run records, test by test, which of their lines ran (see
-    # tests/bin/coverage-prepend.php and tests/support/coverage.php).
-    - name: Run Pest with per-test coverage of the entry points
-      if: github.event_name == 'pull_request'
+    # run records, test by test, which of their lines ran, and which lines of
+    # the plugin the test process ran itself (see tests/bin/coverage-prepend.php
+    # and tests/support/coverage.php).
+    - name: Run Pest with per-test coverage of the ${{ matrix.shard }} tests
+      if: matrix.shard
       env:
         HMIB_COVERAGE_DIR: ${{ github.workspace }}/cacti/plugins/hmib/coverage/e2e
         HMIB_COVERAGE_PER_TEST: '1'
       run: |
         cd ${{ github.workspace }}/cacti
         mkdir -p "$HMIB_COVERAGE_DIR"
-        php -d auto_prepend_file="$PWD/plugins/hmib/tests/bin/coverage-prepend.php" -d xdebug.mode=coverage \
-          "$CACTI_PEST_BIN" --configuration=plugins/hmib/phpunit.xml
+        php -d pcov.directory=/ -d opcache.enable_cli=0 "$CACTI_PEST_BIN" --configuration=plugins/hmib/phpunit.xml --test-suffix=_test.php ${{ matrix.tests }}
 
-    # Whole-file coverage is meaningless here: most of the plugin only runs
-    # inside a live Cacti. What is enforceable is that a change covers the
-    # lines it adds, from the unit run and from the end-to-end runs together.
-    - name: Enforce coverage of changed lines
-      if: github.event_name == 'pull_request'
-      env:
-        BASE_REF: ${{ github.event.pull_request.base.sha }}
-      run: |
-        cd ${{ github.workspace }}/cacti/plugins/hmib
-        git config --global --add safe.directory ${{ github.workspace }}/cacti/plugins/hmib
-        php tests/bin/merge-coverage.php coverage/e2e "$BASE_REF" --merge-clover=coverage/clover.xml --clover=coverage/merged.xml
-        php tests/bin/patch-coverage.php coverage/merged.xml "$BASE_REF" 100
-
-    - name: Upload coverage report
-      if: always()
+    - name: Upload the coverage of the ${{ matrix.shard }} tests
+      if: always() && matrix.shard
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: coverage-php${{ matrix.php }}
-        path: ${{ github.workspace }}/cacti/plugins/hmib/coverage/
-        if-no-files-found: warn
+        name: coverage-dumps-${{ matrix.shard }}
+        path: ${{ github.workspace }}/cacti/plugins/hmib/coverage/e2e/*.json
+        if-no-files-found: error
 
     - name: Re-apply web user ownership before polling
+      if: ${{ !matrix.shard }}
       run: |
         # Ancestor directories above the checkout (e.g. /home/runner, .../work)
         # are typically 750 owned by the runner user, which blocks a non-root
@@ -269,6 +263,7 @@ jobs:
         sudo chmod +x ${{ github.workspace }}/cacti/poller.php
 
     - name: Run Cacti Poller
+      if: ${{ !matrix.shard }}
       run: |
         cd ${{ github.workspace }}/cacti
         sudo runuser -u www-data -g runner -- php poller.php --poller=1 --force --debug
@@ -280,6 +275,7 @@ jobs:
         fi
 
     - name: Run the Host MIB poller against the installed tables
+      if: ${{ !matrix.shard }}
       run: |
         cd ${{ github.workspace }}/cacti
 
@@ -322,3 +318,49 @@ jobs:
             exit 1
           fi
         fi
+
+  # Whole-file coverage is meaningless here: most of the plugin only runs
+  # inside a live Cacti. What is enforceable is that a change covers the lines
+  # it adds, from what the three coverage jobs above measured together.
+  coverage:
+    name: Coverage of changed lines
+    needs: integration-test
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+    - name: Checkout hmib Plugin
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        # merge-coverage.php and patch-coverage.php diff against the base branch.
+        fetch-depth: 0
+
+    - name: Install PHP
+      uses: shivammathur/setup-php@03f1790a3e1665de6b6f61cf3d7c08852bad595a # main (PHP 8.6 stable; after 2.40.0)
+      with:
+        php-version: '8.4'
+        coverage: none
+
+    - name: Download the coverage of each group of tests
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: coverage-dumps-*
+        path: coverage/e2e
+        merge-multiple: true
+
+    - name: Enforce coverage of changed lines
+      env:
+        BASE_REF: ${{ github.event.pull_request.base.sha }}
+      run: |
+        php tests/bin/merge-coverage.php coverage/e2e "$BASE_REF" --clover=coverage/merged.xml
+        php tests/bin/patch-coverage.php coverage/merged.xml "$BASE_REF" 100
+
+    - name: Upload coverage report
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: coverage-report
+        path: coverage/merged.xml
+        if-no-files-found: warn

@@ -1054,9 +1054,13 @@ GitHub Actions (.github/workflows/plugin-ci-workflow.yml) runs on pushes and
 pull requests to main and develop.  It installs Cacti 1.2.x and the plugin on a
 MariaDB 11.8 database with PHP 8.2 through 8.5 (plus an experimental PHP 8.6
 job), checks the manifest, runs
-`php -l` on every PHP file, runs the tests with coverage, and then runs a Cacti
-poller cycle.  On pull requests it also runs the gettext check and the coverage
-check.
+`php -l` on every PHP file, runs the tests, and then runs a Cacti poller cycle.
+On pull requests it also runs the gettext check and, in three more PHP 8.4 jobs
+that each take a part of the tests (security, unit and integration; the slow
+end-to-end files, tagged with the Pest group `slow`; the other end-to-end
+files), records with pcov which lines every test ran.  A last job merges
+what they recorded and fails when a changed line was not run
+(tests/bin/merge-coverage.php and tests/bin/patch-coverage.php).
 
 ## Bugs and Feature Enhancements
 
