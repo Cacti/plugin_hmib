@@ -18,7 +18,7 @@ it('escapes host-type and OID-type description values used as option labels', fu
 
 	$required = [
 		// hmib_search_form(), whose fields hold every option label
-		'html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE))',
+		'html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_AMP))',
 		// hmib_filter_select()
 		'html_escape((string) $name)',
 	];

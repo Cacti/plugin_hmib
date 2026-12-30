@@ -417,7 +417,7 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 				</div>
 				<div id='hmib_search_summary'></div>
 				<div id='hmib_search_content'>
-					<div id='hmib_search' role='group' aria-label='<?php print __esc('Search', 'hmib'); ?>' data-config='<?php print html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE)); ?>'></div>
+					<div id='hmib_search' role='group' aria-label='<?php print __esc('Search', 'hmib'); ?>' data-config='<?php print html_escape((string) json_encode($builder, JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_AMP)); ?>'></div>
 					<div class='hmibSearchBar'>
 						<button id='go' type='submit' class='ui-button ui-corner-all ui-widget ui-state-active'><?php print __('Search', 'hmib'); ?></button>
 						<button id='search_clear' type='button' class='ui-button ui-corner-all ui-widget'><?php print __('Clear', 'hmib'); ?></button>
