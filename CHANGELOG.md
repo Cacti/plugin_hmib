@@ -60,6 +60,7 @@ ChangeLog
 * issue: On Cacti 1.2, choosing a card in the 'Add a card' list of the Device and Fleet Dashboards did nothing, because the list is a select2 there
 * issue: The Restarts (7d) column of the Processes tab and the Stability view of Process Events added up processes whose names differ in case only, and the Stability view listed one of them; they are now counted apart, as the events are recorded
 * issue: The search of the OS Types list and of the Summary's process list was cut at an & or a #, and read a + as a space
+* issue: A process that started while its Device was being collected could be stored with the name, path or parameters '0', and so be listed and followed as a process named 0; they are now empty until the next collection
 
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result

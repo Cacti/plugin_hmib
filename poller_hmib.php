@@ -2116,7 +2116,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 										$sql_params[] = $item[$key];
 									} else {
 										$sql_insert .= ($i > 0 ? ', ' : '') . '?';
-										$sql_params[] = 0;
+										$sql_params[] = '';
 									}
 								}
 
