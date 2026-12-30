@@ -304,16 +304,21 @@ it('leaves the one search there is when saving over it fails', function () {
 	expect(hmib_test_sql('SELECT query FROM plugin_hmib_searches')->fetchAll(PDO::FETCH_COLUMN))->toBe(array($web));
 });
 
-it('gives a table of before the unique key one search for each name, the newest', function () {
+it('renames all but the newest search of a name in a table of before the unique key', function () {
+	$long = str_repeat('é', 128);
+
 	hmib_test_sql('ALTER TABLE plugin_hmib_searches DROP INDEX name, ADD INDEX user_view (user_id, view)');
 	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, user_id, view, name, query, is_global) VALUES
-		(81, 5, 'devices', 'x', 'old', ''), (82, 5, 'devices', 'x', 'new', ''), (83, 6, 'devices', 'x', 'other user', ''), (84, 5, 'running', 'x', 'other list', ''),
-		(85, 5, 'devices', 'x', 'old', 'on'), (86, 6, 'devices', 'x', 'new', 'on')");
+		(80, 5, 'devices', 'x', '', ''), (81, 5, 'devices', 'x', '', ''), (82, 5, 'devices', 'x', '', ''), (83, 6, 'devices', 'x', '', ''), (84, 5, 'running', 'x', '', ''),
+		(85, 5, 'devices', 'x', '', 'on'), (86, 6, 'devices', 'x', '', 'on'), (87, 5, 'devices', ?, '', ''), (88, 5, 'devices', ?, '', '')", array($long, $long));
 
 	hmib_searches_setup();
 	hmib_searches_setup();
 
-	expect(hmib_test_sql('SELECT id FROM plugin_hmib_searches ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toEqual(array(82, 83, 84, 86));
+	// Every search keeps its id, so it stays the default of who has it so.
+	expect(hmib_test_sql('SELECT id, name FROM plugin_hmib_searches ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR))->toBe(array(
+		80 => 'x_upgrade_80', 81 => 'x_upgrade_81', 82 => 'x', 83 => 'x', 84 => 'x', 85 => 'x_upgrade_85', 86 => 'x', 87 => str_repeat('é', 109) . '_upgrade_87', 88 => $long
+	));
 	expect(fn () => hmib_test_sql("INSERT INTO plugin_hmib_searches (user_id, view, name, query, is_global) VALUES (0, 'devices', 'x', '', 'on')"))->toThrow(PDOException::class);
 });
 

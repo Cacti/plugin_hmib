@@ -38,16 +38,16 @@ function hmib_searches_setup(): void {
 	// Asked first, as api_plugin_db_table_create() compares the columns of an existing table on every call.
 	if (hmib_sync_table_exists('plugin_hmib_searches', false)) {
 		if (!db_index_exists('plugin_hmib_searches', 'name')) {
-			// Of a name that is there twice, the newest search stays.
+			// Of a name that is there more than once, the newest search keeps it; 19 characters are for the ending.
 			db_execute("UPDATE plugin_hmib_searches SET user_id = 0 WHERE is_global = 'on'");
-			db_execute('DELETE older
-				FROM plugin_hmib_searches AS older
+			db_execute("UPDATE plugin_hmib_searches AS older
 				INNER JOIN plugin_hmib_searches AS newer
 				ON newer.user_id = older.user_id
 				AND newer.is_global = older.is_global
 				AND newer.view = older.view
 				AND newer.name = older.name
-				AND newer.id > older.id');
+				AND newer.id > older.id
+				SET older.name = CONCAT(LEFT(older.name, 109), '_upgrade_', older.id)");
 			db_execute('ALTER TABLE plugin_hmib_searches ADD UNIQUE INDEX name (user_id, is_global, view, name), DROP INDEX user_view');
 		}
 
