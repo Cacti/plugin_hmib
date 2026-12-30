@@ -223,11 +223,10 @@ function hmib_setup_table(): void {
 		(13,'.1.3.6.1.4.1.311.1.1.3.1.3', 'Windows Version 5.2','Windows 2003 DC','2003'),
 		(14,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 5.2','Windows 2003 Server','2003'),
 		(16,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 6.2','Windows 2012 Server','2012'),
-		(17,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 6.3','Windows 2012 R2 Server','2012R2'),
+		(17,'.1.3.6.1.4.1.311.1.1.3.1.2', 'Windows Version 6.3','Windows Server','other'),
 		(18,'.1.3.6.1.4.1.8072.3.2.10', 'Linux','Linux','Linux'),
 		(19,'.1.3.6.1.4.1.8072.3.2.10', 'Linux%gentoo%','Gentoo Linux','Gentoo'),
 		(20,'.1.3.6.1.4.1.8072.3.2.10', 'Linux%ubuntu%','Ubuntu','ubuntu'),
-		(21,'.1.3.6.1.4.1.8072.3.2.10', 'Linux%centos%','CentOS','CentOS'),
 		(22,'.1.3.6.1.4.1.8072.3.2.10', 'Linux%ndlp%','McAfee Network DLP','DLP'),
 		(23,'.1.3', 'Linux%PAE%','Cisco UCM or CCX','UCM'),
 		(24,'.1.3', 'Identity Services Engine','Cisco ISE','ISE'),
@@ -663,10 +662,12 @@ function hmib_os_types(): array {
  * so the rows are appended after the existing types, each one after the more
  * generic rows it refines. Rows whose sysObjectID and sysDescrMatch already
  * exist are kept, and moved after the new rows that must come before them,
- * with the Devices and watch rules of their type. Also renames the stock
- * 'Windows Version 6.3' type, which matches Windows Server 2012 R2, not 2016,
- * unless an administrator has renamed it. Called from hmib_setup_table() and
- * once on upgrade from a version before 4.1.0.
+ * with the Devices and watch rules of their type. Also names the stock
+ * 'Windows Version 6.3' server type, which matches the Windows Server builds no
+ * other type names, Windows Server [other], unless an administrator has renamed
+ * it, and removes the stock CentOS type, which no current kernel matches, unless
+ * an administrator changed it or a watch rule uses it. Called from
+ * hmib_setup_table() and once on upgrade from a version before 4.1.0.
  *
  * @return void
  */
@@ -705,10 +706,24 @@ function hmib_os_types_setup(): void {
 	}
 
 	db_execute("UPDATE `plugin_hmib_hrSystemTypes`
-		SET name = 'Windows 2012 R2 Server', version = '2012R2'
+		SET name = 'Windows Server', version = 'other'
 		WHERE sysObjectID = '.1.3.6.1.4.1.311.1.1.3.1.2'
 		AND sysDescrMatch = 'Windows Version 6.3'
-		AND name = 'Windows 2016 Server'");
+		AND name IN ('Windows 2016 Server', 'Windows 2012 R2 Server')");
+
+	// No CentOS kernel names CentOS, save CentOS Plus of CentOS 7 and before, which the
+	// RHEL family types cover. Its Devices get their type again on their next collection.
+	$centos = (int) db_fetch_cell("SELECT id
+		FROM `plugin_hmib_hrSystemTypes`
+		WHERE sysObjectID = '.1.3.6.1.4.1.8072.3.2.10'
+		AND sysDescrMatch = 'Linux%centos%'
+		AND name = 'CentOS'
+		AND version = 'CentOS'");
+
+	if ($centos > 0 && !db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hmib_watch WHERE host_type_id = ?', [$centos])) {
+		db_execute_prepared('UPDATE plugin_hmib_hrSystem SET host_type = 0 WHERE host_type = ?', [$centos]);
+		db_execute_prepared('DELETE FROM plugin_hmib_hrSystemTypes WHERE id = ?', [$centos]);
+	}
 }
 
 /**

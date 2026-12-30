@@ -174,6 +174,7 @@ it('seeds OS types that fit their columns and that INSERT IGNORE does not drop a
 it('detects the OS type of a Device from its sysObjectID and sysDescr', function (string $sysObjectID, string $sysDescr, array $expected) {
 	expect(hmib_test_os_type(hmib_test_seeded_os_types(), $sysObjectID, $sysDescr))->toBe($expected);
 })->with(array(
+	'Windows Server, a build no type names' => array('.1.3.6.1.4.1.311.1.1.3.1.2', 'Hardware: Intel64 Family 6 Model 143 Stepping 8 AT/AT COMPATIBLE - Software: Windows Version 6.3 (Build 29500 Multiprocessor Free)', array('Windows Server', 'other')),
 	'Windows Server 2012 R2' => array('.1.3.6.1.4.1.311.1.1.3.1.2', 'Hardware: Intel64 Family 6 Model 63 Stepping 2 AT/AT COMPATIBLE - Software: Windows Version 6.3 (Build 9600 Multiprocessor Free)', array('Windows Server', '2012 R2')),
 	'Windows Server 2016' => array('.1.3.6.1.4.1.311.1.1.3.1.2', 'Hardware: Intel64 Family 6 Model 85 Stepping 4 AT/AT COMPATIBLE - Software: Windows Version 6.3 (Build 14393 Multiprocessor Free)', array('Windows Server', '2016')),
 	'Windows Server 2019' => array('.1.3.6.1.4.1.311.1.1.3.1.2', 'Hardware: Intel64 Family 6 Model 85 Stepping 7 AT/AT COMPATIBLE - Software: Windows Version 6.3 (Build 17763 Multiprocessor Free)', array('Windows Server', '2019')),

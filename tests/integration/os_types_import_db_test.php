@@ -123,6 +123,43 @@ it('adds nothing on the upgrade to 4.1.0 after the example file was imported', f
 	expect(hmib_test_sql('SELECT id, sysObjectID, sysDescrMatch FROM plugin_hmib_hrSystemTypes ORDER BY id')->fetchAll())->toBe($types);
 });
 
+it('removes the stock CentOS type on upgrade unless a watch rule uses it or it was changed', function () {
+	$linux = '.1.3.6.1.4.1.8072.3.2.10';
+
+	hmib_test_os_import_stock_types();
+	hmib_fx_type(21, $linux, 'Linux%centos%', 'CentOS', 'CentOS');
+	hmib_fx_system(9001, 21, 'Linux c7 3.10.0-1160.el7.centos.plus.x86_64', $linux);
+
+	hmib_os_types_setup();
+
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE sysDescrMatch = ?', array('Linux%centos%'))->fetchColumn())->toBe(0);
+	expect((int) hmib_test_sql('SELECT host_type FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn())->toBe(0);
+	expect(hmib_test_os_import_type($linux, 'Linux c7 3.10.0-1160.el7.centos.plus.x86_64'))->toBe('RHEL/CentOS 7 [7]');
+
+	// kept for a watch rule, and when an administrator renamed it
+	foreach (array(array('CentOS', 1), array('CentOS boxes', 0)) as [$name, $watch]) {
+		hmib_test_sql('DELETE FROM plugin_hmib_hrSystemTypes');
+		hmib_test_sql('DELETE FROM plugin_hmib_watch');
+		hmib_test_os_import_stock_types();
+		hmib_fx_type(21, $linux, 'Linux%centos%', $name, 'CentOS');
+
+		if ($watch) {
+			hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, host_type_id) VALUES (1, 'sshd', 21)");
+		}
+
+		hmib_os_types_setup();
+
+		expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE id = 21')->fetchColumn())->toBe(1);
+	}
+});
+
+it('names the stock Windows Version 6.3 server type for the builds no other type names', function () {
+	hmib_test_os_import_stock_types();
+	hmib_os_types_setup();
+
+	expect(hmib_test_os_import_type('.1.3.6.1.4.1.311.1.1.3.1.2', 'Software: Windows Version 6.3 (Build 29500 Multiprocessor Free)'))->toBe('Windows Server [other]');
+	expect(hmib_test_os_import_type('.1.3.6.1.4.1.311.1.1.3.1.2', 'Software: Windows Version 6.3 (Build 9600 Multiprocessor Free)'))->toBe('Windows Server [2012 R2]');
+});
 it('gives Devices of current operating systems their OS type', function (string $oid, string $sysDescr, string $type) {
 	// upgraded
 	hmib_test_os_import_stock_types();
