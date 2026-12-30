@@ -1761,6 +1761,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			'hrSWRun'       => ['name'],
 			'hrSWRunPerf'   => ['perfMemory', 'perfCPU'],
 		];
+		$no_data  = fn (array $columns): string => __('No data for column %s', implode(', ', $columns), 'hmib');
 
 		foreach ($tree as $mname => $oid) {
 			// baseOID is a container node, not a pollable branch.
@@ -1813,7 +1814,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 		// storage and memory alarms would recover, and watched processes go missing, falsely.
 		if (!$walk_failed && cacti_sizeof($empty_columns) && cacti_sizeof($hostMib)) {
 			$walk_failed = true;
-			$walk_error  = __('No data for column %s', implode(', ', $empty_columns), 'hmib');
+			$walk_error  = $no_data($empty_columns);
 		}
 
 		if ($walk_failed) {
@@ -2043,7 +2044,7 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 					debug("Partial $name data from '" . $host['description'] . "', keeping the stored rows");
 
 					if ($record) {
-						hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, __('No data for column %s', implode(', ', $missing), 'hmib'), $host['hmib_attempt_start'] ?? null);
+						hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, $no_data($missing), $host['hmib_attempt_start'] ?? null);
 					}
 
 					return 'failed';
