@@ -2031,13 +2031,20 @@ function collectHostIndexedOid(array &$host, array $tree, string $table, string 
 			}
 		}
 
-		// Mounts seldom change during a walk, so one without its path or access is a
-		// partial walk, which would date, recover or close it falsely. Processes do
-		// come and go between the walks of their columns, so their rows are not checked.
-		if ($name == 'hrFS') {
+		// Mounts and packages seldom change during a walk, so a mount without its path
+		// or access, or a package without its name, is a partial walk. It would date,
+		// recover or close the mount, or record the package as removed, falsely. Processes
+		// do come and go between the walks of their columns, so their rows are not checked.
+		if ($name == 'hrFS' || $name == 'hrSWInstalled') {
 			foreach ($new_array as $item) {
-				if (cacti_sizeof(array_diff($required['hrFS'], array_keys($item)))) {
+				$missing = array_diff($required[$name], array_keys($item));
+
+				if (cacti_sizeof($missing)) {
 					debug("Partial $name data from '" . $host['description'] . "', keeping the stored rows");
+
+					if ($record) {
+						hmib_record_collector_status((int) $host['id'], $name, 'failed', 0, __('No data for column %s', implode(', ', $missing), 'hmib'), $host['hmib_attempt_start'] ?? null);
+					}
 
 					return 'failed';
 				}

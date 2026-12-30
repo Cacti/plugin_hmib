@@ -336,6 +336,48 @@ it('records the software installed, upgraded or removed on a Device from its sec
 	}
 })->with('sql modes');
 
+it('keeps the stored software when the agent leaves out the name of one package', function (string $mode) {
+	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
+
+	$name = '.1.3.6.1.2.1.25.6.3.1.2';
+	$type = '.1.3.6.1.2.1.25.6.3.1.4';
+
+	$GLOBALS['hrSWInstalled']       = array('baseOID' => '.1.3.6.1.2.1.25.6.3.1', 'index' => '.1.3.6.1.2.1.25.6.3.1.1', 'name' => $name, 'type' => $type);
+	$GLOBALS['__test_column_types'] = array('plugin_hmib_hrSWInstalled' => hmib_test_column_types('plugin_hmib_hrSWInstalled'));
+
+	$collect = function (array $names) use ($name, $type): string {
+		$GLOBALS['__walks'][$name] = array();
+		$GLOBALS['__walks'][$type] = array(array('oid' => "$type.1", 'value' => '4'), array('oid' => "$type.2", 'value' => '4'));
+
+		foreach ($names as $index => $value) {
+			$GLOBALS['__walks'][$name][] = array('oid' => "$name.$index", 'value' => $value);
+		}
+
+		$host = hmib_test_walk_host();
+
+		return hmib_test_collect_hrSWInstalled($host);
+	};
+	$stored = fn (): array => hmib_test_sql('SELECT name FROM plugin_hmib_hrSWInstalled WHERE host_id = 9001 ORDER BY `index`')->fetchAll(PDO::FETCH_COLUMN);
+	$health = fn (): array => hmib_test_sql("SELECT status, message FROM plugin_hmib_collector_status WHERE host_id = 9001 AND collector = 'hrSWInstalled'")->fetch(PDO::FETCH_NUM);
+
+	$GLOBALS['__test_format_i18n'] = true;
+
+	try {
+		expect($collect(array(1 => 'bash_5.2-1_amd64', 2 => 'vim_9.1_amd64')))->toBe('ok');
+
+		expect($collect(array(1 => 'bash_5.2-1_amd64')))->toBe('failed');
+		expect($stored())->toBe(array('bash_5.2-1_amd64', 'vim_9.1_amd64'));
+		expect($health())->toBe(array('failed', 'No data for column name'));
+
+		expect($collect(array(1 => 'bash_5.2-1_amd64', 2 => 'vim_9.1_amd64')))->toBe('ok');
+		expect($health()[0])->toBe('ok');
+		expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSWInstalled_events WHERE host_id = 9001')->fetchColumn())->toBe(0);
+	} finally {
+		$GLOBALS['__walks']            = $GLOBALS['__test_column_types'] = array();
+		$GLOBALS['__test_format_i18n'] = false;
+	}
+})->with('sql modes');
+
 it('lists only the restarts of the last 24 hours of the Device on the Recently Restarted card', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
