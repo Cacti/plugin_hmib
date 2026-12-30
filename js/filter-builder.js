@@ -41,7 +41,10 @@ var hmibSearch = (function() {
 		return {join: connector === 'OR' ? 'OR' : 'AND', negative: connector === 'NOT', field: field, operator: config.fields[field].operators[0], value: ''};
 	}
 
-	/* The rows to edit; a negated comparison is shown as its opposite. */
+	/*
+	 * The rows to edit; a negated comparison is shown as its opposite. "No change
+	 * since" is not "a change before", so one on related rows becomes a group.
+	 */
 	function editable(conditions) {
 		return $.map(conditions, function(row) {
 			if (row.rows) {
@@ -49,6 +52,10 @@ var hmibSearch = (function() {
 			}
 
 			var opposite = row.negative && INVERSE[row.operator];
+
+			if (opposite && config.fields[row.field].related && row.operator !== '=' && row.operator !== '!=') {
+				return {join: row.join || 'AND', negative: true, rows: editable([$.extend({}, row, {join: 'AND', negative: false})])};
+			}
 
 			return {join: row.join || 'AND', negative: !!row.negative && !opposite, field: row.field, operator: opposite || row.operator, value: String(row.value)};
 		});
@@ -385,23 +392,28 @@ var hmibSearch = (function() {
 		$('#hmib_search_error').text(text);
 	}
 
-	/* List what the search finds, from the first page. */
-	function apply() {
+	/* The search for an address; null when it is not valid or too long. */
+	function encoded() {
 		var query = serialize();
+
+		if (query !== null && encodeURIComponent(query).length > MAX_QUERY) {
+			error(config.labels.too_long);
+
+			return null;
+		}
+
+		return query === null ? null : encodeURIComponent(query);
+	}
+
+	/* List what the search finds, from the first page; saved is the id of the saved search it is. */
+	function apply(saved) {
+		var query = encoded();
 
 		if (query === null) {
 			return;
 		}
 
-		query = encodeURIComponent(query);
-
-		if (query.length > MAX_QUERY) {
-			error(config.labels.too_long);
-
-			return;
-		}
-
-		var url = 'hmib.php?action=' + config.action + '&page=1&query=' + query;
+		var url = 'hmib.php?action=' + config.action + '&page=1&query=' + query + (saved ? '&saved=' + saved : '');
 
 		$('#hmib_search_form').find('.hmibSearchOption select').each(function() {
 			url += '&' + $(this).attr('id') + '=' + encodeURIComponent($(this).val());
@@ -486,7 +498,7 @@ var hmibSearch = (function() {
 	}
 
 	function save() {
-		var query = serialize();
+		var query = encoded();
 		var saved = config.saved[$('#saved').val()] || {name: '', global: false, 'default': false};
 
 		if (query === null) {
@@ -514,7 +526,7 @@ var hmibSearch = (function() {
 				action: 'search_save',
 				view: config.view,
 				name: $name.val(),
-				query: query,
+				query: decodeURIComponent(query),
 				'default': $dialog.find('[name=default]').is(':checked') ? 'on' : '',
 				global: $dialog.find('[name=global]').is(':checked') ? 'on' : ''
 			});
@@ -545,7 +557,9 @@ var hmibSearch = (function() {
 		$('#hmib_search_form').on('submit', function(event) {
 			event.preventDefault();
 			apply();
-		}).on('change', '.hmibSearchOption select:not(#view)', apply);
+		}).on('change', '.hmibSearchOption select:not(#view)', function() {
+			apply();
+		});
 
 		// Another view has other fields: the server keeps the search only if it fits them.
 		$('#view').on('change', function() {
@@ -561,7 +575,7 @@ var hmibSearch = (function() {
 
 			if (saved) {
 				load(saved.query);
-				apply();
+				apply($(this).val());
 			}
 		});
 

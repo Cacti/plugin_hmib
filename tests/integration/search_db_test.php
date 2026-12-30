@@ -290,6 +290,18 @@ it('says so when a search could not be saved', function () {
 	expect(hmib_search_default('devices'))->toBe('');
 });
 
+it('saves nothing while another request is saving', function () {
+	hmib_test_mock_db('db_fetch_cell', "GET_LOCK(CONCAT('hmib_search_'", '0');
+
+	expect(hmib_search_store('devices', 'x', '', false, false))->toContain('could not be saved');
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_searches')->fetchColumn())->toBe(0);
+});
+
+it('lets go of its lock after a save', function () {
+	expect(hmib_search_store('devices', 'x', '', false, false))->toBe('');
+	expect(db_fetch_cell("SELECT IS_FREE_LOCK(CONCAT('hmib_search_', DATABASE()))"))->toEqual(1);
+});
+
 it('passes over a default that is no longer valid', function () {
 	hmib_test_sql("INSERT INTO plugin_hmib_searches (id, view, name, query) VALUES (77, 'events', 'old', '{\"version\":0}')");
 	$GLOBALS['__test_user_settings']['hmib_default_search_events'] = '77';

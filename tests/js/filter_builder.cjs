@@ -29,7 +29,8 @@ const config = {
 		process: {...text, label: 'Process', suggest: true},
 		device_id: {...text, label: 'Device ID', type: 'integer', operators: ['=', '>']},
 		status: {...text, label: 'Status', type: 'choice', operators: ['=', '!='], choices: [['1', 'Running'], ['2', '<b>Runnable</b>']]},
-		time: {...text, label: 'Time', type: 'date', operators: ['last', '>=']}
+		time: {...text, label: 'Time', type: 'date', operators: ['last', '>=']},
+		changed: {...text, label: 'Changed', type: 'date', operators: ['last', '>=', '<'], related: true}
 	},
 	presets: {last: [['3600', '1 hour'], ['604800', '1 week']], during: [['this_day', 'Today']]},
 	saved: {7: {name: 'Mine', query: {version: 1, conditions: [{join: 'AND', negative: false, field: 'device', operator: 'contains', value: 'mine'}]}, global: false, default: true}, 8: {name: 'All', query: '', global: true, default: false}},
@@ -211,6 +212,17 @@ async function run(widgets) {
 	assert.deepStrictEqual(await loaded(), []);
 	assert.strictEqual(await page.textContent('#hmib_search_error'), 'Too long');
 
+	// Nor is it saved, as it could never be chosen.
+	await page.evaluate(() => $('#hmib_search_error').text(''));
+	await page.click('#search_save');
+	assert.strictEqual(await page.locator('.hmibSearchDialog').count(), 0);
+	assert.strictEqual(await page.textContent('#hmib_search_error'), 'Too long');
+
+	// "Not changed since" is no such change, not some earlier change; another date can be turned around.
+	await load([row('changed', '>=', '2026-01-01', 'AND', true), row('time', '>=', '2026-01-01', 'AND', true)]);
+	assert.deepStrictEqual(await serialize(), [{join: 'AND', negative: true, rows: [row('changed', '>=', '2026-01-01')]}, row('time', '<', '2026-01-01')]);
+	await load();
+
 	// Another view gets no search that its fields may not know.
 	await pick('#view', 'alarms');
 	assert.deepStrictEqual(await loaded(), ['hmib.php?action=running&page=1&view=alarms&header=false']);
@@ -245,7 +257,12 @@ async function run(widgets) {
 	const dialog = (index) => page.evaluate((index) => $('.ui-dialog-buttonset button').eq(index).trigger('click'), index);
 
 	await pick('#saved', '7');
-	assert.deepStrictEqual(JSON.parse(new URL((await loaded())[0], 'http://cacti/').searchParams.get('query')).conditions, [row('device', 'contains', 'mine')]);
+	const picked = new URL((await loaded())[0], 'http://cacti/').searchParams;
+
+	assert.deepStrictEqual(JSON.parse(picked.get('query')).conditions, [row('device', 'contains', 'mine')]);
+	assert.strictEqual(picked.get('saved'), '7');
+	await pick('#rows', '30');
+	assert.strictEqual(new URL((await loaded())[0], 'http://cacti/').searchParams.get('saved'), null);
 	await answer({error: '<b>No</b>'});
 	await page.click('#search_save');
 	assert.strictEqual(await page.inputValue('.hmibSearchDialog [name=name]'), 'Mine');

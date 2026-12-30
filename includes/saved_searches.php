@@ -115,7 +115,13 @@ function hmib_search_store(string $view, string $name, string $query, bool $glob
 		AND ' . ($global ? "is_global = 'on'" : "is_global = '' AND user_id = ?");
 
 	$params = $global ? [$view, $name] : [$view, $name, $user];
-	$id     = (int) db_fetch_cell_prepared($find, $params);
+
+	// One save at a time, or two of the same name could both find none and add one.
+	if ((int) db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_search_', DATABASE()), 5)") !== 1) {
+		return __('The search could not be saved. Please try again.', 'hmib');
+	}
+
+	$id = (int) db_fetch_cell_prepared($find, $params);
 
 	if ($id > 0) {
 		$saved = db_execute_prepared('UPDATE plugin_hmib_searches SET query = ? WHERE id = ?', [$query, $id]);
@@ -124,9 +130,13 @@ function hmib_search_store(string $view, string $name, string $query, bool $glob
 		$id    = (int) db_fetch_cell_prepared($find, $params);
 	}
 
+	db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_search_', DATABASE()))");
+
 	if (!$saved) {
 		return __('The search could not be saved. Please try again.', 'hmib');
 	}
+
+	$_SESSION['sess_hmib_saved_' . $view] = $id;
 
 	if ($default) {
 		set_user_setting('hmib_default_search_' . $view, (string) $id);

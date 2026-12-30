@@ -302,7 +302,8 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 			'type'      => $field['type'],
 			'operators' => $field['operators'],
 			'choices'   => $field['type'] == 'choice' ? $list(hmib_search_choices($view, $name)) : [],
-			'suggest'   => in_array($name, ['device', 'hostname', 'device_id', 'process', 'package'], true)
+			'suggest'   => in_array($name, ['device', 'hostname', 'device_id', 'process', 'package'], true),
+			'related'   => isset($field['exists'])
 		];
 	}
 
@@ -317,7 +318,8 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 
 		$groups[$global ? __('Global Searches', 'hmib') : __('My Searches', 'hmib')][$row['id']] = $row['name'];
 
-		if ($chosen === '' && $row['query'] === $search['query']) {
+		// Of searches that are alike, the one that was picked or saved last.
+		if ($row['query'] === $search['query'] && ($chosen === '' || (int) $row['id'] === ($_SESSION['sess_hmib_saved_' . $view] ?? 0))) {
 			$chosen = (string) $row['id'];
 		}
 	}
@@ -499,6 +501,9 @@ function hmib_events(): void {
 	global $config;
 
 	// ================= input validation and session storage =================
+	// Asked first, as the validation fills in the page of the session.
+	$paged = isset_request_var('page');
+
 	validate_store_request_vars(hmib_view_filters('time', 'DESC') + [
 		'view' => [
 			'filter'  => FILTER_VALIDATE_REGEXP,
@@ -510,7 +515,7 @@ function hmib_events(): void {
 
 	$view   = in_array(get_request_var('view'), ['stability', 'alarms', 'software'], true) ? get_request_var('view') : 'events';
 	$fields = $view == 'software' ? 'software_events' : $view;
-	$search = hmib_search_where($fields, hmib_search_request($fields, 'evt'));
+	$search = hmib_search_where($fields, hmib_search_request($fields, 'evt', $paged));
 	// ================= input validation =================
 
 	$titles = ['alarms' => __('Alarms', 'hmib'), 'software' => __('Software Changes', 'hmib')];
