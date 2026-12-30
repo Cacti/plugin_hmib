@@ -1,6 +1,8 @@
 ChangeLog
 
 --- develop ---
+* issue: The Storage tab showed the used and total sizes of most volumes too small: it read the counts of allocation units the agent reports as KB, so a volume of 4 KB units showed a quarter of its size. Used (MB) and Total (MB), their sort and the search on them now count the allocation units in bytes, and the allocation unit column, which shows bytes, is now named Alloc (Bytes)
+* issue: The Fleet Dashboard's Storage card counted the RAM, swap, buffers and cache an agent lists among its storage as volumes, in the number of volumes, their capacity and their used %. It now counts the fixed disks and filesystems only, the volumes that storage alarms are raised on
 * feature: The Devices, Storage, Hardware, Processes, Use History, Process Events and Inventory lists are searched with a query builder: conditions of field, operator and value, joined with AND, OR and NOT and in groups, with relative dates such as 'in the last 1 week'. It takes the place of the drop down filters; links and bookmarks with the old filters still work. In the Devices list, a Device that runs a process several times is now listed once in a search for that process
 * feature: A search can be saved under a name, for yourself or, by a Host MIB administrator, for everyone, and be made what a list starts with
 * issue: On Cacti 1.2.29, the Device Dashboard and the Watch List stopped with an error on texts that have a percent sign, such as how full the process table is or a watch rule's memory growth; the texts of threshold and memory alarms had the same fault

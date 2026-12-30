@@ -1519,7 +1519,8 @@ function hmib_storage(): void {
 	$sql_where  = "WHERE (hrsto.description IS NOT NULL AND hrsto.description!='')" . hmib_host_filter_sql('hrsto.host_id') . $search['sql'];
 	$sql_params = $search['params'];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'fs_type', 'failures', 'percent', 'used', 'size', 'allocationUnits'], 'hrsto.description');
+	hmib_storage_legacy_sort();
+	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'fs_type', 'failures', 'percent', 'used_bytes', 'size_bytes', 'allocationUnits'], 'hrsto.description');
 
 	// The filesystem on each volume, one should the agent list two.
 	$sql_from = "FROM plugin_hmib_hrStorage AS hrsto
@@ -1535,7 +1536,9 @@ function hmib_storage(): void {
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 
+	// hrStorageUsed and hrStorageSize count allocation units of hrStorageAllocationUnits bytes.
 	$rows = db_fetch_assoc_prepared("SELECT hrsto.*, hrsto.used/hrsto.size AS percent, host.hostname, host.description AS hd, host.disabled,
+		hrsto.used * hrsto.allocationUnits AS used_bytes, hrsto.size * hrsto.allocationUnits AS size_bytes,
 		hrfs.remoteMountPoint, hrfs.access, hrfs.ro_since, fst.description AS fs_type
 		$sql_from
 		$sql_where
@@ -1573,18 +1576,18 @@ function hmib_storage(): void {
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
-		'used' => [
+		'used_bytes' => [
 			'display' => __('Used (MB)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
-		'size' => [
+		'size_bytes' => [
 			'display' => __('Total (MB)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
 		'allocationUnits' => [
-			'display' => __('Alloc (KB)', 'hmib'),
+			'display' => __('Alloc (Bytes)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		]
@@ -1632,8 +1635,8 @@ function hmib_storage(): void {
 
 			form_selectable_cell($row['failures'], $id, '', 'right');
 			form_selectable_cell(round($row['percent'] * 100, 2) . '%', $id, '', 'right');
-			form_selectable_cell(number_format_i18n($row['used'] / 1024, 0), $id, '', 'right');
-			form_selectable_cell(number_format_i18n($row['size'] / 1024, 0), $id, '', 'right');
+			form_selectable_cell(number_format_i18n($row['used_bytes'] / 1048576, 0), $id, '', 'right');
+			form_selectable_cell(number_format_i18n($row['size_bytes'] / 1048576, 0), $id, '', 'right');
 			form_selectable_cell(number_format_i18n($row['allocationUnits']), $id, '', 'right');
 
 			$id++;
@@ -2181,6 +2184,37 @@ function hmib_summary_order_by(string $table, array $allowed, string $default): 
 	}
 
 	return 'ORDER BY ' . $column . ' ' . (strtoupper($direction) === 'ASC' ? 'ASC' : 'DESC');
+}
+
+/**
+ * Renames the Storage tab's sort columns of earlier versions, 'used' and 'size',
+ * to the byte columns that replaced them, in the sort kept in the session, a
+ * shift-click sort included, and in the request: otherwise a kept or
+ * bookmarked sort would fall back to the description. Call after the request
+ * variables are stored.
+ *
+ * @return void
+ */
+function hmib_storage_legacy_sort(): void {
+	$renamed = ['used' => 'used_bytes', 'size' => 'size_bytes'];
+	$key     = 'sess_hmib_st_sort_column';
+
+	if (isset($_SESSION[$key]) && is_string($_SESSION[$key]) && isset($renamed[$_SESSION[$key]])) {
+		$_SESSION[$key] = $renamed[$_SESSION[$key]];
+
+		set_request_var('sort_column', $_SESSION[$key]);
+	}
+
+	if (function_exists('get_order_string_page') && is_array($_SESSION['sort_data'][get_order_string_page(false)] ?? null)) {
+		$sorts = [];
+
+		// The order of a multi-column sort is kept.
+		foreach ($_SESSION['sort_data'][get_order_string_page(false)] as $column => $direction) {
+			$sorts[$renamed[$column] ?? $column] = $direction;
+		}
+
+		$_SESSION['sort_data'][get_order_string_page(false)] = $sorts;
+	}
 }
 
 /**

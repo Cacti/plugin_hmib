@@ -176,7 +176,7 @@ function hmib_fx_processor($host_id, $index, $load) {
  * @return void
  */
 function hmib_fx_storage($host_id, $index, $description, $size, $used, $alloc = 4096) {
-	hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, description, allocationUnits, size, used) VALUES (?, ?, ?, ?, ?, ?)', array($host_id, $index, $description, $alloc, $size, $used));
+	hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description, allocationUnits, size, used) VALUES (?, ?, 14, ?, ?, ?, ?)', array($host_id, $index, $description, $alloc, $size, $used));
 }
 
 /**

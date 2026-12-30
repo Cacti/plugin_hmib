@@ -29,6 +29,14 @@
 
 const HMIB_STORAGE_IGNORE_DEFAULT = '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmpfs|devfs';
 
+/*
+ * The plugin_hmib_types ids of the storage rows that are volumes: a fixed disk
+ * (14), or a filesystem type (29-51) but iso9660 (38) and RockRidge (39), as a
+ * mounted ISO is always full. RAM, virtual memory (swap), buffers, cache and
+ * the other memory rows an agent lists in hrStorage are not volumes.
+ */
+const HMIB_STORAGE_VOLUME_TYPES = [14, 29, 30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51];
+
 /**
  * The configured warning and critical percentages of one metric.
  *
@@ -120,13 +128,22 @@ function hmib_memory_used_percent(array $rows): ?float {
  */
 function hmib_storage_candidates(array $rows, ?string $ignore): array {
 	return array_values(array_filter($rows, function (array $row) use ($ignore): bool {
-		$type = (int) $row['type'];
-
-		// plugin_hmib_types ids: fixed disk, or a filesystem type but iso9660 (38) and RockRidge (39)
-		return ($type === 14 || ($type >= 29 && $type <= 51 && $type !== 38 && $type !== 39))
+		return in_array((int) $row['type'], HMIB_STORAGE_VOLUME_TYPES, true)
 			&& (float) $row['size'] != 0
 			&& ($ignore === null || !preg_match($ignore, (string) $row['description']));
 	}));
+}
+
+/**
+ * The SQL condition that a storage row is a volume, the rule of
+ * hmib_storage_candidates() without its size and ignore pattern.
+ *
+ * @param string $column The trusted SQL of the row's type column, such as 'hrsto.type'.
+ *
+ * @return string The condition, of integers only.
+ */
+function hmib_storage_volume_sql(string $column): string {
+	return $column . ' IN (' . implode(', ', array_map('intval', HMIB_STORAGE_VOLUME_TYPES)) . ')';
 }
 
 /**

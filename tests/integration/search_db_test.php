@@ -161,6 +161,23 @@ it('keeps the rows without a value when a condition excludes one', function () {
 	expect((int) hmib_test_sql('SELECT COUNT(*) FROM ' . HMIB_SEARCH_TEST_FROM['storage'] . ' WHERE hrsto.host_id = 9001' . $search['sql'], $search['params'])->fetchColumn())->toBe(1);
 });
 
+it('finds a volume by its used and total MB of the allocation units', function () {
+	// 55,256 MB used of 97,656 MB in 4 KB units; 256 MB of 1,024 MB in 1 KB units
+	hmib_fx_storage(9001, 1, '/', 25000000, 14145536, 4096);
+	hmib_fx_storage(9001, 2, '/boot', 1048576, 262144, 1024);
+
+	$volumes = function (string $field, string $operator, string $value): array {
+		$search = hmib_search_where('storage', hmib_search_document(array(array($field, $operator, $value))));
+
+		return hmib_test_sql('SELECT hrsto.description FROM ' . HMIB_SEARCH_TEST_FROM['storage'] . ' WHERE hrsto.host_id = 9001' . $search['sql'] . ' ORDER BY hrsto.description', $search['params'])->fetchAll(PDO::FETCH_COLUMN);
+	};
+
+	expect($volumes('used', '>', '50000'))->toBe(array('/'));
+	expect($volumes('used', '=', '256'))->toBe(array('/boot'));
+	expect($volumes('size', '>=', '1024'))->toBe(array('/', '/boot'));
+	expect($volumes('size', '>', '97656'))->toBe(array('/'));
+});
+
 it('suggests at most 30 values, of the Devices the user may see', function () {
 	hmib_fx_bulk_processes(9001, 40);
 	hmib_fx_process(9002, 1, 'procsecret');
