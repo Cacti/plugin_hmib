@@ -41,6 +41,10 @@ it('gives the query builder a text with HTML characters as it was entered', func
 	expect($config)->toBeArray();
 	expect($config['query']['conditions'][0]['value'])->toBe($text);
 	expect(array_column($config['saved'], 'name'))->toBe(array($text));
+
+	$id = array_key_first($config['saved']);
+	expect(preg_match("/<option value='$id' selected>([^<]*)<\/option>/", $page['body'], $match))->toBe(1);
+	expect(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'))->toBe($text);
 })->with(array(
 	'quote entity'      => array('a &quot; b'),
 	'ampersand entity'  => array('a &amp; b'),

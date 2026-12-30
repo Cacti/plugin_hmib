@@ -401,7 +401,9 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 		print "<optgroup label='" . html_escape($label) . "'>";
 
 		foreach ($names as $id => $name) {
-			print "<option value='" . $id . "'" . ((string) $id === $chosen ? ' selected' : '') . '>' . html_escape($name) . '</option>';
+			// A saved name is plain text. html_escape() leaves entities such as &amp; for the browser to decode.
+			$label_text = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+			print "<option value='" . $id . "'" . ((string) $id === $chosen ? ' selected' : '') . '>' . $label_text . '</option>';
 		}
 
 		print '</optgroup>';
