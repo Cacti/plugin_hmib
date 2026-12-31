@@ -68,7 +68,7 @@ describe('dashboard page timer', function () {
 	});
 
 	it('passes a card chosen in select2 on to the card controller', function () use ($read) {
-		expect($read('js/hmib_dashboard.js'))->toContain('hmibDashBridgeAddSelect(document.getElementById(opts.addId));');
+		expect($read('js/hmib_dashboard.js'))->toContain("hmibDashBridgeAddSelect($('#' + opts.addId).get(0));");
 
 		$node = trim((string) shell_exec('command -v node 2>/dev/null'));
 

@@ -438,7 +438,7 @@ function hmibDashInit(opts) {
 		};
 
 		CactiCards.init(grid, adapter);
-		hmibDashBridgeAddSelect(document.getElementById(opts.addId));
+		hmibDashBridgeAddSelect($('#' + opts.addId).get(0));
 		syncAddOptions();
 		hmibDashBindSort(grid, 'hmibsort');
 
