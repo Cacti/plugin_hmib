@@ -4,7 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-30 04:07+0000\nPO-Revision-Date: 2026-12-30 16:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-30 04:07+0000\nPO-Revision-Date: 2026-12-31 05:03+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -90,7 +90,7 @@ msgstr ""
 
 #: hmib.php
 msgid "begins with"
-msgstr ""
+msgstr "börjar med"
 
 #: hmib.php
 msgid "does not begin with"
@@ -98,7 +98,7 @@ msgstr ""
 
 #: hmib.php
 msgid "ends with"
-msgstr ""
+msgstr "slutar med"
 
 #: hmib.php
 msgid "does not end with"
@@ -122,15 +122,15 @@ msgstr ""
 
 #: hmib.php
 msgid "AND"
-msgstr ""
+msgstr "AND"
 
 #: hmib.php
 msgid "OR"
-msgstr ""
+msgstr "OR"
 
 #: hmib.php
 msgid "NOT"
-msgstr ""
+msgstr "NOT"
 
 #: hmib.php
 msgid "Group"
@@ -426,7 +426,7 @@ msgstr "Ingen processhistorik hittades"
 
 #: hmib.php includes/health.php
 msgid "Pending"
-msgstr "Väntande"
+msgstr "Väntar"
 
 #: hmib.php
 msgid "Delivered"
@@ -1863,10 +1863,8 @@ msgid "Last Change"
 msgstr "Sista körningen"
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "No"
 msgid "Now"
-msgstr "Nej"
+msgstr "nu"
 
 #: hmib_watch.php
 #, fuzzy
@@ -2985,7 +2983,7 @@ msgstr "Mönstret för ignorerade lagringsvolymer är inte ett giltigt regulärt
 
 #: setup.php
 msgid "Host MIB"
-msgstr "Värden MIB Grafer"
+msgstr "Värd-MIB"
 
 #: setup.php
 msgid "Host MIB General Settings"
