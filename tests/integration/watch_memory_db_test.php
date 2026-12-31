@@ -16,7 +16,7 @@
 require_once __DIR__ . '/../support/db.php';
 require_once __DIR__ . '/../support/fixtures.php';
 
-const HMIB_WATCH_MEMORY_TEST_TABLES = array('host', 'settings', 'plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun', 'plugin_hmib_watch',
+const HMIB_WATCH_MEMORY_TEST_TABLES = array('host', 'settings', 'plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun', 'plugin_hmib_watch', 'plugin_hmib_collector_status',
 	'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_watch_recent', 'plugin_hmib_watch_baseline', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
 
 // Any whole day will do.
@@ -52,6 +52,7 @@ beforeEach(function () {
 
 	hmib_fx_host(9001, 'one');
 	hmib_fx_system(9001, 0, 'Linux', '.1.3');
+	hmib_record_collector_status(9001, 'hrSWRun', 'ok');
 });
 
 afterEach(function () {
@@ -413,11 +414,15 @@ it('waits for process names after a failed scheduled walk before recovering a to
 	hmib_test_sql('DELETE FROM plugin_hmib_hrSWRun WHERE host_id = 9001 AND `index` = 11');
 	hmib_fx_process(9001, 12, '', array('memory' => 75 * 1024));
 	$host = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+	hmib_record_collector_status(9001, 'hrSWRun', 'failed');
 	hmib_watch_memory_evaluate($host, array('hrSWRun' => 'failed', 'hrSWRunPerf' => 'ok'), HMIB_T0 + 120);
+	// The next performance walk runs before names have been refreshed.
+	hmib_watch_memory_evaluate($host, array('hrSWRunPerf' => 'ok'), HMIB_T0 + 180);
 	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
 	expect((int) hmib_test_sql('SELECT last_seen FROM plugin_hmib_watch_memory')->fetchColumn())->toBe(HMIB_T0 + 60);
 
-	hmib_test_memory_collect(180, array(10 => 35, 12 => 35));
+	hmib_record_collector_status(9001, 'hrSWRun', 'ok', 2);
+	hmib_test_memory_collect(240, array(10 => 35, 12 => 35));
 	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
 });
 

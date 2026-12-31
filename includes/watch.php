@@ -639,12 +639,19 @@ function hmib_watch_memory_max_gap(int $frequency): int {
 function hmib_watch_memory_evaluate(array $host, array $outcomes, ?int $now = null): void {
 	// The name and performance walks can run at different intervals. A failed
 	// name walk can leave newly seen workers out of a rule's total.
-	if (($outcomes['hrSWRunPerf'] ?? '') !== 'ok' || ($outcomes['hrSWRun'] ?? 'ok') !== 'ok') {
+	if (($outcomes['hrSWRunPerf'] ?? '') !== 'ok') {
 		return;
 	}
 
 	$now     = $now ?? time();
 	$host_id = (int) $host['id'];
+	$names   = $outcomes['hrSWRun'] ?? db_fetch_cell_prepared("SELECT status FROM plugin_hmib_collector_status
+		WHERE host_id = ? AND collector = 'hrSWRun'", [$host_id]);
+
+	if ($names !== 'ok') {
+		return;
+	}
+
 	$states  = $open = $processes = $baselines = false;
 
 	// As in hmib_watch_evaluate(), every read comes before the first write.
