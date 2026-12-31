@@ -112,6 +112,18 @@ it('filters the Process Events rows', function (string $query, array $shown) {
 	'software, package search'   => array('view=software&range=0&filter=oldsv', array('oldsvc')),
 ));
 
+it('lists processes whose names differ in case only as two in the Stability view', function () {
+	foreach (array('Agent', 'Agent', 'Agent', 'agent') as $i => $name) {
+		hmib_fx_event(9311, $name, 'restart', 60 * ($i + 1));
+	}
+
+	$text = hmib_e2e_evt_results('range=0&view=stability&device=9311');
+
+	expect($text)->toMatch('/\bAgent 3 0 0\b/')
+		->toMatch('/\bagent 1 0 0\b/')
+		->toContain('3 Events');
+});
+
 it('filters on a process name as it is, punctuation and all', function (string $name) {
 	hmib_fx_event(9311, $name, 'restart');
 	hmib_fx_event(9311, 'sd-pam', 'stop');
