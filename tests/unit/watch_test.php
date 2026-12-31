@@ -240,6 +240,18 @@ it('recovers alarms of rules that no longer apply to the Device, and of removed 
 	expect($closed)->toBe(array(array('process_restart', 5, '9'), array('process_missing', 'process_restart', 'memory_growth', 'memory_sustained', 'memory_repeated', 'memory_rapid', 'memory_baseline', '7')));
 });
 
+it('leaves a muted rule and its alarms intact if skipping queued events fails', function () {
+	hmib_test_mock_db('db_execute_prepared', 'UPDATE plugin_hmib_alarm_outbox', false);
+	expect(hmib_watch_delete(array('id' => 7, 'notify' => '')))->toBeFalse();
+	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
+});
+
+it('keeps measurements if the rule could not be deleted', function () {
+	hmib_test_mock_db('db_execute_prepared', 'DELETE FROM plugin_hmib_watch WHERE', false);
+	expect(hmib_watch_delete(array('id' => 7, 'notify' => 'on')))->toBeFalse();
+	expect($GLOBALS['__test_db_calls'])->toHaveCount(1);
+});
+
 it('judges how long the processes of a rule have been up', function (array $states, int $rebooted, ?bool $low) {
 	$rows = array_map(fn ($state) => array_combine(array('name', 'up', 'since', 'is_new'), $state), $states);
 	$rule = hmib_test_watch_rule(array('name' => 'php*', 'match_type' => 'wildcard', 'restart_uptime' => '900'));

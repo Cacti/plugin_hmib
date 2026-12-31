@@ -299,6 +299,26 @@ it('says that a save the database refuses has failed', function () {
 	expect($edit['body'])->toContain('Save Failed')->not->toContain('Save Successful');
 });
 
+it('reports a failed deletion and keeps a muted rule when the queue cannot be updated', function () {
+	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name, notify) VALUES (70, 'keptproc', '')");
+	hmib_e2e_watch_alarm(70);
+	hmib_test_sql("INSERT INTO plugin_hmib_alarm_outbox (alarm_id, host_id, transition, payload)
+		SELECT id, host_id, 'raised', '{}' FROM plugin_hmib_alarms");
+	hmib_test_sql("ALTER TABLE plugin_hmib_alarm_outbox ADD CONSTRAINT hmib_test_pending CHECK (state = 'pending')");
+
+	try {
+		$response = hmib_e2e_watch_action(1, 70);
+		$list     = hmib_e2e_watch_page();
+	} finally {
+		hmib_test_sql('ALTER TABLE plugin_hmib_alarm_outbox DROP CONSTRAINT hmib_test_pending');
+	}
+
+	expect($response['headers']['location'])->toBe(array('hmib_watch.php?header=false'));
+	expect(array_column(hmib_e2e_watch_rules(), 'name'))->toBe(array('keptproc'));
+	expect(hmib_e2e_watch_alarm_status())->toBe('raised');
+	expect($list['body'])->toContain('Save Failed');
+});
+
 it('returns to the list and changes nothing for a bulk action sent as a GET', function () {
 	hmib_test_sql("INSERT INTO plugin_hmib_watch (id, name) VALUES (70, 'keptproc')");
 

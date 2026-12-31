@@ -22,6 +22,7 @@ ChangeLog
 * feature: A watch rule can turn off its notifications: its alarms still show in Host MIB but are not sent. The form shows whether alerts go to Alarm Manager, by email or nowhere
 * feature: Without the Alarm Manager plugin, alarms are emailed to the new setting 'Alert Email Addresses' (blank, and so off, by default); a watch rule can have its own addresses. The updates and recovery of an emailed alarm go to the addresses it was first sent to, also once its rule is deleted or has other addresses
 * feature: A watch rule can add graphs of the memory, CPU time and number of its processes on each Device; the Processes tab and the Alarms view link to them. Needs the Host_Mib_Device_Level_Application_Stats package
+* issue#160: Watch rules keep muted alarms quiet on deletion and retry failed delivery lookups. Memory alarms wait for complete process samples over the full observation period.
 * security: The packages in templates still install the data query scripts that paste a process name into their SQL. The plugin now replaces those exact files with its fixed ones, on upgrade and hourly, and logs a warning when it may not write them
 * issue: The Process filters of the Process Events, Use History, Running Processes and Devices views, and the Fleet Summary's links to them, keep a process name such as (sd-pam) or c++ whole: they dropped or replaced its punctuation, so the name matched nothing.
 * issue: A collection of process CPU and memory without any memory values now counts as failed; before, every process was stored as using no memory

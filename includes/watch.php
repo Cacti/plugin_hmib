@@ -637,12 +637,21 @@ function hmib_watch_memory_max_gap(int $frequency): int {
  * @return void
  */
 function hmib_watch_memory_evaluate(array $host, array $outcomes, ?int $now = null): void {
+	// The name and performance walks can run at different intervals. A failed
+	// name walk can leave newly seen workers out of a rule's total.
 	if (($outcomes['hrSWRunPerf'] ?? '') !== 'ok') {
 		return;
 	}
 
 	$now     = $now ?? time();
 	$host_id = (int) $host['id'];
+	$names   = $outcomes['hrSWRun'] ?? db_fetch_cell_prepared("SELECT status FROM plugin_hmib_collector_status
+		WHERE host_id = ? AND collector = 'hrSWRun'", [$host_id]);
+
+	if ($names !== 'ok') {
+		return;
+	}
+
 	$states  = $open = $processes = $baselines = false;
 
 	// As in hmib_watch_evaluate(), every read comes before the first write.
@@ -910,10 +919,14 @@ function hmib_watch_memory_record(array $rule, int $host_id, int $kb, int $now):
 	$bucket  = hmib_watch_memory_bucket($average);
 	$key     = [(int) $rule['id'], $host_id];
 
+	// Key each slice by its first actual reading. Rounding that reading down
+	// can make a short growth period look complete almost a minute early.
 	db_execute_prepared('INSERT INTO plugin_hmib_watch_history (rule_id, host_id, start, total, readings)
-		VALUES (?, ?, ?, ?, 1)
+		SELECT ?, ?, COALESCE(MIN(start), ?), ?, 1
+		FROM plugin_hmib_watch_history
+		WHERE rule_id = ? AND host_id = ? AND start BETWEEN ? AND ?
 		ON DUPLICATE KEY UPDATE total = total + VALUES(total), readings = readings + 1',
-		[...$key, $now - $now % $bucket, $kb]);
+		[...$key, $now, $kb, ...$key, $now - $now % $bucket, $now]);
 
 	db_execute_prepared('DELETE FROM plugin_hmib_watch_history WHERE rule_id = ? AND host_id = ? AND start < ?', [...$key, $now - $period - $average]);
 
@@ -995,6 +1008,40 @@ function hmib_watch_memory_rule_changed(array $old, array $new): void {
 	if ($changed('repeated_mb')) {
 		db_execute_prepared('DELETE FROM plugin_hmib_watch_breaches WHERE rule_id = ?', [$rule_id]);
 	}
+}
+
+/**
+ * Deletes a rule, keeping unsent raises and updates muted after the rule is gone.
+ * Recoveries still follow any delivery made before the rule was muted.
+ *
+ * @param array $rule The watch rule to delete.
+ *
+ * @return bool Whether the rule was deleted.
+ */
+function hmib_watch_delete(array $rule): bool {
+	$id = (int) $rule['id'];
+
+	if ($rule['notify'] === '') {
+		$kinds = array_merge(['process_missing', 'process_restart'], array_keys(HMIB_WATCH_MEMORY_KINDS));
+		$sql   = "UPDATE plugin_hmib_alarm_outbox AS o
+			INNER JOIN plugin_hmib_alarms AS a ON a.id = o.alarm_id
+			SET o.state = 'skipped', o.updated = NOW()
+			WHERE o.state = 'pending' AND o.transition IN ('raised', 'updated')
+			AND a.subject = ? AND a.kind IN (" . implode(', ', array_fill(0, cacti_count($kinds), '?')) . ')';
+
+		if (!db_execute_prepared($sql, [(string) $id, ...$kinds])) {
+			return false;
+		}
+	}
+
+	if (!db_execute_prepared('DELETE FROM plugin_hmib_watch WHERE id = ?', [$id])) {
+		return false;
+	}
+
+	db_execute_prepared('DELETE FROM plugin_hmib_watch_baseline WHERE rule_id = ?', [$id]);
+	hmib_watch_rule_removed($id);
+
+	return true;
 }
 
 /**

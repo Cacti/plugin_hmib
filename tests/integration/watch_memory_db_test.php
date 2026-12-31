@@ -16,7 +16,7 @@
 require_once __DIR__ . '/../support/db.php';
 require_once __DIR__ . '/../support/fixtures.php';
 
-const HMIB_WATCH_MEMORY_TEST_TABLES = array('host', 'settings', 'plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun', 'plugin_hmib_watch',
+const HMIB_WATCH_MEMORY_TEST_TABLES = array('host', 'settings', 'plugin_hmib_hrSystem', 'plugin_hmib_hrSystemTypes', 'plugin_hmib_hrSWRun', 'plugin_hmib_watch', 'plugin_hmib_collector_status',
 	'plugin_hmib_watch_memory', 'plugin_hmib_watch_history', 'plugin_hmib_watch_breaches', 'plugin_hmib_watch_recent', 'plugin_hmib_watch_baseline', 'plugin_hmib_alarms', 'plugin_hmib_alarm_outbox');
 
 // Any whole day will do.
@@ -52,6 +52,7 @@ beforeEach(function () {
 
 	hmib_fx_host(9001, 'one');
 	hmib_fx_system(9001, 0, 'Linux', '.1.3');
+	hmib_record_collector_status(9001, 'hrSWRun', 'ok');
 });
 
 afterEach(function () {
@@ -201,6 +202,18 @@ it('raises a slow leak over days, and not before the whole period has passed', f
 
 	// History is kept for the period and the average before it.
 	expect(hmib_test_memory_count('plugin_hmib_watch_history'))->toBeLessThanOrEqual(15 * 24 + 1);
+});
+
+it('counts growth from the first measured second after warm-up and keeps one row per slice', function () {
+	hmib_test_memory_insert(array('growth_percent' => 20, 'growth_period' => 120, 'memory_warmup' => 60));
+	hmib_test_memory_collect(0, array(10 => 100));
+	hmib_test_memory_collect(119, array(10 => 100));
+	hmib_test_memory_collect(180, array(10 => 150));
+	expect(hmib_test_memory_transitions())->toBe(array());
+
+	hmib_test_memory_collect(239, array(10 => 150));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_growth:raised'));
+	expect(hmib_test_memory_count('plugin_hmib_watch_history'))->toBe(2);
 });
 
 it('does not take a daily cycle or a small rise for growth', function () {
@@ -390,6 +403,27 @@ it('changes nothing when a read fails or the collection was not good', function 
 	hmib_test_reset_db_mocks();
 	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
 	expect((int) hmib_test_sql('SELECT last_seen FROM plugin_hmib_watch_memory')->fetchColumn())->toBe(HMIB_T0 + 60);
+});
+
+it('waits for process names after a failed scheduled walk before recovering a total memory alarm', function () {
+	hmib_test_memory_insert(array('memory_measure' => 'total', 'sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_collect(0, array(10 => 75, 11 => 75));
+	hmib_test_memory_collect(60, array(10 => 75, 11 => 75));
+
+	// Only one worker still has its name. The second worker was replaced.
+	hmib_test_sql('DELETE FROM plugin_hmib_hrSWRun WHERE host_id = 9001 AND `index` = 11');
+	hmib_fx_process(9001, 12, '', array('memory' => 75 * 1024));
+	$host = array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1);
+	hmib_record_collector_status(9001, 'hrSWRun', 'failed');
+	hmib_watch_memory_evaluate($host, array('hrSWRun' => 'failed', 'hrSWRunPerf' => 'ok'), HMIB_T0 + 120);
+	// The next performance walk runs before names have been refreshed.
+	hmib_watch_memory_evaluate($host, array('hrSWRunPerf' => 'ok'), HMIB_T0 + 180);
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
+	expect((int) hmib_test_sql('SELECT last_seen FROM plugin_hmib_watch_memory')->fetchColumn())->toBe(HMIB_T0 + 60);
+
+	hmib_record_collector_status(9001, 'hrSWRun', 'ok', 2);
+	hmib_test_memory_collect(240, array(10 => 35, 12 => 35));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
 });
 
 it('adds the memory columns to an older watch rule table and keeps its rules', function () {

@@ -448,11 +448,14 @@ function hmib_watch_form_actions(): void {
 			}
 
 			if ($action === 1) {
-				db_execute_prepared('DELETE FROM plugin_hmib_watch WHERE id = ?', [$id]);
-				db_execute_prepared('DELETE FROM plugin_hmib_watch_baseline WHERE rule_id = ?', [$id]);
-			} else {
-				db_execute_prepared('UPDATE plugin_hmib_watch SET enabled = ? WHERE id = ?', [$action === 2 ? 'on' : '', $id]);
+				if (!hmib_watch_delete($rule)) {
+					raise_message(2);
+				}
+
+				continue;
 			}
+
+			db_execute_prepared('UPDATE plugin_hmib_watch SET enabled = ? WHERE id = ?', [$action === 2 ? 'on' : '', $id]);
 
 			if ($action !== 2) {
 				hmib_watch_rule_removed($id);
