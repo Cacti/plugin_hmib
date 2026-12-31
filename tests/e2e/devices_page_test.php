@@ -549,3 +549,20 @@ it('shows the media, size and removability of a disk, and links a network device
 	expect(substr_count($page['body'], 'graph_add=611&amp;'))->toBe(1);
 	expect(substr_count($page['body'], 'graph_add='))->toBe(1);
 });
+
+it('counts restarts apart for processes whose names differ in case only', function () {
+	hmib_fx_process(9001, 2, 'Agent');
+	hmib_fx_process(9001, 3, 'agent');
+
+	foreach (array('Agent', 'Agent', 'Agent', 'agent') as $i => $name) {
+		hmib_fx_event(9001, $name, 'restart', 60 * ($i + 1));
+	}
+
+	$page = hmib_e2e_running('&sort_column=hrswr.name&sort_direction=ASC');
+
+	hmib_e2e_assert_clean($page);
+	preg_match_all('/>(\d+)<\/a>/', implode('', preg_grep('/action=events/', explode('<td', $page['body']))), $restarts);
+
+	sort($restarts[1]);
+	expect($restarts[1])->toBe(array('1', '3'));
+});

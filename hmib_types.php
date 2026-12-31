@@ -1332,7 +1332,7 @@ function hmib_host_type_filter(): void {
 
 	function applyFilter() {
 		strURL = '?rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}

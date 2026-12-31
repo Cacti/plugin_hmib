@@ -4,19 +4,7 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: \n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-30 04:07+0000\n"
-"PO-Revision-Date: 2026-12-26 12:23+0000\n"
-"Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
-"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\n"
-"Language: sv-SE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-30 04:07+0000\nPO-Revision-Date: 2026-12-30 16:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/hmib/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: hmib.php
 msgid "Error"
@@ -121,10 +109,8 @@ msgid "in the last"
 msgstr ""
 
 #: hmib.php
-#, fuzzy
-#| msgid "Sent with the alarm."
 msgid "not in the last"
-msgstr "Skickas med larmet."
+msgstr "inte under de senaste"
 
 #: hmib.php
 msgid "in the range"
@@ -410,7 +396,7 @@ msgstr "Instanser"
 
 #: hmib.php
 msgid "The number of processes of this name before and after the event."
-msgstr "Antalet processer med denna namn före och efter händelsen."
+msgstr "Antalet processer med detta namn före och efter händelsen."
 
 #: hmib.php
 msgid "(Device reboot)"
@@ -1199,10 +1185,9 @@ msgid "Logged-in Users"
 msgstr "Inloggade användare"
 
 #: hmib.php
-#, fuzzy, php-format
-#| msgid "%s at %.1f%% on %s (%s)"
+#, php-format
 msgid "%s of %s (%s)"
-msgstr "%s vid %.1f%% på %s (%s)"
+msgstr "%s av %s (%s)"
 
 #: hmib.php
 #, fuzzy
@@ -1648,7 +1633,7 @@ msgstr "Samlingsskattning"
 
 #: hmib_types.php
 msgid "How often to collect this table from Devices of this type."
-msgstr "Hur ofta ska detta tabelldata samlas från enheter av denna typ?"
+msgstr "Hur ofta ska tabellen samlas in från enheter av den här typen?"
 
 #: hmib_types.php
 msgid "Use global setting"
@@ -1900,16 +1885,14 @@ msgid "before %s MB"
 msgstr ""
 
 #: hmib_watch.php
-#, fuzzy, php-format
-#| msgid "warning %.1f%%"
+#, php-format
 msgid "Learning, %s done"
-msgstr "varning %.1f%%"
+msgstr "Inlärning, %s slutfört"
 
 #: hmib_watch.php
-#, fuzzy, php-format
-#| msgid "%s MB"
+#, php-format
 msgid "%s to %s MB"
-msgstr "%s MB"
+msgstr "%s till %s MB"
 
 #: hmib_watch.php
 msgid "No baselines yet. The first one of a Device is learned by itself, from its next collection on."
@@ -2248,10 +2231,8 @@ msgid "Raise an alarm when collections find memory over this the number of times
 msgstr ""
 
 #: hmib_watch.php
-#, fuzzy
-#| msgid "How many collections in a row must fail before an alert is raised?"
 msgid "How many collections must find it over the limit."
-msgstr "Hur många samlingar i rad måste misslyckas innan ett larm aktiveras?"
+msgstr "Hur många insamlingar måste visa att gränsen överskrids?"
 
 #: hmib_watch.php
 #, fuzzy
@@ -2415,10 +2396,9 @@ msgid "device removed"
 msgstr "enhetsdrivrutin borttagen"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "Host MIB"
+#, php-format
 msgid "Host MIB %s: %s"
-msgstr "Värden MIB Grafer"
+msgstr "Host MIB %s: %s"
 
 #: includes/alarms.php
 #, fuzzy, php-format
@@ -2427,16 +2407,14 @@ msgid "Host MIB recovered: %s"
 msgstr "Värd MIB-vårdregel [redigera: %s]"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "Device %d"
+#, php-format
 msgid "Device: %s (%s)"
-msgstr "Enhet %d"
+msgstr "Enhet: %s (%s)"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "Severity"
+#, php-format
 msgid "Severity: %s"
-msgstr "Allvarlighetsgrad"
+msgstr "Allvarlighetsgrad: %s"
 
 #: includes/alarms.php
 #, fuzzy
@@ -2445,10 +2423,9 @@ msgid "Status: recovered"
 msgstr "Återställd"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "Time"
+#, php-format
 msgid "Time: %s"
-msgstr "Tid"
+msgstr "Tid: %s"
 
 #: includes/alarms.php
 #, php-format
@@ -2480,22 +2457,19 @@ msgid "collector no longer checked"
 msgstr "samling har inte längre kontrollerats"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "warning %.1f%%"
+#, php-format
 msgid "warning %s"
-msgstr "varning %.1f%%"
+msgstr "varning %s"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "critical %.1f%%"
+#, php-format
 msgid "critical %s"
-msgstr "kritisk %.1f%%"
+msgstr "kritisk %s"
 
 #: includes/alarms.php
-#, fuzzy, php-format
-#| msgid "%s at %.1f%% on %s (%s)"
+#, php-format
 msgid "%s at %s on %s (%s)"
-msgstr "%s vid %.1f%% på %s (%s)"
+msgstr "%s vid %s på %s (%s)"
 
 #: includes/alarms.php
 msgid "no longer reported or monitored"
@@ -2834,10 +2808,9 @@ msgid "No OS types recorded."
 msgstr "Inga operativsystemtyper har registrerats."
 
 #: includes/summary.php
-#, fuzzy, php-format
-#| msgid "Host MIB OS Types"
+#, php-format
 msgid "Other (%s OS Types)"
-msgstr "Värd MIB OS-typer"
+msgstr "Övriga (%s operativsystemtyper)"
 
 #: includes/summary.php
 msgid "Max CPU (s)"
@@ -2956,10 +2929,9 @@ msgid "%s (largest of %d)"
 msgstr ""
 
 #: includes/watch.php
-#, fuzzy, php-format
-#| msgid "%d Processes"
+#, php-format
 msgid "all %d %s processes"
-msgstr "%d processer"
+msgstr "alla %d %s-processer"
 
 #: includes/watch.php
 #, php-format

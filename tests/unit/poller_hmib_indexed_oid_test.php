@@ -454,3 +454,27 @@ it('reports a failed collection, and writes nothing, for a Device row that is go
 	expect(hmib_test_table_writes())->toBe(array());
 	expect(hmib_test_status_writes())->toBe(array());
 });
+
+it('stores an empty text, not a 0, for a column a row has no answer for', function () {
+	$host = hmib_test_storage_host();
+	$text = array('type' => 'varchar(64)');
+
+	$GLOBALS['__test_column_types'] = array('plugin_hmib_hrSWRun' => array('name' => $text, 'path' => $text, 'parameters' => $text, 'type' => array('type' => 'int(10)'), 'status' => array('type' => 'int(10)')));
+
+	try {
+		$tree = hmib_test_swrun_walks(array());
+
+		// the process started after the walk of the names
+		$GLOBALS['__walks'][$tree['status']][] = array('oid' => $tree['status'] . '.2', 'value' => '1');
+
+		expect(collectHostIndexedOid($host, $tree, 'plugin_hmib_hrSWRun', 'hrSWRun'))->toBe('ok');
+	} finally {
+		unset($GLOBALS['__test_column_types']);
+	}
+
+	$inserts = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'INSERT INTO plugin_hmib_hrSWRun')));
+
+	// host, index, then the columns in the order of the table
+	expect($inserts)->toHaveCount(1)
+		->and(array_slice($inserts[0]['params'], -7))->toBe(array(7, 2, '', '', '', 0, '1'));
+});

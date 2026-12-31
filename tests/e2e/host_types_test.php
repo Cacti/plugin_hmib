@@ -520,3 +520,12 @@ it('imports a pattern with a line break it exported, and refuses a truncated row
 	expect(hmib_e2e_import($export . ",\"My OS\",1\n")['text'])->toContain('too few fields');
 	expect(hmib_e2e_types())->toBe($before);
 });
+
+it('encodes the search text in the links it builds', function (string $path, string $id) {
+	$body = hmib_e2e_get($GLOBALS['__hmib_e2e'], $path)['body'];
+
+	expect($body)->toMatch('/&filter=\' *\+ encodeURIComponent\(\$\(\'#' . $id . '\'\)\.val\(\)\)/');
+})->with(array(
+	'OS types'          => array('hmib_types.php?header=false&filter=', 'filter'),
+	'summary processes' => array('hmib.php?action=summary&header=false', 'filter'),
+));

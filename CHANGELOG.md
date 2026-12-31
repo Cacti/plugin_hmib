@@ -22,6 +22,7 @@ ChangeLog
 * issue: Opened from the Hmib tab, the Fleet Dashboard showed only the cards before its first pie chart, and part of that card, until the page was reloaded
 * feature: The Devices, Storage, Hardware, Processes, Use History, Process Events and Inventory lists are searched with a query builder: conditions of field, operator and value, joined with AND, OR and NOT and in groups, with relative dates such as 'in the last 1 week'. It takes the place of the drop down filters; links and bookmarks with the old filters still work. In the Devices list, a Device that runs a process several times is now listed once in a search for that process
 * feature: A search can be saved under a name, for yourself or, by a Host MIB administrator, for everyone, and be made what a list starts with
+* issue: Saved Searches shows names containing HTML entities exactly as entered
 * issue: Saved searches of the same name, which an earlier development version could keep, are renamed on upgrade to a name that no other search has, so none is lost; until the poller has done so after an update of the files, saving a search shows an error instead of adding a second one of its name
 * issue: On Cacti 1.2.29, the Device Dashboard and the Watch List stopped with an error on texts that have a percent sign, such as how full the process table is or a watch rule's memory growth; the texts of threshold and memory alarms had the same fault
 * issue: The OS Types list stopped with an error when its kept sort was a column it does not show
@@ -40,6 +41,7 @@ ChangeLog
 * feature: A watch rule can turn off its notifications: its alarms still show in Host MIB but are not sent. The form shows whether alerts go to Alarm Manager, by email or nowhere
 * feature: Without the Alarm Manager plugin, alarms are emailed to the new setting 'Alert Email Addresses' (blank, and so off, by default); a watch rule can have its own addresses. The updates and recovery of an emailed alarm go to the addresses it was first sent to, also once its rule is deleted or has other addresses
 * feature: A watch rule can add graphs of the memory, CPU time and number of its processes on each Device; the Processes tab and the Alarms view link to them. Needs the Host_Mib_Device_Level_Application_Stats package
+* issue#160: Watch rules keep muted alarms quiet on deletion and retry failed delivery lookups. Memory alarms wait for complete process samples over the full observation period.
 * security: The packages in templates still install the data query scripts that paste a process name into their SQL. The plugin now replaces those exact files with its fixed ones, on upgrade and hourly, and logs a warning when it may not write them
 * issue: The Process filters of the Process Events, Use History, Running Processes and Devices views, and the Fleet Summary's links to them, keep a process name such as (sd-pam) or c++ whole: they dropped or replaced its punctuation, so the name matched nothing.
 * issue: A collection of process CPU and memory without any memory values now counts as failed; before, every process was stored as using no memory
@@ -75,6 +77,10 @@ ChangeLog
 * issue: A Device's time (hrSystemDate) and the install dates of its packages (hrSWInstalledDate) were stored as the time of the collection: an agent answers them as hex octets, which the plugin could not read. They are now read in every form an agent answers them, with their time zone, and a date the agent does not know is left empty (Unknown on the Device Dashboard), not set to the collection time. The upgrade lets these columns be empty and stops the database from setting them to the time each row is written
 * issue: The uptime of a Device kept only its days: a walk answers it as days:hours:minutes:seconds, and the plugin stored the first number. The views read that number as hundredths of a second, so the Devices view showed an uptime of 000:00:00. The uptime is now stored in hundredths of a second
 * feature: The Device Dashboard shows the boot parameters a Device reports, and how full its process table is when the Device has a process limit
+* issue: On Cacti 1.2, choosing a card in the 'Add a card' list of the Device and Fleet Dashboards did nothing, because the list is a select2 there
+* issue: The Restarts (7d) column of the Processes tab and the Stability view of Process Events added up processes whose names differ in case only, and the Stability view listed one of them; they are now counted apart, as the events are recorded
+* issue: The search of the OS Types list and of the Summary's process list was cut at an & or a #, and read a + as a space
+* issue: A process that started while its Device was being collected could be stored with the name, path or parameters '0', and so be listed and followed as a process named 0; they are now empty until the next collection
 
 --- 4.0.3 ---
 * issue#130: Stop the Host MIB poller from failing with a sizeof() TypeError when the Device query returns no result

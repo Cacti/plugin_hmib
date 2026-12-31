@@ -401,7 +401,9 @@ function hmib_search_form(string $view, string $action, string $title, array $se
 		print "<optgroup label='" . html_escape($label) . "'>";
 
 		foreach ($names as $id => $name) {
-			print "<option value='" . $id . "'" . ((string) $id === $chosen ? ' selected' : '') . '>' . html_escape($name) . '</option>';
+			// A saved name is plain text. html_escape() leaves entities such as &amp; for the browser to decode.
+			$label_text = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+			print "<option value='" . $id . "'" . ((string) $id === $chosen ? ' selected' : '') . '>' . $label_text . '</option>';
 		}
 
 		print '</optgroup>';
@@ -561,7 +563,7 @@ function hmib_events(): void {
 			AVG(CASE WHEN ev.event IN ('restart', 'stop') THEN ev.up_seconds END) AS avg_up
 			$sql_from
 			$sql_where
-			GROUP BY ev.host_id, ev.name, host.description
+			GROUP BY ev.host_id, BINARY ev.name, host.description
 			$sql_order
 			$sql_limit", $sql_params);
 
@@ -569,7 +571,7 @@ function hmib_events(): void {
 			SELECT ev.host_id, ev.name
 			$sql_from
 			$sql_where
-			GROUP BY ev.host_id, ev.name) AS grouped", $sql_params);
+			GROUP BY ev.host_id, BINARY ev.name) AS grouped", $sql_params);
 
 		$display_text = [
 			'description' => ['display' => __('Hostname', 'hmib'),     'sort' => 'ASC',  'align' => 'left'],
@@ -1080,10 +1082,11 @@ function hmib_running(): void {
 			WHERE event IN ('restart', 'stop')
 			AND time > NOW() - INTERVAL 7 DAY
 			$ev_where
-			GROUP BY host_id, name
+			GROUP BY host_id, BINARY name
 		) AS ev
 		ON ev.host_id = hrswr.host_id
 		AND ev.name = hrswr.name
+		AND BINARY ev.name = BINARY hrswr.name
 		$sql_where
 		$sql_order
 		$sql_limit", array_merge([hmib_running_cpu_param()], $ev_params, $sql_params));
@@ -2680,7 +2683,7 @@ function hmib_summary(): void {
 			<script type='text/javascript' <?php print plugin_hmib_csp_nonce(); ?>>
 			function applyProcFilter() {
 				var strURL = 'hmib.php?action=summary&area=processes';
-				strURL += '&filter='  + $('#filter').val();
+				strURL += '&filter='  + encodeURIComponent($('#filter').val());
 				strURL += '&ptop='    + $('#ptop').val();
 				strURL += '&header=false';
 				loadPageNoHeader(strURL);
