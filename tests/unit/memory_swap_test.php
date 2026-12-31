@@ -60,10 +60,10 @@ function hmib_test_mem_pfsense(int $host_id = 5): array {
 	);
 }
 
-/** Runs the summaries of Device 5 on the given storage rows and RAM size (KB), and returns the memory and swap write. */
-function hmib_test_mem_summarise(array $rows, int $ram_kb = 0): array {
+/** Runs the summaries of Device 5 on the given storage rows and RAM size (KB, false for a failed read), and returns the memory and swap write. */
+function hmib_test_mem_summarise(array $rows, $ram_kb = 0): array {
 	hmib_test_mock_db('db_fetch_assoc_prepared', "description IN ('Memory buffers', 'Cached memory')", $rows);
-	hmib_test_mock_db('db_fetch_assoc_prepared', 'hrMemorySize > 0', $ram_kb > 0 ? array(array('host_id' => '5', 'hrMemorySize' => (string) $ram_kb)) : array());
+	hmib_test_mock_db('db_fetch_assoc_prepared', 'hrMemorySize > 0', $ram_kb === false ? false : ($ram_kb > 0 ? array(array('host_id' => '5', 'hrMemorySize' => (string) $ram_kb)) : array()));
 
 	ob_start();
 
@@ -141,6 +141,11 @@ it('takes memory use as unknown when no RAM row has the RAM size the agent repor
 	expect(hmib_memory_used_percent(hmib_test_mem_pfsense(), 8160760 * 1024.0))->toBeNull();
 	// Without hrMemorySize the largest row is taken, as before.
 	expect(hmib_memory_used_percent(hmib_test_mem_pfsense()))->toBe(0.0);
+});
+
+it('stores an unknown memory use when the RAM sizes cannot be read', function () {
+	// Read as no size, the failure took the empty kernel zone for the RAM: 0%.
+	expect(hmib_test_mem_summarise(hmib_test_mem_pfsense(), false)[1])->toBeNull();
 });
 
 it('takes an hrMemorySize at the Integer32 cap as not reported, as on a host of more than 2 TiB', function () {

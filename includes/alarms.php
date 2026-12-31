@@ -1005,9 +1005,17 @@ function hmib_alarms_evaluate_thresholds(array $host, array $outcomes): void {
 			[$host_id]);
 
 		if (is_array($volumes)) {
-			$ram_kb             = (float) db_fetch_cell_prepared('SELECT hrMemorySize FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
-			$memory             = hmib_memory_used_percent($volumes, $ram_kb * 1024);
-			$samples['memory']  = $memory === null ? [] : ['' => [$memory, __('Memory', 'hmib')]];
+			// A row, not a cell: a failed read is false, a missing row []. Read as 0, a
+			// failure would size the RAM from the largest row (a kernel zone on bsnmpd).
+			$ram = db_fetch_row_prepared('SELECT hrMemorySize FROM plugin_hmib_hrSystem WHERE host_id = ?', [$host_id]);
+
+			if (is_array($ram)) {
+				$memory            = hmib_memory_used_percent($volumes, (float) ($ram['hrMemorySize'] ?? 0) * 1024);
+				$samples['memory'] = $memory === null ? [] : ['' => [$memory, __('Memory', 'hmib')]];
+			} else {
+				$failed[] = 'memory';
+			}
+
 			$samples['storage'] = [];
 
 			foreach (hmib_storage_candidates($volumes, hmib_storage_ignore_pattern()) as $volume) {

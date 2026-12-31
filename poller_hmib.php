@@ -1178,11 +1178,13 @@ function hmib_update_summaries(int $host_id = 0): void {
 		$storage[$row['host_id']] ??= [];
 	}
 
-	// Only a RAM row of the size the agent reports is all of the RAM.
+	// Only a RAM row of the size the agent reports is all of the RAM. When the
+	// sizes cannot be read the memory use is unknown (null), not taken from the
+	// largest RAM row, which on bsnmpd is a kernel zone.
 	$ram_sizes = db_fetch_assoc_prepared('SELECT host_id, hrMemorySize FROM plugin_hmib_hrSystem
 		WHERE hrMemorySize > 0' . ($host_id > 0 ? ' AND host_id = ?' : ''),
 		$host_params);
-	$ram_sizes = is_array($ram_sizes) ? array_column($ram_sizes, 'hrMemorySize', 'host_id') : [];
+	$ram_sizes = is_array($ram_sizes) ? array_column($ram_sizes, 'hrMemorySize', 'host_id') : null;
 
 	foreach (array_chunk($storage, 200, true) as $chunk) {
 		$params = [];
@@ -1191,7 +1193,7 @@ function hmib_update_summaries(int $host_id = 0): void {
 			$swap = hmib_swap_usage($host_rows);
 
 			// NULL is unknown: shown as N/A, and left out of averages and alarms.
-			array_push($params, $id, hmib_memory_used_percent($host_rows, (float) ($ram_sizes[$id] ?? 0) * 1024), (int) $swap['size'], $swap['percent']);
+			array_push($params, $id, $ram_sizes === null ? null : hmib_memory_used_percent($host_rows, (float) ($ram_sizes[$id] ?? 0) * 1024), (int) $swap['size'], $swap['percent']);
 		}
 
 		db_execute_prepared('INSERT INTO plugin_hmib_hrSystem (host_id, memUsed, swapSize, swapUsed) VALUES ' .

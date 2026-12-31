@@ -220,15 +220,36 @@ it('alarms on memory without buffers and cache', function () {
 	expect(hmib_test_th_run())->toBe(array('raised memory warning'));
 });
 
-it('raises no memory alarm when no RAM row has the RAM size the agent reports', function () {
-	// bsnmpd (pfSense): the largest "RAM" row is a full kernel zone, not the RAM.
-	hmib_test_mock_db('db_fetch_cell_prepared', 'SELECT hrMemorySize FROM plugin_hmib_hrSystem', '8160760');
+/**
+ * bsnmpd (pfSense): the largest "RAM" row is a full kernel zone, not the RAM.
+ *
+ * @param string|false $ram_kb The hrMemorySize read, false for a failed read.
+ *
+ * @return void
+ */
+function hmib_test_th_pfsense($ram_kb): void {
+	hmib_test_mock_db('db_fetch_row_prepared', 'SELECT hrMemorySize FROM plugin_hmib_hrSystem', $ram_kb === false ? false : array('hrMemorySize' => $ram_kb));
 	$GLOBALS['__th_storage'] = array(
 		array('index' => 1, 'type' => 12, 'description' => 'Real Memory Metrics', 'size' => 198052, 'used' => 195277, 'allocationUnits' => 4096),
 		array('index' => 2, 'type' => 12, 'description' => 'UMA: pf states', 'size' => 2147483647, 'used' => 2147483647, 'allocationUnits' => 1240),
 	);
+}
+
+it('raises no memory alarm when no RAM row has the RAM size the agent reports', function () {
+	hmib_test_th_pfsense('8160760');
 
 	expect(hmib_test_th_run())->toBe(array());
+});
+
+it('leaves memory alone, and says so, when the RAM size cannot be read', function () {
+	$GLOBALS['__th_storage'] = array(hmib_test_th_volume(1, 12, 'Physical memory', 1000, 800));
+	hmib_test_th_run();
+
+	// Read as no size, the failure took the full kernel zone for the RAM: critical.
+	hmib_test_th_pfsense(false);
+
+	expect(hmib_test_th_run())->toBe(array('raised memory warning'));
+	expect($GLOBALS['__test_cacti_log'])->toBe(array('WARNING: Device[5] memory thresholds not evaluated: unable to read the collected rows'));
 });
 
 it('evaluates cpu as the average hrProcessor load', function () {
