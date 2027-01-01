@@ -1,6 +1,7 @@
 ChangeLog
 
 --- develop ---
+* issue: The CI recovery test uses a loopback SNMP view exposing Host Resources tables instead of the restricted default
 * issue: Rescan keeps surviving placeholder OS type IDs and Device assignments reserved, and CSV import preserves surrounding spaces in names
 * issue: Poll Now migrates memory summaries only while holding the setup lock and asks for a retry if the column is not ready
 * issue: Disconnected Data Collectors clear their own down Devices' collection times so recovery collects immediately

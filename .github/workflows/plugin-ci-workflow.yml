@@ -118,8 +118,10 @@ jobs:
 
     - name: Start SNMPD Agent and Test
       run: |
-        sudo systemctl start snmpd
-        sudo snmpwalk -c public -v2c -On localhost .1.3.6.1.2.1.1
+        # Ubuntu's default systemonly view hides the tables the recovery test must collect.
+        printf 'rocommunity public 127.0.0.1\nrocommunity6 public ::1\n' | sudo tee /etc/snmp/snmpd.conf > /dev/null
+        sudo systemctl restart snmpd
+        sudo snmpwalk -c public -v2c -On localhost .1.3.6.1.2.1.25.2.3.1.3
 
     - name: Setup Permissions
       run: |
