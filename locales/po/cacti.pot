@@ -1311,6 +1311,10 @@ msgid "This poll is no longer known. Reload the page to see the latest data."
 msgstr ""
 
 #: hmib.php
+msgid "The memory summary upgrade is not ready. Please retry Poll Now."
+msgstr ""
+
+#: hmib.php
 msgid "The collection stopped before it finished. See the Cacti log for why."
 msgstr ""
 

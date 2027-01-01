@@ -8,13 +8,8 @@
 */
 
 /*
- * A rescan deletes the 'New Type' placeholder types it added before and adds
- * them again for the Devices that still match nothing. The poller only sets the
- * type of a Device that matches one, so the Devices of a deleted type kept its
- * id forever. The rescan now sets every Device whose type no longer exists back
- * to 0 after the delete, before it reads the unclassified Devices and matches
- * them. The statement runs against MariaDB in
- * tests/integration/os_types_rescan_db_test.php.
+ * A rescan repairs missing types and reconciles placeholders without releasing
+ * surviving IDs or leaving their Devices unclassified.
  */
 
 beforeAll(function () {
@@ -61,19 +56,14 @@ it('sets the Devices of an OS type that no longer exists back to no type', funct
 	expect($sql)->toContain('WHERE hrs.host_type != 0 AND hrst.id IS NULL');
 });
 
-it('repairs after it deleted the placeholder types and before it matches the unclassified Devices', function () {
+it('repairs missing types before deleting only unused placeholders', function () {
 	rescan_types();
 
-	$delete = hmib_test_rescan_position('DELETE FROM plugin_hmib_hrSystemTypes');
+	$delete = hmib_test_rescan_position('DELETE types');
 	$repair = hmib_test_rescan_position('hrst.id IS NULL');
-	$assign = hmib_test_rescan_position('SET host_type = ?');
 
-	expect($delete)->toBeGreaterThan(-1);
-	expect($repair)->toBeGreaterThan($delete);
-	expect($GLOBALS['__hmib_rescan_read_at'])->toBe($repair + 1);
-
-	// the stored types are matched only once there is a stored type to match
-	expect($assign)->toBe(-1);
+	expect($delete)->toBeGreaterThan($repair);
+	expect($repair)->toBeGreaterThan(-1);
 });
 
 it('matches the repaired Devices against the stored types', function () {

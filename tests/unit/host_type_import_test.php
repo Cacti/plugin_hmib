@@ -225,13 +225,13 @@ it('names the watch rules that apply again to the id of a deleted type it adds',
 	expect($result[2])->not->toContain('watch rules');
 });
 
-it('stores the name trimmed, as the edit form does, and refuses a blank one', function () {
+it('preserves surrounding spaces in a name and refuses a blank one', function () {
 	$result = hmib_test_import(array("name,version,sysDescrMatch,sysObjectID\n", "\"  Haiku \",R1,Haiku,.1.3.6\n", "\"   \",R1,Plan9,.1.3.7\n"));
 
 	$writes = hmib_test_import_writes();
 
 	expect($writes)->toHaveCount(1);
-	expect($writes[0]['params'][0])->toBe('Haiku');
+	expect($writes[0]['params'][0])->toBe('  Haiku ');
 	expect($result[2])->toContain('INSERT FAILED');
 });
 

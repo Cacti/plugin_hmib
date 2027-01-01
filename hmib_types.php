@@ -666,10 +666,9 @@ function hmib_host_type_export(): void {
  * (host_type=0) against the known host type table by matching
  * sysObjectID/sysDescr (via LIKE), then registers any
  * still-unmatched devices as new placeholder 'New Type'/'Unknown' host
- * types, storing a summary result message in the session. The old
- * placeholder types are deleted first, and the Devices of those and of
- * any other type that no longer exists are set back to no type, so that
- * they are matched again. Called from this script's main
+ * types, storing a summary result message in the session. Surviving
+ * placeholders keep their IDs and Devices; unused placeholders are retired
+ * after matching their Devices to known types. Called from this script's main
  * request-dispatch switch when action=rescan.
  *
  * @return void
@@ -684,33 +683,34 @@ function rescan_types(): void {
 	$new_name    = __('New Type', 'hmib');
 	$new_version = __('Unknown', 'hmib');
 
-	// Watch rules refer to the placeholders by id: one made again below gets its id back.
-	$placeholders = db_fetch_assoc_prepared('SELECT id, sysDescrMatch, sysObjectID
-		FROM plugin_hmib_hrSystemTypes
-		WHERE name = ?
-		AND version = ?',
-		[$new_name, $new_version]);
+	// Keep placeholder rows (and their IDs) while matching their Devices to known types.
+	db_execute_prepared("UPDATE plugin_hmib_hrSystem AS hrs
+		INNER JOIN plugin_hmib_hrSystemTypes AS old ON old.id = hrs.host_type
+		SET hrs.host_type = COALESCE((SELECT known.id FROM plugin_hmib_hrSystemTypes AS known
+			WHERE NOT (known.name = ? AND known.version = ?)
+			AND hrs.sysObjectID LIKE CONCAT(known.sysObjectID, '%')
+			AND hrs.sysDescr LIKE CONCAT('%', known.sysDescrMatch, '%')
+			ORDER BY known.id DESC LIMIT 1),
+			CASE WHEN hrs.sysObjectID LIKE CONCAT(old.sysObjectID, '%')
+			AND hrs.sysDescr LIKE CONCAT('%', old.sysDescrMatch, '%') THEN hrs.host_type ELSE 0 END)
+		WHERE old.name = ? AND old.version = ?",
+		[$new_name, $new_version, $new_name, $new_version]);
 
-	// delete all unknown entries
-	db_execute_prepared('DELETE FROM plugin_hmib_hrSystemTypes
-		WHERE name = ?
-		AND version = ?',
-		[$new_name, $new_version]);
-
-	// their Devices, and those of any type deleted before, are matched again
 	hmib_clear_missing_host_types();
+	hmib_assign_host_types();
 
-	// get all the various device types from the database
-	$unknown_host_types = db_fetch_assoc("SELECT DISTINCT sysObjectID, sysDescr, host_type
-		FROM plugin_hmib_hrSystem
-		WHERE sysObjectID!='' AND sysDescr!='' AND host_type=0");
+	// Only unused placeholders are retired; a surviving one is never deleted and reinserted.
+	$retired = db_fetch_assoc_prepared('SELECT id FROM plugin_hmib_hrSystemTypes AS types
+		WHERE name = ? AND version = ?
+		AND NOT EXISTS (SELECT 1 FROM plugin_hmib_hrSystem WHERE host_type = types.id)',
+		[$new_name, $new_version]);
+	$retired = array_column(is_array($retired) ? $retired : [], 'id');
 
-	// look for a matching type for the devices that have none
-	if (cacti_sizeof($unknown_host_types)) {
-		hmib_assign_host_types();
-	}
+	db_execute_prepared('DELETE types FROM plugin_hmib_hrSystemTypes AS types
+		WHERE name = ? AND version = ?
+		AND NOT EXISTS (SELECT 1 FROM plugin_hmib_hrSystem WHERE host_type = types.id)',
+		[$new_name, $new_version]);
 
-	// update the host types from unknown_host_types that have a value of 0
 	db_execute_prepared("INSERT IGNORE INTO plugin_hmib_hrSystemTypes
 		(name, version, sysDescrMatch, sysObjectID)
 		SELECT DISTINCT ?, ?, LEFT(sysDescr, 100), LEFT(sysObjectID, 100)
@@ -721,23 +721,8 @@ function rescan_types(): void {
 		[$new_name, $new_version]);
 
 	$new_types = db_affected_rows();
-	$retired   = [];
 
-	foreach (is_array($placeholders) ? $placeholders : [] as $old) {
-		db_execute_prepared('UPDATE plugin_hmib_hrSystemTypes
-			SET id = ?
-			WHERE name = ?
-			AND version = ?
-			AND sysDescrMatch = ?
-			AND sysObjectID = ?',
-			[$old['id'], $new_name, $new_version, $old['sysDescrMatch'], $old['sysObjectID']]);
-
-		if (db_affected_rows() > 0) {
-			$new_types--;
-		} else {
-			$retired[] = $old['id'];
-		}
-	}
+	hmib_assign_host_types();
 
 	$rules = hmib_host_type_watch_rules($retired);
 
@@ -914,9 +899,6 @@ function hmib_host_type_import_processor($csv_file): array {
 			$row[$column] = hmib_csv_value((string) ($fields[$position] ?? ''));
 		}
 
-		// as the edit form saves it
-		$row['name'] = trim($row['name']);
-
 		$id    = trim($row['id']);
 		$label = __esc('Name: %s, Version: %s, sysDescr: %s, sysObjectID: %s', $row['name'], $row['version'], $row['sysDescrMatch'], $row['sysObjectID'], 'hmib');
 
@@ -924,7 +906,7 @@ function hmib_host_type_import_processor($csv_file): array {
 
 		if (cacti_sizeof($fields) < $min_fields) {
 			$error = __esc('the row has too few fields', 'hmib');
-		} elseif (($id !== '' && !ctype_digit($id)) || (int) $id > HMIB_HOST_TYPE_MAX_ID || $row['name'] === '') {
+		} elseif (($id !== '' && !ctype_digit($id)) || (int) $id > HMIB_HOST_TYPE_MAX_ID || trim($row['name']) === '') {
 			$error = __esc('the name must not be empty and the id must be empty or a whole number up to %d', HMIB_HOST_TYPE_MAX_ID, 'hmib');
 		} elseif (trim($row['sysDescrMatch']) === '' && trim($row['sysObjectID']) === '') {
 			$error = __esc('sysDescrMatch and sysObjectID must not both be empty: the type would match every Device', 'hmib');

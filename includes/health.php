@@ -420,6 +420,7 @@ function hmib_collection_empty_reason(int $host_id, array $collectors): string {
  *            Device's collection lock yet
  *   running  the worker holds the lock and is collecting
  *   done     the worker finished collecting and updating the summaries
+ *   schema   the memory summary migration is not ready; retry Poll Now
  *   busy     another collection of the Device held the lock, so the worker
  *            did nothing
  * The Dashboard's status check removes the row once it has reported the
@@ -477,7 +478,7 @@ function hmib_poll_run_start(int $host_id): string {
  *
  * @param int    $host_id The Device.
  * @param string $token   The run's token, or '' for a scheduled run.
- * @param string $state   'running', 'done' or 'busy'.
+ * @param string $state   'running', 'done', 'busy' or 'schema'.
  *
  * @return void
  */

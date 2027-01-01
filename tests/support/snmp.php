@@ -38,3 +38,12 @@ if (!function_exists('cacti_snmp_get')) {
 		return $GLOBALS['__gets'][$oid] ?? 'U';
 	}
 }
+
+if (!function_exists('cacti_snmp_get_raw')) {
+	function cacti_snmp_get_raw($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
+		$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
+		$port = 161, $timeout_ms = 500, $retries = 0, $environ = 'SNMP',
+		$engineid = '', $value_output_format = 1) {
+		return $GLOBALS['__gets'][$oid] ?? 'U';
+	}
+}

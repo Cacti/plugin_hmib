@@ -631,6 +631,14 @@ it('purges the rows of removed devices and keeps process history by default', fu
 });
 
 it('collects the storage, hardware and processes of a Device again at the first run after it was down', function () {
+	// Probe independently: a broken worker must fail, rather than masquerade as a missing agent.
+	$probe = array();
+	exec('snmpget -v2c -c public -t 1 -r 0 -Oqv localhost .1.3.6.1.2.1.1.1.0 2>/dev/null', $probe, $probe_exit);
+
+	if ($probe_exit !== 0 || !cacti_sizeof($probe)) {
+		$this->markTestSkipped('No SNMP agent answered on this machine.');
+	}
+
 	hmib_e2e_worker_fixture();
 	hmib_test_sql('INSERT INTO plugin_hmib_hrStorage (host_id, `index`, description) VALUES (9001, 1, ?)', array('/'));
 	hmib_test_sql('INSERT INTO plugin_hmib_hrDevices (host_id, `index`, description) VALUES (9001, 1, ?)', array('eth0'));
@@ -655,11 +663,10 @@ it('collects the storage, hardware and processes of a Device again at the first 
 
 	$run = hmib_e2e_cli('plugins/hmib/poller_hmib.php', array('--host-id=9001', '--start=' . time(), '--seed=4242', '--key=4243'));
 
-	if (hmib_test_sql('SELECT sysDescr FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn() === 'Linux') {
-		$this->markTestSkipped('No SNMP agent answered on this machine.');
-	}
-
 	expect($run['exit'])->toBe(0);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrStorage WHERE host_id = 9001')->fetchColumn())->toBeGreaterThan(0);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrDevices WHERE host_id = 9001')->fetchColumn())->toBeGreaterThan(0);
+	expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetchColumn())->toBeGreaterThan(0);
 	expect(hmib_test_sql("SELECT collector FROM plugin_hmib_collector_status WHERE host_id = 9001 AND collector IN ('hrDevices', 'hrStorage', 'hrSWRun') ORDER BY collector")->fetchAll(PDO::FETCH_COLUMN))->toBe(array('hrDevices', 'hrStorage', 'hrSWRun'));
 });
 

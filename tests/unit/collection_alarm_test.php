@@ -454,7 +454,7 @@ it('clears the host uptime of a full answer without it, and the RAM size of an a
 		'.1.3.6.1.2.1.25.1' => array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '120')),
 		'.1.3.6.1.2.1.1'    => $mib2_error === '' ? array(array('oid' => '.1.3.6.1.2.1.1.5.0', 'value' => 'six')) : array(),
 	);
-	$GLOBALS['__gets']   = array('.1.3.6.1.2.1.25.2.2.0' => '');
+	$GLOBALS['__gets']   = array('.1.3.6.1.2.1.25.2.2.0' => 'No Such Instance currently exists at this OID');
 
 	$host = hmib_test_coll_host(array_fill_keys(array('snmp_community', 'snmp_version', 'snmp_username', 'snmp_password',
 		'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), ''));

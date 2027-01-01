@@ -741,11 +741,12 @@ function process_hosts(): void {
 		AND host.snmp_version>0
 		AND " . hmib_poller_hosts_sql($params), $params);
 
-	// Remove entries from down and disabled hosts, every poller's. The Devices
-	// are read once, so a Device that comes back meanwhile loses both its rows
-	// and their last attempts, or neither.
-	if (hmib_is_main()) {
-		$gone = db_fetch_assoc("SELECT id FROM host WHERE disabled='on' OR host.status=1");
+	// Main cleans every poller's down Devices; a disconnected collector cleans its own locally.
+	// Read once, so a Device that recovers meanwhile loses both rows and attempts, or neither.
+	if (hmib_is_main() || hmib_is_cut_off()) {
+		$gone_params = [];
+		$gone_where  = hmib_is_main() ? '' : ' AND ' . hmib_poller_hosts_sql($gone_params);
+		$gone        = db_fetch_assoc_prepared("SELECT id FROM host WHERE (disabled='on' OR host.status=1)" . $gone_where, $gone_params);
 
 		foreach (array_chunk(array_column(is_array($gone) ? $gone : [], 'id'), 1000) as $ids) {
 			$in = implode(', ', array_fill(0, cacti_sizeof($ids), '?'));
@@ -1176,6 +1177,12 @@ function hmib_update_summaries(int $host_id = 0): void {
 
 	foreach (is_array($walked) ? $walked : [] as $row) {
 		$storage[$row['host_id']] ??= [];
+
+		if (!cacti_sizeof(array_filter($storage[$row['host_id']], fn ($memory_row) => in_array((int) $memory_row['type'], [12, 13], true)))) {
+			db_execute_prepared('UPDATE plugin_hmib_hrSystem SET memSize = 0
+				WHERE host_id = ? AND (hrMemorySize = 0 OR hrMemorySize >= ?)',
+				[$row['host_id'], HMIB_HRMEMORYSIZE_CAP_KB]);
+		}
 	}
 
 	// Only a RAM row of the size the agent reports is all of the RAM. When the
@@ -1474,10 +1481,20 @@ function hmib_collect_device(int $host_id, string $poll_token, bool $manual): vo
 		// once the main run changed it; a Poll Now can come first.
 		$setup_locked = db_fetch_cell("SELECT GET_LOCK(CONCAT('hmib_setup_', DATABASE()), 60)") == 1;
 
-		hmib_hrsystem_setup();
-
 		if ($setup_locked) {
-			db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_setup_', DATABASE()))");
+			try {
+				hmib_hrsystem_setup();
+			} finally {
+				db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('hmib_setup_', DATABASE()))");
+			}
+		}
+
+		$column = db_fetch_row("SHOW COLUMNS FROM `plugin_hmib_hrSystem` WHERE Field = 'memUsed'");
+
+		if (($column['Null'] ?? '') !== 'YES') {
+			hmib_poll_run_mark($host_id, $poll_token, 'schema');
+
+			return;
 		}
 
 		hmib_update_summaries($host_id);
@@ -1591,18 +1608,21 @@ function collect_hrSystem(array &$host): bool {
 
 		hmib_record_collector_status((int) $host['id'], 'hrSystem', $error !== '' ? 'failed' : 'ok', cacti_sizeof($hostMib), $error, $host['hmib_attempt_start'] ?? null);
 
-		// The RAM size sits outside the hrSystem group. Core answers U both for a
-		// timeout and, over php-snmp, for an object the agent lacks, so only the
-		// snmpget binary's '' tells that the agent does not report it (0: the
-		// summaries take hrStorage's RAM row). Any other answer keeps the last size.
-		$memory = cacti_snmp_get($host['hostname'], $host['snmp_community'], $hrSystem['hrMemorySize'], $host['snmp_version'],
+		// Raw responses distinguish an absent object from an ambiguous empty failure.
+		$memory = cacti_snmp_get_raw($host['hostname'], $host['snmp_community'], $hrSystem['hrMemorySize'], $host['snmp_version'],
 			$host['snmp_username'], $host['snmp_password'],
 			$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
 			$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
 			read_config_option('snmp_retries'));
 
-		if ((is_numeric($memory) && $memory > 0) || $memory === '') {
-			$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => $memory === '' ? 0 : $memory];
+		if (stripos((string) $memory, 'No Such Object') !== false || stripos((string) $memory, 'No Such Instance') !== false) {
+			$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => 0];
+		} else {
+			$memory = preg_replace('/^INTEGER:\s*/i', '', trim((string) $memory));
+
+			if (is_numeric($memory) && $memory > 0) {
+				$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => $memory];
+			}
 		}
 
 		$set_string = '';

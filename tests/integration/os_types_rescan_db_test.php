@@ -9,8 +9,8 @@
 
 /*
  * Runs the repair of rescan_types() against MariaDB: the Devices of a deleted
- * OS type, and of the placeholder types a rescan deletes, get no type, so that
- * they are matched again; Devices of a type that exists keep it. Also adds OS
+ * OS type are matched again; surviving placeholders keep their IDs and
+ * assignments throughout the rescan. Also adds OS
  * types while another request adds one with the same patterns or id.
  */
 
@@ -80,19 +80,26 @@ it('sets only the Devices of a missing type back to no type', function () {
 	expect(hmib_test_rescan_types())->toBe(array(9001 => 22, 9002 => 0, 9003 => 0));
 });
 
-it('matches again the Devices of a deleted type and of the placeholder types it deletes', function () {
+it('repairs deleted types without releasing surviving placeholder IDs', function () {
 	hmib_fx_type(22, '.1.3.99', 'Linux', 'Linux', '1');
 	hmib_fx_type(40, '.1.3.77', 'Box', 'New Type', 'Unknown');
 	hmib_fx_system(9001, 41, 'Linux box', '.1.3.99');
 	hmib_fx_system(9002, 40, 'Box', '.1.3.77');
+
+	// An import interleaved before any write must still find the surviving ID reserved.
+	hmib_test_mock_db('db_execute_prepared', function ($sql) {
+		expect((int) hmib_test_sql('SELECT COUNT(*) FROM plugin_hmib_hrSystemTypes WHERE id = 40')->fetchColumn())->toBe(1);
+
+		return false;
+	}, null);
 
 	rescan_types();
 
 	$types = hmib_test_rescan_types();
 
 	expect($types[9001])->toBe(22);
-	expect($types[9002])->toBe(0);
-	// The placeholder made again for the same patterns keeps its id, which watch rules refer to.
+	expect($types[9002])->toBe(40);
+	// The surviving placeholder keeps its ID reserved throughout the rescan.
 	expect(hmib_test_sql("SELECT id FROM plugin_hmib_hrSystemTypes WHERE name = 'New Type' AND sysObjectID = '.1.3.77'")->fetchAll(PDO::FETCH_COLUMN))->toBe(array(40));
 	expect(array_column($GLOBALS['__test_raised_messages'], 0))->not->toContain('hmib_rescan_rules');
 });

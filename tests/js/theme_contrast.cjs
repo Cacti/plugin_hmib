@@ -137,7 +137,7 @@ async function measure(page) {
 
 		// The order of html_common_header(), then hmib.php's own sheets.
 		const sheets = ['jquery-ui.css', 'default/style.css', 'main.css'].map((file) => path.join(inc, 'themes', theme, file))
-			.concat([path.join(inc, 'fa/css/all.css'), path.join(inc, 'css/cards.css'), path.join(inc, 'css/card-widgets.css')])
+			.concat([path.join(inc, 'fa/css/all.css'), ...['cards.css', 'card-widgets.css'].map((file) => fs.existsSync(path.join(inc, 'css', file)) ? path.join(inc, 'css', file) : path.join(css, file))])
 			.filter((file) => fs.existsSync(file))
 			.concat([path.join(css, 'hmib.css'), path.join(css, theme + '.css')]);
 

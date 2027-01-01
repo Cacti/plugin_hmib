@@ -151,7 +151,12 @@ it('marks a Poll Now done after collecting and updating the Device summaries', f
 	$GLOBALS['__summaries']                        = 0;
 
 	// A source update that kept the version: memUsed cannot be NULL yet.
-	hmib_test_mock_db('db_fetch_row', "Field = 'memUsed'", array('Field' => 'memUsed', 'Null' => 'NO'));
+	hmib_test_mock_db('db_fetch_cell', 'GET_LOCK', '1');
+	hmib_test_mock_db('db_fetch_row', "Field = 'memUsed'", function () {
+		$migrated = cacti_sizeof(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'MODIFY `memUsed` FLOAT NULL'))) > 0;
+
+		return array('Field' => 'memUsed', 'Null' => $migrated ? 'YES' : 'NO');
+	});
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'cpuPercent', function () {
 		$GLOBALS['__summaries'] += cacti_sizeof(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'MODIFY `memUsed` FLOAT NULL'))) ? 1 : 100;
 
@@ -498,3 +503,24 @@ it('releases its process lock when its Device was deleted after the run listed i
 	expect($locks[1]['params'][0])->toBe(getmypid());
 	expect($GLOBALS['__collected'])->toBe(array());
 });
+
+it('requires the schema lock for migration and refuses summaries until the column is nullable', function ($lock, string $nullable, string $state, bool $migrates) {
+	hmib_test_mock_db('db_fetch_cell', 'GET_LOCK', $lock);
+	hmib_test_mock_db('db_fetch_row', "Field = 'memUsed'", array('Null' => $nullable));
+
+	ob_start();
+	hmib_collect_device(5, '0123456789abcdef', true);
+	ob_end_clean();
+
+	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+	$marks = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['sql'] === 'UPDATE settings SET value = ? WHERE name = ?'));
+
+	expect(strtok(end($marks)['params'][0], ':'))->toBe($state);
+	expect(cacti_sizeof(preg_grep('/MODIFY `memUsed`/', $sql)) > 0)->toBe($migrates);
+	expect(cacti_sizeof(preg_grep('/SET users=0/', $sql)) > 0)->toBe($state === 'done');
+})->with(array(
+	'lock timed out' => array('0', 'NO', 'schema', false),
+	'lock failed' => array(null, 'NO', 'schema', false),
+	'migration failed' => array('1', 'NO', 'schema', true),
+	'other worker finished migration' => array('0', 'YES', 'done', false),
+));

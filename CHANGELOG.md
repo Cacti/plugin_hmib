@@ -1,6 +1,10 @@
 ChangeLog
 
 --- develop ---
+* issue: Rescan keeps surviving placeholder OS type IDs and Device assignments reserved, and CSV import preserves surrounding spaces in names
+* issue: Poll Now migrates memory summaries only while holding the setup lock and asks for a retry if the column is not ready
+* issue: Disconnected Data Collectors clear their own down Devices' collection times so recovery collects immediately
+* issue: A successful storage walk without RAM or swap clears stale memory capacity when the system reports no usable size; ambiguous SNMP failures keep the last reported RAM size
 * issue: The Storage tab showed the used and total sizes of most volumes too small: it read the counts of allocation units the agent reports as KB, so a volume of 4 KB units showed a quarter of its size. Used (MB) and Total (MB), their sort and the search on them now count the allocation units in bytes, and the allocation unit column, which shows bytes, is now named Alloc (Bytes)
 * issue: The Fleet Dashboard's Storage card counted the RAM, swap, buffers and cache an agent lists among its storage as volumes, in the number of volumes, their capacity and their used %. It now counts fixed, removable and network disks, flash memory and filesystems only
 * issue: Swap was counted twice on Net-SNMP agents, which list their virtual memory (RAM plus swap) and their swap space both as virtual memory: the Devices view and the dashboards showed the sum of both sizes and of both percentages, such as 31.5G and 128% for 8G of swap 51% in use. Only the rows named swap count now, when there are any, and the swap use is the bytes in use over the swap size

@@ -66,7 +66,7 @@ function hmib_assign_host_types(): void {
  * a rescan or the next poll can match them again. Devices keep a deleted type
  * otherwise: the poller only ever sets the type of a Device that matches one.
  *
- * Called from rescan_types() after it deleted the placeholder types.
+ * Called from rescan_types() before matching the unclassified Devices.
  *
  * @return void
  */

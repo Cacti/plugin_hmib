@@ -4381,6 +4381,8 @@ function hmib_dashboard_poll_status(): string {
 		hmib_poll_run_clear($host_id, $token);
 
 		return (string) json_encode(['running' => false, 'done' => true]);
+	} elseif ($run['state'] === 'schema') {
+		$error = __('The memory summary upgrade is not ready. Please retry Poll Now.', 'hmib');
 	} elseif ($run['state'] === 'busy') {
 		$error = __('This Device is already being polled. Try again when it finishes.', 'hmib');
 	} elseif ($run['state'] === 'running' && $stopped) {

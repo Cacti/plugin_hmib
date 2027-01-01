@@ -139,7 +139,7 @@ it('rescans by POST: assigns known types, adds one placeholder type, keeps typed
 	expect($assigned[9002])->toBe(22);
 	expect($assigned[9007])->toBe(22);
 	expect($assigned[9005])->toBe(9);
-	expect($assigned[9003])->toBe(0);
+	expect($assigned[9003])->toBeGreaterThan(22);
 	expect($assigned[9004])->toBe(0);
 
 	$added = array_values(array_filter(hmib_e2e_types(), function ($type) {
@@ -425,8 +425,8 @@ it('matches again the Devices of a deleted type and of the placeholder types it 
 
 	expect($assigned[9001])->toBe(22);
 	expect($assigned[9003])->toBe(22);
-	// its placeholder is added again with its id, which its watch rules use, and the next poll gives it that type
-	expect($assigned[9002])->toBe(0);
+	// Its placeholder and assignment survive without releasing the ID.
+	expect($assigned[9002])->toBe(40);
 	expect($types)->toContain('40');
 });
 
@@ -529,3 +529,14 @@ it('encodes the search text in the links it builds', function (string $path, str
 	'OS types'          => array('hmib_types.php?header=false&filter=', 'filter'),
 	'summary processes' => array('hmib.php?action=summary&header=false', 'filter'),
 ));
+
+it('preserves padded names through an export and full import', function () {
+	hmib_fx_type(18, '.1.3.6', 'Linux', ' Linux ', '1');
+
+	$csv = hmib_e2e_get($GLOBALS['__hmib_e2e'], 'hmib_types.php?export=true')['body'];
+
+	hmib_test_sql('DELETE FROM plugin_hmib_hrSystemTypes');
+
+	expect(hmib_e2e_import($csv)['text'])->toContain('INSERT SUCCEEDED');
+	expect(array_column(hmib_e2e_types(), 'name'))->toBe(array(' Linux '));
+});

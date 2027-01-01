@@ -225,6 +225,7 @@ function exec_background($filename, $args = '') { hmib_harness_lost($args); hmib
 // Only the system group answers.
 function cacti_snmp_walk(...$args) { return $args[2] === '.1.3.6.1.2.1.25.1' ? array(array('oid' => '.1.3.6.1.2.1.25.1.5.0', 'value' => '2')) : false; }
 function cacti_snmp_get(...$args) { return 'U'; }
+function cacti_snmp_get_raw(...$args) { return 'U'; }
 function db_get_table_column_types($table) { return array(); }
 function array_rekey($array, $key, $values) { return array(); }
 function api_plugin_is_enabled($plugin) { return $plugin === 'hmib'; }
@@ -1021,7 +1022,7 @@ it('makes the collectors of a down or disabled Device due again, after deleting 
 	// Device 1 is up, 2 is down, 3 is disabled: read once, so a Device that comes back
 	// meanwhile keeps both its rows and their last attempts.
 	hmib_test_process_hosts(1, array(), function () {
-		hmib_test_mock_db('db_fetch_assoc', 'OR host.status=1', array(array('id' => '2'), array('id' => '3')));
+		hmib_test_mock_db('db_fetch_assoc_prepared', 'OR host.status=1', array(array('id' => '2'), array('id' => '3')));
 	});
 
 	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'WHERE host_id IN (?, ?)') || str_contains($call['sql'], 'AND host_id IN (?, ?)')));
@@ -1102,7 +1103,7 @@ it('applies the retention to local rows while cut off', function (bool $released
 	}
 
 	// The rest stays main's.
-	foreach (array('OR host.status=1', 'DELETE FROM plugin_hmib_hrSWRun_last_seen', 'SELECT DISTINCT poller_id', 'cpuPercent') as $needle) {
+	foreach (array('DELETE FROM plugin_hmib_hrSWRun_last_seen', 'SELECT DISTINCT poller_id', 'cpuPercent') as $needle) {
 		expect(hmib_test_ran($cut_off, $needle))->toBeFalse();
 	}
 })->with('cores');
@@ -1147,3 +1148,27 @@ it('copies its state before it sends its alarms, and again once it handled one',
 	'a remote that is cut off'       => array(3, 'on', true, 1, 0),
 	'main'                           => array(1, 'on', false, 1, 0),
 ));
+
+it('cleans only its own down Devices while a remote is disconnected', function () {
+	$GLOBALS['hmib_cut_off'] = true;
+
+	try {
+		$fetches = hmib_test_process_hosts(3, array(), function () {
+			hmib_test_mock_db('db_fetch_assoc_prepared', 'OR host.status=1', array(array('id' => '30')));
+		});
+	} finally {
+		unset($GLOBALS['hmib_cut_off']);
+	}
+
+	$gone = array_values(array_filter($fetches, fn ($call) => str_contains($call['sql'], 'OR host.status=1')));
+
+	expect($gone)->toHaveCount(1);
+	expect($gone[0]['sql'])->toContain("(disabled='on' OR host.status=1) AND host.deleted = '' AND host.poller_id = ?");
+	expect($gone[0]['params'])->toBe(array(3));
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'host_id IN (?)')));
+
+	expect($deletes)->toHaveCount(5);
+	foreach ($deletes as $call) {
+		expect($call['params'])->toBe(array('30'));
+	}
+});

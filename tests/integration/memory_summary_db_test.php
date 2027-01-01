@@ -213,3 +213,24 @@ it('clears the memory and swap of a Device whose walk before this run gave no su
 
 	expect(hmib_test_sql('SELECT memUsed, swapSize, swapUsed FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetch(PDO::FETCH_NUM))->toEqual(array(null, 0, 0));
 });
+
+it('clears stale RAM capacity only after a successful walk without RAM or swap', function (string $status, int $ram_kb, int $expected) {
+	hmib_fx_host(9001, 'alpha');
+	hmib_fx_system(9001, 0, 'Linux', '.1.3.6');
+	hmib_test_sql('UPDATE plugin_hmib_hrSystem SET host_status = 3, memSize = 123456, hrMemorySize = ? WHERE host_id = 9001', array($ram_kb));
+	hmib_test_sql("INSERT INTO plugin_hmib_collector_status (host_id, collector, status) VALUES (9001, 'hrStorage', ?)", array($status));
+	// Cache alone must not count as a RAM-capacity row.
+	hmib_test_sql("INSERT INTO plugin_hmib_hrStorage (host_id, `index`, type, description) VALUES (9001, 1, 11, 'Cached memory')");
+
+	ob_start();
+	hmib_update_summaries(9001);
+	ob_end_clean();
+
+	expect((int) hmib_test_sql('SELECT memSize FROM plugin_hmib_hrSystem WHERE host_id = 9001')->fetchColumn())->toBe($expected);
+})->with(array(
+	'empty walk' => array('empty', 0, 0),
+	'non-RAM rows only' => array('ok', 0, 0),
+	'failed walk' => array('failed', 0, 123456),
+	'known system RAM size' => array('empty', 100, 102400),
+	'capped system RAM size' => array('empty', 2147483647, 0),
+));

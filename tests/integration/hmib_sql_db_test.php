@@ -213,7 +213,7 @@ it('rescans host types without key errors, long values or reclassifying typed de
 	expect($types[2])->toBe(22);
 	expect($types[7])->toBe(22);
 	expect($types[5])->toBe(9);
-	expect($types[3])->toBe(0);
+	expect($types[3])->toBeGreaterThan(22);
 	expect($types[4])->toBe(0);
 
 	$added = hmib_test_sql("SELECT sysObjectID, sysDescrMatch FROM plugin_hmib_hrSystemTypes WHERE name = 'New Type'")->fetchAll();
@@ -545,22 +545,22 @@ it('stores the RAM size the agent reports, keeps it when the agent does not answ
 	$memory = fn () => (int) hmib_test_sql('SELECT hrMemorySize FROM plugin_hmib_hrSystem WHERE host_id = 6')->fetchColumn();
 
 	try {
-		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => '8160760');
+		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => 'INTEGER: 8160760');
 
 		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
 		expect($memory())->toBe(8160760);
 		// The collection status counts the two walks' rows, as before.
 		expect((int) hmib_test_sql("SELECT row_count FROM plugin_hmib_collector_status WHERE host_id = 6 AND collector = 'hrSystem'")->fetchColumn())->toBe(2);
 
-		foreach (array('U', '0', 'No Such Object available on this agent at this OID') as $answer) {
+		foreach (array('U', '0', '', 'Timeout: No Response') as $answer) {
 			$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => $answer);
 
 			expect(hmib_test_collect_hrSystem($host))->toBeTrue();
 			expect($memory())->toBe(8160760);
 		}
 
-		// The snmpget binary answers '' for an object the agent lacks: it reports no size.
-		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => '');
+		// Only an explicit missing-object response clears the stored size.
+		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => 'No Such Object available on this agent at this OID');
 
 		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
 		expect($memory())->toBe(0);
