@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-30 04:07+0000\n"
+"POT-Creation-Date: 2026-12-30 14:48+0000\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Yoruba\n"
@@ -737,7 +737,9 @@ msgid "Total (MB)"
 msgstr "Àpapọ̀ (MB)"
 
 #: hmib.php
-msgid "Alloc (KB)"
+#, fuzzy
+#| msgid "Alloc (KB)"
+msgid "Alloc (Bytes)"
 msgstr "Ìpín (KB)"
 
 #: hmib.php includes/summary.php
@@ -880,7 +882,7 @@ msgstr "Pátákó Ìṣàkóso Ọ̀wọ́ Ẹ̀rọ"
 msgid "Summary"
 msgstr "Àkótán"
 
-#: hmib.php includes/health.php includes/summary.php
+#: hmib.php includes/health.php includes/summary.php setup.php
 msgid "Storage"
 msgstr "Ìpamọ́"
 
@@ -1035,14 +1037,14 @@ msgstr "Ìṣirò Àkótán"
 msgid "%s Hrs"
 msgstr "Wákàtí %s"
 
+#: hmib.php
+msgid "No Processes"
+msgstr "Kò sí Àwọn Ìlànà"
+
 #: hmib.php hmib_watch.php
 #, php-format
 msgid "%s MB"
 msgstr "%s MB"
-
-#: hmib.php
-msgid "No Processes"
-msgstr "Kò sí Àwọn Ìlànà"
 
 #: hmib.php hmib_watch.php
 msgid "Rebaseline"
@@ -1230,7 +1232,7 @@ msgstr "Àwọn Ìlànà Tó Pọ̀ Jù Lọ"
 msgid "Unlimited"
 msgstr "Aláìlópin"
 
-#: hmib.php includes/alarms.php includes/summary.php
+#: hmib.php includes/alarms.php includes/summary.php setup.php
 msgid "CPU"
 msgstr "CPU"
 
@@ -1271,7 +1273,7 @@ msgstr "% Tí A Lò"
 msgid "No storage volumes detected."
 msgstr "Kò sí àwọn ìwọ̀n ìpamọ́ kankan tí a ṣàwárí."
 
-#: hmib.php hmib_watch.php includes/alarms.php includes/summary.php
+#: hmib.php hmib_watch.php includes/alarms.php includes/summary.php setup.php
 msgid "Memory"
 msgstr "Ìrántí"
 
@@ -1386,6 +1388,10 @@ msgstr ""
 
 #: hmib.php
 msgid "This poll is no longer known. Reload the page to see the latest data."
+msgstr ""
+
+#: hmib.php
+msgid "The memory summary upgrade is not ready. Please retry Poll Now."
 msgstr ""
 
 #: hmib.php
@@ -1504,6 +1510,11 @@ msgstr "Gbogbo Àwọn Irú"
 msgid "Duplicate"
 msgstr "Ẹ̀dà"
 
+#: hmib_types.php
+#, php-format
+msgid "The OS Type '%s' (%s) already has this System Description Match and Vendor snmp Object ID. Change one of them."
+msgstr ""
+
 #: hmib_types.php setup.php
 msgid "Running Programs Frequency"
 msgstr "Ìgbàgbogbo Àwọn Ètò Tó Ń Ṣiṣẹ́"
@@ -1527,6 +1538,16 @@ msgstr "Ìgbà-ìṣiṣẹ́ Ẹ̀rọ"
 #: hmib_types.php setup.php
 msgid "Processor Frequency"
 msgstr "Ìgbàgbọ̀n Olùṣiṣẹ́"
+
+#: hmib_types.php
+#, php-format
+msgid "The OS Type '%s' was not duplicated: its copy would need match patterns longer than 100 characters, or too many copies of it exist. Rename the existing copies first."
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "The OS Type '%s' was not duplicated: the name of its copy must be 1 to 40 characters long. Choose a shorter Host Type Prefix."
+msgstr ""
 
 #: hmib_types.php
 msgid "Click 'Continue' to Delete the following Host Type(s)"
@@ -1555,6 +1576,11 @@ msgstr "Ṣe ẹ̀dà Irú Olùgbàlejò"
 #: hmib_types.php
 msgid "New Type"
 msgstr "Irú Tuntun"
+
+#: hmib_types.php
+#, php-format
+msgid "The Rescan removed the New Type placeholders of these watch rules, as their Devices now have another OS Type. The rules match no Device until you give them another OS Type under Watch Lists: %s"
+msgstr ""
 
 #: hmib_types.php
 #, php-format
@@ -1602,15 +1628,21 @@ msgid "Required File Format Notes"
 msgstr "Àwọn Àkíyèsí Ọ̀nà Fáìlì Tí A Béèrè"
 
 #: hmib_types.php
-msgid "The file must contain a header row with the following column headings."
-msgstr "Fáìlì náà gbọ́dọ̀ ní ìlà àkọlé pẹ̀lú àwọn àkọlé òpó wọ̀nyí."
+msgid "The file must contain a header row with the following column headings, in any order. The name, sysDescrMatch and sysObjectID columns are required. An Export writes a file in this format."
+msgstr ""
+
+#: hmib_types.php
+msgid "Optional. The id of a new Host Type. Leave it empty, or leave the column out, to have one assigned. A row whose id another Host Type already has is not imported. The id of an existing Host Type is never changed."
+msgstr ""
 
 #: hmib_types.php
 msgid "A common name for the Host Type.  For example, Windows 7"
 msgstr "Orúkọ tó wọ́pọ̀ fún Irú Olùgbàlejò.  Fún àpẹẹrẹ, Windows 7"
 
 #: hmib_types.php
-msgid "The OS version for the Host Type"
+#, fuzzy
+#| msgid "The OS version for the Host Type"
+msgid "Optional. The OS version for the Host Type"
 msgstr "Ẹ̀yà OS fún Irú Olùgbàlejò"
 
 #: hmib_types.php
@@ -1622,18 +1654,98 @@ msgid "The vendor specific snmp sysObjectID that distinguishes this device from 
 msgstr "snmp sysObjectID pàtó ti olùtajà tó yà ẹ̀rọ yìí sọ́tọ̀ kúrò lára èyí tó tẹ̀lé e"
 
 #: hmib_types.php
+msgid "A ' at the start of a value is taken off when =, +, -, @ or another ' follows it, as an Export adds one there. To import a value that starts that way itself, add one more '."
+msgstr ""
+
+#: hmib_types.php
 msgid "The primary key for this table is a combination of the following two fields:"
 msgstr "Kọ́kọ́rọ́ àkọ́kọ́ fún tábìlì yìí jẹ́ àpapọ̀ àwọn pápá méjì wọ̀nyí:"
 
 #: hmib_types.php
-msgid "Therefore, if you attempt to import duplicate device types, the existing data will be updated with the new information."
-msgstr "Nítorí náà, tí o bá gbìyànjú láti kó àwọn irú ẹ̀rọ tí ó jọra wọlé, a ó ṣàtúnṣe dátà tó wà tẹ́lẹ̀ pẹ̀lú àlàyé tuntun."
+msgid "Therefore, a row with the sysDescrMatch and sysObjectID of an existing Host Type is skipped, or updates its name and version when existing rows may be updated."
+msgstr ""
 
 #: hmib_types.php
 #, fuzzy
 #| msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  The first match that is found in the database is used aggregate Host data.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
 msgid "The Host Type is determined by scanning its snmp agent for the sysObjectID and sysDescription and comparing it against values in the Host Types database.  When several Host Types match, the last one in the database is used.  Therefore, it is very important that you select valid sysObjectID, sysDescrMatch for your Hosts."
 msgstr "A ń pinnu Irú Olùgbàlejò nípa ṣíṣe àyẹ̀wò aṣojú snmp rẹ̀ fún sysObjectID àti sysDescription àti fífí wé àwọn iye nínú ibi ìpamọ́ dátà Àwọn Irú Olùgbàlejò.  Ìbámu àkọ́kọ́ tí a bá rí nínú ibi ìpamọ́ dátà ni a máa ń lò láti kó dátà Olùgbàlejò jọ.  Nítorí náà, ó ṣe pàtàkì gan-an kí o yan sysObjectID, sysDescrMatch tó péye fún Àwọn Olùgbàlejò rẹ."
+
+#: hmib_types.php
+#, fuzzy
+#| msgid "No Hardware Found"
+msgid "Columns found:"
+msgstr "Kò sí Hádíwẹ́à kankan tí a rí"
+
+#: hmib_types.php
+msgid "HEADER LINE PROCESSING ERROR"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "Missing required field(s): %s"
+msgstr ""
+
+#: hmib_types.php
+msgid "HEADER LINE PROCESSED OK"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "Name: %s, Version: %s, sysDescr: %s, sysObjectID: %s"
+msgstr ""
+
+#: hmib_types.php
+msgid "the row has too few fields"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "the name must not be empty and the id must be empty or a whole number up to %d"
+msgstr ""
+
+#: hmib_types.php
+msgid "sysDescrMatch and sysObjectID must not both be empty: the type would match every Device"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT FAILED:"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT SKIPPED, EXISTING:"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "(the id stays %d: Devices and watch rules use it)"
+msgstr ""
+
+#: hmib_types.php
+msgid "UPDATE SUCCEEDED:"
+msgstr ""
+
+#: hmib_types.php
+msgid "UPDATE FAILED:"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "these watch rules apply to it again: %s"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT SUCCEEDED:"
+msgstr ""
+
+#: hmib_types.php
+msgid "INSERT REFUSED:"
+msgstr ""
+
+#: hmib_types.php
+#, php-format
+msgid "the id %d is that of the OS Type '%s' (%s), which has other patterns. Leave the id empty to have a new one assigned."
+msgstr ""
 
 #: hmib_types.php
 msgid "Device Scanning Function Options"
@@ -2956,6 +3068,16 @@ msgstr ""
 msgid "Info"
 msgstr ""
 
+#: includes/types.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "(disabled)"
+msgstr "Àìṣiṣẹ́"
+
+#: includes/types.php
+msgid "These watch rules apply to the OS Types above only. Once the types are deleted, the rules match no Device and raise no alarm until you give them another OS Type under Watch Lists:"
+msgstr ""
+
 #: includes/watch.php
 msgid "rule no longer applies"
 msgstr ""
@@ -3056,6 +3178,11 @@ msgstr "Alákòóso Host MIB"
 
 #: setup.php
 msgid "The Ignored Storage Volumes pattern is not a valid regular expression. The previous value was kept."
+msgstr ""
+
+#: setup.php
+#, php-format
+msgid "The %s Warning Level (%s) is not below its Critical Level (%s), so it never raises a warning. Set it lower than the Critical Level, or leave it blank to turn it off."
 msgstr ""
 
 #: setup.php
@@ -3480,6 +3607,12 @@ msgstr "(Ṣàtúnṣe)"
 #| msgid "Host MIB Graphs"
 msgid "Host MIB Watch Lists"
 msgstr "Àwọn Gíráàfù Host MIB"
+
+#~ msgid "The file must contain a header row with the following column headings."
+#~ msgstr "Fáìlì náà gbọ́dọ̀ ní ìlà àkọlé pẹ̀lú àwọn àkọlé òpó wọ̀nyí."
+
+#~ msgid "Therefore, if you attempt to import duplicate device types, the existing data will be updated with the new information."
+#~ msgstr "Nítorí náà, tí o bá gbìyànjú láti kó àwọn irú ẹ̀rọ tí ó jọra wọlé, a ó ṣàtúnṣe dátà tó wà tẹ́lẹ̀ pẹ̀lú àlàyé tuntun."
 
 #, fuzzy, php-format
 #~| msgid "%d Days"
