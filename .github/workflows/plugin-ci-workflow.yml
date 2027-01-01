@@ -96,7 +96,7 @@ jobs:
         fetch-depth: 0
 
     - name: Install PHP ${{ matrix.php }}
-      uses: shivammathur/setup-php@03f1790a3e1665de6b6f61cf3d7c08852bad595a # main (PHP 8.6 stable; after 2.40.0)
+      uses: shivammathur/setup-php@b717984ba0f5120de7a16b03420b64848c533823 # main (PHP 8.6 stable; after 2.40.0)
       with:
         php-version: ${{ matrix.php }}
         tools: composer:2.10.3
@@ -340,7 +340,7 @@ jobs:
         fetch-depth: 0
 
     - name: Install PHP
-      uses: shivammathur/setup-php@03f1790a3e1665de6b6f61cf3d7c08852bad595a # main (PHP 8.6 stable; after 2.40.0)
+      uses: shivammathur/setup-php@b717984ba0f5120de7a16b03420b64848c533823 # main (PHP 8.6 stable; after 2.40.0)
       with:
         php-version: '8.4'
         coverage: none
