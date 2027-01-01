@@ -345,6 +345,63 @@ it('puts the previous ignore pattern back when the saved one does not compile', 
 	'never saved: default' => array(array(), '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmpfs|devfs'),
 ));
 
+it('warns, and keeps the levels, when a warning level is at or above its critical level', function (array $request, array $warned, ?array $stored = null) {
+	$GLOBALS['__test_request']         = $request;
+	$GLOBALS['__test_config']          = $stored ?? $request;
+	// core's cache of the settings from before the save
+	$GLOBALS['config']['config_options_array'] = array('hmib_alert_cpu_warning' => '10', 'hmib_alert_cpu_critical' => '20');
+	$GLOBALS['__test_raised_messages'] = array();
+	$GLOBALS['__test_format_i18n']     = true;
+
+	try {
+		hmib_global_settings_update();
+	} finally {
+		unset($GLOBALS['__test_format_i18n'], $GLOBALS['config']['config_options_array']);
+	}
+
+	expect(array_column($GLOBALS['__test_raised_messages'], 0))->toBe($warned);
+
+	foreach ($GLOBALS['__test_raised_messages'] as $message) {
+		expect($message[2])->toBe(MESSAGE_LEVEL_WARN);
+	}
+
+	// Nothing is put back: the levels stay as saved.
+	expect($GLOBALS['__test_config_writes'])->toBe(array());
+})->with(array(
+	'warning above critical' => array(array('hmib_alert_cpu_warning' => '95', 'hmib_alert_cpu_critical' => '90'), array('hmib_alert_cpu_levels')),
+	'equal'                  => array(array('hmib_alert_memory_warning' => '90', 'hmib_alert_memory_critical' => '90.0'), array('hmib_alert_memory_levels')),
+	'all three'              => array(array(
+		'hmib_alert_cpu_warning' => '80', 'hmib_alert_cpu_critical' => '50',
+		'hmib_alert_memory_warning' => '99.5', 'hmib_alert_memory_critical' => '99',
+		'hmib_alert_storage_warning' => '100', 'hmib_alert_storage_critical' => '1',
+	), array('hmib_alert_cpu_levels', 'hmib_alert_memory_levels', 'hmib_alert_storage_levels')),
+	'in order'               => array(array('hmib_alert_storage_warning' => '70', 'hmib_alert_storage_critical' => '90'), array()),
+	'warning off: blank'     => array(array('hmib_alert_cpu_warning' => '', 'hmib_alert_cpu_critical' => '90'), array()),
+	'critical off: 0'        => array(array('hmib_alert_cpu_warning' => '95', 'hmib_alert_cpu_critical' => '0'), array()),
+	'both off'               => array(array('hmib_alert_cpu_warning' => '0', 'hmib_alert_cpu_critical' => ''), array()),
+	'refused, not saved'     => array(array('hmib_alert_cpu_warning' => '150', 'hmib_alert_cpu_critical' => '90'), array(), array('hmib_alert_cpu_critical' => '90')),
+	'refused, stored one above' => array(array('hmib_alert_cpu_warning' => '150', 'hmib_alert_cpu_critical' => '70'), array('hmib_alert_cpu_levels'), array('hmib_alert_cpu_warning' => '80', 'hmib_alert_cpu_critical' => '70')),
+	'refused critical, stored one below' => array(array('hmib_alert_cpu_warning' => '80', 'hmib_alert_cpu_critical' => 'x'), array('hmib_alert_cpu_levels'), array('hmib_alert_cpu_warning' => '80', 'hmib_alert_cpu_critical' => '70')),
+	'another tab'            => array(array(), array(), array('hmib_alert_cpu_warning' => '95', 'hmib_alert_cpu_critical' => '90')),
+));
+
+it('names the metric and both levels in the warning', function () {
+	$GLOBALS['__test_request']         = array('hmib_alert_storage_warning' => '95', 'hmib_alert_storage_critical' => '90', 'hmib_alert_storage_ignore' => '^/mnt');
+	$GLOBALS['__test_config']          = $GLOBALS['__test_request'];
+	$GLOBALS['__test_raised_messages'] = array();
+	$GLOBALS['__test_format_i18n']     = true;
+
+	try {
+		hmib_global_settings_update();
+	} finally {
+		unset($GLOBALS['__test_format_i18n']);
+	}
+
+	expect($GLOBALS['__test_raised_messages'])->toBe(array(array('hmib_alert_storage_levels', 'The Storage Warning Level (95) is not below its Critical Level (90), so it never raises a warning. Set it lower than the Critical Level, or leave it blank to turn it off.', MESSAGE_LEVEL_WARN)));
+	// The ignore pattern of the same save is still kept.
+	expect($GLOBALS['__test_config_writes'])->toBe(array(array('hmib_alert_storage_ignore_valid', '^/mnt')));
+});
+
 it('leaves the pattern alone when another settings tab is saved', function () {
 	hmib_global_settings_update();
 

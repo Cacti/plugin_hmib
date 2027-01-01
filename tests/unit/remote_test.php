@@ -225,6 +225,7 @@ function exec_background($filename, $args = '') { hmib_harness_lost($args); hmib
 // Only the system group answers.
 function cacti_snmp_walk(...$args) { return $args[2] === '.1.3.6.1.2.1.25.1' ? array(array('oid' => '.1.3.6.1.2.1.25.1.5.0', 'value' => '2')) : false; }
 function cacti_snmp_get(...$args) { return 'U'; }
+function cacti_snmp_get_raw(...$args) { return 'U'; }
 function db_get_table_column_types($table) { return array(); }
 function array_rekey($array, $key, $values) { return array(); }
 function api_plugin_is_enabled($plugin) { return $plugin === 'hmib'; }
@@ -1009,6 +1010,71 @@ it('leaves the fleet-wide cleanup to main', function () {
 	}
 });
 
+it('makes the collectors of a down or disabled Device due again, after deleting its rows', function () {
+	$remote = hmib_test_process_hosts(3, array());
+
+	expect(hmib_test_ran($remote, 'DELETE FROM plugin_hmib_collector_status'))->toBeFalse();
+
+	hmib_test_reset_db_mocks();
+	$GLOBALS['__test_db_calls'] = array();
+	$GLOBALS['__test_config']   = array();
+
+	// Device 1 is up, 2 is down, 3 is disabled: read once, so a Device that comes back
+	// meanwhile keeps both its rows and their last attempts.
+	hmib_test_process_hosts(1, array(), function () {
+		hmib_test_mock_db('db_fetch_assoc_prepared', 'OR host.status=1', array(array('id' => '2'), array('id' => '3')));
+	});
+
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'WHERE host_id IN (?, ?)') || str_contains($call['sql'], 'AND host_id IN (?, ?)')));
+
+	expect($deletes)->toHaveCount(5);
+	expect(array_unique(array_map('json_encode', array_column($deletes, 'params'))))->toBe(array(json_encode(array('2', '3'))));
+	expect($deletes[4]['sql'])->toContain('DELETE FROM plugin_hmib_collector_status');
+
+	// The statements on SQLite: Device 1 is up, 2 is down, 3 is disabled.
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec('CREATE TABLE host (id INTEGER, disabled TEXT, status INTEGER)');
+	$pdo->exec("INSERT INTO host VALUES (1, '', 3), (2, '', 1), (3, 'on', 0)");
+	$pdo->exec('CREATE TABLE plugin_hmib_collector_status (host_id INTEGER, collector TEXT, last_attempt TEXT)');
+
+	$collectors = array('hrSystem', 'hrDevices', 'hrSWRun', 'hrSWRunPerf', 'hrSWInstalled', 'hrStorage', 'hrProcessor');
+
+	$pdo->exec('CREATE TABLE plugin_hmib_hrSWRun AS SELECT id AS host_id FROM host');
+	$pdo->exec('CREATE TABLE plugin_hmib_hrDevices AS SELECT id AS host_id FROM host');
+	$pdo->exec('CREATE TABLE plugin_hmib_hrStorage AS SELECT id AS host_id FROM host');
+	$pdo->exec('CREATE TABLE plugin_hmib_hrProcessor AS SELECT id AS host_id FROM host');
+
+	foreach (array(1, 2, 3) as $host_id) {
+		foreach ($collectors as $collector) {
+			$pdo->prepare("INSERT INTO plugin_hmib_collector_status VALUES (?, ?, datetime('now'))")->execute(array($host_id, $collector));
+		}
+	}
+
+	foreach ($deletes as $delete) {
+		$pdo->prepare($delete['sql'])->execute($delete['params']);
+	}
+
+	$left = function (int $host_id) use ($pdo): array {
+		$query = $pdo->prepare('SELECT collector FROM plugin_hmib_collector_status WHERE host_id = ? ORDER BY collector');
+		$query->execute(array($host_id));
+
+		return $query->fetchAll(PDO::FETCH_COLUMN);
+	};
+
+	$all = $collectors;
+	sort($all);
+
+	expect($left(1))->toBe($all);
+	expect($left(2))->toBe(array('hrSWInstalled', 'hrSystem'));
+	expect($left(3))->toBe(array('hrSWInstalled', 'hrSystem'));
+	expect(array_map('intval', $pdo->query('SELECT DISTINCT host_id FROM plugin_hmib_hrStorage')->fetchAll(PDO::FETCH_COLUMN)))->toBe(array(1));
+
+	// A collector without a last attempt is due at once; one tried a minute ago waits out its hour.
+	expect(hmib_collector_due(null, 3600, time(), false))->toBeTrue();
+	expect(hmib_collector_due(date('c', time() - 60), 3600, time(), false))->toBeFalse();
+});
+
 it('applies the retention to local rows while cut off', function (bool $released) {
 	$GLOBALS['__test_released_core'] = $released;
 
@@ -1037,7 +1103,7 @@ it('applies the retention to local rows while cut off', function (bool $released
 	}
 
 	// The rest stays main's.
-	foreach (array('OR host.status=1', 'DELETE FROM plugin_hmib_hrSWRun_last_seen', 'SELECT DISTINCT poller_id', 'cpuPercent') as $needle) {
+	foreach (array('DELETE FROM plugin_hmib_hrSWRun_last_seen', 'SELECT DISTINCT poller_id', 'cpuPercent') as $needle) {
 		expect(hmib_test_ran($cut_off, $needle))->toBeFalse();
 	}
 })->with('cores');
@@ -1082,3 +1148,27 @@ it('copies its state before it sends its alarms, and again once it handled one',
 	'a remote that is cut off'       => array(3, 'on', true, 1, 0),
 	'main'                           => array(1, 'on', false, 1, 0),
 ));
+
+it('cleans only its own down Devices while a remote is disconnected', function () {
+	$GLOBALS['hmib_cut_off'] = true;
+
+	try {
+		$fetches = hmib_test_process_hosts(3, array(), function () {
+			hmib_test_mock_db('db_fetch_assoc_prepared', 'OR host.status=1', array(array('id' => '30')));
+		});
+	} finally {
+		unset($GLOBALS['hmib_cut_off']);
+	}
+
+	$gone = array_values(array_filter($fetches, fn ($call) => str_contains($call['sql'], 'OR host.status=1')));
+
+	expect($gone)->toHaveCount(1);
+	expect($gone[0]['sql'])->toContain("(disabled='on' OR host.status=1) AND host.deleted = '' AND host.poller_id = ?");
+	expect($gone[0]['params'])->toBe(array(3));
+	$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'host_id IN (?)')));
+
+	expect($deletes)->toHaveCount(5);
+	foreach ($deletes as $call) {
+		expect($call['params'])->toBe(array('30'));
+	}
+});

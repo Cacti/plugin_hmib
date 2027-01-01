@@ -1526,7 +1526,8 @@ function hmib_storage(): void {
 	$sql_where  = "WHERE (hrsto.description IS NOT NULL AND hrsto.description!='')" . hmib_host_filter_sql('hrsto.host_id') . $search['sql'];
 	$sql_params = $search['params'];
 	$sql_limit  = ' LIMIT ' . ($num_rows * (get_request_var('page') - 1)) . ',' . $num_rows;
-	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'fs_type', 'failures', 'percent', 'used', 'size', 'allocationUnits'], 'hrsto.description');
+	hmib_storage_legacy_sort();
+	$sql_order  = hmib_summary_order_by('st', ['hrsto.description', 'host.description', 'type', 'fs_type', 'failures', 'percent', 'used_bytes', 'size_bytes', 'allocationUnits'], 'hrsto.description');
 
 	// The filesystem on each volume, one should the agent list two.
 	$sql_from = "FROM plugin_hmib_hrStorage AS hrsto
@@ -1542,7 +1543,9 @@ function hmib_storage(): void {
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*) $sql_from $sql_where", $sql_params);
 
+	// hrStorageUsed and hrStorageSize count allocation units of hrStorageAllocationUnits bytes.
 	$rows = db_fetch_assoc_prepared("SELECT hrsto.*, hrsto.used/hrsto.size AS percent, host.hostname, host.description AS hd, host.disabled,
+		hrsto.used * hrsto.allocationUnits AS used_bytes, hrsto.size * hrsto.allocationUnits AS size_bytes,
 		hrfs.remoteMountPoint, hrfs.access, hrfs.ro_since, fst.description AS fs_type
 		$sql_from
 		$sql_where
@@ -1580,18 +1583,18 @@ function hmib_storage(): void {
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
-		'used' => [
+		'used_bytes' => [
 			'display' => __('Used (MB)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
-		'size' => [
+		'size_bytes' => [
 			'display' => __('Total (MB)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		],
 		'allocationUnits' => [
-			'display' => __('Alloc (KB)', 'hmib'),
+			'display' => __('Alloc (Bytes)', 'hmib'),
 			'sort'    => 'DESC',
 			'align'   => 'right'
 		]
@@ -1639,8 +1642,8 @@ function hmib_storage(): void {
 
 			form_selectable_cell($row['failures'], $id, '', 'right');
 			form_selectable_cell(round($row['percent'] * 100, 2) . '%', $id, '', 'right');
-			form_selectable_cell(number_format_i18n($row['used'] / 1024, 0), $id, '', 'right');
-			form_selectable_cell(number_format_i18n($row['size'] / 1024, 0), $id, '', 'right');
+			form_selectable_cell(number_format_i18n($row['used_bytes'] / 1048576, 0), $id, '', 'right');
+			form_selectable_cell(number_format_i18n($row['size_bytes'] / 1048576, 0), $id, '', 'right');
 			form_selectable_cell(number_format_i18n($row['allocationUnits']), $id, '', 'right');
 
 			$id++;
@@ -1891,9 +1894,9 @@ function hmib_devices(): void {
 			form_selectable_cell(($row['host_status'] < 2 ? 'N/A' : $graph_cpu), $id, '', 'right');
 			form_selectable_cell($graph_aproc, $id, '', 'right');
 			form_selectable_cell(hmib_memory($row['memSize']), $id, '', 'right');
-			form_selectable_cell(($row['host_status'] < 2 ? 'N/A' : round($row['memUsed'],0)) . '%', $id, '', 'right');
+			form_selectable_cell($row['host_status'] < 2 ? __('N/A', 'hmib') : hmib_percent_or_na($row['memUsed'], 0), $id, '', 'right');
 			form_selectable_cell(hmib_memory($row['swapSize']), $id, '', 'right');
-			form_selectable_cell(($row['host_status'] < 2 ? 'N/A' : round($row['swapUsed'],0)) . ' %', $id, '', 'right');
+			form_selectable_cell($row['host_status'] < 2 ? __('N/A', 'hmib') : hmib_percent_or_na($row['swapUsed'], 0), $id, '', 'right');
 
 			$id++;
 
@@ -2188,6 +2191,37 @@ function hmib_summary_order_by(string $table, array $allowed, string $default): 
 	}
 
 	return 'ORDER BY ' . $column . ' ' . (strtoupper($direction) === 'ASC' ? 'ASC' : 'DESC');
+}
+
+/**
+ * Renames the Storage tab's sort columns of earlier versions, 'used' and 'size',
+ * to the byte columns that replaced them, in the sort kept in the session, a
+ * shift-click sort included, and in the request: otherwise a kept or
+ * bookmarked sort would fall back to the description. Call after the request
+ * variables are stored.
+ *
+ * @return void
+ */
+function hmib_storage_legacy_sort(): void {
+	$renamed = ['used' => 'used_bytes', 'size' => 'size_bytes'];
+	$key     = 'sess_hmib_st_sort_column';
+
+	if (isset($_SESSION[$key]) && is_string($_SESSION[$key]) && isset($renamed[$_SESSION[$key]])) {
+		$_SESSION[$key] = $renamed[$_SESSION[$key]];
+
+		set_request_var('sort_column', $_SESSION[$key]);
+	}
+
+	if (function_exists('get_order_string_page') && is_array($_SESSION['sort_data'][get_order_string_page(false)] ?? null)) {
+		$sorts = [];
+
+		// The order of a multi-column sort is kept.
+		foreach ($_SESSION['sort_data'][get_order_string_page(false)] as $column => $direction) {
+			$sorts[$renamed[$column] ?? $column] = $direction;
+		}
+
+		$_SESSION['sort_data'][get_order_string_page(false)] = $sorts;
+	}
 }
 
 /**
@@ -2594,10 +2628,10 @@ function hmib_summary(): void {
 			form_selectable_cell($graph_ncpu, $id, '', 'right');
 			form_selectable_cell($graph_acpu . '%', $id, '', 'right');
 			form_selectable_cell($graph_mcpu . '%', $id, '', 'right');
-			form_selectable_cell(round($row['avgMem'],2) . '%', $id, '', 'right');
-			form_selectable_cell(round($row['maxMem'],2) . '%', $id, '', 'right');
-			form_selectable_cell(round($row['avgSwap'],2) . '%', $id, '', 'right');
-			form_selectable_cell(round($row['maxSwap'],2) . '%', $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['avgMem'], 2), $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['maxMem'], 2), $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['avgSwap'], 2), $id, '', 'right');
+			form_selectable_cell(hmib_percent_or_na($row['maxSwap'], 2), $id, '', 'right');
 			form_selectable_cell($graph_aproc, $id, '', 'right');
 			form_selectable_cell($graph_mproc, $id, '', 'right');
 
@@ -2820,8 +2854,8 @@ function hmib_summary(): void {
 
 			form_selectable_cell(__('%s Hrs', number_format_i18n($row['avgCpu'] / 360000, 2), 'hmib'), $id, '', 'right');
 			form_selectable_cell(__('%s Hrs', number_format_i18n($row['maxCpu'] / 360000, 2), 'hmib'), $id, '', 'right');
-			form_selectable_cell(__('%s MB', number_format_i18n($row['avgMemory'] / 1000,2), 'hmib'), $id, '', 'right');
-			form_selectable_cell(__('%s MB', number_format_i18n($row['maxMemory'] / 1000,2), 'hmib'), $id, '', 'right');
+			form_selectable_cell(hmib_format_kbytes_as_mb($row['avgMemory']), $id, '', 'right');
+			form_selectable_cell(hmib_format_kbytes_as_mb($row['maxMemory']), $id, '', 'right');
 
 			$id++;
 
@@ -2864,6 +2898,20 @@ function hmib_get_device_status_url(int $count, int $host_type, int $status): st
 	} else {
 		return $count;
 	}
+}
+
+/**
+ * Formats a memory size in KBytes (hrSWRunPerfMem units) as MB for a column
+ * headed in MB: divided by 1024, with two decimals and no K/M/G prefix of
+ * its own, so 1,116 KB reads "1.09 MB" and not "1.09 K MB".
+ *
+ * @param mixed $kbytes The size in KBytes, as the database returns it.
+ *
+ * @return string The size in MB, such as "1.09 MB".
+ */
+function hmib_format_kbytes_as_mb($kbytes): string {
+	// A base unit of -1 stops number_format_i18n() from scaling the value and adding a prefix.
+	return __('%s MB', number_format_i18n((float) $kbytes / 1024, 2, -1), 'hmib');
 }
 
 /**
@@ -3436,7 +3484,8 @@ function hmib_dashboard_card_state(string $key, int $host_id): string {
 		case 'cpu':
 			return hmib_dashboard_severity((float) $system['cpuPercent'], 'cpu');
 		case 'memory':
-			return hmib_dashboard_severity((float) $system['memUsed'], 'memory');
+			// Not known: no colour, as for a Device that is down.
+			return $system['memUsed'] === null ? '' : hmib_dashboard_severity((float) $system['memUsed'], 'memory');
 		case 'swap':
 			return (float) $system['swapSize'] > 0 ? hmib_dashboard_severity((float) $system['swapUsed'], 'memory') : '';
 	}
@@ -3667,10 +3716,12 @@ function hmib_dashboard_card_body(string $key, int $host_id): string {
 				break;
 			}
 
-			$mem = (float) $system['memUsed'];
-			$sub = __('%s total', hmib_memory((float) $system['memSize']), 'hmib');
+			// NULL: the agent does not report the memory in use.
+			$known = $up && $system['memUsed'] !== null;
+			$mem   = (float) $system['memUsed'];
+			$sub   = __('%s total', hmib_memory((float) $system['memSize']), 'hmib');
 
-			print hmib_dashboard_gauge($up ? $mem : 0.0, $up ? number_format_i18n($mem, 1) . '%' : __('N/A', 'hmib'), $sub, 'memory');
+			print hmib_dashboard_gauge($known ? $mem : 0.0, $known ? number_format_i18n($mem, 1) . '%' : __('N/A', 'hmib'), $sub, 'memory');
 
 			break;
 		case 'swap':
@@ -4330,6 +4381,8 @@ function hmib_dashboard_poll_status(): string {
 		hmib_poll_run_clear($host_id, $token);
 
 		return (string) json_encode(['running' => false, 'done' => true]);
+	} elseif ($run['state'] === 'schema') {
+		$error = __('The memory summary upgrade is not ready. Please retry Poll Now.', 'hmib');
 	} elseif ($run['state'] === 'busy') {
 		$error = __('This Device is already being polled. Try again when it finishes.', 'hmib');
 	} elseif ($run['state'] === 'running' && $stopped) {

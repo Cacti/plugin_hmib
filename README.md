@@ -265,8 +265,9 @@ Net-SNMP Device package; where one is missing, those Graphs are skipped.
 Replace the plugin files and open Cacti's Plugin Management page or the Host MIB
 tab.  Upgrading to 4.1.0 also converts the plugin's MyISAM tables to InnoDB,
 creates the alarm and watch list tables, adds hmib_watch.php to the 'Host MIB
-Admin' realm, imports the thold templates when thold 2.0 or later is enabled,
-and removes the old `hmib_*_lastrun` settings of the collectors.  When the version in INFO differs from the one Cacti has stored, the plugin
+Admin' realm, and removes the old `hmib_*_lastrun` settings of the collectors.
+With thold 2.0 or later enabled, the next main poller run after the upgrade
+imports the thold templates (see 'thold mode'); the upgrade itself does not.  When the version in INFO differs from the one Cacti has stored, the plugin
 updates the stored version, enables its current hooks, adds the
 `total_time` column to plugin_hmib_hrSWRun_last_seen if it is missing, removes a
 retired `config_form` hook, and deletes the `tests` directory and `phpunit.xml`
@@ -308,11 +309,19 @@ line:
     php cli/plugin_manage.php --plugin=hmib --uninstall
 
 Uninstalling drops the plugin's tables, including watch rules and alarms, and removes its hooks and realms, and
-its Intropage panels when Intropage is installed.  It
+its Intropage panels when Intropage is installed.  It also removes the run
+times and heartbeats the pollers keep in Cacti's settings
+(`hmib_autodiscovery_lastrun` and its per-Data Collector copies,
+`hmib_automation_lastrun`, `hmib_watch_graphs_lastrun`, the retired
+`hmib_<collector>_lastrun` and `hmib_poller_heartbeat_<id>`), so discovery runs
+on the first poll after a reinstall.  It
 leaves the saved 'Host MIB' settings, the indexes the plugin added to Cacti's
 data_input_data and snmp_query_graph tables, and everything the two Packages
-imported (templates, queries and script files).  The plugin's tables in a remote
-Data Collector's local database also stay.
+imported (templates, queries and script files).  The thold templates it imported
+('Host MIB - CPU Utilization', 'Host MIB - Storage Used Percent' and 'Host MIB -
+Process Count') and the thresholds made from them also
+stay in thold; delete them in thold if you no longer want them.  The plugin's
+tables in a remote Data Collector's local database also stay.
 
 ## Using the plugin
 
@@ -354,8 +363,10 @@ The Host MIB tab has these pages:
   (see 'Software changes').
 
 * Use History: for each Device and process name, when the process was last seen
-  and for how long (days:hours:minutes) it has been seen running.  'Process
-  History Retention' deletes the rows of processes not seen for that long.
+  and for how long (days:hours:minutes) it has been seen running: each scheduled
+  performance collection adds one interval, except the first one of a Device and
+  the first after it was down.  'Process History Retention' deletes the rows of
+  processes not seen for that long.
 
 * Process Events: when long-running processes started, stopped or restarted,
   and when a Device rebooted (see 'Process events'), the Software Changes view
@@ -420,10 +431,13 @@ type's 'Vendor snmp Object ID'.
   line per type.
 
 * 'Import' reads the same format.  The header line must contain the columns
-  `id`, `sysDescrMatch` and `sysObjectID`; `name` and `version` are optional and
-  other columns are ignored.  A row that already exists (the same id,
-  sysDescrMatch and sysObjectID) is skipped unless 'Allow Existing Rows to be
-  Updated?' is checked.
+  `name`, `sysDescrMatch` and `sysObjectID`; `id` and `version` are optional and
+  other columns are ignored.  A row with the sysDescrMatch and sysObjectID of an
+  existing type is skipped, or updates its name and version when 'Allow Existing
+  Rows to be Updated?' is checked; the type keeps its id.  A new row is refused
+  when another type has its id, and any row with too few fields, no name or
+  neither pattern is.  An Export adds a `'` before a value that starts with `=`,
+  `+`, `-`, `@` or `'`, and an Import takes it off.
 
 #### Current operating systems
 
@@ -969,8 +983,13 @@ largest hrStorage row of type RAM.  bsnmpd (FreeBSD, pfSense, OPNsense) also
 lists its kernel memory zones as RAM, some with sizes in terabytes, so only
 hrMemorySize gives its real size.  Memory and swap use are computed from the
 hrStorage rows of type RAM and virtual memory.  Memory use leaves out the
-'Memory buffers' and 'Cached memory' rows, when the agent reports them.  bsnmpd
-reports no row of all the RAM in use, so its memory use is not known.
+'Memory buffers' and 'Cached memory' rows, when the agent reports them.  When
+the agent reports hrMemorySize, only a RAM row of about that size is all of the
+RAM.  bsnmpd reports no row of all the RAM in use, so its memory use is not
+known, and is shown as N/A and left out of averages, alarms and forecasts.
+Net-SNMP lists its virtual memory (RAM plus swap) and its swap space both as
+virtual memory, so when a virtual memory row's name starts with 'swap', only
+those rows are swap.
 
 ### Configuring the SNMP agent
 

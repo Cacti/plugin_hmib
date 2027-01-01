@@ -117,6 +117,23 @@ function hmib_summary_cache_key(int $ostype, array $sites): string {
 }
 
 /**
+ * A stored percentage for display: rounded with a percent sign, or N/A, without
+ * one, when it is not known (NULL), as the memory use an agent does not report.
+ *
+ * @param mixed $value     The percentage, or null.
+ * @param int   $precision The decimals to round to.
+ *
+ * @return string The text to show.
+ */
+function hmib_percent_or_na(mixed $value, int $precision = 0): string {
+	if ($value === null || $value === '' || !is_numeric($value)) {
+		return __('N/A', 'hmib');
+	}
+
+	return round((float) $value, $precision) . '%';
+}
+
+/**
  * Returns the rightmost $chars characters of a string, used to truncate
  * a zero-padded number to a fixed width. Called from
  * hmib_format_uptime() to pad each uptime component.
@@ -266,11 +283,13 @@ function hmib_summary_stats(int $ostype, array $sites = []): array {
 		$params = $ostype >= 0 ? [$ostype] : [];
 		$where .= hmib_summary_site_sql($sites, 'hrs.host_id', $params, $where != '' ? ' AND ' : ' WHERE ');
 
-		// hrSystemUptime (uptime) and the polled sysUpTime (sysUptime) are frequently
-		// unreported (0) by agents, which left the uptime distribution all zeros. The
-		// Cacti core host table maintains snmp_sysUpTimeInstance (hundredths of a
-		// second) on every poll independent of any time range, so source the uptime
-		// distribution from there directly.
+		// The uptime of the host is hrSystemUptime (uptime), as on the Devices tab.
+		// The SNMP agent's sysUpTime restarts with the agent, not the host, so it
+		// only stands in where the host does not report hrSystemUptime: the polled
+		// sysUpTime (sysUptime), then core's snmp_sysUpTimeInstance, which Cacti
+		// keeps on every poll. All three are hundredths of a second.
+		$uptime = 'CASE WHEN hrs.uptime > 0 THEN hrs.uptime WHEN hrs.sysUptime > 0 THEN hrs.sysUptime ELSE h.snmp_sysUpTimeInstance END';
+
 		$row = db_fetch_row_prepared("SELECT
 			COUNT(*) AS devices,
 			SUM(host_status = 3) AS up,
@@ -293,9 +312,9 @@ function hmib_summary_stats(int $ostype, array $sites = []): array {
 			MIN(CASE WHEN host_status >= 2 THEN processes END) AS minProc,
 			AVG(CASE WHEN host_status >= 2 THEN processes END) AS avgProc,
 			MAX(CASE WHEN host_status >= 2 THEN processes END) AS maxProc,
-			MIN(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS minUptime,
-			AVG(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS avgUptime,
-			MAX(CASE WHEN host_status >= 2 THEN h.snmp_sysUpTimeInstance END) AS maxUptime
+			MIN(CASE WHEN host_status >= 2 THEN $uptime END) AS minUptime,
+			AVG(CASE WHEN host_status >= 2 THEN $uptime END) AS avgUptime,
+			MAX(CASE WHEN host_status >= 2 THEN $uptime END) AS maxUptime
 			FROM plugin_hmib_hrSystem AS hrs
 			INNER JOIN host AS h
 			ON h.id = hrs.host_id
@@ -309,7 +328,9 @@ function hmib_summary_stats(int $ostype, array $sites = []): array {
 
 /**
  * Memoized fleet storage aggregates (per-volume used% distribution and total
- * capacity) for an OS type scope (-1 = all types, 0 = Unknown).
+ * capacity) for an OS type scope (-1 = all types, 0 = Unknown). Only the
+ * volumes count: not the RAM, swap, buffers and cache an agent also lists in
+ * hrStorage (see HMIB_FLEET_VOLUME_TYPES).
  *
  * @param int   $ostype The host_type to scope to; -1 for all types.
  * @param int[] $sites  The Cacti sites to scope to; empty for all.
@@ -338,7 +359,8 @@ function hmib_summary_storage_stats(int $ostype, array $sites = []): array {
 					hrs.host_status AS host_status
 				FROM plugin_hmib_hrStorage AS hrsto
 				INNER JOIN plugin_hmib_hrSystem AS hrs ON hrs.host_id = hrsto.host_id
-				WHERE hrsto.size > 0 AND hrsto.description != '' $where
+				WHERE hrsto.size > 0 AND hrsto.description != ''
+				AND " . hmib_storage_volume_sql('hrsto.type') . " $where
 			) AS v", $params);
 
 		$cache[$key] = is_array($row) ? $row : [];

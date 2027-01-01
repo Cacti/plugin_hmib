@@ -122,6 +122,19 @@ it('leaves the default connection where it found it', function (callable $start,
 	}, 'local connection'),
 ));
 
+it('lets memUsed be NULL in the local database, so that a copy of the unknown memory use of main fits', function () {
+	hmib_test_remote_servers('online');
+	hmib_remote_use_main_db();
+	hmib_test_mock_db('db_fetch_row', fn ($sql, $params, $conn) => str_contains($sql, "Field = 'memUsed'") && $conn === 'local connection', array('Field' => 'memUsed', 'Null' => 'NO'));
+
+	hmib_remote_tables();
+
+	$modify = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'MODIFY `memUsed` FLOAT NULL')));
+	expect($modify)->toHaveCount(1);
+	expect($modify[0]['conn'])->toBe('local connection');
+	expect(array_filter(hmib_test_sync_calls('UPDATE'), fn ($call) => str_contains($call['sql'], 'plugin_hmib_hrSystem')))->toBe(array());
+});
+
 it('asks the local database itself whether the sync outbox is there', function () {
 	hmib_test_remote_servers('online');
 	hmib_remote_use_main_db();

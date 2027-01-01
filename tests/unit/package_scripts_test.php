@@ -101,6 +101,75 @@ it('binds the OS type of a get and counts disabled Devices of that type only', f
 	expect($GLOBALS['__script_sql'])->toHaveCount(2);
 });
 
+it('answers U, not 0, for the memory use of an OS type none of whose Devices reports it', function () {
+	$GLOBALS['__script_value'] = null;
+
+	expect(ss_hmib_htypes('get', 'avgMem', '7'))->toBe('U');
+	expect(ss_hmib_htypes('get', 'maxMem', '7'))->toBe('U');
+	// the other aggregates of no Device stay 0
+	expect(ss_hmib_htypes('get', 'avgSwap', '7'))->toBe('0');
+	expect(ss_hmib_htypes('get', 'users', '7'))->toBe('0');
+
+	$GLOBALS['__script_value'] = '42.5';
+
+	expect(ss_hmib_htypes('get', 'avgMem', '7'))->toBe('42.5');
+});
+
+it('replaces the earlier fixed OS type script the plugin put in place, and leaves a changed one alone', function () {
+	$current = file_get_contents(__DIR__ . '/../../templates/scripts/ss_hmib_htypes.php');
+
+	// The version before the unknown memory use answered U.
+	$earlier = str_replace(
+		array(
+			" * @return string The value, 0 when no Device has the type, or U for an\n *                unknown column, a non-numeric index, or a memory use that\n *                no Device of the type reports (NULL).",
+			"\t// A memory use no agent of the type reports is unknown, not 0%.\n\tif (\$value === null && in_array(\$column, array('avgMem', 'maxMem'), true)) {\n\t\treturn 'U';\n\t}\n\n",
+		),
+		array(
+			" * @return string The value, 0 when no Device has the type, or U for an\n *                unknown column or a non-numeric index.",
+			'',
+		),
+		$current
+	);
+
+	expect(HMIB_PACKAGE_SUPERSEDED['scripts/ss_hmib_htypes.php'])->toContain(hash('sha256', $earlier));
+	expect(HMIB_PACKAGE_SUPERSEDED['scripts/ss_hmib_htypes.php'])->not->toContain(hash('sha256', $current));
+
+	$base = sys_get_temp_dir() . '/hmib-superseded-' . getmypid();
+	mkdir($base . '/scripts', 0777, true);
+
+	$installed = $base . '/scripts/ss_hmib_htypes.php';
+	$restore   = $GLOBALS['config'];
+
+	$GLOBALS['config']['base_path'] = $base;
+	$GLOBALS['__test_cacti_log']    = array();
+
+	try {
+		file_put_contents($installed, $earlier);
+		hmib_refresh_package_files();
+
+		expect(file_get_contents($installed))->toBe($current);
+		expect(implode(' ', $GLOBALS['__test_cacti_log']))->toContain('Replaced');
+
+		file_put_contents($installed, $earlier . "// changed by the administrator\n");
+		hmib_refresh_package_files();
+
+		expect(file_get_contents($installed))->toContain('changed by the administrator');
+
+		file_put_contents($installed, $earlier);
+		chmod($installed, 0400);
+		hmib_refresh_package_files();
+
+		expect(file_get_contents($installed))->toBe($earlier);
+		expect(implode(' ', $GLOBALS['__test_cacti_log']))->toContain('is an earlier version and not writable');
+
+		chmod($installed, 0600);
+	} finally {
+		$GLOBALS['config'] = $restore;
+		array_map('unlink', glob($base . '/scripts/*'));
+		array_map('rmdir', array($base . '/scripts', $base));
+	}
+});
+
 it('asks for the index count in every packaged script query', function (string $file) {
 	$xml = simplexml_load_file(__DIR__ . '/../../templates/resource/script_server/' . $file);
 

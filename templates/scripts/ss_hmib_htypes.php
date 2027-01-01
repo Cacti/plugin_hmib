@@ -77,7 +77,8 @@ function ss_hmib_htypes($cmd = 'index', $arg1 = '', $arg2 = '') {
  * @param string $column A Device status, or a sum, average or maximum.
  *
  * @return string The value, 0 when no Device has the type, or U for an
- *                unknown column or a non-numeric index.
+ *                unknown column, a non-numeric index, or a memory use that
+ *                no Device of the type reports (NULL).
  */
 function ss_hmib_htypes_getvalue($index, $column) {
 	$statuses = array(
@@ -118,6 +119,11 @@ function ss_hmib_htypes_getvalue($index, $column) {
 			WHERE hrs.host_type = ?',
 			array((int) $index));
 	} else {
+		return 'U';
+	}
+
+	// A memory use no agent of the type reports is unknown, not 0%.
+	if ($value === null && in_array($column, array('avgMem', 'maxMem'), true)) {
 		return 'U';
 	}
 

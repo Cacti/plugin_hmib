@@ -36,6 +36,7 @@ function hmib_test_just_attempted(string ...$collectors) {
 }
 
 beforeAll(function () {
+	require_once __DIR__ . '/../../includes/database.php';
 	require_once __DIR__ . '/../../includes/health.php';
 	require_once __DIR__ . '/../../includes/locks.php';
 	require_once __DIR__ . '/../../includes/events.php';
@@ -149,8 +150,15 @@ it('marks a Poll Now done after collecting and updating the Device summaries', f
 	$GLOBALS['__test_config']['hmib_hrDevices_freq'] = '300';
 	$GLOBALS['__summaries']                        = 0;
 
+	// A source update that kept the version: memUsed cannot be NULL yet.
+	hmib_test_mock_db('db_fetch_cell', 'GET_LOCK', '1');
+	hmib_test_mock_db('db_fetch_row', "Field = 'memUsed'", function () {
+		$migrated = cacti_sizeof(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'MODIFY `memUsed` FLOAT NULL'))) > 0;
+
+		return array('Field' => 'memUsed', 'Null' => $migrated ? 'YES' : 'NO');
+	});
 	hmib_test_mock_db('db_fetch_assoc_prepared', 'cpuPercent', function () {
-		$GLOBALS['__summaries']++;
+		$GLOBALS['__summaries'] += cacti_sizeof(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'MODIFY `memUsed` FLOAT NULL'))) ? 1 : 100;
 
 		return array();
 	});
@@ -164,6 +172,7 @@ it('marks a Poll Now done after collecting and updating the Device summaries', f
 	expect(array_map(function ($call) {
 		return strtok($call['params'][0], ':');
 	}, $marks))->toBe(array('running', 'done'));
+	// The summaries ran once, after the column takes NULL.
 	expect($GLOBALS['__summaries'])->toBe(1);
 });
 
@@ -220,14 +229,27 @@ it('treats a missing last run or frequency as not due unless the run is forced',
 	expect(runCollector(100.0, 90.0, 60))->toBeTrue();
 });
 
-it('adds the performance interval to the time seen total when the performance collector ran', function () {
+it('adds the performance interval to the time seen total when the performance collector ran, but not the first time', function (?string $before, string $now, int $added) {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
+	$GLOBALS['__perf_outcome'] = $now;
+
+	if ($before !== null) {
+		hmib_test_just_attempted('hrSWRunPerf');
+		hmib_test_mock_db('db_fetch_cell_prepared', "collector = 'hrSWRunPerf'", $before);
+		$GLOBALS['start'] += 300;
+	}
 
 	checkHost(5);
+	unset($GLOBALS['__perf_outcome']);
 
 	expect($GLOBALS['__collected'])->toContain('hrSWRunPerf');
-	expect(hmib_test_last_seen_call()['params'])->toBe(array(300, '5', hmib_test_batch_prefix()));
-});
+	expect(hmib_test_last_seen_call()['params'])->toBe(array($added, '5', hmib_test_batch_prefix()));
+})->with(array(
+	'ran before'                        => array('ok', 'ok', 300),
+	'new, or was down'                  => array(null, 'ok', 0),
+	'first good one after a failed one' => array('failed', 'ok', 0),
+	'failed now'                        => array('ok', 'failed', 0),
+));
 
 it('refreshes the time seen of every process on a Poll Now without adding use time, poll after poll', function () {
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrSWRunPerf_freq' => '300'));
@@ -387,6 +409,10 @@ it('collects at the frequency of the Device OS type, and adds that interval to t
 	$GLOBALS['__test_config'] = array_merge(hmib_test_collector_defaults(), array('hmib_hrDevices_freq' => '300', 'hmib_hrSWRunPerf_freq' => '300'));
 	hmib_test_mock_db('db_fetch_row_prepared', 'plugin_hmib_hrSystemTypes', array('hrDevices_freq' => '-1', 'hrSWRunPerf_freq' => '3600', 'hrStorage_freq' => '60'));
 
+	hmib_test_just_attempted('hrSWRunPerf');
+	hmib_test_mock_db('db_fetch_cell_prepared', "collector = 'hrSWRunPerf'", 'ok');
+	$GLOBALS['start'] += 3600;
+
 	checkHost(5);
 
 	expect($GLOBALS['__collected'])->toBe(array('hrSystem', 'hrSWRunPerf', 'hrStorage'));
@@ -461,7 +487,7 @@ it('updates the other summaries when the memory rows cannot be read', function (
 
 	expect($warnings)->toBe(array());
 	expect(preg_grep('/\(host_id, memUsed\)/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toBe(array());
-	expect(preg_grep('/memUsed=0/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toHaveCount(1);
+	expect(preg_grep('/memUsed=NULL/', array_column($GLOBALS['__test_db_calls'], 'sql')))->toHaveCount(1);
 });
 
 // Otherwise the run waits for the lock until HMIB_MAX_RUNTIME, and no run starts meanwhile.
@@ -477,3 +503,24 @@ it('releases its process lock when its Device was deleted after the run listed i
 	expect($locks[1]['params'][0])->toBe(getmypid());
 	expect($GLOBALS['__collected'])->toBe(array());
 });
+
+it('requires the schema lock for migration and refuses summaries until the column is nullable', function ($lock, string $nullable, string $state, bool $migrates) {
+	hmib_test_mock_db('db_fetch_cell', 'GET_LOCK', $lock);
+	hmib_test_mock_db('db_fetch_row', "Field = 'memUsed'", array('Null' => $nullable));
+
+	ob_start();
+	hmib_collect_device(5, '0123456789abcdef', true);
+	ob_end_clean();
+
+	$sql = array_column($GLOBALS['__test_db_calls'], 'sql');
+	$marks = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['sql'] === 'UPDATE settings SET value = ? WHERE name = ?'));
+
+	expect(strtok(end($marks)['params'][0], ':'))->toBe($state);
+	expect(cacti_sizeof(preg_grep('/MODIFY `memUsed`/', $sql)) > 0)->toBe($migrates);
+	expect(cacti_sizeof(preg_grep('/SET users=0/', $sql)) > 0)->toBe($state === 'done');
+})->with(array(
+	'lock timed out' => array('0', 'NO', 'schema', false),
+	'lock failed' => array(null, 'NO', 'schema', false),
+	'migration failed' => array('1', 'NO', 'schema', true),
+	'other worker finished migration' => array('0', 'YES', 'done', false),
+));

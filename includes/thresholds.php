@@ -29,19 +29,37 @@
 
 const HMIB_STORAGE_IGNORE_DEFAULT = '^/(snap|run|dev|sys|proc)(/|$)|squashfs|tmpfs|devfs';
 
+/*
+ * The plugin_hmib_types ids of the storage rows that are volumes: a fixed disk
+ * (14), or a filesystem type (29-51) but iso9660 (38) and RockRidge (39), as a
+ * mounted ISO is always full. RAM, virtual memory (swap), buffers, cache and
+ * the other memory rows an agent lists in hrStorage are not volumes.
+ */
+const HMIB_STORAGE_VOLUME_TYPES = [14, 29, 30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51];
+
+/*
+ * What the Fleet Dashboard's Storage card counts: those volumes, and removable
+ * disks (15), flash memory (19) and network disks (20), which raise no storage alarm.
+ */
+const HMIB_FLEET_VOLUME_TYPES = [15, 19, 20, ...HMIB_STORAGE_VOLUME_TYPES];
+
+// hrMemorySize is an Integer32 of KB: an agent with more RAM answers this cap, not its size.
+const HMIB_HRMEMORYSIZE_CAP_KB = 2147483647;
+
 /**
  * The configured warning and critical percentages of one metric.
  *
  * @param string $metric One of 'cpu', 'memory' or 'storage'.
+ * @param bool   $force  Whether to read the stored settings, not core's cache of them.
  *
  * @return array{warning: float, critical: float} The levels: 70 and 90 when never
  *                                                saved, 0 (off) when saved blank.
  */
-function hmib_threshold_levels(string $metric): array {
+function hmib_threshold_levels(string $metric, bool $force = false): array {
 	$levels = ['warning' => 70.0, 'critical' => 90.0];
 
 	foreach ($levels as $level => $default) {
-		$value = read_config_option('hmib_alert_' . $metric . '_' . $level);
+		$value = read_config_option('hmib_alert_' . $metric . '_' . $level, $force);
 
 		// never saved gives null, false or the settings default; '' was saved blank
 		if ($value === '') {
@@ -78,24 +96,38 @@ function hmib_threshold_severity(float $percent, string $metric): ?string {
 /**
  * RAM in use on one Device, not counting buffers and cached memory. RAM is the
  * largest type 12 row in bytes: net-snmp also reports many small allocator rows
- * as RAM, with their own allocation units.
+ * as RAM, with their own allocation units. When the agent reports its RAM size
+ * (hrMemorySize), only a row of about that size is all of the RAM: bsnmpd
+ * (FreeBSD, pfSense, OPNsense) lists only kernel memory zones and partial
+ * metrics as RAM, so its memory use is not known. A size at the Integer32 cap
+ * of hrMemorySize (HMIB_HRMEMORYSIZE_CAP_KB) is not the RAM size, and counts as
+ * not reported.
  *
- * @param array $rows The Device's plugin_hmib_hrStorage rows (type, description,
- *                    size, used, allocationUnits).
+ * @param array $rows      The Device's plugin_hmib_hrStorage rows (type, description,
+ *                         size, used, allocationUnits).
+ * @param float $ram_bytes The RAM size the agent reports, in bytes; 0 when it does not.
  *
- * @return float|null The percentage (0-100, 2 decimals), or null without a sized RAM row.
+ * @return float|null The percentage (0-100, 2 decimals), or null when it is not
+ *                    known: no sized RAM row, or none of the reported RAM size.
  */
-function hmib_memory_used_percent(array $rows): ?float {
+function hmib_memory_used_percent(array $rows, float $ram_bytes = 0.0): ?float {
 	$ram         = null;
 	$total       = 0.0;
 	$reclaimable = 0.0;
 
+	if ($ram_bytes >= HMIB_HRMEMORYSIZE_CAP_KB * 1024.0) {
+		$ram_bytes = 0.0;
+	}
+
 	foreach ($rows as $row) {
+		$bytes = (float) $row['size'] * (float) $row['allocationUnits'];
+
 		if (in_array($row['description'], ['Memory buffers', 'Cached memory'], true)) {
 			$reclaimable += (float) $row['used'] * (float) $row['allocationUnits'];
-		} elseif ((int) $row['type'] === 12 && (float) $row['size'] * (float) $row['allocationUnits'] > $total) {
+		} elseif ((int) $row['type'] === 12 && $bytes > $total
+			&& ($ram_bytes <= 0 || abs($bytes - $ram_bytes) <= $ram_bytes * 0.1)) {
 			$ram   = $row;
-			$total = (float) $row['size'] * (float) $row['allocationUnits'];
+			$total = $bytes;
 		}
 	}
 
@@ -106,6 +138,32 @@ function hmib_memory_used_percent(array $rows): ?float {
 	$used = (float) $ram['used'] * (float) $ram['allocationUnits'] - $reclaimable;
 
 	return round(max(0.0, min(100.0, $used / $total * 100)), 2);
+}
+
+/**
+ * Swap size and use of one Device. Net-SNMP lists its 'Virtual memory' (RAM
+ * plus swap) and its 'Swap space' both as virtual memory (type 13), so when a
+ * type 13 row's description starts with 'swap', only those rows are swap;
+ * otherwise, as on Windows, every type 13 row is.
+ *
+ * @param array $rows The Device's plugin_hmib_hrStorage rows (type, description,
+ *                    size, used, allocationUnits).
+ *
+ * @return array{size: float, percent: float} The swap size in bytes, and the
+ *                                            bytes used as a percentage of it (0 without swap).
+ */
+function hmib_swap_usage(array $rows): array {
+	$swap = array_filter($rows, fn (array $row): bool => (int) $row['type'] === 13);
+	$only = array_filter($swap, fn (array $row): bool => stripos(ltrim((string) $row['description']), 'swap') === 0);
+	$size = 0.0;
+	$used = 0.0;
+
+	foreach (cacti_sizeof($only) ? $only : $swap as $row) {
+		$size += (float) $row['size'] * (float) $row['allocationUnits'];
+		$used += (float) $row['used'] * (float) $row['allocationUnits'];
+	}
+
+	return ['size' => $size, 'percent' => $size > 0 ? $used / $size * 100 : 0.0];
 }
 
 /**
@@ -120,13 +178,22 @@ function hmib_memory_used_percent(array $rows): ?float {
  */
 function hmib_storage_candidates(array $rows, ?string $ignore): array {
 	return array_values(array_filter($rows, function (array $row) use ($ignore): bool {
-		$type = (int) $row['type'];
-
-		// plugin_hmib_types ids: fixed disk, or a filesystem type but iso9660 (38) and RockRidge (39)
-		return ($type === 14 || ($type >= 29 && $type <= 51 && $type !== 38 && $type !== 39))
+		return in_array((int) $row['type'], HMIB_STORAGE_VOLUME_TYPES, true)
 			&& (float) $row['size'] != 0
 			&& ($ignore === null || !preg_match($ignore, (string) $row['description']));
 	}));
+}
+
+/**
+ * The SQL condition that a storage row is a volume the Fleet Dashboard counts
+ * (HMIB_FLEET_VOLUME_TYPES).
+ *
+ * @param string $column The trusted SQL of the row's type column, such as 'hrsto.type'.
+ *
+ * @return string The condition, of integers only.
+ */
+function hmib_storage_volume_sql(string $column): string {
+	return $column . ' IN (' . implode(', ', array_map('intval', HMIB_FLEET_VOLUME_TYPES)) . ')';
 }
 
 /**

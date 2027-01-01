@@ -493,10 +493,10 @@ if (!function_exists('test_set_current_page')) {
 }
 
 if (!function_exists('read_config_option')) {
-	// Like core's CLI, a value in $config['config_options_array'] wins.
+	// Like core's CLI, a value in $config['config_options_array'] wins, unless $force.
 	function read_config_option($name, $force = false) {
 		// Like core, null for a setting never saved, which differs from one saved blank.
-		return $GLOBALS['config']['config_options_array'][$name] ?? $GLOBALS['__test_config'][$name] ?? null;
+		return ($force ? null : $GLOBALS['config']['config_options_array'][$name] ?? null) ?? $GLOBALS['__test_config'][$name] ?? null;
 	}
 }
 
@@ -532,7 +532,7 @@ if (!function_exists('__')) {
 
 if (!function_exists('__esc')) {
 	function __esc($text, ...$args) {
-		return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		return htmlspecialchars(__($text, ...$args), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 }
 
@@ -616,7 +616,9 @@ if (!function_exists('hmib_test_allow_devices')) {
 
 
 if (!function_exists('raise_message')) {
+	// Records each message, so a test can check what the user is told.
 	function raise_message($id, $text = '', $level = 0) {
+		$GLOBALS['__test_raised_messages'][] = array($id, $text, $level);
 	}
 }
 
@@ -678,8 +680,17 @@ if (!defined('POLLER_VERBOSITY_NONE')) {
 	define('POLLER_VERBOSITY_NONE', 6);
 }
 
+// As core's include/global_constants.php.
+if (!defined('MESSAGE_LEVEL_INFO')) {
+	define('MESSAGE_LEVEL_INFO', 1);
+}
+
 if (!defined('MESSAGE_LEVEL_ERROR')) {
-	define('MESSAGE_LEVEL_ERROR', 1);
+	define('MESSAGE_LEVEL_ERROR', 3);
+}
+
+if (!defined('MESSAGE_LEVEL_WARN')) {
+	define('MESSAGE_LEVEL_WARN', 2);
 }
 
 if (!defined('FILTER_VALIDATE_IS_NUMERIC_LIST')) {

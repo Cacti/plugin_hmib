@@ -82,8 +82,9 @@ function hmib_search_fields(string $view): array {
 				'fs_type'  => $text(__('Filesystem', 'hmib'), "IFNULL(fst.description, '')"),
 				'access'   => $choice(__('Access', 'hmib'), 'IFNULL(hrfs.access, 0)'),
 				'used_pct' => $number(__('Percent Used', 'hmib'), 'hrsto.used * 100 / hrsto.size'),
-				'used'     => $number(__('Used (MB)', 'hmib'), 'hrsto.used / 1024'),
-				'size'     => $number(__('Total (MB)', 'hmib'), 'hrsto.size / 1024'),
+				// hrStorageUsed and hrStorageSize count allocation units of hrStorageAllocationUnits bytes.
+				'used'     => $number(__('Used (MB)', 'hmib'), 'hrsto.used * hrsto.allocationUnits / 1048576'),
+				'size'     => $number(__('Total (MB)', 'hmib'), 'hrsto.size * hrsto.allocationUnits / 1048576'),
 				'errors'   => $number(__('Errors', 'hmib'), 'hrsto.failures'),
 			];
 

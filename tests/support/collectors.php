@@ -52,7 +52,7 @@ if (!function_exists('collect_hrSWRunPerf')) {
 	function collect_hrSWRunPerf(array &$host) {
 		$GLOBALS['__collected'][] = 'hrSWRunPerf';
 
-		return 'ok';
+		return $GLOBALS['__perf_outcome'] ?? 'ok';
 	}
 }
 

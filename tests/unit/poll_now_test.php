@@ -331,3 +331,10 @@ it('updates the summaries of every Device on a main run', function () {
 		expect($statement)->not->toMatch('/host_id = \d/');
 	}
 });
+
+it('asks for a retry when the memory summary migration is not ready', function () {
+	hmib_test_poll_run('schema:' . time());
+
+	expect(json_decode(hmib_dashboard_poll_status(), true))->toBe(array('error' => 'The memory summary upgrade is not ready. Please retry Poll Now.'));
+	expect(hmib_test_poll_run_cleared())->toHaveCount(1);
+});

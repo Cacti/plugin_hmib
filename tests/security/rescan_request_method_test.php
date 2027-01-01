@@ -20,6 +20,13 @@ it('only runs the rescan for a POST request', function () {
 	expect($source)->toMatch('/if \(isset_request_var\(\'scan\'\) && \$_SERVER\[\'REQUEST_METHOD\'\] === \'POST\'\) \{\s*rescan_types\(\);/');
 });
 
+it('ends the rescan post without a redirect, so the page load after it shows its messages', function () {
+	preg_match('/rescan_types\(\);.*?exit;/s', plugin_test_read_source('hmib_types.php'), $post);
+
+	expect($post)->not->toBe(array());
+	expect($post[0])->not->toContain('header(');
+});
+
 it('starts the rescan from the page with a POST that carries the CSRF token', function () {
 	$source = plugin_test_read_source('hmib_types.php');
 

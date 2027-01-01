@@ -191,7 +191,9 @@ it('counts Summary processes with the filter fragment the page appends', functio
 it('rescans host types without key errors, long values or reclassifying typed devices', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
+	// Device 5 has type 9: a rescan sets a Device back to 0 only when its type is gone
 	hmib_test_sql("INSERT INTO plugin_hmib_hrSystemTypes (id, sysObjectID, sysDescrMatch, name, version) VALUES
+		(9, '.1.3.5', 'Windows 11', 'Windows 11', '11'),
 		(20, '.1.3.5', 'Windows', 'Windows', '1'),
 		(21, '.1.3.50', \"it's quoted\", 'Quoted', '1'),
 		(22, '.1.3.99', 'Linux', 'Linux', '1')");
@@ -211,7 +213,7 @@ it('rescans host types without key errors, long values or reclassifying typed de
 	expect($types[2])->toBe(22);
 	expect($types[7])->toBe(22);
 	expect($types[5])->toBe(9);
-	expect($types[3])->toBe(0);
+	expect($types[3])->toBeGreaterThan(22);
 	expect($types[4])->toBe(0);
 
 	$added = hmib_test_sql("SELECT sysObjectID, sysDescrMatch FROM plugin_hmib_hrSystemTypes WHERE name = 'New Type'")->fetchAll();
@@ -248,6 +250,11 @@ it('adds the performance interval to the stored time seen only when it was colle
 	};
 
 	$GLOBALS['__test_config'] = array_merge($zero, $due);
+	// no interval came before the first collection
+	checkHost(5);
+	expect((int) $total())->toBe(0);
+
+	hmib_test_sql("INSERT INTO plugin_hmib_collector_status (host_id, collector, status, last_attempt) VALUES (5, 'hrSWRunPerf', 'ok', FROM_UNIXTIME(999700))");
 	checkHost(5);
 	checkHost(5);
 
@@ -513,7 +520,7 @@ it('keeps the last CPU % of a process, and the counter it was measured to, when 
 	expect((float) hmib_test_sql('SELECT cpu_percent FROM plugin_hmib_hrSWRun WHERE host_id = 9001')->fetchColumn())->toBeGreaterThanOrEqual(98.0)->toBeLessThanOrEqual(100.0);
 })->with('sql modes');
 
-it('stores the RAM size the agent reports, and keeps it when the agent does not answer it', function (string $mode) {
+it('stores the RAM size the agent reports, keeps it when the agent does not answer it, and clears it when the agent lacks it', function (string $mode) {
 	hmib_test_sql('SET SESSION sql_mode = ?', array($mode));
 
 	hmib_test_sql("INSERT INTO plugin_hmib_hrSystem (host_id, sysName) VALUES (6, 'six')");
@@ -538,19 +545,25 @@ it('stores the RAM size the agent reports, and keeps it when the agent does not 
 	$memory = fn () => (int) hmib_test_sql('SELECT hrMemorySize FROM plugin_hmib_hrSystem WHERE host_id = 6')->fetchColumn();
 
 	try {
-		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => '8160760');
+		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => 'INTEGER: 8160760');
 
 		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
 		expect($memory())->toBe(8160760);
 		// The collection status counts the two walks' rows, as before.
 		expect((int) hmib_test_sql("SELECT row_count FROM plugin_hmib_collector_status WHERE host_id = 6 AND collector = 'hrSystem'")->fetchColumn())->toBe(2);
 
-		foreach (array('U', '0', 'No Such Object available on this agent at this OID') as $answer) {
+		foreach (array('U', '0', '', 'Timeout: No Response') as $answer) {
 			$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => $answer);
 
 			expect(hmib_test_collect_hrSystem($host))->toBeTrue();
 			expect($memory())->toBe(8160760);
 		}
+
+		// Only an explicit missing-object response clears the stored size.
+		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => 'No Such Object available on this agent at this OID');
+
+		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+		expect($memory())->toBe(0);
 	} finally {
 		$GLOBALS['__walks'] = array();
 		$GLOBALS['__gets']  = array();

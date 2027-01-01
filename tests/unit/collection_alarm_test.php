@@ -448,6 +448,26 @@ it('records empty when the agent answers but has no Host Resources MIB, and stor
 	expect(array_merge(...array_column($GLOBALS['__test_db_calls'], 'params')))->toContain('8160760');
 });
 
+it('clears the host uptime of a full answer without it, and the RAM size of an agent that lacks it', function (string $mib2_error) {
+	$GLOBALS['hrSystem'] = array('uptime' => '.1.3.6.1.2.1.25.1.1.0', 'processes' => '.1.3.6.1.2.1.25.1.6.0', 'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0', 'sysName' => '.1.3.6.1.2.1.1.5.0');
+	$GLOBALS['__walks']  = array(
+		'.1.3.6.1.2.1.25.1' => array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '120')),
+		'.1.3.6.1.2.1.1'    => $mib2_error === '' ? array(array('oid' => '.1.3.6.1.2.1.1.5.0', 'value' => 'six')) : array(),
+	);
+	$GLOBALS['__gets']   = array('.1.3.6.1.2.1.25.2.2.0' => 'No Such Instance currently exists at this OID');
+
+	$host = hmib_test_coll_host(array_fill_keys(array('snmp_community', 'snmp_version', 'snmp_username', 'snmp_password',
+		'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'max_oids'), ''));
+
+	expect(hmib_real_collect_hrSystem($host))->toBeTrue();
+
+	$update = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'UPDATE plugin_hmib_hrSystem SET')))[0];
+
+	expect($update['sql'])->toContain('hrMemorySize = ?');
+	// A partial answer, such as an empty MIB-II system group, keeps the uptime.
+	expect(str_contains($update['sql'], 'uptime = ?'))->toBe($mib2_error === '');
+})->with(array('full answer' => array(''), 'empty MIB-II system group' => array('empty')));
+
 it('records no hrSystem outcome, without a warning, when the status cannot be read', function () {
 	$warnings = array();
 

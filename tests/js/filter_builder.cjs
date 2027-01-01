@@ -231,8 +231,17 @@ async function run(widgets) {
 	await pick('#view', 'alarms');
 	assert.deepStrictEqual(await loaded(), ['hmib.php?action=running&page=1&view=alarms&header=false']);
 
+	// Clear stays on the view: core's clear would unset it too, so a view is reset instead.
+	await page.click('#search_clear');
+	assert.deepStrictEqual(await loaded(), ['hmib.php?action=running&reset=1&view=alarms&header=false']);
+
+	// A list without views clears.
+	const view = await page.evaluateHandle(() => $('#view').detach());
+	await init();
 	await page.click('#search_clear');
 	assert.deepStrictEqual(await loaded(), ['hmib.php?action=running&clear=true&header=false']);
+	await page.evaluate((view) => view.appendTo('.hmibSearchOption'), view);
+	await init();
 
 	// A status pill narrows the search, whatever it was, and only runs once per page.
 	await load([row('device', 'contains', 'a'), row('device', 'contains', 'b', 'OR')]);

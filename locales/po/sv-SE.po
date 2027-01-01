@@ -1633,7 +1633,7 @@ msgstr "Samlingsskattning"
 
 #: hmib_types.php
 msgid "How often to collect this table from Devices of this type."
-msgstr "Hur ofta ska tabellen samlas in från enheter av den här typen?"
+msgstr "Hur ofta tabellen ska samlas in från enheter av den här typen."
 
 #: hmib_types.php
 msgid "Use global setting"
@@ -2230,7 +2230,7 @@ msgstr ""
 
 #: hmib_watch.php
 msgid "How many collections must find it over the limit."
-msgstr "Hur många insamlingar måste visa att gränsen överskrids?"
+msgstr "Hur många insamlingar som måste visa att gränsen överskrids."
 
 #: hmib_watch.php
 #, fuzzy

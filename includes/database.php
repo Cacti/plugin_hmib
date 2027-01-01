@@ -129,7 +129,7 @@ function hmib_tables_create(): void {
 		`processes` int(10) unsigned NOT NULL default '0',
 		`maxProcesses` int(10) unsigned NOT NULL default '0',
 		`memSize` BIGINT unsigned NOT NULL default '0',
-		`memUsed` FLOAT NOT NULL default '0',
+		`memUsed` FLOAT NULL default NULL,
 		`swapSize` BIGINT UNSIGNED NOT NULL default '0',
 		`swapUsed` FLOAT NOT NULL default '0',
 		`sysDescr` varchar(255) NOT NULL default '',
@@ -744,12 +744,22 @@ function hmib_type_frequency_setup(): void {
 
 /**
  * Adds the RAM size the agent reports (hrMemorySize, in KB) when it is missing.
- * 0 means the agent did not answer it.
+ * 0 means the agent did not answer it. Also lets the memory use (memUsed) be
+ * unknown: NULL where the agent does not report it, which older versions stored
+ * as 0. Rows stored before keep their value. Called on install, upgrade, every
+ * collection and for a remote's local tables.
  *
  * @return void
  */
 function hmib_hrsystem_setup(): void {
 	api_plugin_db_add_column('hmib', 'plugin_hmib_hrSystem', ['name' => 'hrMemorySize', 'type' => 'int(10) unsigned', 'NULL' => false, 'default' => '0', 'after' => 'memSize']);
+
+	// Asked directly, as core caches what it knows of a table's columns.
+	$column = db_fetch_row("SHOW COLUMNS FROM `plugin_hmib_hrSystem` WHERE Field = 'memUsed'");
+
+	if (($column['Null'] ?? '') === 'NO') {
+		db_execute('ALTER TABLE `plugin_hmib_hrSystem` MODIFY `memUsed` FLOAT NULL default NULL');
+	}
 }
 
 /**

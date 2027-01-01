@@ -559,8 +559,14 @@ var hmibSearch = (function() {
 			loadPageNoHeader('hmib.php?action=' + config.action + '&page=1&view=' + encodeURIComponent($(this).val()) + '&header=false');
 		});
 
+		// Core's clear unsets every filter, the view too, which falls back to its default.
+		// A reset forgets the filters as well but takes the view it is given, so Clear stays on it.
 		$('#search_clear').on('click', function() {
-			loadPageNoHeader('hmib.php?action=' + config.action + '&clear=true&header=false');
+			if ($('#view').length) {
+				loadPageNoHeader('hmib.php?action=' + config.action + '&reset=1&view=' + encodeURIComponent($('#view').val()) + '&header=false');
+			} else {
+				loadPageNoHeader('hmib.php?action=' + config.action + '&clear=true&header=false');
+			}
 		});
 
 		$('#saved').on('change', function() {
