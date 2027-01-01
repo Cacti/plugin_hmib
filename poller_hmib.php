@@ -1617,12 +1617,9 @@ function collect_hrSystem(array &$host): bool {
 
 		if (stripos((string) $memory, 'No Such Object') !== false || stripos((string) $memory, 'No Such Instance') !== false) {
 			$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => 0];
-		} else {
-			$memory = preg_replace('/^INTEGER:\s*/i', '', trim((string) $memory));
-
-			if (is_numeric($memory) && $memory > 0) {
-				$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => $memory];
-			}
+		} elseif (preg_match('/^(?:INTEGER:\s*)?(\d+)(?:\s*KBytes)?$/i', trim((string) $memory), $match) && $match[1] > 0) {
+			// With HOST-RESOURCES-MIB loaded, the raw answer keeps the unit: INTEGER: 8160760 KBytes.
+			$hostMib[] = ['oid' => $hrSystem['hrMemorySize'], 'value' => $match[1]];
 		}
 
 		$set_string = '';

@@ -1,6 +1,7 @@
 ChangeLog
 
 --- develop ---
+* issue#172: The RAM size (hrMemorySize) was not stored when the poller had HOST-RESOURCES-MIB loaded, as the answer then ends in its unit, such as 'INTEGER: 8160760 KBytes'. A new Device kept a RAM size of 0, and on pfSense and other bsnmpd agents its memory size then came from a kernel zone; a Device whose RAM changed kept its old size. The size is now stored with or without the unit
 * issue: The CI recovery test uses a loopback SNMP view exposing Host Resources tables instead of the restricted default
 * issue: Rescan keeps surviving placeholder OS type IDs and Device assignments reserved, and CSV import preserves surrounding spaces in names
 * issue: Poll Now migrates memory summaries only while holding the setup lock and asks for a retry if the column is not ready

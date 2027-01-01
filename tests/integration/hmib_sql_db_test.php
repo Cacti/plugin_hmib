@@ -559,6 +559,12 @@ it('stores the RAM size the agent reports, keeps it when the agent does not answ
 			expect($memory())->toBe(8160760);
 		}
 
+		// With HOST-RESOURCES-MIB loaded on the poller the answer keeps its unit, and a RAM change is stored.
+		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => 'INTEGER: 16321520 KBytes');
+
+		expect(hmib_test_collect_hrSystem($host))->toBeTrue();
+		expect($memory())->toBe(16321520);
+
 		// Only an explicit missing-object response clears the stored size.
 		$GLOBALS['__gets'] = array('.1.3.6.1.2.1.25.2.2.0' => 'No Such Object available on this agent at this OID');
 
