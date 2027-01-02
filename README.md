@@ -781,6 +781,16 @@ memory no longer climbs.
 Things to know:
 
 * A wildcard rule has one baseline per Device for everything it matches.
+* A CPU/memory collection that runs without a running-process collection stores a
+  new process without its name.  While the Device has such a process, a rule that
+  matches no running process is not checked and its alarms stay as they are, and a
+  rule that adds up all processes and still matches some can raise but, except on
+  a restart, recovers nothing.  This lasts until a running-process collection has seen those
+  processes.  A rule is left unchecked only while its last reading is no older than
+  'Missed Process Collections Allowed' permits at the longer of 'Running Programs
+  Frequency' and 'Running Programs CPU/Memory Frequency'.  Neither applies while
+  'Running Programs Frequency' is Disabled, or once the last good running-process
+  collection is older than that setting permits at that frequency.
 * 'Within' of rapid growth should span at least six collections: 30 minutes at the
   default of 5 minutes.
 * For a Device of a Remote Data Collector, Clear and Rebaseline take effect at its

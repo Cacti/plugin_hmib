@@ -628,6 +628,12 @@ function hmib_watch_memory_max_gap(int $frequency): int {
  * warm-up are left out, and a condition that cannot be judged keeps its alarm as
  * it is.
  *
+ * The performance walk stores a new process without its name. While a name walk
+ * is still to see it, a rule that found none of its processes is not judged until
+ * its last reading is too old, and a total of the processes it still finds
+ * recovers only on a restart. A name walk that is disabled or overdue is not
+ * waited for.
+ *
  * Must not be called inside a transaction.
  *
  * @param array                 $host     The host row.
@@ -652,7 +658,7 @@ function hmib_watch_memory_evaluate(array $host, array $outcomes, ?int $now = nu
 		return;
 	}
 
-	$states  = $open = $processes = $baselines = false;
+	$states  = $open = $processes = $baselines = $unnamed = false;
 
 	// As in hmib_watch_evaluate(), every read comes before the first write.
 	$type_row = db_fetch_row_prepared('SELECT hrst.*, hrs.host_type
@@ -674,9 +680,20 @@ function hmib_watch_memory_evaluate(array $host, array $outcomes, ?int $now = nu
 			[$host_id]);
 		$processes = cacti_sizeof($rules) ? db_fetch_assoc_prepared('SELECT `index`, name, perfMemory FROM plugin_hmib_hrSWRun WHERE host_id = ?', [$host_id]) : [];
 		$baselines = cacti_sizeof($rules) ? db_fetch_assoc_prepared('SELECT * FROM plugin_hmib_watch_baseline WHERE host_id = ?', [$host_id]) : [];
+
+		// Processes a coming name walk has yet to see. One that it saw and left
+		// unnamed has a status or, where the agent reports none, is older than
+		// its success.
+		$name_frequency = hmib_collector_frequency('hrSWRun', $type_row);
+		$unnamed        = isset($outcomes['hrSWRun']) || $name_frequency <= 0 || !cacti_sizeof($rules) ? ['processes' => 0] : db_fetch_row_prepared("SELECT COUNT(*) AS processes
+			FROM plugin_hmib_hrSWRun AS p
+			INNER JOIN plugin_hmib_collector_status AS c ON c.host_id = p.host_id AND c.collector = 'hrSWRun'
+			WHERE p.host_id = ? AND p.name = '' AND p.status = 0 AND p.first_seen >= c.last_success
+			AND c.last_success >= NOW() - INTERVAL ? SECOND",
+			[$host_id, hmib_watch_memory_max_gap($name_frequency)]);
 	}
 
-	if (!is_array($states) || !is_array($open) || !is_array($processes) || !is_array($baselines)) {
+	if (!is_array($states) || !is_array($open) || !is_array($processes) || !is_array($baselines) || !is_array($unnamed)) {
 		cacti_log('WARNING: Memory of the watched processes of Device[' . $host_id . '] not evaluated: a database read failed', false, 'HMIB', POLLER_VERBOSITY_MEDIUM);
 
 		return;
@@ -705,7 +722,19 @@ function hmib_watch_memory_evaluate(array $host, array $outcomes, ?int $now = nu
 	foreach ($rules as $id => $rule) {
 		$raised[$id] ??= [];
 
-		$seen     = hmib_watch_memory_seen($rule, $processes, $states[$id] ?? null, $now) + $timing;
+		$seen = hmib_watch_memory_seen($rule, $processes, $states[$id] ?? null, $now) + $timing;
+
+		// Its processes may run under new ids that have no name yet. Walks that are
+		// never in the same collection could hold that for ever, so not for longer
+		// than a reading of either may be late.
+		if ($unnamed['processes'] > 0 && !cacti_sizeof($seen['pids']) && isset($states[$id])
+			&& $now - $states[$id]['last_seen'] <= max($seen['max_gap'], hmib_watch_memory_max_gap($name_frequency))) {
+			continue;
+		}
+
+		// A new process may be one more of the total, which is then too low to recover.
+		// A restart, which a rule left with no process also is, ends the alarms whatever the total.
+		$partial  = $unnamed['processes'] > 0 && $rule['memory_measure'] === 'total' && !$seen['restart'];
 		$verdicts = hmib_watch_memory_judge($rule, $host_id, $seen, $states[$id] ?? null, $raised[$id], $now);
 
 		if (array_intersect(HMIB_BASELINE_KINDS, hmib_watch_memory_kinds($rule))) {
@@ -714,7 +743,7 @@ function hmib_watch_memory_evaluate(array $host, array $outcomes, ?int $now = nu
 
 		foreach ($verdicts as $kind => $verdict) {
 			// Fine and nothing to recover: no transaction needed.
-			if (!$verdict['met'] && !isset($raised[$id][$kind])) {
+			if (!$verdict['met'] && ($partial || !isset($raised[$id][$kind]))) {
 				continue;
 			}
 
