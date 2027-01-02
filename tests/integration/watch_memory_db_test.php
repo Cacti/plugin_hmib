@@ -44,7 +44,7 @@ beforeEach(function () {
 	$GLOBALS['config']['library_path'] = $stub;
 
 	hmib_test_reset_db_mocks();
-	$GLOBALS['__test_config'] = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555', 'hmib_hrSWRunPerf_freq' => '60', 'poller_interval' => '60');
+	$GLOBALS['__test_config'] = array('hmib_instance_uuid' => '11111111-2222-4333-8444-555555555555', 'hmib_hrSWRun_freq' => '600', 'hmib_hrSWRunPerf_freq' => '60', 'poller_interval' => '60');
 	hmib_test_create_plugin_tables();
 	hmib_test_snapshot(HMIB_WATCH_MEMORY_TEST_TABLES);
 	$GLOBALS['__test_pdo']        = hmib_test_connect();
@@ -805,4 +805,219 @@ it('leaves the baselines alone when they cannot be read', function () {
 	hmib_test_reset_db_mocks();
 
 	expect((int) hmib_test_baseline_row()['readings'])->toBe(2);
+});
+
+/**
+ * A collection that finds these nginx processes (pid => MB), with the process
+ * ids in $unnamed as the performance walk stores a process it sees first: with
+ * no name or status. The name walk runs in this collection when $names is set,
+ * and otherwise last succeeded $age seconds ago.
+ */
+function hmib_test_memory_walks(int $after, array $named, array $unnamed = array(), bool $names = false, int $age = 600) {
+	hmib_test_sql('DELETE FROM plugin_hmib_hrSWRun WHERE host_id = 9001');
+	hmib_test_sql("UPDATE plugin_hmib_collector_status SET last_success = NOW() - INTERVAL ? SECOND WHERE host_id = 9001 AND collector = 'hrSWRun'", array($age));
+
+	foreach ($named as $pid => $mb) {
+		hmib_fx_process(9001, $pid, 'nginx', array('memory' => (int) round($mb * 1024), 'status' => 1));
+	}
+
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET first_seen = NOW() - INTERVAL 1 HOUR WHERE host_id = 9001');
+
+	foreach ($unnamed as $pid => $mb) {
+		hmib_fx_process(9001, $pid, '', array('memory' => (int) round($mb * 1024)));
+	}
+
+	$outcomes = array('hrSWRunPerf' => 'ok') + ($names ? array('hrSWRun' => 'ok') : array());
+
+	hmib_watch_memory_evaluate(array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1), $outcomes, HMIB_T0 + $after);
+}
+
+function hmib_test_memory_state(): array {
+	$row = hmib_test_sql('SELECT pids, since, restarted, over_since FROM plugin_hmib_watch_memory')->fetch(PDO::FETCH_NUM);
+
+	return array($row[0], (int) $row[1] - HMIB_T0, (int) $row[2], (int) $row[3] === 0 ? 0 : (int) $row[3] - HMIB_T0);
+}
+
+it('keeps the alarms and process ids while a restarted process has no name yet', function () {
+	hmib_test_baseline_insert(array('sustained_mb' => 600, 'sustained_time' => 60));
+
+	hmib_test_memory_replay(0, 3600, 60, fn () => 500);
+	hmib_test_memory_replay(3660, 4320, 60, fn () => 800);
+	$open  = array('memory_sustained:raised', 'memory_baseline:raised');
+	expect(hmib_test_memory_transitions())->toBe($open);
+	$state = hmib_test_memory_state();
+
+	hmib_test_memory_walks(4380, array(), array(20 => 800));
+	hmib_test_memory_walks(4440, array(), array(20 => 800));
+	expect(hmib_test_memory_transitions())->toBe($open);
+	expect(hmib_test_memory_state())->toBe($state);
+
+	// the name walk counts the one restart
+	hmib_test_memory_walks(4500, array(20 => 800), array(), true);
+	expect(hmib_test_memory_state())->toBe(array('20', 4500, 1, 4500));
+	expect(hmib_test_sql("SELECT COUNT(*) FROM plugin_hmib_alarms WHERE summary LIKE '%is not running'")->fetchColumn())->toBe(0);
+});
+
+it('recovers a process that stopped once the name walk has seen the new processes', function () {
+	$GLOBALS['__test_format_i18n'] = true;
+
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_replay(0, 60, 60, fn () => 150);
+
+	hmib_test_memory_walks(120, array(), array(30 => 5));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
+
+	hmib_test_memory_walks(180, array(), array(30 => 5), true);
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+	expect(hmib_test_memory_alarm()['summary'])->toBe('one: nginx is not running');
+	expect(hmib_test_memory_state()[0])->toBe('');
+});
+
+it('does not wait for processes that the name walk saw and left without a name', function (int $status, int $since_seen, int $since_walk) {
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_replay(0, 60, 60, fn () => 150);
+
+	hmib_test_sql('DELETE FROM plugin_hmib_hrSWRun WHERE host_id = 9001');
+	hmib_fx_process(9001, 30, '', array('status' => $status));
+	hmib_test_sql('UPDATE plugin_hmib_hrSWRun SET first_seen = NOW() - INTERVAL ? SECOND WHERE host_id = 9001', array($since_seen));
+	hmib_test_sql("UPDATE plugin_hmib_collector_status AS c INNER JOIN plugin_hmib_hrSWRun AS p ON p.host_id = c.host_id SET c.last_success = p.first_seen + INTERVAL ? SECOND WHERE c.collector = 'hrSWRun'", array($since_seen - $since_walk));
+
+	hmib_watch_memory_evaluate(array('id' => 9001, 'description' => 'one', 'hostname' => 'h', 'poller_id' => 1), array('hrSWRunPerf' => 'ok'), HMIB_T0 + 120);
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+})->with(array(
+	'with a status, seen in the second of the walk' => array(2, 600, 600),
+	// an agent that reports no status
+	'without a status, seen before the walk'        => array(0, 3600, 600),
+));
+
+it('waits for a name walk only while one is coming', function (string $global, ?int $os_type, int $age, bool $waits) {
+	$GLOBALS['__test_config']['hmib_hrSWRun_freq'] = $global;
+
+	if ($os_type !== null) {
+		hmib_fx_type(5, '.1.3', 'Linux', 'Linux');
+		hmib_test_sql('UPDATE plugin_hmib_hrSystemTypes SET hrSWRun_freq = ? WHERE id = 5', array($os_type));
+		hmib_test_sql('UPDATE plugin_hmib_hrSystem SET host_type = 5 WHERE host_id = 9001');
+	}
+
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_replay(0, 60, 60, fn () => 150);
+
+	hmib_test_memory_walks(120, array(), array(30 => 5), false, $age);
+	expect(hmib_test_memory_transitions())->toBe($waits ? array('memory_sustained:raised') : array('memory_sustained:raised', 'memory_sustained:recovered'));
+})->with(array(
+	// 2 missed collections of 600 seconds: 2100 seconds
+	'late'                        => array('600', null, 2000, true),
+	'overdue'                     => array('600', null, 2200, false),
+	'disabled'                    => array('-1', null, 60, false),
+	'disabled for the OS type'    => array('600', -1, 60, false),
+	'enabled only for the OS type' => array('-1', 600, 60, true),
+));
+
+it('judges as before when the name walk runs in the same collection', function () {
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_replay(0, 60, 60, fn () => 150);
+
+	// forked between the two walks
+	hmib_test_memory_walks(120, array(), array(30 => 5), true);
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+});
+
+it('judges a rule that still matches a process on those, and counts no restart for a lost worker', function () {
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 60));
+
+	hmib_test_memory_walks(0, array(10 => 150, 11 => 150), array(), true);
+	hmib_test_memory_walks(60, array(10 => 150), array(12 => 150));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
+	expect(hmib_test_memory_state())->toBe(array('10', 0, 0, 0));
+
+	hmib_test_memory_walks(120, array(10 => 150, 12 => 150), array(), true);
+	expect(array_slice(hmib_test_memory_state(), 0, 3))->toBe(array('10,12', 0, 0));
+
+	hmib_test_memory_walks(180, array(10 => 50), array(13 => 150));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+});
+
+it('raises but does not recover a total while new processes have no name yet', function () {
+	hmib_test_memory_insert(array('memory_measure' => 'total', 'sustained_mb' => 150, 'sustained_time' => 60));
+
+	hmib_test_memory_walks(0, array(10 => 80, 11 => 80), array(30 => 5));
+	hmib_test_memory_walks(60, array(10 => 80, 11 => 80), array(30 => 5));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
+
+	// a worker was replaced, then load moved to one forked beside the others
+	hmib_test_memory_walks(120, array(10 => 40), array(12 => 120));
+	hmib_test_memory_walks(180, array(10 => 40, 11 => 40), array(12 => 120));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
+
+	hmib_test_memory_walks(240, array(10 => 40, 11 => 40, 12 => 40), array(), true);
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+});
+
+it('counts no time in which nothing was measured towards a time over a limit', function () {
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 600));
+
+	hmib_test_memory_walks(0, array(10 => 150), array(), true);
+
+	// missing from the performance walks for half an hour, and back with the same id
+	foreach (range(60, 1740, 60) as $at) {
+		hmib_test_memory_walks($at, array(), array(20 => 5));
+	}
+
+	hmib_test_memory_walks(1800, array(10 => 150), array(), true);
+	expect(hmib_test_memory_transitions())->toBe(array());
+	expect(hmib_test_memory_state())->toBe(array('10', 0, 0, 1800));
+});
+
+it('does not wait for ever when the walks are never in the same collection', function (string $measure) {
+	$GLOBALS['__test_format_i18n'] = true;
+
+	hmib_test_memory_insert(array('memory_measure' => $measure, 'sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_walks(0, array(10 => 150), array(30 => 5));
+	hmib_test_memory_walks(60, array(10 => 150), array(30 => 5));
+
+	// stopped, with a new process at every collection; 2 missed of 600 seconds
+	hmib_test_memory_walks(2160, array(), array(30 => 5));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
+
+	hmib_test_memory_walks(2220, array(), array(30 => 5));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+	expect(hmib_test_memory_alarm()['summary'])->toBe('one: nginx is not running');
+})->with(array('largest', 'total'));
+
+it('waits as long as a performance collection that is the slower one takes', function () {
+	$GLOBALS['__test_config']['hmib_hrSWRunPerf_freq'] = '3600';
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_walks(0, array(10 => 150), array(), true);
+	hmib_test_memory_walks(3600, array(10 => 150), array(), true);
+
+	hmib_test_memory_walks(7200, array(), array(20 => 150));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised'));
+});
+
+it('ends the alarms of a restarted total while another process has no name yet', function () {
+	$GLOBALS['__test_format_i18n'] = true;
+
+	hmib_test_memory_insert(array('memory_measure' => 'total', 'sustained_mb' => 100, 'sustained_time' => 60));
+	hmib_test_memory_walks(0, array(10 => 150), array(), true);
+	hmib_test_memory_walks(60, array(10 => 150), array(), true);
+
+	// a name walk of its own has named the new process
+	hmib_test_memory_walks(120, array(20 => 50), array(30 => 5));
+	expect(hmib_test_memory_transitions())->toBe(array('memory_sustained:raised', 'memory_sustained:recovered'));
+	expect(hmib_test_memory_alarm()['summary'])->toBe('one: nginx was restarted');
+});
+
+it('sees a dip of the surviving workers while a new one has no name yet', function () {
+	hmib_test_memory_insert(array('sustained_mb' => 100, 'sustained_time' => 600));
+
+	hmib_test_memory_walks(0, array(10 => 150, 11 => 150), array(), true);
+
+	// worker 11 is recycled, and the other is under the limit for a while
+	foreach (range(60, 540, 60) as $at) {
+		hmib_test_memory_walks($at, array(10 => $at === 300 ? 50 : 150), array(12 => 50));
+	}
+
+	hmib_test_memory_walks(600, array(10 => 150, 12 => 150), array(), true);
+	expect(hmib_test_memory_transitions())->toBe(array());
+	expect(hmib_test_memory_state())->toBe(array('10,12', 0, 0, 360));
 });
