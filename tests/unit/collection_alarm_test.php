@@ -441,11 +441,14 @@ it('records empty when the agent answers but has no Host Resources MIB, and stor
 
 	$GLOBALS['hrSystem']                         = array('processes' => '.1.3.6.1.2.1.25.1.6.0', 'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0');
 	$GLOBALS['__walks']['.1.3.6.1.2.1.25.1']     = array(array('oid' => '.1.3.6.1.2.1.25.1.6.0', 'value' => '120'));
-	$GLOBALS['__gets']['.1.3.6.1.2.1.25.2.2.0'] = '8160760';
-	$GLOBALS['__test_db_calls']                  = array();
+	// With HOST-RESOURCES-MIB loaded on the poller, the raw answer keeps its type and unit.
+	foreach (array(array('8160760', '8160760'), array('INTEGER: 16321520 KBytes', '16321520')) as [$answer, $size]) {
+		$GLOBALS['__gets']['.1.3.6.1.2.1.25.2.2.0'] = $answer;
+		$GLOBALS['__test_db_calls']                  = array();
 
-	expect(hmib_real_collect_hrSystem($host))->toBeTrue();
-	expect(array_merge(...array_column($GLOBALS['__test_db_calls'], 'params')))->toContain('8160760');
+		expect(hmib_real_collect_hrSystem($host))->toBeTrue();
+		expect(array_merge(...array_column($GLOBALS['__test_db_calls'], 'params')))->toContain($size);
+	}
 });
 
 it('clears the host uptime of a full answer without it, and the RAM size of an agent that lacks it', function (string $mib2_error) {
